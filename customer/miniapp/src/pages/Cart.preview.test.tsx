@@ -13,6 +13,7 @@ import { fakePreview, type PreviewBody } from '../test/checkoutPreview';
 import { makeProduct, makeStore, makeUser, makeVariant } from '../test/factories';
 import { failedRequest } from '../test/httpErrors';
 import type { BranchSummary, StoreListItem } from '../types';
+import { closePayment, openPayment } from '../test/cartSteps';
 import Cart from './Cart';
 
 // Audit au4: the cart's total is the server's (POST /orders/preview: packaging lines, the promo code with its cap, the
@@ -112,8 +113,10 @@ describe('Cart: the total is the server\'s (F1)', () => {
     expect(screen.getByTestId('checkout-packaging-line')).toHaveTextContent('Qadoq: Paket');
     expect(screen.getByTestId('checkout-packaging-line')).toHaveTextContent("2 000 so'm");
     // 25 000 + 10 000 delivery + 2 000 packaging: not the 35 000 the cart would have added up itself
+    expect(orderButton()).toHaveTextContent(/^Buyurtma berish ?37 000 so'm$/);
+    await openPayment();
     expect(screen.getByTestId('checkout-total')).toHaveTextContent("37 000 so'm");
-    expect(orderButton()).toHaveTextContent("Buyurtma berish · 37 000 so'm");
+    await closePayment();
 
     fireEvent.click(orderButton());
     await flush();
@@ -126,9 +129,9 @@ describe('Cart: the total is the server\'s (F1)', () => {
     // Enough for the dishes and the delivery (35 000), not for the order as it is charged (37 000)
     useAuthStore.getState().setAuth('token', makeUser({ balance: '36000.00' }), makeStore(), false);
     await renderCart();
+    await openPayment();
 
-    expect(screen.getByRole('radio', { name: /keshbek/i })).toBeDisabled();
-    expect(screen.getByRole('radio', { name: /keshbek/i })).toHaveTextContent('yetarli emas');
+    expect(screen.getByRole('radio', { name: /keshbek.*yetmaydi/i })).toBeDisabled();
   });
 
   it('asks the total again after the cart changed, and lets nothing be ordered meanwhile', async () => {
@@ -139,11 +142,10 @@ describe('Cart: the total is the server\'s (F1)', () => {
     // The cart on screen has no total of its own until the server answered for it
     expect(orderButton()).toBeDisabled();
     expect(orderButton()).toHaveTextContent(/^Buyurtma berish$/);
-    expect(screen.getByTestId('checkout-total')).toHaveTextContent('Hisoblanmoqda…');
     fireEvent.click(orderButton());
     expect(post).not.toHaveBeenCalled();
 
-    await waitFor(() => expect(orderButton()).toHaveTextContent("Buyurtma berish · 62 000 so'm"), { timeout: 3000 });
+    await waitFor(() => expect(orderButton()).toHaveTextContent(/^Buyurtma berish ?62 000 so'm$/), { timeout: 3000 });
     expect(lastPreview().items).toEqual([{ variant_id: 'lavash', quantity: 2 }]);
     expect(orderButton()).toBeEnabled();
   });
@@ -155,13 +157,12 @@ describe('Cart: the total is the server\'s (F1)', () => {
 
     expect(orderButton()).toBeDisabled();
     expect(orderButton()).toHaveTextContent("Summani hisoblab bo'lmadi");
-    expect(screen.getByTestId('checkout-total')).toHaveTextContent('—');
     expect(screen.getByTestId('checkout-preview-error')).toHaveTextContent("Jami summani hisoblab bo'lmadi");
 
     previewPost.mockImplementation(fakePreview({ products: () => [LAVASH], deliveryPrice: () => 10000, packaging: () => BAG }));
     fireEvent.click(screen.getByRole('button', { name: 'Qayta urinish' }));
     await waitFor(() => expect(orderButton()).toBeEnabled());
-    expect(screen.getByTestId('checkout-total')).toHaveTextContent("37 000 so'm");
+    expect(orderButton()).toHaveTextContent("37 000 so'm");
     expect(screen.queryByTestId('checkout-preview-error')).not.toBeInTheDocument();
   });
 
@@ -204,10 +205,11 @@ describe('Cart: the promo code (F4)', () => {
         ? Promise.resolve({ data: { success: true, data: { id: 1, code: 'CAP', type: 'percentage', amount: 50, discount_amount: 5000, description: '' } } })
         : Promise.resolve({ data: { success: true, data: { order_number: 'A100' } } }),
     );
-    fireEvent.click(screen.getByRole('button', { name: /Promo-kod/ }));
+    await openPayment();
     fireEvent.change(screen.getByRole('textbox', { name: 'Promo-kod' }), { target: { value: 'CAP' } });
     fireEvent.click(screen.getByRole('button', { name: "Qo'llash" }));
     await flush();
+    await closePayment();
   };
 
   it('shows the server\'s discount (its cap applied), again after the cart changed', async () => {
@@ -218,11 +220,11 @@ describe('Cart: the promo code (F4)', () => {
 
     await waitFor(() => expect(screen.getByTestId('checkout-discount')).toHaveTextContent("- 5 000 so'm"));
     expect(lastPreview().promo_code).toBe('CAP');
-    expect(orderButton()).toHaveTextContent("Buyurtma berish · 30 000 so'm");
+    expect(orderButton()).toHaveTextContent(/^Buyurtma berish ?30 000 so'm$/);
 
     // Two lavash: 50% would be 25 000; the cap still holds
     fireEvent.click(screen.getByRole('button', { name: "Lavash (Standart): ko'paytirish" }));
-    await waitFor(() => expect(orderButton()).toHaveTextContent("Buyurtma berish · 55 000 so'm"), { timeout: 3000 });
+    await waitFor(() => expect(orderButton()).toHaveTextContent(/^Buyurtma berish ?55 000 so'm$/), { timeout: 3000 });
     expect(screen.getByTestId('checkout-discount')).toHaveTextContent("- 5 000 so'm");
   });
 
@@ -239,7 +241,7 @@ describe('Cart: the promo code (F4)', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("40 000 so'mdan boshlab ishlaydi"));
     expect(screen.queryByText('CAP faol')).not.toBeInTheDocument();
     // ...and the cart is priced again without it
-    await waitFor(() => expect(orderButton()).toHaveTextContent("Buyurtma berish · 35 000 so'm"));
+    await waitFor(() => expect(orderButton()).toHaveTextContent(/^Buyurtma berish ?35 000 so'm$/));
     expect(lastPreview().promo_code).toBeNull();
   });
 });
@@ -295,7 +297,9 @@ describe('Cart: an online order that is not paid yet (F2)', () => {
         : Promise.resolve({ data: { success: true, data: { order_number: 'A100', order_uuid: ORDER_UUID, payment_url: 'https://pay.example/1', payment_expires_at: '2026-12-26T18:30:00+05:00' } } }),
     );
 
+    await openPayment();
     fireEvent.click(screen.getByRole('radio', { name: /click/i }));
+    await closePayment();
     fireEvent.click(orderButton());
     await flush();
 
@@ -322,15 +326,15 @@ describe('Cart: an online order that is not paid yet (F2)', () => {
 
 describe('Cart: the checkout in Russian and English (F7)', () => {
   it.each([
-    ['ru', 'Корзина', /^Оформить заказ · /, 'Адрес доставки', 'Упаковка: Paket'],
-    ['en', 'Cart', /^Place order · /, 'Delivery address', 'Packaging: Paket'],
+    ['ru', 'Корзина', /^Оформить заказ ?37\s000/, 'Адрес доставки', 'Упаковка: Paket'],
+    ['en', 'Cart', /^Place order ?37.000/, 'Delivery address', 'Packaging: Paket'],
   ] as const)('speaks %s', async (language, title, button, address, packaging) => {
     useLanguageStore.setState({ language });
     await renderCart();
 
     expect(screen.getByRole('heading', { name: title })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: button })).toBeEnabled();
-    expect(screen.getByText(address)).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: address })).toBeInTheDocument();
     expect(screen.getByTestId('checkout-packaging-line')).toHaveTextContent(packaging);
     expect(screen.queryByText('Savat')).not.toBeInTheDocument();
     expect(screen.queryByText("To'lov usuli")).not.toBeInTheDocument();

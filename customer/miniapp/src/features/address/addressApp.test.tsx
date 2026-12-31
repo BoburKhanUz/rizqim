@@ -49,23 +49,23 @@ describe('the location permission', () => {
     field();
     fireEvent.click(screen.getByRole('button', { name: button }));
     await flush();
-    // Right under the button that was tapped: the line below the map may be off the screen
+    // Right under the button that was tapped (it stands in the map's bottom corner), before every other line
     const said = screen.getByText(reason);
     expect(said.closest('[role="status"]')).toBe(screen.getAllByRole('status')[0]);
-    expect(said.compareDocumentPosition(screen.getByRole('textbox')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(said.compareDocumentPosition(screen.getByRole('button', { name: button })) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     expect(said).not.toHaveTextContent('Telegram');
     expect(screen.getByTestId('map')).toBeInTheDocument();
     expect(screen.getByRole('textbox')).toBeEnabled();
   });
 
-  it('in Telegram: no new line, the same words, whatever the language', async () => {
+  it('in Telegram: no new line, the words of Telegram, in the chosen language', async () => {
     useLanguageStore.setState({ language: 'ru' });
     vi.mocked(getCurrentPosition).mockRejectedValue(new GeolocationError('denied'));
     field();
     expect(screen.queryByText(/tezroq topish|быстрее/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Joylashuvimni aniqlash' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Определить моё место' }));
     await flush();
-    expect(screen.getByText('Joylashuvga ruxsat berilmagan. Telegram yoki qurilma sozlamalaridan ruxsat bering yoki xaritada belgilang.')).toBeInTheDocument();
+    expect(screen.getByText('Нет доступа к местоположению. Разрешите его в настройках Telegram или телефона либо отметьте место на карте.')).toBeInTheDocument();
   });
 });
 
@@ -97,13 +97,13 @@ describe('no store here: "tell me" for a customer Telegram cannot reach', () => 
     );
     await flush();
   };
-  const button = () => screen.queryByRole('button', { name: "Restoran ochilsa xabar bering" });
+  const button = () => screen.queryByRole('button', { name: 'Ochilsa xabar bering' });
 
   it.each([null, 'temp_1'])('the app does not promise it (telegram_id: %s)', async (id) => {
     inTheApp();
     await show(id);
     expect(button()).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: "Manzilni o'zgartirish" })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Boshqa manzil' })).toBeInTheDocument();
   });
 
   it('the app offers it with a linked Telegram, and says the message comes there', async () => {

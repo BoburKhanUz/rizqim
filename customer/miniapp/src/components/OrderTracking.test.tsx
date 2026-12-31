@@ -1,6 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
+import { OrderHero } from '../features/orders/OrderHero';
+import { useOrderTracking } from '../hooks/useOrderTracking';
 import api from '../services/api';
 import { useLanguageStore } from '../store/languageStore';
 import { makeOrder } from '../test/factories';
@@ -43,8 +46,11 @@ const ORDER = makeOrder({
 const asked = () => get.mock.calls.filter(([url]) => url === `/orders/${ORDER.uuid}/tracking`);
 const lastSent = () => asked().at(-1)?.[1] as Sent;
 const after = (seconds: number) => act(() => vi.advanceTimersByTimeAsync(seconds * 1000));
-const draw = (order: Order) => <QueryClientProvider client={client}><OrderTracking order={order} /></QueryClientProvider>;
-async function show(first: Answer, order: Order = ORDER) {
+const Tracked = ({ order }: { order: Order }) => <OrderTracking order={order} view={useOrderTracking(order)} />;
+// The whole card of the order, with its headline
+const Card = ({ order }: { order: Order }) => <MemoryRouter><OrderHero order={order} paying={{ uuid: null, off: false, pay: () => {} }} /></MemoryRouter>;
+async function show(first: Answer, order: Order = ORDER, What = Tracked) {
+  const draw = (order: Order) => <QueryClientProvider client={client}><What order={order} /></QueryClientProvider>;
   answer = first;
   const view = render(draw(order));
   await after(0.1);
@@ -107,10 +113,11 @@ describe('what the customer reads in each state', () => {
     expect(screen.getByRole('status')).not.toHaveTextContent(/daqiqa|metr|soniya/);
   });
 
-  it("the customer's code says no second title of its own", async () => {
-    const { change } = await show(reply(dataOf('delivering_other')), { ...ORDER, delivery_code: '4821' });
-    expect(screen.getByText('4821')).toBeInTheDocument();
+  it('the headline of the order says nothing the words about the courier may contradict', async () => {
+    const { change } = await show(reply(dataOf('delivering_other')), { ...ORDER, delivery_code: '4821' }, Card);
+    expect(screen.getByText('4 8 2 1')).toBeInTheDocument();
     expect(screen.queryByText("Kuryeringiz yo'lda")).not.toBeInTheDocument();
+    expect(screen.queryByText(/sizga olib kelinyapti/)).not.toBeInTheDocument();
     answer = reply(dataOf('unavailable'));
     await change({ status: 'delivery' });
     expect(screen.getByText("Kuryeringiz yo'lda")).toBeInTheDocument();
@@ -120,7 +127,7 @@ describe('what the customer reads in each state', () => {
 describe('the map', () => {
   it("comes after the customer's code: on a small screen it would push the code below the edge", async () => {
     await show(reply(dataOf('delivering')), { ...ORDER, delivery_code: '4821' });
-    expect(screen.getByText('4821').compareDocumentPosition(screen.getByTestId('map'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getByText('4 8 2 1').compareDocumentPosition(screen.getByTestId('map'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('shows the courier, the address and the branch the order left from, and asks nobody else for a place', async () => {

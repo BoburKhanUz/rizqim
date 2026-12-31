@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data455.dart';
+import 'data456.dart';
 
 part 'post_v1_pos_kitchen_tickets_request_id_dismiss_response.g.dart';
 
@@ -22,7 +22,7 @@ class PostV1PosKitchenTicketsRequestIdDismissResponse {
 
   final bool success;
   final String message;
-  final Data455 data;
+  final Data456 data;
 
   Map<String, Object?> toJson() =>
       _$PostV1PosKitchenTicketsRequestIdDismissResponseToJson(this);

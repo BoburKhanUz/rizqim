@@ -12,11 +12,11 @@ test.use({
 test('whoever takes the scrollbar while a list is still loading is not moved away from there', async ({ page, api }) => {
   listManyStores(api)
   await page.goto('/')
-  await page.getByRole('link', { name: "Barchasini ko'rish" }).click()
+  await page.getByRole('link', { name: 'Hammasi' }).click()
   await expect(page.getByText('Oshxona 3', { exact: true })).toBeVisible()
   await scrollDownTo(page, 2600)
   await page.locator('a[href^="/store/"]:visible').last().click()
-  await expect(page.getByRole('tab', { name: 'Menyu' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Menyudan qidirish' })).toBeVisible()
 
   // Back in the list, with its later pages not there yet: the place cannot be shown, and is waited for
   let open = () => {}

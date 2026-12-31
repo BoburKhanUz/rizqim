@@ -1,27 +1,16 @@
 import { useRef, useState } from 'react';
-import { formatDate } from '@rizqim/ui';
+import { ShopButton } from '../../components/look';
 import { deletionTexts } from '../../i18n/extra/accountDeletion';
-import { signinTexts, type SigninText } from '../../i18n/extra/signin';
+import { signinTexts } from '../../i18n/extra/signin';
 import { siteBaseUrl } from '../../lib/legalLinks';
 import { platform } from '../../platform';
 import api from '../../services/api';
-import { useLanguageStore } from '../../store/languageStore';
 import { readFailure } from '../signin/answers';
-import { Help, Screen } from '../signin/parts';
-import { Button, FormError } from '../signin/ui';
+import { Help } from '../signin/parts';
 import { failureText } from '../signin/words';
-import { answerOf } from './server';
+import { answerOf, WAIT_AT_MOST } from './server';
+import { DeletionWaits } from './DeletionWaits';
 import { mustReopen, setWaiting, useDeletion, type WaitingDeletion } from './state';
-
-const HELD: Record<string, SigninText> = {
-  refund_due: 'deletionHeldRefund',
-  open_order: 'deletionHeldOrder',
-  open_complaint: 'deletionHeldComplaint',
-  new_date_pending: 'deletionHeldDate',
-  // K2: a former courier's account with a store; only a debt may come with the day the deletion goes ahead anyway
-  courier_credit: 'deletionHeldCourierCredit',
-  courier_debt: 'deletionHeldCourierDebt',
-};
 
 export default function WaitingForDeletion() {
   const deletion = useDeletion((state) => state.waiting);
@@ -35,13 +24,10 @@ export default function WaitingForDeletion() {
 export function WaitingScreen({ deletion }: { deletion: WaitingDeletion }) {
   const t = signinTexts.use();
   const own = deletionTexts.use();
-  const { language } = useLanguageStore();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reopen, setReopen] = useState(mustReopen);
   const running = useRef(false);
-  const held = deletion.heldReason ? HELD[deletion.heldReason] : undefined;
-  const debtUntil = deletion.heldReason === 'courier_debt' ? deletion.executeAfter : null;
 
   const cancel = async () => {
     if (running.current) return;
@@ -50,7 +36,7 @@ export function WaitingScreen({ deletion }: { deletion: WaitingDeletion }) {
     running.current = true;
     setBusy(true);
     setError(null);
-    const answer = await answerOf(api.post('/me/deletion/cancel'));
+    const answer = await answerOf(api.post('/me/deletion/cancel', undefined, WAIT_AT_MOST));
     running.current = false;
     // 409 not_requested: cancelled already
     if (answer.status === 200 || answer.data?.reason === 'not_requested') return setWaiting(null);
@@ -61,28 +47,22 @@ export function WaitingScreen({ deletion }: { deletion: WaitingDeletion }) {
   };
 
   return (
-    <Screen
-      title={t('deletionTitle')}
-      text={
-        <>
-          <p>{debtUntil ? t('deletionHeldCourierDebtOn', { date: formatDate(debtUntil, language) }) : held ? t(held) : deletion.executeAfter ? t('deletionOn', { date: formatDate(deletion.executeAfter, language) }) : t('deletionNoDate')}</p>
-          <p className="mt-2">{t('deletionLocked')}</p>
-          {reopen && <p className="mt-2">{own('reopenToCancel')}</p>}
-        </>
+    <DeletionWaits
+      deletion={deletion}
+      note={reopen && own('reopenToCancel')}
+      error={error}
+      action={
+        reopen ? (
+          <ShopButton kind="main" fullWidth onClick={() => platform.close()}>
+            {own('close')}
+          </ShopButton>
+        ) : (
+          <ShopButton kind="main" fullWidth loading={busy} onClick={() => void cancel()}>
+            {t('deletionCancel')}
+          </ShopButton>
+        )
       }
       footer={<Help hints={['helpAccount']} supportUrl={siteBaseUrl()} openUrl={(url) => platform.openExternal(url)} />}
-      focusTitle
-    >
-      <FormError message={error} />
-      {reopen ? (
-        <Button size="lg" fullWidth className="py-2" onClick={() => platform.close()}>
-          {own('close')}
-        </Button>
-      ) : (
-        <Button size="lg" fullWidth className="py-2" loading={busy} onClick={() => void cancel()}>
-          {t('deletionCancel')}
-        </Button>
-      )}
-    </Screen>
+    />
   );
 }

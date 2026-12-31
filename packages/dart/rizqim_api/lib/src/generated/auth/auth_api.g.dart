@@ -105,7 +105,7 @@ class _AuthApi implements AuthApi {
   }
 
   @override
-  Future<dynamic> phoneLoginSendCode({
+  Future<PostV1AuthPhoneSendCodeResponse> phoneLoginSendCode({
     required V1AuthPhoneSendCodeRequestBody body,
   }) async {
     final _extra = <String, dynamic>{};
@@ -113,7 +113,7 @@ class _AuthApi implements AuthApi {
     final _headers = <String, dynamic>{};
     final _data = <String, dynamic>{};
     _data.addAll(body.toJson());
-    final _options = _setStreamType<dynamic>(
+    final _options = _setStreamType<PostV1AuthPhoneSendCodeResponse>(
       Options(method: 'POST', headers: _headers, extra: _extra)
           .compose(
             _dio.options,
@@ -123,8 +123,14 @@ class _AuthApi implements AuthApi {
           )
           .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
     );
-    final _result = await _dio.fetch(_options);
-    final _value = _result.data;
+    final _result = await _dio.fetch<Map<String, Object?>>(_options);
+    late PostV1AuthPhoneSendCodeResponse _value;
+    try {
+      _value = PostV1AuthPhoneSendCodeResponse.fromJson(_result.data!);
+    } on Object catch (e, s) {
+      errorLogger?.logError(e, s, _options, response: _result);
+      rethrow;
+    }
     return _value;
   }
 

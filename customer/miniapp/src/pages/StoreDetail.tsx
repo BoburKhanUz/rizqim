@@ -1,29 +1,37 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useCartStore } from '../store/cartStore';
 import { hapticFeedback } from '../lib/telegram';
 import { isTelegramHost, selectionChanged } from '../lib/twa';
-import { EmptyState, IconButton, InlineError, ProductImage, cx } from '../components/ui';
+import { EmptyState, InlineError, cx } from '../components/ui';
+import { ActionBar, Chip, NightNotice, RoundButton, SoftNotice, shopButtonClasses } from '../components/look';
+import { useBackLayer } from '../platform/hooks';
+import { realImageUrl } from '../lib/image';
 import api from '../services/api';
-import { ArrowLeft, ChevronDown, Clock, MessageSquare, Plus, RotateCcw, Star, Store as StoreIcon } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Clock, RotateCcw, Search, Store as StoreIcon } from 'lucide-react';
 import ProductSheet from '../components/ProductSheet';
-import { CHIP, CHIP_ROW } from '../components/catalog/chips';
+import { AddButton } from '../components/catalog/AddButton';
+import { CHIP_ROW } from '../components/catalog/chips';
+import { DishRow, DishRowSkeleton } from '../components/catalog/DishRow';
 import { FavoriteButton } from '../components/catalog/FavoriteButton';
 import { Offscreen } from '../components/catalog/Offscreen';
 import { QuantityStepper } from '../components/catalog/QuantityStepper';
+import { Rating } from '../components/catalog/Rating';
 import { ReplaceCartDialog } from '../components/catalog/ReplaceCartDialog';
+import { SearchField } from '../components/catalog/SearchField';
 import { SoldOutBadge } from '../components/catalog/SoldOutBadge';
 import { StoreLogo } from '../components/catalog/StoreLogo';
+import { StoreReviews } from '../components/catalog/StoreReviews';
 import { useAddToCart } from '../hooks/useAddToCart';
 import { useMenuAvailability } from '../hooks/useMenuAvailability';
-import { useTrackOnce } from '../hooks/useAnalytics';
+import { useTrackOnce, useTrackSearch } from '../hooks/useAnalytics';
 import { track } from '../lib/analytics';
 import { getVariantStock } from '../lib/stock';
 import { availabilityView, isProductUnavailable } from '../lib/menuAvailability';
 import { formatQuantity, isMeasuredUnit, unitLabel } from '../lib/quantity';
-import { formatDate, formatMoney } from '../lib/format';
-import { getProductBasePrice, getStoreInfo, needsProductSheet } from '../lib/catalog';
+import { formatMoney } from '../lib/format';
+import { getProductBasePrice, getStoreInfo, hasSeveralPrices, needsProductSheet } from '../lib/catalog';
 import { isAcceptingOrders } from '../lib/marketplace';
 import { ownText, storeText } from '../lib/storeText';
 import { hasSellerDetails } from '../lib/receipts';
@@ -32,11 +40,22 @@ import { useLanguageStore } from '../store/languageStore';
 import { catalogTexts } from '../i18n/extra/catalog';
 import type { ApiResponse, BranchAvailability, Category, Product, StoreCatalog, StoreCatalogStore } from '../types';
 
+// The photo: on the usual phone 228px, 28 of them under the sheet
+const COVER = 'h-[min(228px,32svh)]';
+const TAB = 'min-h-11 shrink-0 cursor-pointer whitespace-nowrap border-b-3 border-t-3 border-t-transparent text-body focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand';
+const SUMMARY =
+  'flex min-h-13 cursor-pointer list-none items-center gap-3 text-body font-bold text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [&::-webkit-details-marker]:hidden';
+
+// The page of a restaurant: its menu, and over it a dish. Its reviews are the same page with ?section=reviews, a search in
+// the menu takes the place of the photo and the facts.
 export default function StoreDetail() {
   const { id: uuid } = useParams();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const showReviews = searchParams.get('section') === 'reviews';
   const { items: cartItems, removeItem, updateQuantity } = useCartStore();
+  // The dish whose "- 1 +" is open on its photo: the last one added; the others show only how many there are
+  const [countingId, setCountingId] = useState<number | null>(null);
   const { t } = useLanguageStore();
   const text = catalogTexts.use();
 
@@ -50,7 +69,10 @@ export default function StoreDetail() {
 
   const [selectedParentCategoryId, setSelectedParentCategoryId] = useState<number | null>(null);
   const [selectedSubCategoryId, setSelectedSubCategoryId] = useState<number | null>(null);
-  const [activeSegment, setActiveSegment] = useState<'menu' | 'reviews'>('menu');
+  const [menuSearch, setMenuSearch] = useState<string | null>(null); // null: not searching
+  const query = (menuSearch ?? '').trim().toLowerCase();
+  const closeSearch = () => setMenuSearch(null);
+  useBackLayer(menuSearch !== null, closeSearch);
   const [isFav, setIsFav] = useState(false); // Favourite of this visit (not stored anywhere yet)
 
   useEffect(() => {
@@ -138,14 +160,18 @@ export default function StoreDetail() {
 
   const filteredProducts = useMemo(() => {
     let filtered = products;
-    if (selectedSubCategoryId) {
+    if (query) {
+      filtered = filtered.filter((p) => p.name.toLowerCase().includes(query) || (p.description ?? '').toLowerCase().includes(query));
+    } else if (selectedSubCategoryId) {
       filtered = filtered.filter(p => p.category_id === selectedSubCategoryId);
     } else if (selectedParentCategoryId) {
       const subIds = categories.filter(c => c.parent_id === selectedParentCategoryId).map(c => c.id);
       filtered = filtered.filter(p => p.category_id === selectedParentCategoryId || subIds.includes(p.category_id));
     }
     return filtered;
-  }, [products, categories, selectedParentCategoryId, selectedSubCategoryId]);
+  }, [products, categories, selectedParentCategoryId, selectedSubCategoryId, query]);
+  // Analytics (wave P): how many dishes a search found and how long it was, never what was typed
+  useTrackSearch(menuSearch ?? '', filteredProducts.length, !loading, store?.id);
 
   const groupedProducts = useMemo(() => {
     const groups: Record<string, Product[]> = {};
@@ -172,14 +198,11 @@ export default function StoreDetail() {
     else removeItem(line.id);
   };
 
-  const selectSegment = (segment: 'menu' | 'reviews') => {
-    if (segment !== activeSegment) selectionChanged();
-    setActiveSegment(segment);
-  };
+  const back = () => ((window.history.state?.idx ?? 0) > 0 ? navigate(-1) : navigate('/', { replace: true }));
 
   if (error) {
     return (
-      <div className="p-4">
+      <div className="p-5">
         <InlineError
           onRetry={() => {
             setLoading(true);
@@ -192,32 +215,20 @@ export default function StoreDetail() {
   if (loading || !store) {
     return (
       <div aria-busy="true">
-        <div className="h-40 animate-pulse bg-line" />
-        <div className="-mt-6 space-y-3 px-4">
-          <div className="space-y-3 rounded-card border border-line bg-surface p-4">
-            <div className="flex items-center gap-3">
-              <div className="size-14 animate-pulse rounded-card bg-surface-2" />
-              <div className="flex-1 space-y-2">
-                <div className="h-5 w-1/2 animate-pulse rounded-control bg-surface-2" />
-                <div className="h-3 w-1/3 animate-pulse rounded-control bg-surface-2" />
-              </div>
-            </div>
-            <div className="h-3 w-3/4 animate-pulse rounded-control bg-surface-2" />
+        <div className={cx('animate-pulse bg-soft', COVER)} />
+        <div className="relative -mt-7 flex flex-col gap-4 rounded-t-panel bg-page px-5 pt-5">
+          <div className="h-7 w-1/2 animate-pulse rounded-control bg-soft" />
+          <div className="h-4 w-3/4 animate-pulse rounded-control bg-soft" />
+          <div>
+            <DishRowSkeleton />
+            <DishRowSkeleton />
+            <DishRowSkeleton />
           </div>
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="flex gap-3 rounded-card border border-line bg-surface p-3">
-              <div className="flex-1 space-y-2">
-                <div className="h-4 w-1/3 animate-pulse rounded-control bg-surface-2" />
-                <div className="h-3 w-3/4 animate-pulse rounded-control bg-surface-2" />
-                <div className="h-4 w-1/4 animate-pulse rounded-control bg-surface-2" />
-              </div>
-              <div className="size-20 animate-pulse rounded-control bg-surface-2" />
-            </div>
-          ))}
         </div>
       </div>
     );
   }
+  if (showReviews) return <StoreReviews store={store} />;
 
   const rating = Number(store.rating);
   const hasRating = rating > 0 && store.review_count > 0;
@@ -227,292 +238,264 @@ export default function StoreDetail() {
   const fee = feeFrom === undefined ? store.delivery_fee : Number(feeFrom);
   const deliveryFee = fee > 0 ? fee : null;
   const reviewCount = store.ratings?.length ?? 0;
+  const photo = realImageUrl(store.banner_url);
+  const facts = [
+    { label: text('factTime'), value: store.delivery_time },
+    { label: text('factDelivery'), value: deliveryFee === null ? null : feeFrom === undefined ? formatMoney(deliveryFee) : text('priceFrom', { amount: formatMoney(deliveryFee) }) },
+    { label: text('factMinOrder'), value: minOrder === null ? null : formatMoney(minOrder) },
+  ].filter((fact) => Boolean(fact.value));
+  const returnPolicy = store.seller?.return_policy?.trim();
+  const reviewsParams = new URLSearchParams(searchParams);
+  reviewsParams.set('section', 'reviews');
+  const groups = Object.entries(groupedProducts);
+  // Pinned to the bottom, unless the cart bar is there already
+  const hasCart = cartItems.length > 0;
+  const otherStores = (
+    <Link to="/stores" onClick={() => hapticFeedback('light')} className={shopButtonClasses({ kind: 'soft', fullWidth: true })}>
+      {text('otherStores')}
+    </Link>
+  );
+
+  const dishControl = (product: Product) => {
+    const lines = cartItems.filter((item) => item.productId === product.id);
+    const quantity = lines.reduce((sum, item) => sum + item.quantity, 0);
+    const measured = product.variants?.find((variant) => isMeasuredUnit(variant.unit));
+    // A dish with variants, modifiers or a weight to choose opens its page; the others have a stepper
+    if (quantity > 0 && countingId === product.id && !needsProductSheet(product)) {
+      // Single-variant products: the "+" stops at the available stock
+      const stock = product.variants?.length === 1 ? getVariantStock(product.variants[0]) : null;
+      return (
+        <QuantityStepper
+          quantity={quantity}
+          removeAtOne
+          incrementDimmed={stock !== null && quantity >= stock}
+          decrementLabel={text('decrease', { name: product.name })}
+          incrementLabel={text('increase', { name: product.name })}
+          onDecrement={() => handleDecrement(lines[0])}
+          onIncrement={() => cart.start(product)}
+          className="absolute bottom-1.5 right-1.5 z-10 bg-surface! shadow-lift"
+        />
+      );
+    }
+    const inCart = measured ? formatQuantity(quantity, measured.unit) : String(quantity);
+    const count = quantity > 0;
+    return (
+      <AddButton
+        label={count ? text('inCartNamed', { name: product.name, quantity: inCart }) : text('addNamed', { name: product.name })}
+        count={count ? inCart : undefined}
+        onClick={() => {
+          if (!needsProductSheet(product)) {
+            setCountingId(product.id);
+            if (count) return hapticFeedback('light');
+          }
+          cart.start(product);
+        }}
+        className="bottom-1.5 right-1.5"
+      />
+    );
+  };
+
+  const menu = (
+    <div className="flex flex-col gap-4">
+      {groups.map(([ownName, productsGroup]) => {
+        const catName = storeText(ownName, 'otherDishes');
+        return (
+          <section key={catName} aria-label={catName}>
+            {/* The open tab says it already */}
+            <h2 className={groups.length > 1 || query ? 'pt-3 text-heading font-extrabold text-fg' : 'sr-only'}>{catName}</h2>
+            <ul className="divide-y divide-line">
+              {productsGroup.map((product) => {
+                const isSoldOut = isProductUnavailable(product, availability);
+                const measured = product.variants?.find((variant) => isMeasuredUnit(variant.unit));
+                const price = formatMoney(getProductBasePrice(product));
+                return (
+                  <Offscreen as="li" key={product.id} name={`menu:${product.id}`} estimate={140}>
+                    <DishRow
+                      name={product.name}
+                      note={product.description}
+                      price={
+                        <>
+                          {hasSeveralPrices(product) ? text('priceFrom', { amount: price }) : price}
+                          {measured && <span className="text-note font-medium text-fg-muted"> / {unitLabel(measured.unit)}</span>}
+                        </>
+                      }
+                      image={product.image_url}
+                      thumbs={product.image_thumb_urls}
+                      off={isSoldOut}
+                      state={isSoldOut && <SoldOutBadge className="items-start self-start" nextBatch={availability.nextBatch(product.id)} />}
+                      onOpen={canOrder && !isSoldOut ? () => cart.openSheet(product) : undefined}
+                      control={canOrder && !isSoldOut && dishControl(product)}
+                    />
+                  </Offscreen>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  );
 
   return (
     <div className="animate-fade-in">
-      {/* Cover with the back and favourite buttons: without a picture, only as high as they are */}
-      <div className={cx('relative w-full bg-brand-soft', store.banner_url ? 'h-40' : 'h-23')}>
-        {store.banner_url && <img src={store.banner_url} alt="" decoding="async" className="size-full object-cover" />}
-        <div className="absolute inset-x-3 top-3 flex items-center justify-between">
-          {!isTelegramHost() ? (
-            <IconButton icon={ArrowLeft} label={t('back')} variant="surface" onClick={() => ((window.history.state?.idx ?? 0) > 0 ? navigate(-1) : navigate('/', { replace: true }))} />
-          ) : (
-            <span />
-          )}
-          <FavoriteButton active={isFav} onToggle={toggleFavoriteStore} onPhoto />
+      {menuSearch !== null ? (
+        <div className="flex flex-col px-5 pb-4">
+          <h1 className="sr-only">{store.name}</h1>
+          <div className="sticky-top z-10 -mx-5 flex items-center gap-1.5 bg-page px-5 pb-2 pt-3.5">
+            <RoundButton icon={ArrowLeft} label={t('back')} onClick={closeSearch} className="-ml-3" />
+            <SearchField autoFocus value={menuSearch} onChange={setMenuSearch} placeholder={text('menuSearch')} className="min-w-0 flex-1" />
+          </div>
+          {filteredProducts.length > 0 ? menu : <EmptyState icon={Search} title={text('nothingFound')} text={text('tryOtherWord')} />}
         </div>
-      </div>
-
-      <div className="relative -mt-6 flex flex-col gap-4 px-4 pb-4">
-        {/* The restaurant */}
-        <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
-          <div className="flex items-center gap-3">
-            <StoreLogo name={store.name} logoUrl={store.logo_url} className="size-14 rounded-card" />
-            <div className="min-w-0 flex-1">
-              <h1 className="text-title font-bold text-fg">{store.name}</h1>
-              <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-footnote text-fg-muted">
-                <span
-                  className={cx(
-                    'rounded-control px-2 py-0.5 text-caption font-bold',
-                    store.is_open ? 'bg-success-soft text-success-soft-fg' : 'bg-surface-2 text-fg-muted',
-                  )}
-                >
-                  {text(store.is_open ? 'open' : 'closed')}
-                </span>
-                {hasRating && (
-                  <span className="flex items-center gap-1 text-fg">
-                    <Star aria-hidden="true" className="size-4 fill-accent text-accent" />
-                    {rating.toFixed(1)}
-                    <span className="text-fg-muted">({store.review_count})</span>
-                  </span>
-                )}
-                {store.delivery_time && (
-                  <span className="flex items-center gap-1">
-                    <Clock aria-hidden="true" className="size-4" />
-                    {store.delivery_time}
-                  </span>
-                )}
-              </div>
+      ) : (
+        <>
+          {/* The photo with the buttons on it: without a photo, only as high as they are */}
+          <div className={cx('relative w-full bg-soft', photo ? COVER : 'h-25')}>
+            {photo && <img src={photo} alt="" decoding="async" className={cx('size-full object-cover', !store.is_open && 'brightness-80 grayscale')} />}
+            <div className="absolute inset-x-4 top-3.5 flex items-center gap-2.5">
+              {!isTelegramHost() && <RoundButton icon={ArrowLeft} tone="photo" label={t('back')} onClick={back} />}
+              <RoundButton
+                icon={Search}
+                tone="photo"
+                label={text('menuSearch')}
+                onClick={() => {
+                  setMenuSearch('');
+                  window.scrollTo(0, 0);
+                }}
+                className="ml-auto"
+              />
+              <FavoriteButton active={isFav} onToggle={toggleFavoriteStore} onPhoto />
             </div>
           </div>
-          {store.description && <p className="text-footnote text-fg-muted">{store.description}</p>}
-          {(minOrder !== null || deliveryFee !== null) && (
-            <dl className="grid grid-cols-2 gap-2 border-t border-line pt-3">
-              {minOrder !== null && (
-                <div>
-                  <dt className="text-caption text-fg-muted">{text('minOrder')}</dt>
-                  <dd className="text-body font-bold text-fg">{formatMoney(minOrder)}</dd>
-                </div>
-              )}
-              {deliveryFee !== null && (
-                <div>
-                  <dt className="text-caption text-fg-muted">{text('courierFee')}</dt>
-                  <dd className="text-body font-bold text-fg">{feeFrom === undefined ? formatMoney(deliveryFee) : text('priceFrom', { amount: formatMoney(deliveryFee) })}</dd>
-                </div>
-              )}
-            </dl>
-          )}
-          {/* Wave P: who sells the food (consumer law art. 28-1), opened on demand */}
-          {hasSellerDetails(store.seller) && (
-            <details className="group border-t border-line pt-1" data-testid="store-seller">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-footnote focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [&::-webkit-details-marker]:hidden">
-                <StoreIcon aria-hidden="true" className="size-4 shrink-0 text-brand" />
-                <span className="min-w-0 flex-1 truncate text-fg">
-                  <span className="text-fg-muted">{t('sellerTitle')}</span>
-                  {store.seller.legal_name ? <span className="font-bold">: {store.seller.legal_name}</span> : null}
-                </span>
-                <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-fg-muted transition-transform group-open:rotate-180" />
-              </summary>
-              <SellerInfo seller={store.seller} withTitle={false} showOperator className="mt-1" />
-            </details>
-          )}
-          {/* Wave Q1: the return and refund terms (the store's own text or the platform default) */}
-          {store.seller?.return_policy?.trim() && (
-            <details className="group border-t border-line pt-1" data-testid="store-return-policy">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-footnote focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [&::-webkit-details-marker]:hidden">
-                <RotateCcw aria-hidden="true" className="size-4 shrink-0 text-brand" />
-                <span className="min-w-0 flex-1 truncate font-bold text-fg">{t('returnPolicyTitle')}</span>
-                <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-fg-muted transition-transform group-open:rotate-180" />
-              </summary>
-              <ReturnPolicyInfo seller={store.seller} className="mt-1" />
-            </details>
-          )}
-        </section>
 
-        {!store.is_open ? (
-          <p role="status" className="rounded-card bg-warning-soft px-4 py-3 text-footnote text-warning-soft-fg">
-            {text('closedNotice')}
-            {store.opens_at && <span className="block font-bold">{text('opensAt', { time: store.opens_at })}</span>}
-          </p>
-        ) : (
-          !canOrder && (
-            <p role="status" className="rounded-card bg-warning-soft px-4 py-3 text-footnote text-warning-soft-fg">
-              {text('notAcceptingNotice')}
-            </p>
-          )
-        )}
+          <div className="relative -mt-7 flex flex-col rounded-t-panel bg-page px-5 pb-4 pt-5">
+            <div className="flex items-center gap-3">
+              {!photo && realImageUrl(store.logo_url) && <StoreLogo name={store.name} logoUrl={store.logo_url} className="size-12 rounded-control" />}
+              <h1 className="min-w-0 flex-1 text-screen font-extrabold break-words text-fg">{store.name}</h1>
+              {hasRating && <Rating value={rating} className="text-item" />}
+            </div>
+            {(store.is_open || store.description) && (
+              <p className="mt-1 text-body text-fg-muted">
+                {store.is_open && <span className="mr-2 font-bold text-success-soft-fg">{text('open')}</span>}
+                {store.description}
+              </p>
+            )}
 
-        {/* Menu / reviews */}
-        <div role="tablist" aria-label={text('storeSections')} className="sticky-top z-10 -mx-4 flex gap-1 bg-page px-4 py-1">
-          {([['menu', text('menu')], ['reviews', reviewCount > 0 ? text('reviewsCount', { count: reviewCount }) : text('reviews')]] as const).map(([segment, label]) => (
-            <button
-              key={segment}
-              type="button"
-              role="tab"
-              aria-selected={activeSegment === segment}
-              onClick={() => selectSegment(segment)}
-              className={cx(
-                'min-h-11 flex-1 cursor-pointer rounded-control text-body font-bold transition-colors',
-                activeSegment === segment ? 'bg-brand text-on-brand' : 'bg-surface text-fg-muted',
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+            {!store.is_open ? (
+              <div className="mt-3.5 flex flex-col gap-3">
+                <NightNotice role="status" icon={Clock} title={store.opens_at ? text('opensAt', { time: store.opens_at }) : text('closed')} className="items-center">
+                  {text('noOrdersNow')}
+                </NightNotice>
+                {hasCart && otherStores}
+              </div>
+            ) : (
+              !canOrder && (
+                <SoftNotice role="status" icon={Clock} className="mt-3.5">
+                  {text('notAcceptingNotice')}
+                </SoftNotice>
+              )
+            )}
 
-        {activeSegment === 'menu' ? (
-          <div className="flex flex-col gap-5">
-            {/* Categories Selector */}
-            {parentCategories.length > 0 && (
-              <div className="flex flex-col gap-2">
-                <div className={CHIP_ROW}>
-                  {parentCategories.map((cat) => {
-                    const isSelected = selectedParentCategoryId === cat.id;
-                    return (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        aria-pressed={isSelected}
-                        onClick={() => {
-                          selectionChanged();
-                          if (!isSelected) trackCategory(cat.id);
-                          setSelectedParentCategoryId(isSelected ? null : cat.id);
-                          setSelectedSubCategoryId(null);
-                        }}
-                        className={cx(CHIP, isSelected ? 'bg-brand text-on-brand' : 'border border-line bg-surface text-fg')}
-                      >
-                        {cat.name}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Subcategories (Second Row) */}
-                {selectedParentCategoryId && subCategories.length > 0 && (
-                  <div className={CHIP_ROW}>
-                    {subCategories.map((subCat) => {
-                      const isSelected = selectedSubCategoryId === subCat.id;
-                      return (
-                        <button
-                          key={subCat.id}
-                          type="button"
-                          aria-pressed={isSelected}
-                          onClick={() => {
-                            selectionChanged();
-                            if (!isSelected) trackCategory(subCat.id);
-                            setSelectedSubCategoryId(isSelected ? null : subCat.id);
-                          }}
-                          className={cx(CHIP, isSelected ? 'bg-brand-soft text-brand-soft-fg' : 'border border-line bg-surface text-fg-muted')}
-                        >
-                          {subCat.name}
-                        </button>
-                      );
-                    })}
+            {store.is_open && facts.length > 0 && (
+              <dl className="mt-4 mb-1.5 flex flex-wrap gap-x-4 gap-y-2">
+                {facts.map((fact) => (
+                  <div key={fact.label} className="flex min-w-[88px] flex-1 flex-col-reverse justify-end gap-0.5">
+                    <dt className="text-footnote text-fg-muted">{fact.label}</dt>
+                    <dd className="text-item font-bold whitespace-nowrap text-fg">{fact.value}</dd>
                   </div>
-                )}
+                ))}
+              </dl>
+            )}
+
+            {/* The parts of the menu, and the way to the reviews */}
+            <nav aria-label={text('storeSections')} className="sticky-top z-20 -mx-5 border-b border-line bg-page">
+              <div className="scrollbar-hide flex gap-5.5 overflow-x-auto px-5">
+                {[{ id: null, name: text('all') }, ...parentCategories].map((cat) => {
+                  const isSelected = selectedParentCategoryId === cat.id;
+                  return (
+                    <button
+                      key={cat.id ?? 'all'}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => {
+                        if (isSelected) return;
+                        selectionChanged();
+                        if (cat.id !== null) trackCategory(cat.id);
+                        setSelectedParentCategoryId(cat.id);
+                        setSelectedSubCategoryId(null);
+                      }}
+                      className={cx(TAB, isSelected ? 'border-ink font-bold text-fg' : 'border-transparent font-semibold text-fg-muted')}
+                    >
+                      {cat.name}
+                    </button>
+                  );
+                })}
+                <Link to={{ search: `?${reviewsParams}` }} onClick={selectionChanged} className={cx(TAB, 'flex items-center border-transparent font-semibold text-fg-muted')}>
+                  {reviewCount > 0 ? text('reviewsCount', { count: store.review_count || reviewCount }) : text('reviews')}
+                </Link>
+              </div>
+            </nav>
+
+            {selectedParentCategoryId && subCategories.length > 0 && (
+              <div className={cx(CHIP_ROW, 'pt-3.5')}>
+                {subCategories.map((subCat) => {
+                  const isSelected = selectedSubCategoryId === subCat.id;
+                  return (
+                    <Chip
+                      key={subCat.id}
+                      selected={isSelected}
+                      onClick={() => {
+                        if (!isSelected) trackCategory(subCat.id);
+                        setSelectedSubCategoryId(isSelected ? null : subCat.id);
+                      }}
+                    >
+                      {subCat.name}
+                    </Chip>
+                  );
+                })}
               </div>
             )}
 
-            {Object.entries(groupedProducts).map(([ownName, productsGroup]) => {
-              const catName = storeText(ownName, 'otherDishes');
-              return (
-                <section key={catName} aria-label={catName} className="flex flex-col gap-2">
-                  <h2 className="text-headline font-bold text-fg">{catName}</h2>
-                  <ul className="flex flex-col gap-2">
-                    {productsGroup.map((product) => {
-                      const cartItemsArray = cartItems.filter(item => item.productId === product.id);
-                      const cartQty = cartItemsArray.reduce((sum, item) => sum + item.quantity, 0);
-                      const isSoldOut = isProductUnavailable(product, availability);
-                      // A dish with variants, modifiers or a weight to choose opens its sheet; the others have a stepper
-                      const needsSheet = needsProductSheet(product);
-                      const measuredVariant = product.variants?.find((variant) => isMeasuredUnit(variant.unit));
-                      // Single-variant products: the "+" stops at the available stock
-                      const singleVariantStock = product.variants?.length === 1 ? getVariantStock(product.variants[0]) : null;
-                      const isAtStockLimit = singleVariantStock !== null && cartQty >= singleVariantStock;
-                      const inCartText = measuredVariant
-                        ? formatQuantity(cartQty, measuredVariant.unit)
-                        : String(cartItemsArray.reduce((sum, item) => sum + item.quantity, 0));
+            {menu}
 
-                      return (
-                        <Offscreen as="li" key={product.id} name={`menu:${product.id}`} estimate={90} className="flex gap-3 rounded-card border border-line bg-surface p-3">
-                          <div className="flex min-w-0 flex-1 flex-col gap-1">
-                            <h3 className={cx('text-body font-bold', isSoldOut || !canOrder ? 'text-fg-muted' : 'text-fg')}>{product.name}</h3>
-                            {product.description && <p className="line-clamp-2 text-footnote text-fg-muted">{product.description}</p>}
-                            <div className="mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pt-1">
-                              <span className={cx('text-body font-bold', isSoldOut ? 'text-fg-muted' : 'text-fg')}>
-                                {formatMoney(getProductBasePrice(product))}
-                                {measuredVariant && <span className="text-footnote font-medium text-fg-muted"> / {unitLabel(measuredVariant.unit)}</span>}
-                              </span>
-                              {isSoldOut ? (
-                                <SoldOutBadge className="ml-auto" nextBatch={availability.nextBatch(product.id)} />
-                              ) : (
-                                canOrder &&
-                                (needsSheet ? (
-                                  <div className="ml-auto flex items-center gap-2">
-                                    {cartQty > 0 && <span className="whitespace-nowrap text-footnote font-medium text-fg-muted">{text('inCart', { quantity: inCartText })}</span>}
-                                    <button
-                                      type="button"
-                                      aria-label={text('addNamed', { name: product.name })}
-                                      onClick={() => cart.start(product)}
-                                      className="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full bg-brand-soft px-4 text-body font-bold text-brand-soft-fg max-[379px]:px-3 transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-safe:active:scale-95"
-                                    >
-                                      <Plus aria-hidden="true" className="size-[18px]" />
-                                      {text('add')}
-                                    </button>
-                                  </div>
-                                ) : cartQty > 0 ? (
-                                  <QuantityStepper
-                                    quantity={cartQty}
-                                    removeAtOne
-                                    incrementDimmed={isAtStockLimit}
-                                    decrementLabel={text('decrease', { name: product.name })}
-                                    incrementLabel={text('increase', { name: product.name })}
-                                    onDecrement={() => handleDecrement(cartItemsArray[0])}
-                                    onIncrement={() => cart.start(product)}
-                                    className="ml-auto"
-                                  />
-                                ) : (
-                                  <button
-                                    type="button"
-                                    aria-label={text('addNamed', { name: product.name })}
-                                    onClick={() => cart.start(product)}
-                                    className="ml-auto flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full bg-brand-soft px-4 text-body font-bold text-brand-soft-fg max-[379px]:px-3 transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-safe:active:scale-95"
-                                  >
-                                    <Plus aria-hidden="true" className="size-[18px]" />
-                                    {text('add')}
-                                  </button>
-                                ))
-                              )}
-                            </div>
-                          </div>
-                          <ProductImage src={product.image_url} thumbs={product.image_thumb_urls} sizes="80px" className={cx('size-20 rounded-control max-[379px]:size-18', (isSoldOut || !canOrder) && 'opacity-50 grayscale')} />
-                        </Offscreen>
-                      );
-                    })}
-                  </ul>
-                </section>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="flex flex-col gap-3">
-            {store?.ratings && store.ratings.length > 0 ? (
-              store.ratings.map((rate) => (
-                <article key={rate.id} className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-body font-bold text-fg">{storeText(rate.user?.name, 'customer')}</p>
-                      <p className="text-caption text-fg-muted">{formatDate(rate.created_at)}</p>
-                    </div>
-                    <span className="flex shrink-0 items-center gap-1 rounded-control bg-surface-2 px-2 py-1 text-footnote font-bold text-fg">
-                      <Star aria-hidden="true" className="size-4 fill-accent text-accent" />
-                      {rate.rating}
-                    </span>
-                  </div>
-                  {rate.comment && <p className="border-t border-line pt-2 text-footnote text-fg">{rate.comment}</p>}
-                </article>
-              ))
-            ) : (
-              <EmptyState icon={MessageSquare} title={text('noReviews')} />
+            {/* Wave P: who sells the food (consumer law art. 28-1), opened on demand */}
+            {(hasSellerDetails(store.seller) || returnPolicy) && (
+              <div className="mt-6 divide-y divide-line rounded-button bg-soft px-4">
+                {hasSellerDetails(store.seller) && (
+                  <details className="group" data-testid="store-seller">
+                    <summary className={SUMMARY}>
+                      <StoreIcon aria-hidden="true" className="size-5 shrink-0" />
+                      <span className="min-w-0 flex-1 truncate">
+                        {t('sellerTitle')}
+                        {store.seller.legal_name ? `: ${store.seller.legal_name}` : null}
+                      </span>
+                      <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-fg-muted transition-transform group-open:rotate-180" />
+                    </summary>
+                    <SellerInfo seller={store.seller} withTitle={false} showOperator className="bg-transparent! p-0! pb-4!" />
+                  </details>
+                )}
+                {/* Wave Q1: the return and refund terms (the store's own text or the platform default) */}
+                {returnPolicy && (
+                  <details className="group" data-testid="store-return-policy">
+                    <summary className={SUMMARY}>
+                      <RotateCcw aria-hidden="true" className="size-5 shrink-0" />
+                      <span className="min-w-0 flex-1 truncate">{t('returnPolicyTitle')}</span>
+                      <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-fg-muted transition-transform group-open:rotate-180" />
+                    </summary>
+                    <ReturnPolicyInfo seller={store.seller} className="bg-transparent! p-0! pb-4!" />
+                  </details>
+                )}
+              </div>
             )}
           </div>
-        )}
-      </div>
+        </>
+      )}
+
+      {!store.is_open && !hasCart && menuSearch === null && <ActionBar line>{otherStores}</ActionBar>}
 
       <ReplaceCartDialog pending={cart.pending} onClose={cart.clearPending} />
 
-      {/* The product sheet: variant, modifiers, weight */}
+      {/* The page of a dish: variant, modifiers, weight */}
       <ProductSheet
         isOpen={!!variantModalProduct}
         onClose={() => {
@@ -521,6 +504,7 @@ export default function StoreDetail() {
         }}
         product={variantModalProduct}
         availability={availability}
+        storeName={store.name}
         onAdd={(choice) => {
           if (variantModalProduct) cart.addVariant(variantModalProduct, choice.variant, choice);
         }}

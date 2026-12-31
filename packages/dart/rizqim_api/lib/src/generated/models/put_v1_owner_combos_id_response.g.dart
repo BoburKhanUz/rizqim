@@ -11,7 +11,7 @@ PutV1OwnerCombosIdResponse _$PutV1OwnerCombosIdResponseFromJson(
 ) => PutV1OwnerCombosIdResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data134.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data135.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PutV1OwnerCombosIdResponseToJson(

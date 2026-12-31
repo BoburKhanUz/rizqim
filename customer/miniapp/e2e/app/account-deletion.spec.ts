@@ -9,17 +9,16 @@ const proved = () => ({ phone: '+998901234567', phone_verified_at: new Date().to
 test('asked for, signed out with the day it happens; signed in again it can be taken back', async ({ page, api, session }) => {
   session.hold({ ...api.user, ...proved() }, 24 * 60)
   const deletion = installDeletion(api, '15000.00')
-  await page.goto('/profile')
-  await page.getByRole('button', { name: "Hisobni o'chirish" }).click()
-  const dialog = page.getByRole('dialog')
-  await expect(dialog).toContainText(/Keshbekingiz: 15\s000/)
-  await dialog.getByRole('checkbox').check()
-  await dialog.getByRole('button', { name: 'Davom etish' }).click()
-  await dialog.getByRole('textbox').fill('123456')
-  await expect(dialog).toContainText("So'rovingiz qabul qilindi")
+  await page.goto('/profile/settings')
+  await page.getByRole('link', { name: "Hisobni o'chirish" }).click()
+  await expect(page.getByText(/^Keshbekingiz: 15\s000/)).toBeVisible()
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button', { name: 'Davom etish' }).click()
+  await page.getByRole('textbox').fill('123456')
+  await expect(page.getByRole('heading', { name: "So'rovingiz qabul qilindi" })).toBeVisible()
   await look(page, 'app-deletion-done')
   expect(deletion.state).toMatchObject({ state: 'pending' })
-  await dialog.getByRole('button', { name: 'Tushunarli' }).click()
+  await page.getByRole('button', { name: 'Tushunarli' }).click()
   await expect(page.getByTestId('app-sign-in-gate')).toBeVisible()
   await expect.poll(() => session.holds().session).toBe(false)
 
@@ -31,10 +30,10 @@ test('asked for, signed out with the day it happens; signed in again it can be t
   await expect(page.getByRole('heading', { name: 'Lavash' })).toBeVisible()
 })
 
-test('switched off on the server: the profile does not mention it', async ({ page, api, session }) => {
+test('switched off on the server: the settings do not mention it', async ({ page, api, session }) => {
   session.hold({ ...api.user, ...proved() }, 24 * 60)
   installDeletion(api, '0.00').open = false
-  await page.goto('/profile')
-  await expect(page.getByRole('button', { name: 'Chiqish' })).toBeVisible()
-  await expect(page.getByRole('button', { name: "Hisobni o'chirish" })).toHaveCount(0)
+  await page.goto('/profile/settings')
+  await expect(page.getByRole('button', { name: 'Hisobdan chiqish' })).toBeVisible()
+  await expect(page.getByRole('link', { name: "Hisobni o'chirish" })).toHaveCount(0)
 })

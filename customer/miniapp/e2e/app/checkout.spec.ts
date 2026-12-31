@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test'
-import { addLavashToCart } from '../cartFlow'
+import { addLavashToCart, pause } from '../cartFlow'
 import { choosePickup, installTill, orderButton, look } from '../checkoutFlow'
 import { installDeletion } from '../deletionFlow'
+import { settled } from '../settled'
 import { answer, expect, test as base } from './sessionServer'
 
 // C1-W5: ordering in the installed app: an answer that never came, an app killed meanwhile, the payment page, back, the
@@ -55,6 +56,7 @@ test('it never arrived: "not sent", the cart stays, and the next press makes the
   await look(page, 'cart-not-sent')
   await expect(page.getByText('Lavash', { exact: true })).toBeVisible()
   expect(api.orders).toHaveLength(0)
+  await pause(page)
   await orderButton(page).click()
   await expect(accepted(page)).toBeVisible()
   expect(api.orders).toHaveLength(1)
@@ -129,10 +131,13 @@ test('an outdated version sends no order', async ({ page, api, session }) => {
 
 test('the profile: signing out, and the invitation goes out through the phone', async ({ page, native, session }) => {
   await page.goto('/profile')
-  await page.getByRole('button', { name: 'Ulashish' }).click()
+  await page.getByRole('link', { name: /Do'stni taklif qilish/ }).click()
+  await page.getByRole('button', { name: 'Havolani ulashish' }).click()
   const [shared] = await native.callsTo('share')
   expect(String(shared.args[0])).toMatch(/^https:\/\/t\.me\/.+start=rizqim_/)
-  await page.getByRole('button', { name: 'Chiqish' }).click()
+  await page.goto('/profile/settings')
+  await page.getByRole('button', { name: 'Hisobdan chiqish' }).click()
+  await settled(page)
   await page.getByRole('alertdialog').getByRole('button', { name: 'Chiqish' }).click()
   await expect(page.getByTestId('app-sign-in-gate')).toBeVisible()
   await expect(page.getByRole('status').filter({ hasText: 'Hisobdan chiqdingiz' })).toBeVisible()
@@ -154,6 +159,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await orderButton(page).click()
     await expect(page.getByText(/Buyurtma yuborilmagan/)).toBeVisible()
     await look(page, `${colorScheme}-cart-not-sent`)
+    await pause(page)
     await orderButton(page).click()
     await expect(accepted(page)).toBeVisible()
     await expect(page.getByRole('button', { name: 'Yoqish' })).toBeVisible()
@@ -162,21 +168,32 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(page.getByRole('button', { name: 'Yoqish' })).toBeVisible()
     await look(page, `${colorScheme}-notifications`)
     await page.goto('/profile')
-    const remove = page.getByRole('button', { name: "Hisobni o'chirish" })
-    await expect(remove).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await look(page, `${colorScheme}-profile`)
+    await page.goto('/profile/info')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await look(page, `${colorScheme}-profile-info`)
+    await page.goto('/profile/invite')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await look(page, `${colorScheme}-profile-invite`)
+    await page.goto('/profile/settings')
+    const remove = page.getByRole('link', { name: "Hisobni o'chirish" })
+    await expect(remove).toBeVisible()
+    await look(page, `${colorScheme}-settings`)
     await remove.click()
     await look(page, `${colorScheme}-deletion`)
-    await page.getByRole('dialog').getByRole('checkbox').check()
-    await page.getByRole('dialog').getByRole('button', { name: 'Davom etish' }).click()
-    await expect(page.getByRole('dialog').getByRole('textbox')).toBeVisible()
+    await page.getByRole('checkbox').check()
+    await page.getByRole('button', { name: 'Davom etish' }).click()
+    await expect(page.getByRole('textbox')).toBeVisible()
     await look(page, `${colorScheme}-deletion-code`)
-    await page.keyboard.press('Escape')
-    await page.getByRole('button', { name: "Raqamni o'zgartirish" }).click()
+    await page.goto('/profile/settings')
+    await page.getByRole('link', { name: "Raqamni o'zgartirish" }).click()
+    await expect(page.getByRole('textbox')).toBeVisible()
     await look(page, `${colorScheme}-phone`)
-    await page.getByRole('dialog').getByRole('textbox').fill('907654321')
-    await page.getByRole('dialog').getByRole('button', { name: 'Davom etish' }).click()
-    await expect(page.getByRole('dialog')).toContainText('47')
+    await page.getByRole('textbox').fill('907654321')
+    await settled(page)
+    await page.getByRole('button', { name: 'Davom etish' }).click()
+    await expect(page.getByText('47', { exact: true })).toBeVisible()
     await look(page, `${colorScheme}-phone-telegram`)
   })
 }

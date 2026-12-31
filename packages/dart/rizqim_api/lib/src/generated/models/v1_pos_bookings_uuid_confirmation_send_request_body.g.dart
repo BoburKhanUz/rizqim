@@ -12,7 +12,7 @@ _$V1PosBookingsUuidConfirmationSendRequestBodyFromJson(
 ) => V1PosBookingsUuidConfirmationSendRequestBody(
   channel: json['channel'] == null
       ? null
-      : Channel5.fromJson(json['channel'] as String?),
+      : Channel7.fromJson(json['channel'] as String?),
 );
 
 Map<String, dynamic> _$V1PosBookingsUuidConfirmationSendRequestBodyToJson(

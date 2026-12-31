@@ -35,6 +35,7 @@ import { DeliveryCodeDialog } from '../components/staff/DeliveryCodeDialog';
 import { OwnCashCard } from '../components/staff/OwnCashCard';
 import { useCourierCash } from '../hooks/useKeptCash';
 import { useMainButton } from '../hooks/useMainButton';
+import { useSettled } from '../hooks/useSettled';
 import { getApiErrorMessage, logApiError } from '../lib/apiError';
 import { sumAmounts, toAmount } from '../lib/money';
 import { formatMoney, formatOrderCode, formatTime } from '../lib/format';
@@ -248,6 +249,9 @@ export default function CourierDashboard() {
 
   const pickUp = (order: Order) => updateStatusMutation.mutate({ uuid: order.uuid, status: 'on_the_way' });
   const deliver = (order: Order) => completeMutation.mutate(order.uuid);
+  // Another button of the list slides under a finger that may still be tapping: the next step of the same delivery, or the
+  // next delivery once one is gone. That may be long after the press, when the answer is slow
+  const settled = useSettled(activeOrders.map((order) => `${order.uuid} ${order.status}`).join());
 
   // The screen's one main action is for the current delivery: always at the bottom, above the navigation, never
   // scrolled away. With several deliveries it is the first card, marked "Hozirgi" (current).
@@ -263,6 +267,8 @@ export default function CourierDashboard() {
     },
     visible: activeTab === 'active' && !!current && !hasNothingToShow,
     progress: updateStatusMutation.isPending || completeMutation.isPending,
+    settle: true, // "delivered" is not taken back
+    target: current?.uuid,
   });
 
   // Compute statistics
@@ -335,8 +341,8 @@ export default function CourierDashboard() {
                 due={dueOf(order)}
                 isCurrent={index === 0}
                 showCurrentMark={activeOrders.length > 1}
-                onPickUp={pickUp}
-                onDeliver={deliver}
+                onPickUp={(taken) => settled() && pickUp(taken)}
+                onDeliver={(taken) => settled() && deliver(taken)}
                 busy={busyUuid === order.uuid}
               />
             ))

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { UZ_PHONE_PREFIX } from '../../lib/phone';
-import { readFailure, readSignIn, type Account, type ClosedReason, type Failure, type ServerAnswer, type SignInResult } from './answers';
+import { readFailure, readSentCode, readSignIn, type Account, type ClosedReason, type Failure, type SentCode, type ServerAnswer, type SignInResult } from './answers';
+import type { AskedChannel } from './codeChannel';
 import type { SignInPort } from './port';
 
 export type Step =
   | { name: 'phone' }
-  | { name: 'code' }
+  | ({ name: 'code' } & SentCode)
   | { name: 'approval'; token: string; matchCode: string }
   | { name: 'claim'; token: string; month: string }
   | { name: 'choose'; token: string; accounts: Account[] }
@@ -22,15 +23,19 @@ const broken: ServerAnswer = { status: 0, data: null, message: '', retryAfter: n
 
 /** The steps from a phone number to a session. One request at a time; an answer to a step that was left is dropped. */
 export function useSignInFlow(port: SignInPort) {
-  const [step, setStep] = useState<Step>({ name: 'phone' });
-  const [phone, setPhone] = useState('');
+  // The app was killed with a code on its way: the same screen again, and no second code asked for
+  const [resumed] = useState(() => port.pendingCode());
+  const [step, setStep] = useState<Step>(resumed ? { name: 'code', ...resumed.sent } : { name: 'phone' });
+  const [phone, setPhone] = useState(resumed?.phone ?? '');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
-  const [resendAt, setResendAt] = useState(0);
+  const [resendAt, setResendAt] = useState(resumed?.resendAt ?? 0);
   const [resent, setResent] = useState(false);
   // Counts what the person asked for: the answer to an older question changes nothing
   const turn = useRef(0);
   const running = useRef(false);
+  // How the code on the screen was asked for: "send again" asks the same way
+  const asked = useRef<AskedChannel>(resumed?.asked ?? 'auto');
   // The question to Telegram that is on its way, and an "approved" that came while something else was asked: the server
   // says it once
   const polling = useRef<Promise<void> | null>(null);
@@ -39,15 +44,18 @@ export function useSignInFlow(port: SignInPort) {
   const go = useCallback((next: Step, problem: Failure | null = null) => {
     turn.current += 1;
     approved.current = null;
+    // Any other step is after the code or without it
+    if (next.name !== 'code') port.keepPendingCode(null);
     setStep(next);
     setFailure(problem);
     setResent(false);
-  }, []);
+  }, [port]);
 
   const follow = useCallback(
     async (result: SignInResult): Promise<void> => {
       switch (result.kind) {
         case 'signedIn':
+          port.keepPendingCode(null);
           // Signed in: the screens give way to the app (the build's gate)
           if (!(await port.enter(result.data))) setFailure({ code: 'server' });
           return;
@@ -63,6 +71,7 @@ export function useSignInFlow(port: SignInPort) {
           return;
         case 'failed':
           if (START_OVER.includes(result.failure.code)) return go({ name: 'phone' }, result.failure);
+          if (result.failure.code === 'codeExpired') port.keepPendingCode(null);
           setFailure(result.failure);
       }
     },
@@ -87,24 +96,29 @@ export function useSignInFlow(port: SignInPort) {
     }
   }, []);
 
-  const send = async (again: boolean): Promise<void> => {
+  const send = async (channel: AskedChannel, again: boolean): Promise<void> => {
     const ready = again ? 'open' : await port.ready();
     if (ready === 'off') return go({ name: 'closed', reason: 'customer_app_off' });
     if (ready === 'outdated') return;
-    const answer = await port.sendCode(`${UZ_PHONE_PREFIX}${phone}`).catch(() => broken);
+    const sentAt = Date.now();
+    const answer = await port.sendCode(`${UZ_PHONE_PREFIX}${phone}`, channel).catch(() => broken);
     if (answer.status !== 200) {
       const refused = readSignIn(answer);
       if (refused.kind === 'closed') return go({ name: 'closed', reason: refused.reason });
       setFailure(readFailure(answer, 'send'));
       return;
     }
-    setResendAt(Date.now() + RESEND_AFTER_MS);
-    if (again) setResent(true);
-    else go({ name: 'code' });
+    asked.current = channel;
+    const sent = readSentCode(answer);
+    const nextAt = sent.channel === 'sms' ? Date.now() + RESEND_AFTER_MS : 0;
+    setResendAt(nextAt);
+    port.keepPendingCode({ phone, sent, asked: channel, sentAt, resendAt: nextAt });
+    // Another SMS to the screen that waits for one: it stays, with what is typed in it
+    if (sent.channel === 'sms' && step.name === 'code' && step.channel === 'sms') setResent(true);
+    else go({ name: 'code', ...sent });
   };
 
-  const ask = (question: () => Promise<ServerAnswer>, what: 'code' | 'step' = 'step') =>
-    run(async () => follow(readSignIn(await question(), what)));
+  const ask = (question: () => Promise<ServerAnswer>) => run(async () => follow(readSignIn(await question(), 'step')));
 
   // While Telegram has not answered: every 3 s, and at once when the person comes back from there
   const waitingFor = step.name === 'approval' ? step.token : null;
@@ -158,9 +172,19 @@ export function useSignInFlow(port: SignInPort) {
       setFailure(null);
     },
     clearFailure: () => setFailure(null),
-    sendCode: () => run(() => send(false)),
-    resendCode: () => run(() => send(true)),
-    verify: (code: string) => ask(() => port.verify({ phone: `${UZ_PHONE_PREFIX}${phone}`, code }), 'code'),
+    sendCode: () => run(() => send('auto', false)),
+    resendCode: () => run(() => send(asked.current, true)),
+    /** The person would rather have an SMS than the bot's code. */
+    codeBySms: () => run(() => send('sms', true)),
+    /** `copied`: nobody typed or confirmed it (SignInPort.listenForCopiedCode). */
+    verify: (code: string, copied = false) =>
+      run(async () => {
+        const input = { phone: `${UZ_PHONE_PREFIX}${phone}`, code };
+        const result = readSignIn(await port.verify(step.name === 'code' && step.channel === 'telegram' ? { ...input, channel: 'telegram' } : input), 'code');
+        const kept = port.pendingCode();
+        if (copied && kept && result.kind === 'failed' && result.failure.code === 'codeWrong') port.keepPendingCode({ ...kept, clipRefused: true });
+        await follow(result);
+      }),
     withoutTelegram: (token: string) =>
       run(async () => {
         const mine = turn.current;

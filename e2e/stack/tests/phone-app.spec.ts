@@ -61,11 +61,15 @@ test('the installed app against the real server: sign-in, order, its progress, a
       .filter({ has: page.getByRole('heading', { name: 'Lavash', exact: true }) })
       .filter({ has: page.getByRole('button', { name: /^Qo'shish/ }) })
     await dish.getByRole('button', { name: /^Qo'shish/ }).click()
-    await page.getByRole('link', { name: /Savatni ko'rish/ }).click()
+    await page.getByRole('link', { name: /^Savat, 1 ta taom/ }).click()
     await page.getByRole('button', { name: /Olib ketish/ }).click()
-    await expect(page.getByTestId('checkout-total')).toHaveText(/25\s000/)
+    // The total the server counted is on the button
+    const order = page.getByRole('button', { name: /^Buyurtma berish ?25\s000/ })
+    await expect(order).toBeEnabled()
     const placed = page.waitForResponse((response) => response.request().method() === 'POST' && response.url() === `${stack.backend}/api/v1/orders`)
-    await page.getByRole('button', { name: /Buyurtma berish/ }).click()
+    // The button does not answer a press within 0.7 s of another (customer/miniapp/src/hooks/useMainButton.ts)
+    await page.waitForTimeout(750)
+    await order.click()
     const answer = await placed
     expect(answer.status()).toBe(201)
     uuid = ((await answer.json()) as { data: { order_uuid: string } }).data.order_uuid
@@ -74,33 +78,36 @@ test('the installed app against the real server: sign-in, order, its progress, a
   })
 
   await test.step('the store accepts it and the app says so', async () => {
-    await page.getByRole('navigation').getByRole('link', { name: 'Buyurtmalarim' }).click()
-    await expect(page.getByText('Kutilmoqda').first()).toBeVisible()
+    await page.getByRole('link', { name: 'Buyurtmani kuzatish' }).click() // the page after the order has no tabs
+    const progress = page.getByTestId('order-card').getByRole('heading', { level: 2 })
+    await expect(progress).toHaveText('Restoran javobini kutyapmiz')
     await expect.poll(() => sockets.some((frame) => frame.includes('subscription_succeeded')), { message: 'the socket takes the page of the app' }).toBe(true)
     await moveOrder(seed, uuid, 'accepted')
-    await expect(page.getByText('Qabul qilindi').first()).toBeVisible()
+    await expect(progress).toHaveText('Restoran buyurtmani oldi')
     await moveOrder(seed, uuid, 'preparing', 'ready', 'delivered')
   })
 
   await test.step('opened again: still signed in, no second code', async () => {
     const asked = app.asked.filter(({ path }) => path === '/auth/phone/verify').length
-    await page.goto(`${APP_ORIGIN}/profile`)
-    await expect(page.getByRole('button', { name: "Hisobni o'chirish" })).toBeVisible()
+    await page.goto(`${APP_ORIGIN}/profile/settings`)
+    await expect(page.getByRole('link', { name: "Hisobni o'chirish" })).toBeVisible()
     expect(app.asked.filter(({ path }) => path === '/auth/phone/verify')).toHaveLength(asked)
     await expectNoRefreshToken(page, app)
   })
 
   await test.step('the account is deleted: the server ends every session of it', async () => {
     const before = app.token!
-    await page.getByRole('button', { name: "Hisobni o'chirish" }).click()
-    const dialog = page.getByRole('dialog')
+    await page.getByRole('link', { name: "Hisobni o'chirish" }).click()
+    await expect(page.getByRole('heading', { name: "Hisobni o'chirish", level: 1 })).toBeVisible()
     const sinceLog = logSize()
-    const consent = dialog.getByRole('checkbox')
+    const consent = page.getByRole('checkbox')
     if (await consent.isVisible()) await consent.check()
-    await dialog.getByRole('button', { name: 'Davom etish' }).click()
-    await dialog.getByRole('textbox').fill(await smsCodeFor(PHONE, sinceLog))
-    await expect(dialog).toContainText("So'rovingiz qabul qilindi")
-    await dialog.getByRole('button', { name: 'Tushunarli' }).click()
+    // Nor does this one within 0.7 s of its appearing (src/hooks/useSettled.ts there)
+    await page.waitForTimeout(750)
+    await page.getByRole('button', { name: 'Davom etish' }).click()
+    await page.getByRole('textbox').fill(await smsCodeFor(PHONE, sinceLog))
+    await expect(page.getByRole('heading', { name: "So'rovingiz qabul qilindi" })).toBeVisible()
+    await page.getByRole('button', { name: 'Tushunarli' }).click()
     await expect(page.getByTestId('app-sign-in-gate')).toBeVisible()
     await expect.poll(() => app.signedIn).toBe(false)
     expect((await accountOf(before)).status).toBe(401)

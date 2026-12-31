@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Bell } from 'lucide-react';
 import { checkoutTexts } from '../../i18n/extra/checkout';
 import { platform } from '../../platform';
-import { Button, Card } from '../ui';
+import { ShopButton } from '../look';
 
 const ASKED_KEY = 'push-asked';
 
@@ -44,22 +44,22 @@ export function PushAsk() {
     setShown(false);
   };
   return (
-    <Card className="flex w-full max-w-xs flex-col gap-3 text-left">
+    <section aria-label={t('pushTitle')} className="mt-4 flex flex-col gap-3 rounded-photo bg-soft px-4.5 py-4">
       <div className="flex items-start gap-3">
-        <Bell aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-brand" />
+        <Bell aria-hidden="true" className="mt-px size-[22px] shrink-0" />
         <div>
-          <h2 className="text-body font-bold text-fg">{t('pushTitle')}</h2>
-          <p className="text-footnote text-fg-muted">{t('pushReason')}</p>
+          <h2 className="text-item font-bold text-fg">{t('pushTitle')}</h2>
+          <p className="text-note text-fg-muted">{t('pushReason')}</p>
         </div>
       </div>
       <div className="flex flex-wrap gap-2 [&>*]:flex-1">
-        <Button variant="secondary" disabled={busy} onClick={() => setShown(false)}>
+        <ShopButton kind="link" disabled={busy} onClick={() => setShown(false)}>
           {t('pushLater')}
-        </Button>
-        <Button loading={busy} onClick={() => void allow()}>
+        </ShopButton>
+        <ShopButton size="sm" loading={busy} onClick={() => void allow()}>
           {t('pushAllow')}
-        </Button>
+        </ShopButton>
       </div>
-    </Card>
+    </section>
   );
 }

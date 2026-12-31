@@ -2,6 +2,8 @@
 // screens never look at a status or a `reason`, only at what comes out of here. The server's own `message` is Uzbek only
 // and is never shown: every refusal has its text in three languages, with what to do next (src/i18n/extra/signin.ts).
 
+import type { SentCodeData } from './codeChannel';
+
 /** An answer as the platform hands it over. status 0: no connection; below 0: this page cannot sign anyone in at all. */
 export interface ServerAnswer {
   status: number;
@@ -9,6 +11,9 @@ export interface ServerAnswer {
   message: string;
   retryAfter: number | null;
 }
+
+/** Where the code that was asked for went. */
+export type SentCode = { channel: 'sms' } | { channel: 'telegram'; botUrl: string | null };
 
 export type FailureCode =
   | 'offline'
@@ -96,6 +101,13 @@ export function readFailure(answer: ServerAnswer, what: 'send' | 'code' | 'name'
   if (answer.status === 422 && what === 'name') return { code: 'nameInvalid' };
   if (answer.status >= 500 && what === 'send') return { code: 'smsFailed' };
   return { code: 'server' };
+}
+
+/** A 200 of send-code. Anything but a clear "telegram" is an SMS: that is what a server without the bot's codes has sent. */
+export function readSentCode(answer: ServerAnswer): SentCode {
+  const data = (answer.data ?? {}) as Partial<SentCodeData>;
+  if (data.channel !== 'telegram') return { channel: 'sms' };
+  return { channel: 'telegram', botUrl: /^https:\/\//.test(text(data.bot_url)) ? text(data.bot_url) : null };
 }
 
 const failed = (failure: Failure): SignInResult => ({ kind: 'failed', failure });

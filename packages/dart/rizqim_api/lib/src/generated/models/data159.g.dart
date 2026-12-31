@@ -7,13 +7,19 @@ part of 'data159.dart';
 // **************************************************************************
 
 Data159 _$Data159FromJson(Map<String, dynamic> json) => Data159(
-  km: (json['km'] as num).toInt(),
-  fee: json['fee'] as String,
-  reachable: json['reachable'] as bool?,
+  mode: Mode2.fromJson(json['mode'] as String),
+  chosen: json['chosen'] == null
+      ? null
+      : Chosen.fromJson(json['chosen'] as String?),
+  minOrderAmount: json['min_order_amount'] as String,
+  branches: (json['branches'] as List<dynamic>)
+      .map((e) => Branches4.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data159ToJson(Data159 instance) => <String, dynamic>{
-  'km': instance.km,
-  'fee': instance.fee,
-  'reachable': instance.reachable,
+  'mode': instance.mode,
+  'chosen': instance.chosen,
+  'min_order_amount': instance.minOrderAmount,
+  'branches': instance.branches,
 };

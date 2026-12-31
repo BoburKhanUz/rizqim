@@ -1,11 +1,10 @@
 import { Component } from 'react';
 import { useLocation, useNavigationType, type Location } from 'react-router-dom';
-import { createScrollMemory, createScrollRestorer, markPlaced, scrollTarget, type NavigationAction, type ScrollView } from './scroll';
+import { createScrollMemory, createScrollRestorer, scrollTarget, type NavigationAction, type ScrollView } from './scroll';
 
 const page: ScrollView = {
   scrollTo(y) {
     if (Math.round(window.scrollY) === Math.round(y)) return;
-    markPlaced(y);
     window.scrollTo({ top: y, behavior: 'instant' });
   },
   reach: () => document.documentElement.scrollHeight - window.innerHeight,

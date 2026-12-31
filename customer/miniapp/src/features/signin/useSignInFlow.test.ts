@@ -27,6 +27,8 @@ async function pressedMeanwhile() {
     approval: vi.fn(() => approval.promise),
     decline: vi.fn(() => decline.promise),
     enter: vi.fn(() => Promise.resolve(true)),
+    pendingCode: () => null,
+    keepPendingCode: () => {},
     onReturn: (listener: () => void) => ((back = listener), () => {}),
   } as unknown as SignInPort;
   const { result } = renderHook(() => useSignInFlow(port));

@@ -51,11 +51,139 @@
   --rz-inset-right: calc(var(--rz-safe-right) + var(--rz-content-right));
 }
 
+/*
+ * The customer's own look (docs/DESIGN.md, "Mijoz ilovasining ko'rinishi"): the names below, for the customer's screens
+ * only. Contrast is measured there; white on `action` is for words of 19px/800 and up, `action` as a text colour for the
+ * open tab's label alone.
+ */
+:root {
+  --rz-action: #f4590b;
+  --rz-on-action: #ffffff;
+  /* The orange under smaller white words: Telegram's own main button, whose letters are Telegram's */
+  --rz-action-deep: #c2410c;
+  --rz-ink: #0f172a;
+  --rz-on-ink: #ffffff;
+  --rz-soft: #f4f5f7;
+  /* The edge of a choice that is not taken; the part of a scale not reached yet */
+  --rz-outline: #cbd2da;
+  --rz-track: #dfe3e8;
+  --rz-sun: #ffe3a6;
+  --rz-on-sun: #0f172a;
+  /* The ground a category's cut-out picture stands on: the common one, and those of the pictures that have their own */
+  --rz-plate: #f8e3c0;
+  --rz-plate-kebab: #f1ddc6;
+  --rz-plate-burger: #ffe3a6;
+  --rz-plate-pizza: #f9dccb;
+  --rz-plate-cake: #f8dde2;
+  /* The black card. In the dark theme it is a raised surface: black on dark would be a hole */
+  --rz-night: #0f172a;
+  --rz-on-night: #ffffff;
+  --rz-night-muted: #cbd5e1;
+}
+
+/* Staff who open a shop page by its address: their page has the colour of the customer's `soft`, so there it is a tint of it.
+   Before the dark values, which hold for both looks */
+:root[data-look="staff"] {
+  --rz-soft: rgba(15, 23, 42, 0.045);
+}
+
+/* Twice, as in the package: a dark theme that is asked for, and a dark system */
+:root[data-theme="dark"] {
+  --rz-ink: #f1f5f9;
+  --rz-on-ink: #0f172a;
+  --rz-soft: rgba(255, 255, 255, 0.08);
+  --rz-outline: rgba(255, 255, 255, 0.24);
+  --rz-track: rgba(255, 255, 255, 0.16);
+  --rz-sun: #4a3a16;
+  --rz-on-sun: #ffe3a6;
+  --rz-plate: #453a2b;
+  --rz-plate-kebab: #40362d;
+  --rz-plate-burger: #4a3d20;
+  --rz-plate-pizza: #47342b;
+  --rz-plate-cake: #463238;
+  --rz-night: #2a3a4f;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --rz-ink: #f1f5f9;
+    --rz-on-ink: #0f172a;
+    --rz-soft: rgba(255, 255, 255, 0.08);
+    --rz-outline: rgba(255, 255, 255, 0.24);
+    --rz-track: rgba(255, 255, 255, 0.16);
+    --rz-sun: #4a3a16;
+    --rz-on-sun: #ffe3a6;
+    --rz-plate: #453a2b;
+    --rz-plate-kebab: #40362d;
+    --rz-plate-burger: #4a3d20;
+    --rz-plate-pizza: #47342b;
+    --rz-plate-cake: #463238;
+    --rz-night: #2a3a4f;
+  }
+}
+
+/*
+ * The customer's screens (lib/look.ts marks <html>; staff screens keep the package's values). The page is the surface
+ * itself, and the package's own components follow: its main colour is ink there, its corners are rounder.
+ */
+:root[data-look="shop"] {
+  --rz-host-page: var(--rz-surface);
+  --rz-surface-2: var(--rz-soft);
+  --rz-brand: var(--rz-ink);
+  --rz-on-brand: var(--rz-on-ink);
+  --rz-brand-soft: var(--rz-soft);
+  --rz-brand-soft-fg: var(--rz-fg);
+  --radius-control: 14px;
+  --radius-card: 18px;
+  --radius-sheet: 28px;
+}
+
 html[data-offline] {
   --rz-strip-height: 28px;
 }
 
 @theme {
+  --color-action: var(--rz-action);
+  --color-on-action: var(--rz-on-action);
+  --color-ink: var(--rz-ink);
+  --color-on-ink: var(--rz-on-ink);
+  --color-soft: var(--rz-soft);
+  --color-outline: var(--rz-outline);
+  --color-track: var(--rz-track);
+  --color-sun: var(--rz-sun);
+  --color-on-sun: var(--rz-on-sun);
+  --color-plate: var(--rz-plate);
+  --color-plate-kebab: var(--rz-plate-kebab);
+  --color-plate-burger: var(--rz-plate-burger);
+  --color-plate-pizza: var(--rz-plate-pizza);
+  --color-plate-cake: var(--rz-plate-cake);
+  --color-night: var(--rz-night);
+  --color-on-night: var(--rz-on-night);
+  --color-night-muted: var(--rz-night-muted);
+
+  /* Fields / buttons, choices, notices / the pictures of rows and categories / photos and banners / the page's sheet over a photo, big cards */
+  --radius-field: 16px;
+  --radius-button: 18px;
+  --radius-tile: 20px;
+  --radius-photo: 22px;
+  --radius-panel: 28px;
+
+  /* The sizes the customer's screens have besides the package's */
+  --text-note: 14px;
+  --text-note--line-height: 20px;
+  --text-item: 16px;
+  --text-item--line-height: 22px;
+  --text-main: 19px;
+  --text-main--line-height: 24px;
+  --text-heading: 21px;
+  --text-heading--line-height: 27px;
+  --text-screen: 25px;
+  --text-screen--line-height: 30px;
+  --text-hero: 28px;
+  --text-hero--line-height: 35px;
+
+  --shadow-lift: 0 2px 10px rgb(15 23 42 / 0.12);
+  --shadow-float: 0 8px 28px rgb(15 23 42 / 0.14);
+
   /*
    * LEGACY ALIASES (staff screens before the design system). They point at the new tokens so every page already
    * follows the brand and the theme; wave B replaces them page by page (docs/DESIGN.md has the mapping) and then
@@ -81,9 +209,13 @@ html[data-offline] {
   }
   html {
     /* Focus and scrollIntoView keep what they reveal above the bottom dock */
-    scroll-padding-bottom: calc(var(--rz-dock-height) + 12px);
+    scroll-padding-bottom: calc(var(--rz-dock-height) + var(--rz-bar-height, 0px) + var(--rz-keyboard, 0px) + 12px);
     /* ... and below the top band (status bar and Telegram's buttons in full-screen) */
     scroll-padding-top: calc(var(--rz-inset-top) + 12px);
+  }
+  html[data-look="shop"] body {
+    font-family: "Rizqim Sans", "Rizqim Sans Fallback", system-ui, -apple-system, sans-serif;
+    font-weight: 500;
   }
   body {
     /* Prevent text selection in Telegram Web App */
@@ -126,12 +258,16 @@ html[data-offline] {
   }
   /* Room for whatever the BottomDock holds (nav, cart bar, main button), so the end of a page is never hidden */
   .pb-dock {
-    padding-bottom: calc(var(--rz-dock-height) + 16px);
+    padding-bottom: calc(var(--rz-dock-height) + var(--rz-keyboard, 0px) + 16px);
   }
   /* Under something that floats in the dock with 12px below it (the cart bar): solid in that gap and a little above, then
      gone before the top, so nothing of the page is seen between it and the tabs */
   .dock-ground {
     background: linear-gradient(to top, var(--rz-page) 24px, transparent);
+  }
+  /* A sheet or a dialog of the customer's screens stands above a keyboard that covers the page */
+  html[data-look="shop"] body > .fixed:has(> [aria-modal="true"]) {
+    bottom: var(--rz-keyboard, 0px);
   }
   /* Keeps a fixed element above the dock (toasts, floating buttons of a page) */
   .bottom-dock {

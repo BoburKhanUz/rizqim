@@ -35,6 +35,37 @@ class BotMessages
             . "\n\nIlova ekranidagi sonni tanlang. So'rovni siz yubormagan bo'lsangiz — «Bu men emas».";
     }
 
+    /**
+     * The code of the sign-in (BotCode). Who asks for it, and from which device, is not known yet: anybody can type a
+     * phone. So it says what to do with a code one did not ask for.
+     */
+    public static function signInCode(string $code): string
+    {
+        return "RIZQIM kirish kodi: {$code}\n\nHech kimga aytmang, RIZQIM xodimiga ham. Kod 5 daqiqa amal qiladi."
+            . "\n\nSo'ramagan bo'lsangiz, e'tibor bermang.";
+    }
+
+    /**
+     * The digits of signInCode() alone, as a `code` entity: a touch copies them. (No parse_mode: nothing to escape.)
+     *
+     * @return list<array{type: string, offset: int, length: int}>
+     */
+    public static function signInCodeEntities(string $code): array
+    {
+        // In UTF-16 units, as Telegram counts; what stands before the code is ASCII
+        return [['type' => 'code', 'offset' => (int) strpos(self::signInCode($code), $code), 'length' => strlen($code)]];
+    }
+
+    /**
+     * Under signInCode(): the code to the clipboard.
+     *
+     * @return array<int, array<int, array<string, mixed>>> inline keyboard rows
+     */
+    public static function signInCodeButtons(string $code): array
+    {
+        return [[['text' => 'Kodni nusxalash', 'copy_text' => ['text' => $code]]]];
+    }
+
     public static function phoneChangeRequest(string $newPhone): string
     {
         return 'Hisobingiz raqamini ' . self::phoneTail($newPhone) . " ga o'zgartirish so'rovi.\nIlova ekranidagi sonni tanlang. So'rovni siz yubormagan bo'lsangiz — «Bu men emas».";

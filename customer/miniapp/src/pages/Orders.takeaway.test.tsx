@@ -41,6 +41,8 @@ const renderOrders = () =>
     </QueryClientProvider>,
   );
 
+const open = (id: number) => fireEvent.click(screen.getByRole('link', { name: new RegExp(codeOf(id)) }));
+
 describe('Orders: a pickup for later and its packaging (P6-34)', () => {
   it('shows the pickup time on the card and the packaging lines in the details', async () => {
     get.mockImplementation(
@@ -63,12 +65,12 @@ describe('Orders: a pickup for later and its packaging (P6-34)', () => {
 
     renderOrders();
     await screen.findByText(`#${codeOf(1)}`);
-    const card = screen.getByText(`#${codeOf(1)}`).closest<HTMLElement>('.cursor-pointer')!;
+    const card = screen.getByText(`#${codeOf(1)}`).closest<HTMLElement>('[data-testid="order-card"]')!;
     expect(within(card).getByTestId('order-pickup-at')).toHaveTextContent('Olib ketish vaqti:');
-    const other = screen.getByText(`#${codeOf(2)}`).closest<HTMLElement>('.cursor-pointer')!;
+    const other = screen.getByText(`#${codeOf(2)}`).closest<HTMLElement>('[data-testid="order-card"]')!;
     expect(within(other).queryByTestId('order-pickup-at')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByText(`#${codeOf(1)}`));
+    open(1);
     const lines = await screen.findAllByTestId('order-packaging-line');
     expect(lines).toHaveLength(1);
     expect(lines[0]).toHaveTextContent("Sho'rva idishi");
@@ -92,12 +94,13 @@ describe('Orders: whose order it is', () => {
     await screen.findByText(`#${codeOf(1)}`);
     expect(screen.getAllByTestId('order-store').map((name) => name.textContent)).toEqual(['Rayhon · Chilonzor', 'Rayhon']);
 
-    fireEvent.click(screen.getByText(`#${codeOf(1)}`));
+    open(1);
     expect(await screen.findByRole('link', { name: /Restoranga qo'ng'iroq/ })).toHaveAttribute('href', 'tel:+998712000001');
     expect(screen.getByText('Olib ketish manzili')).toBeInTheDocument();
     expect(screen.queryByText('Yetkazish manzili')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByText(`#${codeOf(2)}`));
+    fireEvent.click(screen.getByRole('button', { name: 'Orqaga' }));
+    open(2);
     expect(await screen.findByText('Yetkazish manzili')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Restoranga qo'ng'iroq/ })).not.toBeInTheDocument();
   });

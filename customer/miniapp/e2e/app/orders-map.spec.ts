@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { addLavashToCart } from '../cartFlow'
+import { addLavashToCart, addressRow } from '../cartFlow'
 import { unreadable } from '../catalogFlow'
 import { expect, test as base } from './sessionServer'
 
@@ -21,7 +21,7 @@ const pathOf = (page: Page) => new URL(page.url()).pathname
 const map = (page: Page): Locator => page.locator('.rz-map')
 const pin = (page: Page): Locator => map(page).locator('.leaflet-marker-icon')
 const reason = (page: Page) => page.getByText(/Joylashuvga ruxsat berilmagan/)
-const card = (page: Page, code: string): Locator => page.getByRole('button', { name: `#${code}: Yig'ish` })
+const titled = (page: Page, code: string): Locator => page.getByRole('heading', { name: `Buyurtma #${code}`, level: 1 })
 
 /** `area`: only what is in it must fit (the rest of the page is another row's). */
 async function look(page: Page, name: string, area = 'body'): Promise<void> {
@@ -57,28 +57,29 @@ const doubleText = (page: Page) => page.evaluate(() => {
 async function openPicker(page: Page) {
   await page.route(/^https:\/\/tile\.openstreetmap\.org\//, (route) => route.fulfill({ contentType: 'image/svg+xml', body: TILE }))
   await addLavashToCart(page)
-  await page.getByRole('button', { name: "Yangi manzil qo'shish" }).click()
+  await addressRow(page).click()
   await expect(map(page).locator('.leaflet-container')).toBeVisible()
 }
 
 test.describe('a tapped notification', () => {
-  test('opens the order it is about, in sight, from any page and on the open list', async ({ page, api, native }) => {
+  test('opens the order it is about, from any page and from another order', async ({ page, api, native }) => {
     const orders = Array.from({ length: 12 }, () => api.addOrder({ status: 'preparing' }))
     const [last, first] = [orders[11], orders[0]]
     await page.goto('/stores')
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 
     await native.openPush({ type: 'order_updates', order_uuid: last.uuid, status: 'preparing' })
-    await expect.poll(() => pathOf(page)).toBe('/orders')
-    await expect(card(page, last.short_code!)).toBeInViewport()
-    await expect(page.getByRole('button', { expanded: true })).toHaveCount(1)
+    await expect.poll(() => pathOf(page)).toBe(`/orders/${last.uuid}`)
+    await expect(titled(page, last.short_code!)).toBeInViewport()
     await look(page, 'pushed')
 
     await native.openPush({ type: 'order_updates', order_uuid: first.uuid, status: 'preparing' })
-    await expect(card(page, first.short_code!)).toBeInViewport()
-    await expect(page.getByRole('button', { expanded: true })).toHaveCount(1)
+    await expect.poll(() => pathOf(page)).toBe(`/orders/${first.uuid}`)
+    await expect(titled(page, first.short_code!)).toBeInViewport()
 
-    // The orders are a tab: back from them is the catalog
+    // Back from an order is the list; the orders are a tab: back from them is the catalog
+    await native.back()
+    await expect.poll(() => pathOf(page)).toBe('/orders')
     await native.back()
     await expect.poll(() => pathOf(page)).toBe('/')
   })
@@ -122,8 +123,8 @@ test.describe('the location', () => {
     await map(page).click({ position: { x: 90, y: 140 } })
     await expect(pin(page)).toHaveCount(1)
     await expect(page.getByLabel('Manzil', { exact: true })).toHaveValue(api.reverseAddress ?? '')
-    await page.getByRole('button', { name: 'Saqlash', exact: true }).click()
-    await expect(page.getByRole('radiogroup', { name: 'Manzillar' })).toBeVisible()
+    await page.getByRole('button', { name: 'Manzilni saqlash' }).click()
+    await expect(addressRow(page)).toContainText(api.reverseAddress ?? '')
   })
 })
 
@@ -133,22 +134,23 @@ test.describe('the system back with the picker open', () => {
     await native.back()
     await expect(map(page)).toHaveCount(0)
     expect(pathOf(page)).toBe('/cart')
-    await expect(page.getByRole('button', { name: "Yangi manzil qo'shish" })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Savat', level: 1 })).toBeVisible()
     await native.back()
     await expect.poll(() => pathOf(page)).not.toBe('/cart')
   })
 
   test('closes it in the profile', async ({ page, native }) => {
-    await page.goto('/profile')
-    await page.getByRole('button', { name: 'Yangi manzil', exact: true }).click()
+    await page.goto('/profile/addresses')
+    await page.getByRole('button', { name: "Yangi manzil qo'shish" }).click()
     await expect(map(page).locator('.leaflet-container')).toBeVisible()
     await native.back()
     await expect(map(page)).toHaveCount(0)
-    expect(pathOf(page)).toBe('/profile')
+    expect(pathOf(page)).toBe('/profile/addresses')
   })
 
-  test('does not swallow a press when the form is out of sight (pickup chosen)', async ({ page, native }) => {
+  test('does not swallow a press once the picker is gone (pickup chosen)', async ({ page, native }) => {
     await openPicker(page)
+    await page.getByRole('button', { name: 'Orqaga' }).click()
     await page.getByRole('group', { name: 'Buyurtma turi' }).getByRole('button', { name: /Olib ketish/ }).click()
     await expect(map(page)).toHaveCount(0)
     await native.back()
@@ -158,11 +160,12 @@ test.describe('the system back with the picker open', () => {
 
 test('one finger on the map moves the map, two zoom it, and the page stays; beside it the page scrolls', async ({ page }) => {
   await openPicker(page)
-  await map(page).evaluate((element) => element.scrollIntoView({ block: 'center' }))
+  // Low enough for the page to have something to scroll
+  await page.setViewportSize({ width: 360, height: 480 })
   const box = (await map(page).boundingBox())!
-  // The edge of the screen is the system's back gesture
-  expect(box.x).toBeGreaterThanOrEqual(16)
-  expect(box.x + box.width).toBeLessThanOrEqual(360 - 16)
+  // The edge of the screen is the system's back gesture: the map is seen there, but it is not the map that is touched
+  const touched = (x: number) => page.evaluate(([x, y]) => document.elementFromPoint(x, y)!.closest('.leaflet-container') !== null, [x, box.y + box.height / 2])
+  expect([await touched(2), await touched(15), await touched(180), await touched(360 - 15), await touched(360 - 2)]).toEqual([false, false, true, false, false])
   const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 
   const cdp = await page.context().newCDPSession(page)
@@ -201,7 +204,7 @@ test('in Russian with the text twice as large everything has room', async ({ pag
   await openPicker(page)
   await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ state: { language: 'ru' }, version: 0 })), 'restaurant-language-store')
   await page.goto('/cart')
-  await page.getByRole('button', { name: 'Добавить новый адрес' }).click()
+  await addressRow(page).click()
   await expect(map(page).locator('.leaflet-container')).toBeVisible()
   await page.getByRole('button', { name: 'Определить моё место' }).click()
   await expect(page.getByText(/Нет доступа к местоположению/)).toBeVisible()
@@ -210,15 +213,18 @@ test('in Russian with the text twice as large everything has room', async ({ pag
 
   const order = api.addOrder({ status: 'preparing' })
   await native.openPush({ type: 'order_updates', order_uuid: order.uuid, status: 'preparing' })
-  await expect(page.getByRole('button', { name: `#${order.short_code}: Свернуть` })).toBeVisible()
-  // The words of the date and the price do not lie on each other
-  const boxes = await page.getByText(`#${order.short_code}`, { exact: true }).evaluate((code) => {
-    const range = document.createRange()
-    range.selectNodeContents(code.nextElementSibling!)
-    const price = code.parentElement!.nextElementSibling!.lastElementChild!.getBoundingClientRect()
-    return { price: price.toJSON() as DOMRect, date: [...range.getClientRects()].map((rect) => rect.toJSON() as DOMRect) }
+  await expect(page.getByRole('heading', { name: `Заказ #${order.short_code}`, level: 1 })).toBeVisible()
+  // A dish and its price, a sum and its name do not lie on each other
+  const covered = await page.evaluate(() => {
+    const boxes = (element: Element) => {
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      return [...range.getClientRects()]
+    }
+    return [...document.querySelectorAll('li, dl > div')].filter((row) => row.children.length === 2 && row.closest('ul, dl')).filter((row) =>
+      boxes(row.children[0]).some((one) => boxes(row.children[1]).some((two) => one.left < two.right && two.left < one.right && one.top < two.bottom && two.top < one.bottom))).map((row) => row.textContent)
   })
-  for (const line of boxes.date) expect(line.right <= boxes.price.left || line.bottom <= boxes.price.top || line.top >= boxes.price.bottom).toBe(true)
+  expect(covered).toEqual([])
   await look(page, 'pushed-ru-200')
 })
 
@@ -234,6 +240,6 @@ test('no store here, and no Telegram to write to: the message is not promised', 
   await page.goto('/stores')
   await expect(page.getByText("Bu manzilga hozircha yetkazib beradigan restoran yo'q")).toBeVisible()
   await page.waitForLoadState('networkidle')
-  await expect(page.getByRole('button', { name: "Restoran ochilsa xabar bering" })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Ochilsa xabar bering' })).toHaveCount(0)
   await look(page, 'no-store')
 })

@@ -44,12 +44,11 @@ export function setWaiting(waiting: WaitingDeletion | null): void {
   useDeletion.setState({ waiting, endedToken: null });
 }
 
-/** The server took the request, and ended every session of the account with it. */
-export function deletionAsked(waiting: WaitingDeletion): void {
-  const { token, user } = useAuthStore.getState();
+/** The server took the request, and ended every session of the account with it: also the one it was sent in (`token`). */
+export function deletionAsked(waiting: WaitingDeletion, token: string | null): void {
   setWaiting(waiting);
   useDeletion.setState({ endedToken: token });
-  noteOnDevice(user?.id, waiting);
+  noteOnDevice(useAuthStore.getState().user?.id, waiting);
 }
 
 /**

@@ -1,14 +1,19 @@
 // What stands before the app for a signed-in person, and the two windows over it. The layout is the sign-in's
 // (features/signin/parts.tsx).
-import { useRef, useState, type FormEvent } from 'react';
-import { formatDate, formatDateTime } from '@rizqim/ui';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { CloudOff } from 'lucide-react';
+import { formatDateTime } from '@rizqim/ui';
+import { ActionBar, ShopButton, TextField } from '../../../components/look';
+import { DeletionWaits } from '../../../features/account-deletion/DeletionWaits';
 import type { Failure } from '../../../features/signin/answers';
 import { CodeForm } from '../../../features/signin/CodeForm';
+import { keepFocus } from '../../../features/signin/keepFocus';
+import { useTyping } from '../../../features/signin/useTyping';
 import { Help, Screen } from '../../../features/signin/parts';
-import { Button, Dialog, Field, fieldClass, FormError, Spinner } from '../../../features/signin/ui';
+import { BrandLogo, Button, Dialog, FormError, Spinner } from '../../../features/signin/ui';
 import { failureText, maskedPhone } from '../../../features/signin/words';
 import { RESEND_AFTER_MS } from '../../../features/signin/useSignInFlow';
-import { signinTexts, type SigninText } from '../../../i18n/extra/signin';
+import { signinTexts } from '../../../i18n/extra/signin';
 import { getUzPhoneDigits } from '../../../lib/phone';
 import { useAuthStore } from '../../../store/authStore';
 import { useLanguageStore } from '../../../store/languageStore';
@@ -45,16 +50,16 @@ const listenForCode = (onCode: (code: string) => void) => sessionBridge().listen
 function SignOutButton({ disabled }: { disabled?: boolean }) {
   const t = signinTexts.use();
   return (
-    <Button variant="ghost" fullWidth disabled={disabled} onClick={() => void endSession()}>
+    <ShopButton kind="link" disabled={disabled} onClick={() => void endSession()}>
       {t('signOut')}
-    </Button>
+    </ShopButton>
   );
 }
 
 export function Opening() {
   const t = signinTexts.use();
   return (
-    <div role="status" className="flex min-h-dvh items-center justify-center p-inset-screen text-brand">
+    <div role="status" className="flex min-h-dvh items-center justify-center p-inset-screen text-fg">
       <Spinner className="size-8" />
       <span className="sr-only">{t('loading')}</span>
     </div>
@@ -64,11 +69,20 @@ export function Opening() {
 export function UnreachableScreen() {
   const t = signinTexts.use();
   return (
-    <Screen title={t('unreachableTitle')} text={t('unreachableText')} footer={<SignOutButton />} focusTitle>
-      <Button size="lg" fullWidth className="py-2" onClick={() => void startSession()}>
-        {t('tryAgain')}
-      </Button>
-    </Screen>
+    <Screen
+      icon={CloudOff}
+      title={t('unreachableTitle')}
+      text={t('unreachableText')}
+      focusTitle
+      bar={
+        <ActionBar>
+          <ShopButton kind="main" fullWidth onClick={() => void startSession()}>
+            {t('tryAgain')}
+          </ShopButton>
+          <SignOutButton />
+        </ActionBar>
+      }
+    />
   );
 }
 
@@ -76,48 +90,46 @@ export function UpdateScreen({ onOrders }: { onOrders?: () => void }) {
   const t = signinTexts.use();
   const storeUrl = useAppConfig((config) => config.storeUrl);
   return (
-    <Screen title={t('outdatedTitle')} text={t('outdatedText')} footer={<Help hints={['helpAccount']} supportUrl={supportUrl()} openUrl={openUrl} />} focusTitle>
-      {storeUrl && (
-        <Button size="lg" fullWidth className="py-2" onClick={() => openUrl(storeUrl)}>
-          {t('outdatedUpdate')}
-        </Button>
-      )}
-      {onOrders && (
-        <div className="flex flex-col gap-2">
-          <Button variant="secondary" size="lg" fullWidth className="py-2" onClick={onOrders}>
-            {t('outdatedOrders')}
-          </Button>
-          <p className="text-footnote text-fg-muted">{t('outdatedOrdersText')}</p>
-        </div>
-      )}
-    </Screen>
+    <Screen
+      mark={<BrandLogo mark className="[&>svg]:h-25 [&>svg]:w-28" />}
+      title={t('outdatedTitle')}
+      text={t('outdatedText')}
+      help={<Help hints={['helpAccount']} supportUrl={supportUrl()} openUrl={openUrl} />}
+      focusTitle
+      bar={
+        (storeUrl || onOrders) && (
+          <ActionBar>
+            {storeUrl && (
+              <ShopButton kind="main" fullWidth onClick={() => openUrl(storeUrl)}>
+                {t('outdatedUpdate')}
+              </ShopButton>
+            )}
+            {onOrders && (
+              <>
+                <ShopButton kind="soft" fullWidth onClick={onOrders}>
+                  {t('outdatedOrders')}
+                </ShopButton>
+                <p className="text-center text-footnote text-fg-muted">{t('outdatedOrdersText')}</p>
+              </>
+            )}
+          </ActionBar>
+        )
+      }
+    />
   );
 }
 
-const HELD: Record<string, SigninText> = {
-  refund_due: 'deletionHeldRefund',
-  open_order: 'deletionHeldOrder',
-  open_complaint: 'deletionHeldComplaint',
-  new_date_pending: 'deletionHeldDate',
-  // K2: a former courier's account with a store; only a debt may come with the day the deletion goes ahead anyway
-  courier_credit: 'deletionHeldCourierCredit',
-  courier_debt: 'deletionHeldCourierDebt',
-};
-
 export function DeletionScreen({ deletion }: { deletion: PendingDeletion }) {
   const t = signinTexts.use();
-  const { language } = useLanguageStore();
   const { busy, error, ask } = useAsk();
-  const held = deletion.heldReason ? HELD[deletion.heldReason] : undefined;
-  const debtUntil = deletion.heldReason === 'courier_debt' ? deletion.executeAfter : null;
   return (
-    <Screen
-      title={t('deletionTitle')}
-      text={
-        <>
-          <p>{debtUntil ? t('deletionHeldCourierDebtOn', { date: formatDate(debtUntil, language) }) : held ? t(held) : deletion.executeAfter ? t('deletionOn', { date: formatDate(deletion.executeAfter, language) }) : t('deletionNoDate')}</p>
-          <p className="mt-2">{t('deletionLocked')}</p>
-        </>
+    <DeletionWaits
+      deletion={deletion}
+      error={error}
+      action={
+        <ShopButton kind="main" fullWidth loading={busy} onClick={() => void ask(cancelDeletion)}>
+          {t('deletionCancel')}
+        </ShopButton>
       }
       footer={
         <>
@@ -125,18 +137,13 @@ export function DeletionScreen({ deletion }: { deletion: PendingDeletion }) {
           <SignOutButton disabled={busy} />
         </>
       }
-      focusTitle
-    >
-      <FormError message={error} />
-      <Button size="lg" fullWidth className="py-2" loading={busy} onClick={() => void ask(cancelDeletion)}>
-        {t('deletionCancel')}
-      </Button>
-    </Screen>
+    />
   );
 }
 
 export function NameScreen() {
   const t = signinTexts.use();
+  const { typing } = useTyping();
   const [name, setName] = useState('');
   const { busy, error, ask, clear } = useAsk();
   const done = nameAnswered;
@@ -145,46 +152,43 @@ export function NameScreen() {
     if (name.trim() && (await ask(() => saveName(name.trim())))) done();
   };
   return (
-    <Screen
-      title={t('nameTitle')}
-      text={t('nameText')}
-      footer={
-        <Button variant="ghost" fullWidth disabled={busy} onClick={done}>
-          {t('nameSkip')}
-        </Button>
-      }
-    >
-      <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-3">
-        <Field label={t('nameLabel')} error={error}>
-          {(control) => (
-            <input
-              {...control}
-              type="text"
-              autoComplete="given-name"
-              autoCapitalize="words"
-              enterKeyHint="done"
-              maxLength={60}
-              value={name}
-              readOnly={busy}
-              onChange={(event) => {
-                setName(event.target.value);
-                clear();
-              }}
-              className={`${fieldClass} min-h-13`}
-              autoFocus
-            />
-          )}
-        </Field>
-        <Button type="submit" size="lg" fullWidth className="py-2" loading={busy} disabled={name.trim() === ''}>
-          {t('nameSave')}
-        </Button>
+    <Screen title={t('nameTitle')} text={typing ? undefined : t('nameText')}>
+      <form onSubmit={(event) => void submit(event)} className="flex flex-col">
+        <TextField
+          label={t('nameLabel')}
+          error={error}
+          type="text"
+          autoComplete="given-name"
+          autoCapitalize="words"
+          enterKeyHint="done"
+          maxLength={60}
+          value={name}
+          readOnly={busy}
+          onChange={(event) => {
+            setName(event.target.value);
+            clear();
+          }}
+          className="min-h-15 font-semibold"
+          autoFocus
+        />
+        <ActionBar>
+          <ShopButton type="submit" kind="main" fullWidth loading={busy} disabled={name.trim() === ''} onMouseDown={keepFocus}>
+            {t('nameSave')}
+          </ShopButton>
+          <ShopButton kind="link" disabled={busy} onClick={done} onMouseDown={keepFocus}>
+            {t('nameSkip')}
+          </ShopButton>
+        </ActionBar>
       </form>
     </Screen>
   );
 }
 
-/** "Get a code", then its field: for the account's own number, which is not typed. */
-function ProofSteps() {
+/**
+ * "Get a code", then its field: for the account's own number, which is not typed. `docked`: a screen of its own, its main
+ * button stands at the bottom. `out`: the way out of it, below.
+ */
+function ProofSteps({ docked = false, out }: { docked?: boolean; out: ReactNode }) {
   const t = signinTexts.use();
   const [resendAt, setResendAt] = useState<number | null>(null);
   const [resent, setResent] = useState(false);
@@ -197,13 +201,26 @@ function ProofSteps() {
     setResent(again);
   };
   if (resendAt === null) {
+    const start = (
+      <ShopButton kind="main" fullWidth loading={busy} onClick={() => void send()}>
+        {t('sendCode')}
+      </ShopButton>
+    );
     return (
-      <>
+      <div className="flex flex-col gap-3">
         <FormError message={error} />
-        <Button size="lg" fullWidth className="py-2" loading={busy} onClick={() => void send()}>
-          {t('sendCode')}
-        </Button>
-      </>
+        {docked ? (
+          <ActionBar>
+            {start}
+            {out}
+          </ActionBar>
+        ) : (
+          <>
+            {start}
+            {out}
+          </>
+        )}
+      </div>
     );
   }
   return (
@@ -216,7 +233,10 @@ function ProofSteps() {
       onResend={() => void send()}
       onEdit={clear}
       listen={listenForCode}
-    />
+      docked={docked}
+    >
+      <div className={docked ? 'flex' : 'flex flex-col'}>{out}</div>
+    </CodeForm>
   );
 }
 
@@ -229,24 +249,20 @@ function useOwnNumber(): string {
 export function ProofScreen() {
   const t = signinTexts.use();
   const phone = useOwnNumber();
+  const { typing } = useTyping();
   return (
     <Screen
       title={t('proofOfferTitle')}
       text={
         <>
           <p>{t('proofForcedText', { phone })}</p>
-          <p className="mt-2">{t('proofLostNumber')}</p>
+          {!typing && <p className="mt-2">{t('proofLostNumber')}</p>}
         </>
       }
-      footer={
-        <>
-          <Help hints={['helpSms', 'helpLimit', 'helpAccount']} supportUrl={supportUrl()} openUrl={openUrl} />
-          <SignOutButton />
-        </>
-      }
+      help={<Help hints={['helpSms', 'helpLimit', 'helpAccount']} supportUrl={supportUrl()} openUrl={openUrl} />}
       focusTitle
     >
-      <ProofSteps />
+      <ProofSteps docked out={<SignOutButton />} />
     </Screen>
   );
 }
@@ -257,12 +273,13 @@ export function ProofOffer() {
   const later = () => snoozeProof(Date.now() + SNOOZE_MS);
   return (
     <Dialog open onClose={later} title={t('proofOfferTitle')} description={t('proofOfferText', { phone })}>
-      <div className="flex flex-col gap-3">
-        <ProofSteps />
-        <Button variant="ghost" fullWidth onClick={later}>
-          {t('later')}
-        </Button>
-      </div>
+      <ProofSteps
+        out={
+          <ShopButton kind="link" onClick={later}>
+            {t('later')}
+          </ShopButton>
+        }
+      />
     </Dialog>
   );
 }

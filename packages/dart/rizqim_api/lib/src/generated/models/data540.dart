@@ -4,85 +4,44 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'items92.dart';
-import 'pickup_status.dart';
-import 'assembly.dart';
-import 'pickup46.dart';
+import 'user37.dart';
+import 'store10.dart';
+import 'branches10.dart';
+import 'linked_stores.dart';
+import 'features.dart';
+import 'alert.dart';
+import 'app.dart';
 
 part 'data540.g.dart';
 
 @JsonSerializable()
 class Data540 {
   const Data540({
-    required this.uuid,
-    required this.shortCode,
-    required this.status,
-    required this.type,
-    required this.channel,
-    required this.branchId,
-    required this.hallRef,
-    required this.tableRef,
-    required this.tableLabel,
-    required this.guestsCount,
-    required this.notes,
-    required this.itemsTotal,
-    required this.itemsReady,
-    required this.items,
-    required this.createdAt,
-    required this.acceptedAt,
-    required this.preparingAt,
-    required this.readyAt,
-    required this.canceledAt,
-    required this.waitingSeconds,
-    required this.queueNumber,
-    required this.pickupStatus,
-    required this.assembly,
-    required this.pickup,
+    required this.user,
+    required this.store,
+    required this.branches,
+    required this.linkedStores,
+    required this.permissions,
+    required this.features,
+    required this.alert,
+    required this.app,
+    required this.serverTime,
   });
 
   factory Data540.fromJson(Map<String, Object?> json) =>
       _$Data540FromJson(json);
 
-  final String uuid;
-  @JsonKey(name: 'short_code')
-  final String? shortCode;
-  final String status;
-  final String type;
-  final String channel;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  @JsonKey(name: 'hall_ref')
-  final String? hallRef;
-  @JsonKey(name: 'table_ref')
-  final String? tableRef;
-  @JsonKey(name: 'table_label')
-  final String? tableLabel;
-  @JsonKey(name: 'guests_count')
-  final int? guestsCount;
-  final String? notes;
-  @JsonKey(name: 'items_total')
-  final int itemsTotal;
-  @JsonKey(name: 'items_ready')
-  final int itemsReady;
-  final List<Items92> items;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
-  @JsonKey(name: 'accepted_at')
-  final String? acceptedAt;
-  @JsonKey(name: 'preparing_at')
-  final String? preparingAt;
-  @JsonKey(name: 'ready_at')
-  final String? readyAt;
-  @JsonKey(name: 'canceled_at')
-  final String? canceledAt;
-  @JsonKey(name: 'waiting_seconds')
-  final int waitingSeconds;
-  @JsonKey(name: 'queue_number')
-  final int? queueNumber;
-  @JsonKey(name: 'pickup_status')
-  final PickupStatus? pickupStatus;
-  final Assembly? assembly;
-  final Pickup46? pickup;
+  final User37 user;
+  final Store10 store;
+  final List<Branches10> branches;
+  @JsonKey(name: 'linked_stores')
+  final List<LinkedStores> linkedStores;
+  final List<String> permissions;
+  final Features features;
+  final Alert alert;
+  final App app;
+  @JsonKey(name: 'server_time')
+  final String serverTime;
 
   Map<String, Object?> toJson() => _$Data540ToJson(this);
 }

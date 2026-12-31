@@ -11,7 +11,7 @@ PutV1OwnerStaffIdPinResponse _$PutV1OwnerStaffIdPinResponseFromJson(
 ) => PutV1OwnerStaffIdPinResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data332.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data333.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PutV1OwnerStaffIdPinResponseToJson(

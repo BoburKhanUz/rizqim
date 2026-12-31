@@ -8,9 +8,10 @@ describe('OrderCourier', () => {
 
   it('shows the code the customer tells the courier', () => {
     render(<OrderCourier order={{ delivery_code: '4821' }} />);
-    expect(screen.getByText("Kuryeringiz yo'lda")).toBeInTheDocument();
-    // Seen as one number, read out digit by digit
-    expect(screen.getByText('4821')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByRole('region', { name: 'Kuryerga aytadigan kod' })).toHaveTextContent("Kodni faqat ovqat qo'lingizga tekkanda ayting.");
+    // Seen as four boxes, read out digit by digit
+    expect(screen.getByText('4').parentElement).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByText('4').parentElement).toHaveTextContent('4821');
     expect(screen.getByText('4 8 2 1')).toHaveClass('sr-only');
   });
 

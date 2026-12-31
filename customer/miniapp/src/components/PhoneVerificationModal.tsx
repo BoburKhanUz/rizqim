@@ -1,7 +1,13 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { hapticFeedback } from '../lib/telegram';
 import { showAlert } from '../lib/dialogs';
-import { Button, Dialog } from './ui';
+import { Button, cx, Dialog } from './ui';
+import { ShopButton } from './look';
+import { CodeBoxes } from '../features/signin/CodeBoxes';
+import { phoneFieldClass, phoneInputClass } from '../features/signin/classes';
+import { keepFocus } from '../features/signin/keepFocus';
+import { useTyping } from '../features/signin/useTyping';
+import { useLook } from '../lib/look';
 import { getApiErrorMessage, getApiFieldError, logApiError } from '../lib/apiError';
 import { getUzPhoneDigits, UZ_PHONE_PREFIX } from '../lib/phone';
 import { useLanguageStore } from '../store/languageStore';
@@ -24,6 +30,10 @@ interface PhoneVerificationModalProps {
 export default function PhoneVerificationModal({ onVerified, onClose, initialPhone, saveWithoutVerification }: PhoneVerificationModalProps) {
   const { language } = useLanguageStore();
   const say = (uz: string, ru: string, en: string) => ({ uz, ru, en })[language];
+  // The staff's profile opens it too, and keeps the shared look
+  const shop = useLook() === 'shop';
+  // A low phone with the keyboard open: the ways out share a row, so that none is under it
+  const tight = useTyping().tight && shop;
   const [phone, setPhone] = useState(() => getUzPhoneDigits(initialPhone) ?? '');
   const [code, setCode] = useState('');
   const [step, setStep] = useState<'phone' | 'code'>('phone');
@@ -138,6 +148,31 @@ export default function PhoneVerificationModal({ onVerified, onClose, initialPho
     : say('Buyurtmangiz tez va to\'g\'ri yetib borishi uchun telefon raqamingizni yozing:', 'Для быстрой доставки ваших заказов введите ваш номер телефона:', 'Enter your phone number so that your orders reach you quickly:');
   const codeText = say(`+998 ${phone.substring(0,2)} ${phone.substring(2,5)} ${phone.substring(5,7)} ${phone.substring(7,9)} raqamiga SMS kod yuborildi:`, `SMS код был отправлен на номер +998 ${phone}:`, `We sent a code by SMS to +998 ${phone}:`);
 
+  const submit = (words: string, disabled: boolean) =>
+    shop ? (
+      <ShopButton type="submit" kind="main" fullWidth loading={isSubmitting} disabled={disabled} onMouseDown={keepFocus}>{words}</ShopButton>
+    ) : (
+      <Button type="submit" size="lg" fullWidth loading={isSubmitting} disabled={disabled}>{words}</Button>
+    );
+  const link = (words: ReactNode, onClick: () => void, staffClass?: string) =>
+    shop ? (
+      <ShopButton kind="link" onClick={onClick} onMouseDown={keepFocus} disabled={isSubmitting} className={tight ? 'min-w-0 text-left leading-5' : undefined}>{words}</ShopButton>
+    ) : (
+      <Button variant="ghost" onClick={onClick} disabled={isSubmitting} className={staffClass}>{words}</Button>
+    );
+  const codeField = {
+    type: 'tel',
+    autoComplete: 'one-time-code',
+    placeholder: '123456',
+    'aria-label': say('SMS kod', 'SMS-код', 'SMS code'),
+    maxLength: 6,
+    value: code,
+    onChange: (e: ChangeEvent<HTMLInputElement>) => setCode(e.target.value.replace(/\D/g, '')),
+    disabled: isSubmitting,
+    'data-autofocus': true,
+    autoFocus: true,
+  } as const;
+
   return (
     <Dialog
       open
@@ -154,8 +189,8 @@ export default function PhoneVerificationModal({ onVerified, onClose, initialPho
     >
       {step === 'phone' ? (
         <form onSubmit={handleSendCode} className="flex flex-col gap-4">
-          <div className="flex min-h-12 items-stretch gap-2 rounded-control border border-line bg-surface-2 px-3 focus-within:border-brand">
-            <span className="flex items-center border-r border-line pr-2 text-headline font-bold text-fg">+998</span>
+          <div className={shop ? phoneFieldClass() : 'flex min-h-12 items-stretch gap-2 rounded-control border border-line bg-surface-2 px-3 focus-within:border-brand'}>
+            <span className={shop ? 'flex items-center' : 'flex items-center border-r border-line pr-2 text-headline font-bold text-fg'}>+998</span>
             <input
               type="tel"
               inputMode="numeric"
@@ -165,51 +200,38 @@ export default function PhoneVerificationModal({ onVerified, onClose, initialPho
               maxLength={9}
               value={phone}
               onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
-              className="min-h-11 min-w-0 flex-1 border-none bg-transparent py-2 text-headline font-medium tracking-wide text-fg outline-none placeholder:text-fg-subtle"
+              className={shop ? phoneInputClass : 'min-h-11 min-w-0 flex-1 border-none bg-transparent py-2 text-headline font-medium tracking-wide text-fg outline-none placeholder:text-fg-subtle'}
               disabled={isSubmitting}
               data-autofocus
             />
           </div>
 
-          <Button type="submit" size="lg" fullWidth loading={isSubmitting} disabled={phone.length !== 9}>
-            {say('Tasdiqlash', 'Подтвердить', 'Confirm')}
-          </Button>
+          {submit(say('Tasdiqlash', 'Подтвердить', 'Confirm'), phone.length !== 9)}
         </form>
       ) : (
-        <form onSubmit={handleVerifyCode} className="flex flex-col gap-4">
-          <input
-            type="tel"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            placeholder="123456"
-            aria-label={say('SMS kod', 'SMS-код', 'SMS code')}
-            maxLength={6}
-            value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-            className="min-h-12 w-full rounded-control border border-line bg-surface-2 px-3 text-center text-title font-bold tracking-[0.5em] text-fg outline-none placeholder:text-fg-subtle focus:border-brand"
-            disabled={isSubmitting}
-            data-autofocus
-            autoFocus
-          />
+        <form onSubmit={handleVerifyCode} className={cx('flex flex-col', tight ? 'gap-2.5' : 'gap-4')}>
+          {shop ? (
+            <CodeBoxes {...codeField} />
+          ) : (
+            <input
+              {...codeField}
+              inputMode="numeric"
+              className="min-h-12 w-full rounded-control border border-line bg-surface-2 px-3 text-center text-title font-bold tracking-[0.5em] text-fg outline-none placeholder:text-fg-subtle focus:border-brand"
+            />
+          )}
 
-          <Button type="submit" size="lg" fullWidth loading={isSubmitting} disabled={code.length !== 6}>
-            {say('Kodni tasdiqlash', 'Подтвердить код', 'Confirm the code')}
-          </Button>
+          {submit(say('Kodni tasdiqlash', 'Подтвердить код', 'Confirm the code'), code.length !== 6)}
 
-          <div className="flex flex-col items-center">
+          <div className={tight ? 'flex items-center justify-between gap-4 text-left' : 'flex flex-col items-center'}>
             {countdown > 0 ? (
               <span className="flex min-h-11 items-center text-footnote text-fg-muted">
                 {say(`Kodni ${countdown} soniyadan keyin qayta olasiz`, `Повторная отправка через (${countdown}с)`, `Send again in ${countdown} s`)}
               </span>
             ) : (
-              <Button variant="ghost" onClick={handleResendCode} disabled={isSubmitting}>
-                {say('Kodni qayta yuborish', 'Отправить код еще раз', 'Send the code again')}
-              </Button>
+              link(say('Kodni qayta yuborish', 'Отправить код еще раз', 'Send the code again'), () => void handleResendCode())
             )}
 
-            <Button variant="ghost" onClick={() => setStep('phone')} disabled={isSubmitting} className="text-fg-muted">
-              {say('Raqamni o\'zgartirish', 'Изменить номер', 'Change the number')}
-            </Button>
+            {link(say('Raqamni o\'zgartirish', 'Изменить номер', 'Change the number'), () => setStep('phone'), 'text-fg-muted')}
           </div>
         </form>
       )}

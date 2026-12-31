@@ -11,7 +11,7 @@ GetV1CourierCashResponse _$GetV1CourierCashResponseFromJson(
 ) => GetV1CourierCashResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data16.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data17.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1CourierCashResponseToJson(

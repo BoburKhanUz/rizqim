@@ -22,7 +22,7 @@ describe('StoreRanking', () => {
   it('states the rule in plain Uzbek', () => {
     useLanguageStore.setState({ language: 'uz' });
     render(<MemoryRouter><StoreRanking /></MemoryRouter>);
-    expect(screen.getByRole('heading', { name: "Restoranlar qanday tartiblanadi", level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Restoranlar tartibi', level: 1 })).toBeInTheDocument();
     expect(screen.getByText(/Eng yaqin filial birinchi turadi/)).toBeInTheDocument();
     expect(screen.getByText(/RIZQIM'ga oldin qo'shilgan restoran/)).toBeInTheDocument();
     expect(screen.getByText(/Hech bir restoran pul to'lab/)).toBeInTheDocument();

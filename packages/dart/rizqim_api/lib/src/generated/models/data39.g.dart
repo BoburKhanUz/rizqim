@@ -7,8 +7,8 @@ part of 'data39.dart';
 // **************************************************************************
 
 Data39 _$Data39FromJson(Map<String, dynamic> json) =>
-    Data39(balance: json['balance'] as String);
+    Data39(limit: json['limit'] as String);
 
 Map<String, dynamic> _$Data39ToJson(Data39 instance) => <String, dynamic>{
-  'balance': instance.balance,
+  'limit': instance.limit,
 };

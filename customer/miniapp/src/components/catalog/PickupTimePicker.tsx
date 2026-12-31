@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Clock } from 'lucide-react';
 import api from '../../services/api';
-import { fieldClass } from '../ui';
+import { SelectRow } from '../look';
 import { formatPickupTime } from '../../lib/pickupTime';
 import { useLanguageStore } from '../../store/languageStore';
 import type { ApiResponse } from '../../types';
@@ -65,28 +65,31 @@ export function PickupTimePicker({ storeId, branchId, value, onChange }: PickupT
   const now = new Date();
   const labelOf = (slot: PickupSlot) => formatPickupTime(slot.at, language, slot.time, now);
 
+  const chosen = data.slots.find((slot) => slot.at === value);
+
   return (
-    <label className="flex flex-col gap-1.5">
-      <span className="flex items-center gap-1.5 text-footnote text-fg-muted">
-        <Clock aria-hidden="true" className="size-4" /> {t('pickupTimeLabel')}
-      </span>
-      <select
-        value={value ?? ''}
-        onChange={(event) => {
-          const slot = data.slots.find((candidate) => candidate.at === event.target.value);
-          onChange(slot ? slot.at : null, slot ? labelOf(slot) : null);
-        }}
-        className={fieldClass}
-        aria-label={t('pickupTimeLabel')}
-      >
-        <option value="">{t('pickupTimeNow')}</option>
-        {data.slots.map((slot) => (
-          <option key={slot.at} value={slot.at}>
-            {labelOf(slot)}
-          </option>
-        ))}
-      </select>
-      <span className="text-footnote text-fg-muted">{t('pickupTimeEarliest', { n: data.min_lead_minutes })}</span>
-    </label>
+    <SelectRow
+      icon={Clock}
+      label={t('pickupTimeLabel')}
+      title={chosen ? labelOf(chosen) : t('pickupTimeAsap')}
+      note={
+        <>
+          <span className="block">{t(chosen ? 'pickupTimeLabel' : 'pickupTimeOffer')}</span>
+          <span className="block">{t('pickupTimeEarliest', { n: data.min_lead_minutes })}</span>
+        </>
+      }
+      value={value ?? ''}
+      onChange={(at) => {
+        const slot = data.slots.find((candidate) => candidate.at === at);
+        onChange(slot ? slot.at : null, slot ? labelOf(slot) : null);
+      }}
+    >
+      <option value="">{t('pickupTimeNow')}</option>
+      {data.slots.map((slot) => (
+        <option key={slot.at} value={slot.at}>
+          {labelOf(slot)}
+        </option>
+      ))}
+    </SelectRow>
   );
 }

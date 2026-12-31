@@ -11,7 +11,7 @@ PostV1CourierSyncResponse _$PostV1CourierSyncResponseFromJson(
 ) => PostV1CourierSyncResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data26.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data27.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1CourierSyncResponseToJson(

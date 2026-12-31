@@ -32,7 +32,7 @@ Bitta telefonga taxminan yarim kun ketadi. 3.7 ertasi kuni qilinadi.
 | 2.1 | `.apk` ni oching, telefon so'rasa «Noma'lum manbadan o'rnatish»ga ruxsat bering. Ilovani oching | «Rizqim ilovasi» va telefon raqami so'raladi. Oq ekran chaqnamaydi | |
 | 2.2 | Raqamni yozing, «Kod olish» | SMS bir daqiqada keladi. Telefon kodni o'zi taklif qildimi, yozing | |
 | 2.3 | Kodni yozing | Do'konlar ro'yxati ochiladi. Ism so'ralsa, uni ham yozing | |
-| 2.4 | Profil → «Chiqish» | Kirish sahifasi: «Hisobdan chiqdingiz…», «muddati tugadi» **emas** | |
+| 2.4 | Profil → «Sozlamalar» → «Hisobdan chiqish» | Kirish sahifasi: «Hisobdan chiqdingiz…», «muddati tugadi» **emas** | |
 | 2.5 | Telegram botida oldin buyurtma bergan odamning raqami bilan kiring | Bot xabar yuboradi, ilovada son ko'rinadi. Botda o'sha sonni bosing, ilovaga qayting: eski hisob, eski buyurtmalar joyida | |
 | 2.6 | 2.5 ni takrorlang, lekin botda boshqa sonni bosing | Kirilmaydi, sababi yozilgan | |
 | 2.7 | 2.5 dagi hisobga boshqa telefondan kirilgan bo'lsa, birinchisini oching | «Yangi telefondan kirildi» so'rovi chiqadi | |
@@ -45,7 +45,7 @@ Bitta telefonga taxminan yarim kun ketadi. 3.7 ertasi kuni qilinadi.
 | 3.2 | Telefonni o'chirib yoqing, ilovani oching | Shunday | |
 | 3.3 | Ilovadan chiqib, 20 daqiqadan keyin qayting | Kod so'ralmaydi, ro'yxat yangilanadi | |
 | 3.4 | Samolyot rejimida ilovani oching | «Internet yo'q…» yoki «Aloqa yo'q…», «Qayta urinish». Oq ekran emas. Rejimni o'chirsangiz, davom etadi | |
-| 3.5 | Samolyot rejimida Profil → «Chiqish». Rejimni o'chiring, ilovani oching. Boshqa raqam bilan kiring | Darhol chiqadi. Yangi odamda oldingisining savati, manzili va buyurtmalari **yo'q** | |
+| 3.5 | Samolyot rejimida Profil → «Sozlamalar» → «Hisobdan chiqish». Rejimni o'chiring, ilovani oching. Boshqa raqam bilan kiring | Darhol chiqadi. Yangi odamda oldingisining savati, manzili va buyurtmalari **yo'q** | |
 | 3.6 | Yangi `.apk` ni eskisining **ustidan** o'rnating | Kirish va savat joyida, Profil'da yangi versiya | |
 | 3.7 | Ertasi kuni oching | Kod so'ralmaydi | |
 
@@ -84,7 +84,7 @@ Har birini **5 marta** qiling, o'rtadagi sonni yozing. «Qizil» ustunidan oshsa
 |---|---|---|---|
 | 6.1 | Savat → yetkazish → yangi manzil → «Joylashuvimni aniqlash», ruxsat bering | Ruxsat faqat tugmadan keyin so'raladi. Nuqta siz turgan joyda | |
 | 6.2 | Ilovani o'chirib qayta o'rnating, 6.1 da rad eting. Yana bosing va yana rad eting | Xaritadan yoki yozib tanlasa bo'ladi. Ilova yopilmaydi | |
-| 6.3 | Birinchi buyurtmadan keyin «Bildirishnomani yoqasizmi?» → «Yoqish», telefon oynasida ruxsat bering | Profil → «Bildirishnomalar»: Yoqilgan | |
+| 6.3 | Birinchi buyurtmadan keyin «Bildirishnomani yoqasizmi?» → «Yoqish», telefon oynasida ruxsat bering | Profil → «Sozlamalar» → «Bildirishnomalar»: Yoqilgan | |
 | 6.4 | Panelda buyurtmani qabul qiling. Uch marta: ilova ochiq, fonda («Uy» tugmasi), surib tashlangan | Xabar har safar keladi. Bosilganda buyurtmalar ochiladi | |
 | 6.5 | Bildirishnomani rad eting | Profil'da qanday yoqish yozilgan. Buyurtma ilovada baribir yangilanadi | |
 | 6.6 | Hisobdan chiqing, panelda oldingi buyurtma holatini o'zgartiring | Xabar **kelmaydi** | |
@@ -118,7 +118,7 @@ Eng muhim bo'lim. Har sinovdan keyin paneldan qarang: **bitta** buyurtma bo'lsin
 |---|---|---|---|
 | 8.1 | To'lovdan qaytish havolasini (`https://links.<domen>/p/…`, yordamchi beradi) o'zingizga Telegram'da, SMS'da yuboring va bosing. Brauzerga ham yozing | Rizqim ochiladi yoki «Ilovaga qaytish» tugmali sahifa chiqadi | |
 | 8.2 | Ilovani o'chirib, shu havolani bosing | Tushunarli sahifa, xato emas | |
-| 8.3 | Profil → «Hisobni o'chirish» → SMS kod | «So'rovingiz qabul qilindi», sanasi yozilgan, hisobdan chiqadi | |
+| 8.3 | Profil → «Sozlamalar» → «Hisobni o'chirish» → SMS kod | «So'rovingiz qabul qilindi», sanasi yozilgan, hisobdan chiqadi | |
 | 8.4 | Shu raqam bilan qayta kiring → «O'chirishni bekor qilish» | Hisob, buyurtmalar joyida | |
 | 8.5 | Tugamagan buyurtma turganda 8.3 | Nega hozir o'chmasligi yozilgan | |
 

@@ -4,41 +4,48 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'courier2.dart';
-import 'due_orders.dart';
+import 'user10.dart';
 
 part 'data35.g.dart';
 
 @JsonSerializable()
 class Data35 {
   const Data35({
-    required this.courier,
-    required this.balance,
-    required this.held,
-    required this.limit,
-    required this.limitOwn,
-    required this.maxReceivable,
-    required this.maxPayout,
-    required this.dueOrders,
-    required this.lastReceivedAt,
+    required this.uuid,
+    required this.type,
+    required this.name,
+    required this.platform,
+    required this.appVersion,
+    required this.storeId,
+    required this.branchId,
+    required this.user,
+    required this.hasPushToken,
+    required this.lastSeenAt,
+    required this.revokedAt,
+    required this.createdAt,
   });
 
   factory Data35.fromJson(Map<String, Object?> json) => _$Data35FromJson(json);
 
-  final Courier2 courier;
-  final String balance;
-  final String held;
-  final String limit;
-  @JsonKey(name: 'limit_own')
-  final bool limitOwn;
-  @JsonKey(name: 'max_receivable')
-  final String maxReceivable;
-  @JsonKey(name: 'max_payout')
-  final String maxPayout;
-  @JsonKey(name: 'due_orders')
-  final List<DueOrders> dueOrders;
-  @JsonKey(name: 'last_received_at')
-  final String? lastReceivedAt;
+  final String uuid;
+  final String type;
+  final String name;
+  final String? platform;
+  @JsonKey(name: 'app_version')
+  final String? appVersion;
+  @JsonKey(name: 'store_id')
+  final int? storeId;
+  @JsonKey(name: 'branch_id')
+  final int? branchId;
+  final User10? user;
+  @JsonKey(name: 'has_push_token')
+  final bool hasPushToken;
+  @JsonKey(name: 'last_seen_at')
+  final String? lastSeenAt;
+  @JsonKey(name: 'revoked_at')
+  final String? revokedAt;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
 
   Map<String, Object?> toJson() => _$Data35ToJson(this);
 }

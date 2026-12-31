@@ -39,18 +39,18 @@ let availability: BranchAvailability[];
 let client: QueryClient;
 const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 
-async function open(flushPage: () => Promise<void> = flush) {
+async function open(flushPage: () => Promise<void> = flush, storeOver: Record<string, unknown> = {}, search = '') {
   get.mockImplementation((url) => {
     if (url.startsWith('/catalog/availability')) return Promise.resolve({ data: { success: true, data: { store_id: 1, branches: availability } } });
     if (url.startsWith('/catalog')) {
-      const store = { ...makeStore({ id: 1, name: 'Evos' }), branches: [], ratings: [] };
+      const store = { ...makeStore({ id: 1, name: 'Evos' }), branches: [], ratings: [], ...storeOver };
       return Promise.resolve({ data: { success: true, data: { store, categories: [], products: PRODUCTS } } });
     }
     return Promise.reject(new Error(`unexpected GET ${url}`));
   });
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/store/22222222-2222-4222-8222-222222222222']}>
+      <MemoryRouter initialEntries={[`/store/22222222-2222-4222-8222-222222222222${search}`]}>
         <Routes>
           <Route path="/store/:id" element={<StoreDetail />} />
         </Routes>
@@ -127,7 +127,7 @@ describe('StoreDetail: modifiers and weight', () => {
     expect(within(sheet).getByRole('button', { name: /"Sous" tanlang/ })).toBeDisabled();
 
     fireEvent.click(within(sheet).getByRole('radio', { name: /Pishloqli/ }));
-    fireEvent.click(within(sheet).getByRole('button', { name: /^Tasdiqlash · 53\s000\sso'm/ }));
+    fireEvent.click(within(sheet).getByRole('button', { name: /^Savatga 53\s000\sso'm/ }));
 
     const [item] = useCartStore.getState().items;
     expect(item).toMatchObject({ productId: 1, variantId: 'v-burger', quantity: 1, price: 50000 });
@@ -138,17 +138,17 @@ describe('StoreDetail: modifiers and weight', () => {
   it('keeps lines with different modifier choices apart in the cart', async () => {
     await open();
 
-    for (const choice of [/Ketchup/, /Pishloqli/, /Ketchup/]) {
-      fireEvent.click(within(row('Burger')).getByRole('button', { name: "Qo'shish: Burger" }));
+    for (const [index, choice] of [/Ketchup/, /Pishloqli/, /Ketchup/].entries()) {
+      fireEvent.click(within(row('Burger')).getByRole('button', { name: index === 0 ? "Qo'shish: Burger" : `Burger: savatda ${index}` }));
       const sheet = screen.getByRole('dialog', { name: 'Burger' });
       fireEvent.click(within(sheet).getByRole('radio', { name: choice }));
-      fireEvent.click(within(sheet).getByRole('button', { name: /^Tasdiqlash/ }));
+      fireEvent.click(within(sheet).getByRole('button', { name: /^Savatga \d/ }));
     }
 
     const items = useCartStore.getState().items;
     expect(items).toHaveLength(2);
     expect(items.map((item) => item.quantity).sort()).toEqual([1, 2]);
-    expect(within(row('Burger')).getByText('Savatda: 3')).toBeInTheDocument();
+    expect(within(row('Burger')).getByRole('button', { name: 'Burger: savatda 3' })).toBeInTheDocument();
   });
 
   it('shows the price per kg and adds a weight in the step of the item', async () => {
@@ -158,10 +158,10 @@ describe('StoreDetail: modifiers and weight', () => {
     fireEvent.click(within(row('Qazi')).getByRole('button', { name: "Qo'shish: Qazi" }));
     const sheet = screen.getByRole('dialog', { name: 'Qazi' });
     fireEvent.click(within(sheet).getByRole('button', { name: "Qazi: ko'paytirish" }));
-    fireEvent.click(within(sheet).getByRole('button', { name: /^Tasdiqlash · 120\s000\sso'm/ }));
+    fireEvent.click(within(sheet).getByRole('button', { name: /^Savatga 120\s000\sso'm/ }));
 
     expect(useCartStore.getState().items[0]).toMatchObject({ productId: 2, quantity: 1, unit: 'kg', quantityStep: 0.5, minQuantity: 0.5 });
-    expect(within(row('Qazi')).getByText('Savatda: 1 kg')).toBeInTheDocument();
+    expect(within(row('Qazi')).getByRole('button', { name: /^Qazi: savatda 1\skg$/ })).toBeInTheDocument();
   });
 
   it('keeps the plain stepper for a dish without choices', async () => {
@@ -190,5 +190,81 @@ describe('StoreDetail: availability that changes while the page is open', () => 
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('StoreDetail: counting on the photo', () => {
+  it('only the dish added last has the stepper: the one before shows how many, and a tap opens its stepper again', async () => {
+    await open();
+
+    fireEvent.click(within(row('Osh')).getByRole('button', { name: "Qo'shish: Osh" }));
+    fireEvent.click(within(row('Cola')).getByRole('button', { name: "Qo'shish: Cola" }));
+    expect(within(row('Cola')).getByRole('button', { name: "Cola: ko'paytirish" })).toBeInTheDocument();
+    expect(within(row('Osh')).queryByRole('button', { name: "Osh: ko'paytirish" })).not.toBeInTheDocument();
+
+    const count = within(row('Osh')).getByRole('button', { name: 'Osh: savatda 1' });
+    fireEvent.click(count);
+    expect(useCartStore.getState().items.find((item) => item.productId === 3)?.quantity).toBe(1); // opened, not added
+    fireEvent.click(within(row('Osh')).getByRole('button', { name: "Osh: ko'paytirish" }));
+    expect(useCartStore.getState().items.find((item) => item.productId === 3)?.quantity).toBe(2);
+  });
+
+  it('a tap on the row opens the page of the dish, also of a plain one', async () => {
+    await open();
+    fireEvent.click(within(row('Osh')).getByRole('button', { name: 'Osh' }));
+    expect(screen.getByRole('dialog', { name: 'Osh' })).toHaveTextContent('Evos');
+    expect(useCartStore.getState().items).toHaveLength(0);
+  });
+});
+
+describe('StoreDetail: the search in the menu', () => {
+  it('stands in place of the cover, finds by the name, and gives the menu back', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Menyudan qidirish' }));
+    const field = screen.getByRole('textbox');
+    expect(field).toHaveFocus();
+
+    fireEvent.change(field, { target: { value: 'OS' } });
+    expect(row('Osh')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Burger' })).not.toBeInTheDocument();
+    fireEvent.change(field, { target: { value: 'zzz' } });
+    expect(screen.getByText('Hech narsa topilmadi')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Orqaga' }));
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(row('Burger')).toBeInTheDocument();
+  });
+});
+
+describe('StoreDetail: a closed restaurant', () => {
+  const closed = { is_open: false, opens_at: '09:00' };
+
+  it('says when it opens, takes nothing, and leads to the others', async () => {
+    await open(flush, closed);
+    expect(screen.getByRole('status')).toHaveTextContent('09:00 da ochiladi');
+    expect(screen.queryByRole('button', { name: /^Qo'shish/ })).not.toBeInTheDocument();
+    expect(within(row('Osh')).queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Boshqa restoranlar' })).toHaveAttribute('href', '/stores');
+  });
+});
+
+describe('StoreDetail: the reviews', () => {
+  const review = { id: 7, rating: 4, comment: 'Mazali edi', created_at: '2026-01-01T10:00:00Z', user: null };
+
+  it('are a page of their own, one tap from the menu, with the way back', async () => {
+    await open(flush, { rating: '4.80', review_count: 126, ratings: [review] });
+    expect(screen.queryByText('Mazali edi')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'Fikrlar 126' }));
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Evos' })).toBeInTheDocument();
+    expect(screen.getByText('4.8')).toBeInTheDocument();
+    expect(screen.getByText('126 ta fikr asosida')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Fikrlar' })).getByText('Mazali edi')).toBeInTheDocument();
+  });
+
+  it('say so when there are none, and make no rating up', async () => {
+    await open(flush, { rating: '0.00', review_count: 0 }, '?section=reviews');
+    expect(screen.getByText("Hozircha fikrlar yo'q")).toBeInTheDocument();
+    expect(screen.queryByText('0.0')).not.toBeInTheDocument();
   });
 });

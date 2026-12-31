@@ -6,18 +6,9 @@ part of 'data448.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data448 _$Data448FromJson(Map<String, dynamic> json) => Data448(
-  businessDate: json['business_date'] as String,
-  preparing: (json['preparing'] as List<dynamic>)
-      .map((e) => Preparing.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  ready: (json['ready'] as List<dynamic>)
-      .map((e) => Ready.fromJson(e as Map<String, dynamic>))
-      .toList(),
-);
+Data448 _$Data448FromJson(Map<String, dynamic> json) =>
+    Data448(stored: json['stored'] as bool);
 
 Map<String, dynamic> _$Data448ToJson(Data448 instance) => <String, dynamic>{
-  'business_date': instance.businessDate,
-  'preparing': instance.preparing,
-  'ready': instance.ready,
+  'stored': instance.stored,
 };

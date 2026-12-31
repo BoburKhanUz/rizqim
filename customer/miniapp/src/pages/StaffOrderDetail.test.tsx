@@ -64,7 +64,7 @@ function renderDetail(uuid = 'o-1') {
         <Routes>
           <Route path="/manager/orders/:uuid" element={<StaffOrderDetail />} />
         </Routes>
-        <MainButtonHost />
+        <div data-testid="main"><MainButtonHost /></div>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -73,7 +73,7 @@ function renderDetail(uuid = 'o-1') {
 const settle = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'] });
   vi.setSystemTime(NOW);
   client = new QueryClient();
   useLanguageStore.setState({ language: 'uz' });
@@ -187,6 +187,27 @@ describe('StaffOrderDetail', () => {
 
     const [post] = callsTo(calls, '/staff/orders/o-1/status', 'POST');
     expect(post!.body).toEqual({ status: 'ready' });
+  });
+
+  it('a colleague took the step a moment ago: the tap meant for it does not take the next one', async () => {
+    order = detail({ status: 'accepted' });
+    renderDetail();
+    await settle();
+    const before = screen.getByTestId('main').textContent;
+
+    order = detail({ status: 'preparing' });
+    await act(() => client.invalidateQueries());
+    await settle();
+    const button = screen.getByRole('button', { name: "Tayyor bo'ldi" });
+    expect(before).not.toContain("Tayyor bo'ldi");
+    fireEvent.click(button);
+    await settle();
+    expect(callsTo(calls, '/staff/orders/o-1/status', 'POST')).toHaveLength(0);
+
+    await settle(700);
+    fireEvent.click(button);
+    await settle();
+    expect(callsTo(calls, '/staff/orders/o-1/status', 'POST')).toHaveLength(1);
   });
 
   it('lets a ready delivery without a courier go out with the person, only where the server says so', async () => {

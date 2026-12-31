@@ -59,10 +59,12 @@ interface OwnerProps {
   waiting?: boolean;
   progress?: boolean;
   visible?: boolean;
+  settle?: boolean;
+  target?: string;
 }
 
-function Owner({ text, onClick = () => {}, enabled, waiting, progress, visible }: OwnerProps) {
-  useMainButton({ text, onClick, enabled, waiting, progress, visible });
+function Owner({ text, onClick = () => {}, enabled, waiting, progress, visible, settle, target }: OwnerProps) {
+  useMainButton({ text, onClick, enabled, waiting, progress, visible, settle, target });
   return null;
 }
 
@@ -97,7 +99,7 @@ beforeEach(() => {
   fake.initData = '';
   // Presses further apart than the repeat guard, unless a test says otherwise
   now += 10_000;
-  vi.spyOn(Date, 'now').mockImplementation(() => now);
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
 });
 
 afterEach(() => {
@@ -199,26 +201,26 @@ describe('useMainButton outside Telegram (the button in the bottom dock)', () =>
 });
 
 describe('useMainButton: the next action of the same button', () => {
-  it('is pressed at once, even right after the previous one', () => {
-    const pickUp = vi.fn();
-    const deliver = vi.fn();
+  it('is pressed at once, even right after the previous one, where it can be undone', () => {
+    const next = vi.fn();
+    const save = vi.fn();
     const { rerender } = render(
       <>
-        <Owner text="Olib ketdim" onClick={pickUp} />
+        <Owner text="Davom etish" onClick={next} />
         <MainButtonHost />
       </>,
     );
     fireEvent.click(dockButton()!);
     rerender(
       <>
-        <Owner text="Yetkazib berdim" onClick={deliver} />
+        <Owner text="Saqlash" onClick={save} />
         <MainButtonHost />
       </>,
     );
     now += 50;
     fireEvent.click(dockButton()!);
-    expect(pickUp).toHaveBeenCalledTimes(1);
-    expect(deliver).toHaveBeenCalledTimes(1);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -285,6 +287,206 @@ describe.each(['6.0', '8.0'])("useMainButton inside Telegram %s (Telegram's Main
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(mainButton.setParams.mock.calls.length).toBeGreaterThan(calls);
     stop();
+  });
+});
+
+// A button that spends money (`settle`): it takes the place of another action, under a finger that is still tapping
+describe.each(['the dock', 'Telegram'])('useMainButton: an action that cannot be undone, in %s', (where) => {
+  beforeEach(() => {
+    if (where === 'Telegram') openInTelegram('8.0');
+  });
+  const press = () => (where === 'Telegram' ? pressNative() : void fireEvent.click(dockButton()!));
+
+  it('is not done by the second tap on what stood there before, of the same screen or another', () => {
+    const order = vi.fn();
+    const done = vi.fn();
+    const one = (inPayment: boolean) => (
+      <>
+        <Owner text={inPayment ? 'Tayyor' : 'Buyurtma berish'} onClick={inPayment ? done : order} settle={!inPayment} />
+        <MainButtonHost />
+      </>
+    );
+    const { rerender, unmount } = render(one(true));
+    press();
+    rerender(one(false));
+    for (const gap of [60, 150, 300]) {
+      now += gap;
+      press();
+    }
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(order).not.toHaveBeenCalled();
+    now += 700;
+    press();
+    expect(order).toHaveBeenCalledTimes(1);
+    unmount();
+
+    const two = (open: boolean) => (
+      <>
+        <Owner text="Buyurtma berish" onClick={order} settle />
+        {open && <Owner text="Manzilni saqlash" onClick={done} />}
+        <MainButtonHost />
+      </>
+    );
+    now += 10_000;
+    const sheet = render(two(true));
+    press();
+    sheet.rerender(two(false));
+    now += 300;
+    press();
+    expect(order).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits a moment when the action changed by itself, both ways, also with a pause between the two', () => {
+    const order = vi.fn();
+    const remove = vi.fn();
+    const cart = (soldOut: boolean, enabled = true, waiting = false) => (
+      <>
+        <Owner text={soldOut ? 'Tugaganini olib tashlash' : 'Buyurtma berish'} onClick={soldOut ? remove : order} enabled={enabled} waiting={waiting} settle />
+        <MainButtonHost />
+      </>
+    );
+    const { rerender } = render(cart(false));
+    rerender(cart(true));
+    now += 200;
+    press();
+    expect(remove).not.toHaveBeenCalled();
+    now += 700;
+    press();
+    expect(remove).toHaveBeenCalledTimes(1);
+
+    now += 10_000;
+    rerender(cart(false, false));
+    now += 200;
+    rerender(cart(false));
+    now += 300;
+    press();
+    expect(order).not.toHaveBeenCalled();
+    now += 700;
+    press();
+    expect(order).toHaveBeenCalledTimes(1);
+
+    // While the total is asked for again the button keeps its look: it is still "Buyurtma berish" that is being pressed
+    now += 10_000;
+    rerender(cart(false, false, true));
+    now += 2000;
+    rerender(cart(true));
+    now += 200;
+    press();
+    expect(remove).toHaveBeenCalledTimes(1);
+  });
+
+  // One button for "Tayyor" and the order after it
+  const step = (text: string, onClick: () => void, progress = false) => (
+    <>
+      <Owner text={text} onClick={onClick} progress={progress} settle={text !== 'Tayyor'} />
+      <MainButtonHost />
+    </>
+  );
+
+  it('waits a moment after a spinner too: the finger was on its way to the action that ran', () => {
+    const done = vi.fn();
+    const order = vi.fn();
+    const { rerender } = render(step('Tayyor', done));
+    press();
+    rerender(step('Tayyor', done, true));
+    now += 1500;
+    rerender(step('Buyurtma berish', order));
+    for (const gap of [10, 50, 140]) {
+      now += gap;
+      press();
+    }
+    expect(order).not.toHaveBeenCalled();
+    now += 500;
+    press();
+    expect(order).toHaveBeenCalledTimes(1);
+  });
+
+  it('is tried again at once after a refusal', () => {
+    const order = vi.fn();
+    const { rerender } = render(step('Buyurtma berish', order));
+    press();
+    rerender(step('Buyurtma berish', order, true));
+    now += 1000;
+    rerender(step('Buyurtma berish', order));
+    now += 10;
+    press();
+    expect(order).toHaveBeenCalledTimes(2);
+  });
+
+  it('is done for one who taps slowly on and on: an ignored tap does not start the wait again', () => {
+    const order = vi.fn();
+    const { rerender } = render(step('Tayyor', vi.fn()));
+    press();
+    rerender(step('Buyurtma berish', order));
+    now += 400;
+    press();
+    expect(order).not.toHaveBeenCalled();
+    now += 400;
+    press();
+    expect(order).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([60, 100, 150])('is not done by a burst of taps %i ms apart', (gap) => {
+    const order = vi.fn();
+    const { rerender } = render(step('Tayyor', vi.fn()));
+    press();
+    rerender(step('Buyurtma berish', order));
+    for (let passed = gap; passed <= 600; passed += gap) {
+      now += gap;
+      press();
+    }
+    expect(order).not.toHaveBeenCalled();
+  });
+
+  it('waits a moment when the same words are about another order', () => {
+    const deliver = vi.fn();
+    const courier = (target: string, progress = false) => (
+      <>
+        <Owner text="Yetkazib berdim" target={target} onClick={() => deliver(target)} progress={progress} settle />
+        <MainButtonHost />
+      </>
+    );
+    const { rerender } = render(courier('K1'));
+    press();
+    rerender(courier('K1', true));
+    now += 1000;
+    rerender(courier('K2'));
+    now += 100;
+    press();
+    expect(deliver.mock.calls).toEqual([['K1']]);
+    now += 600;
+    press();
+    expect(deliver.mock.calls).toEqual([['K1'], ['K2']]);
+  });
+
+  it("is not dead for as long as the phone's clock was put back", () => {
+    const order = vi.fn();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(5_000_000);
+    const { rerender } = render(step('Tayyor', vi.fn()));
+    press();
+    rerender(step('Buyurtma berish', order));
+    clock.mockReturnValue(5_000_000 - 3_600_000);
+    now += 700;
+    press();
+    clock.mockReturnValue(5_000_000 - 7_200_000);
+    now += 700;
+    press();
+    expect(order).toHaveBeenCalledTimes(2);
+  });
+
+  it('is pressed at once when nothing else could be pressed there', () => {
+    const order = vi.fn();
+    const cart = (missing: boolean) => (
+      <>
+        <Owner text={missing ? 'Yetkazish manzilini tanlang' : 'Buyurtma berish'} onClick={order} enabled={!missing} settle />
+        <MainButtonHost />
+      </>
+    );
+    const { rerender } = render(cart(true));
+    rerender(cart(false));
+    now += 10;
+    press();
+    expect(order).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'channel3.dart';
+import 'channel6.dart';
 
 part 'channels3.g.dart';
 
@@ -15,7 +15,7 @@ class Channels3 {
   factory Channels3.fromJson(Map<String, Object?> json) =>
       _$Channels3FromJson(json);
 
-  final Channel3 channel;
+  final Channel6 channel;
   @JsonKey(name: 'is_hidden')
   final bool? isHidden;
   @JsonKey(name: 'price_percent')

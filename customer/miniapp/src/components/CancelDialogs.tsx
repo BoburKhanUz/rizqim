@@ -3,7 +3,10 @@ import { useLanguageStore } from '../store/languageStore';
 import { CANCEL_NOTE_MAX_LENGTH, getStaffCancelReasonLabel, getStaffCancelReasons } from '../lib/cancelReasons';
 import { hapticFeedback } from '../lib/telegram';
 import { Button, cx } from '@rizqim/ui';
+import { useLook } from '../lib/look';
+import { useSettled } from '../hooks/useSettled';
 import { useOffline } from '../platform/hooks';
+import { softFieldClass } from './look/classes';
 import { Dialog } from './ui/Dialog';
 import type { StaffCancelReason } from '@rizqim/staff';
 import type { Order } from '../types';
@@ -25,9 +28,10 @@ interface ActionsProps {
 function Actions({ isPending, canConfirm, confirmLabel, onClose, onConfirm }: ActionsProps) {
   const language = useLanguageStore((state) => state.language);
   const { offline } = useOffline();
+  const shop = useLook() === 'shop';
   return (
     <>
-      <Button variant="secondary" onClick={onClose} disabled={isPending}>
+      <Button variant="secondary" className={shop ? 'border-transparent! bg-soft!' : undefined} onClick={onClose} disabled={isPending}>
         {pick(language, { uz: 'Yopish', ru: 'Закрыть', en: 'Close' })}
       </Button>
       <Button variant="danger" onClick={onConfirm} loading={isPending} disabled={!canConfirm || offline}>
@@ -38,10 +42,11 @@ function Actions({ isPending, canConfirm, confirmLabel, onClose, onConfirm }: Ac
 }
 
 function NoteField({ value, onChange, id }: { value: string; onChange: (value: string) => void; id: string }) {
+  const shop = useLook() === 'shop';
   const language = useLanguageStore((state) => state.language);
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-footnote font-bold text-fg-muted">
+      <label htmlFor={id} className={shop ? 'text-note font-semibold' : 'text-footnote font-bold text-fg-muted'}>
         {pick(language, { uz: 'Izoh (ixtiyoriy)', ru: 'Комментарий (необязательно)', en: 'Note (optional)' })}
       </label>
       <textarea
@@ -49,7 +54,7 @@ function NoteField({ value, onChange, id }: { value: string; onChange: (value: s
         value={value}
         maxLength={CANCEL_NOTE_MAX_LENGTH}
         onChange={(event) => onChange(event.target.value)}
-        className="h-24 w-full resize-none rounded-control border border-line bg-surface-2 px-3 py-2.5 text-headline text-fg focus:border-brand focus:outline-none"
+        className={cx('h-24 resize-none', shop ? softFieldClass : 'w-full rounded-control border border-line bg-surface-2 px-3 py-2.5 text-headline text-fg focus:border-brand focus:outline-none')}
       />
     </div>
   );
@@ -78,6 +83,7 @@ export function CustomerCancelDialog({ paid, isPending, error, onConfirm, onClos
   const language = useLanguageStore((state) => state.language);
   const [note, setNote] = useState('');
   const noteId = useId();
+  const settled = useSettled('cancel');
 
   return (
     <Dialog
@@ -100,7 +106,7 @@ export function CustomerCancelDialog({ paid, isPending, error, onConfirm, onClos
           isPending={isPending}
           canConfirm
           onClose={onClose}
-          onConfirm={() => onConfirm(note.trim())}
+          onConfirm={() => settled() && onConfirm(note.trim())}
           confirmLabel={pick(language, { uz: 'Bekor qilish', ru: 'Отменить заказ', en: 'Cancel order' })}
         />
       }

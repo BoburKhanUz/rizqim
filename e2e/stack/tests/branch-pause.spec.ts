@@ -36,6 +36,9 @@ const add = () =>
     .filter({ has: customer.getByRole('heading', { name: 'Lavash', exact: true }) })
     .getByRole('button', { name: /^Qo'shish/ })
 const order = () => customer.getByRole('button', { name: /^Buyurtma berish/ })
+// What cannot be undone does not answer a press within 0.7 s of its appearing or of another press (useMainButton.ts and
+// useSettled.ts in customer/miniapp/src/hooks)
+const settled = () => customer.waitForTimeout(750)
 
 async function pause(minutes: string): Promise<void> {
   await branchRow().getByRole('button', { name: `${seed.branch.name}: pauza qo'yish` }).click()
@@ -102,7 +105,7 @@ test('before the pause: the manager is in the partner web, the customer has a ca
 
   await customer.goto(`/store/${seed.store.uuid}`)
   await add().click()
-  await customer.getByRole('link', { name: /Savatni ko'rish/ }).click()
+  await customer.getByRole('link', { name: /^Savat, 1 ta taom/ }).click()
   await customerSees(true)
 })
 
@@ -110,6 +113,7 @@ test('paused in the partner web: the card, the menu, the cart and the checkout o
   // The cart is on the screen already and knows nothing yet: the server refuses the order and says why
   await expect(order()).toBeEnabled()
   await pause('30 daqiqa')
+  await settled()
   await order().click()
   await expect(customer.getByText(/hozir ishlamayapti|hozir yopiq|qabul qilmayapti/).first()).toBeVisible()
   await expect(customer.getByRole('heading', { name: 'Buyurtma qabul qilindi!' })).toHaveCount(0)
@@ -142,14 +146,19 @@ test('paused again and opened by hand: the customer orders', async () => {
   await branchRow().getByRole('button', { name: `${seed.branch.name}: hozir ochish` }).click()
   await expect(web.getByText(`${seed.branch.name} ochildi, buyurtma qabul qiladi.`)).toBeVisible()
   await customerSees(true)
+  await settled()
   await order().click()
   await expect(customer.getByRole('heading', { name: 'Buyurtma qabul qilindi!' })).toBeVisible()
 
   // Taken back: the order journey starts from an empty board
   await customer.getByRole('link', { name: 'Buyurtmani kuzatish' }).click()
   const active = customer.getByRole('region', { name: 'Faol buyurtmalar' })
-  await active.getByText(/^#/).first().click()
-  await active.getByRole('button', { name: /Bekor qilish/ }).click()
+  await active.getByRole('link', { name: /: batafsil$/ }).first().click()
+  await customer.getByRole('button', { name: /Bekor qilish/ }).click()
+  await settled()
   await customer.getByRole('dialog').getByRole('button', { name: 'Bekor qilish', exact: true }).click()
+  await expect(customer.getByTestId('order-status')).toHaveText('Bekor qilindi')
+  await customer.goto('/orders')
+  await expect(customer.getByRole('region', { name: 'Buyurtmalar tarixi' })).toBeVisible()
   await expect(active).toHaveCount(0)
 })

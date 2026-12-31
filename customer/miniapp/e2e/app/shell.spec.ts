@@ -58,14 +58,16 @@ test.describe('the system back', () => {
     await expect(page.getByRole('heading', { name: 'Lavash' })).toBeVisible()
     await tab(page, 'Buyurtmalar').click()
     const cancel = page.getByRole('button', { name: /Bekor qilish/ })
-    await page.getByRole('button', { name: /Batafsil/ }).click()
+    await page.getByRole('link', { name: /batafsil/ }).click()
     await cancel.click()
     await expect(page.getByRole('dialog')).toBeVisible()
 
     await native.back()
     await expect(page.getByRole('dialog')).toBeHidden()
-    expect(pathOf(page)).toBe('/orders')
+    expect(pathOf(page)).toBe(`/orders/${api.orders[0].uuid}`)
 
+    await native.back()
+    await expect.poll(() => pathOf(page)).toBe('/orders')
     await native.back()
     await expect.poll(() => pathOf(page)).toBe('/')
     expect(await native.callsTo('toBackground')).toHaveLength(0)
@@ -78,7 +80,7 @@ test.describe('the system back', () => {
   test('a store opened from the catalog: its dish, then the store, then the catalog', async ({ page, api, native }) => {
     await page.goto('/')
     await page.getByRole('heading', { name: 'Evos', level: 3 }).click()
-    await expect(page.getByRole('tab', { name: 'Menyu' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Menyudan qidirish' })).toBeVisible()
     await page.getByRole('button', { name: "Qo'shish: Burger" }).click()
     const sheet = page.getByRole('dialog', { name: 'Burger' })
     await expect(sheet).toBeVisible()
@@ -102,7 +104,7 @@ test.describe('the system back', () => {
 
   test('a page opened from a link, with nothing before it, goes to the first tab', async ({ page, api, native }) => {
     await page.goto(`/store/${api.store.uuid}`)
-    await expect(page.getByRole('tab', { name: 'Menyu' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Menyudan qidirish' })).toBeVisible()
     await native.back()
     await expect.poll(() => pathOf(page)).toBe('/')
   })
@@ -112,7 +114,7 @@ test.describe('the place in a list', () => {
   test('back from a store: the list of stores is where it was left', async ({ page, api, native }) => {
     listManyStores(api)
     await page.goto('/')
-    await page.getByRole('link', { name: "Barchasini ko'rish" }).click()
+    await page.getByRole('link', { name: 'Hammasi' }).click()
     await expect(page.getByText('Oshxona 3', { exact: true })).toBeVisible()
     await storesListKeepsItsPlace(page, () => native.back())
   })
@@ -177,7 +179,7 @@ test.describe('pull to refresh', () => {
   test('there is none where it has no use, nor over an open dialog', async ({ page, api }) => {
     api.addOrder({ status: 'new', payment_status: 'pending' })
     await page.goto('/orders')
-    await page.getByRole('button', { name: /Batafsil/ }).click()
+    await page.getByRole('link', { name: /batafsil/ }).click()
     await page.getByRole('button', { name: /Bekor qilish/ }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
     const hand = await finger(page)
@@ -197,7 +199,7 @@ test.describe('no connection', () => {
   test('a line says so, the page stays, what writes is off; all of it is back with the connection', async ({ page, api }) => {
     api.addOrder({ status: 'new', payment_status: 'pending' })
     await page.goto('/orders')
-    await page.getByRole('button', { name: /Batafsil/ }).click()
+    await page.getByRole('link', { name: /batafsil/ }).click()
     const cancel = page.getByRole('button', { name: /Bekor qilish/ })
     await expect(cancel).toBeEnabled()
     const title = page.getByRole('heading', { level: 1 })
@@ -206,7 +208,7 @@ test.describe('no connection', () => {
     await setOffline(page, true)
     await expect(strip(page)).toBeVisible()
     await expect(strip(page)).toHaveText("Aloqa yo'q. Oxirgi ma'lumot ko'rsatilmoqda")
-    await expect(page.getByText(`#${api.orders[0].short_code}`, { exact: true })).toBeVisible()
+    await expect(title).toContainText(`#${api.orders[0].short_code}`)
     await expect(cancel).toBeDisabled()
     // The line takes its own room and covers nothing
     const line = (await strip(page).boundingBox())!
@@ -219,7 +221,7 @@ test.describe('no connection', () => {
 
     await setOffline(page, false)
     await expect(strip(page)).toHaveCount(0)
-    await page.getByRole('button', { name: /Batafsil/ }).click()
+    await page.getByRole('link', { name: /batafsil/ }).click()
     await expect(cancel).toBeEnabled()
     expect((await title.boundingBox())!.y).toBe(top)
   })
@@ -228,7 +230,7 @@ test.describe('no connection', () => {
     await page.goto('/')
     await page.getByRole('heading', { name: 'Evos', level: 3 }).click()
     await page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Lavash', exact: true }) }).getByRole('button', { name: /^Qo'shish/ }).click()
-    await page.getByRole('link', { name: /Savatni ko'rish/ }).click()
+    await page.getByRole('link', { name: /^Savat, \d+ ta taom/ }).click()
     await page.getByRole('button', { name: /Olib ketish/ }).click()
     const order = page.getByRole('button', { name: /^Buyurtma berish/ })
     await expect(order).toBeEnabled()
@@ -275,6 +277,8 @@ test('back from the background: orders at once, the menu after six minutes and n
   // Read behind the menu that is on the screen
   await expect(page.getByRole('heading', { name: 'Burger', exact: true })).toBeVisible()
 
+  // A store's page has no tabs
+  await page.getByRole('button', { name: 'Orqaga' }).click()
   orders = reads('/orders')
   await tab(page, 'Buyurtmalar').click()
   await expect.poll(() => reads('/orders')).toBeGreaterThan(orders)
@@ -352,14 +356,14 @@ const PAGES: [name: string, open: (page: Page, api: FakeApi) => Promise<unknown>
   ['cart', async (page, api) => {
     await page.goto(`/store/${api.store.uuid}`)
     await page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Lavash', exact: true }) }).getByRole('button', { name: /^Qo'shish/ }).click()
-    await page.getByRole('link', { name: /Savatni ko'rish/ }).click()
+    await page.getByRole('link', { name: /^Savat, \d+ ta taom/ }).click()
     await expect(page.getByText('Lavash', { exact: true })).toBeVisible()
   }],
   ['orders', async (page, api) => {
     api.addOrder({ status: 'new', payment_status: 'pending' })
     api.addOrder({ status: 'delivered', payment_status: 'paid' })
     await page.goto('/orders')
-    await page.getByRole('button', { name: /Batafsil/ }).first().click()
+    await page.getByRole('link', { name: /batafsil/ }).first().click()
     await expect(page.getByRole('button', { name: /Bekor qilish/ })).toBeVisible()
   }],
   ['notifications', async (page) => {
@@ -369,6 +373,15 @@ const PAGES: [name: string, open: (page: Page, api: FakeApi) => Promise<unknown>
   ['profile', async (page) => {
     await page.goto('/profile')
     await expect(page.getByRole('heading', { name: 'Ali Valiyev' }).first()).toBeVisible()
+  }],
+  ...(['info', 'addresses', 'addresses/new', 'invite', 'settings', 'phone'] as const).map((path): [string, (page: Page) => Promise<unknown>] => [`profile-${path.replace('/', '-')}`, async (page) => {
+    await page.goto(`/profile/${path}`)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  }]),
+  ['rate', async (page, api) => {
+    const order = api.addOrder({ status: 'delivered', payment_status: 'paid' })
+    await page.goto(`/orders/${order.uuid}/rate`)
+    await expect(page.getByRole('textbox')).toBeVisible()
   }],
   ['complaints', async (page) => {
     await page.goto('/complaints')
@@ -387,7 +400,7 @@ for (const [width, height] of [[360, 640], [412, 860]] as const) {
         await shoot(page, `${width}-${name}`)
 
         // The area a finger can hit: the element's own box, its ::after laid over more than it (a whole card, .tap-area)
-        // or the label around a small input. Not counted: the two links inside the first-launch sentence about the
+        // or the label around a small input. Not counted: the map's own credits, and the two links inside the first-launch sentence about the
         // terms, a line apart from each other (the same documents are full rows of the profile).
         const small = await page.evaluate(() => {
           const dialog = document.querySelector('[role="dialog"]')
@@ -399,7 +412,7 @@ for (const [width, height] of [[360, 640], [412, 860]] as const) {
             const over = getComputedStyle(target, '::after')
             const laid = over.position === 'absolute' ? { width: parseFloat(over.width) || 0, height: parseFloat(over.height) || 0 } : { width: 0, height: 0 }
             const box = { width: Math.max(own.width, laid.width), height: Math.max(own.height, laid.height) }
-            if (style.visibility === 'hidden' || box.width === 0 || box.height === 0 || element.closest('.sr-only, [aria-hidden="true"], [data-testid="consent-notice"] p')) continue
+            if (style.visibility === 'hidden' || box.width === 0 || box.height === 0 || element.closest('.leaflet-control-attribution, .sr-only, [aria-hidden="true"], [data-testid="consent-notice"] p')) continue
             if (box.width < 43.5 || box.height < 43.5) found.push(`${element.tagName} "${(element.getAttribute('aria-label') ?? element.innerText ?? '').slice(0, 40)}" ${Math.round(box.width)}x${Math.round(box.height)}`)
           }
           return found

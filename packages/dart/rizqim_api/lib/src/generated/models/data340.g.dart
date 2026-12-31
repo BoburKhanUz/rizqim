@@ -7,11 +7,13 @@ part of 'data340.dart';
 // **************************************************************************
 
 Data340 _$Data340FromJson(Map<String, dynamic> json) => Data340(
-  already: json['already'] as bool,
-  count: Count5.fromJson(json['count'] as Map<String, dynamic>),
+  count: Count4.fromJson(json['count'] as Map<String, dynamic>),
+  lines: (json['lines'] as List<dynamic>)
+      .map((e) => Lines26.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data340ToJson(Data340 instance) => <String, dynamic>{
-  'already': instance.already,
   'count': instance.count,
+  'lines': instance.lines,
 };

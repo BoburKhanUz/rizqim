@@ -10,24 +10,30 @@ import { platform } from '../platform';
 import { selectionChanged } from '../lib/twa';
 import { showAlert, showConfirm, showPopup } from '../lib/dialogs';
 import { useMainButton } from '../hooks/useMainButton';
-import { Button, Card, EmptyState, IconButton, PageHeader, ProductImage, Section, buttonClasses, cx, fieldClass } from '../components/ui';
+import { PageHeader, cx } from '../components/ui';
+import { BAND, ListRow, NightNotice, Segmented, SelectRow, ShopButton, SunNotice, softFieldClass } from '../components/look';
+import { AddressStep } from '../components/cart/AddressStep';
+import { CartLine } from '../components/cart/CartLine';
+import { CartSums, type CartSumsProps } from '../components/cart/CartSums';
+import { CartUpsell } from '../components/cart/CartUpsell';
+import { EmptyCart } from '../components/cart/EmptyCart';
+import { PaymentStep } from '../components/cart/PaymentStep';
+import { addressDetails } from '../components/cart/addressDetails';
+import { PAYMENT_ICONS, payWhenKey } from '../components/cart/payment';
+import { useCartStep } from '../components/cart/useCartStep';
 import { AttemptNotice, type AttemptState } from '../components/catalog/AttemptNotice';
-import { OrderPlaced, type AwaitedPayment } from '../components/catalog/OrderPlaced';
-import { Money } from '../components/catalog/Money';
-import { QuantityStepper } from '../components/catalog/QuantityStepper';
+import { OrderPlaced, type AwaitedPayment, type PlacedSummary } from '../components/catalog/OrderPlaced';
 import api from '../services/api';
-import { AlertTriangle, Banknote, Bike, ChevronDown, CreditCard, MapPin, MessageSquare, Phone, Pencil, Plus, PlusCircle, RefreshCw, ShoppingBag, Smartphone, Store, Ticket, Trash2, Wallet } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Banknote, ChevronDown, Info, MapPin, MessageSquare, Moon, RefreshCw, Store, Tag } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import ProductSheet from '../components/ProductSheet';
 import { SellerInfo } from '../components/SellerInfo';
 import { DeliveryQuoteNote } from '../components/catalog/DeliveryQuoteNote';
 import { PickupTimePicker } from '../components/catalog/PickupTimePicker';
-import { SoldOutBadge } from '../components/catalog/SoldOutBadge';
 import { useAuthStore } from '../store/authStore';
 import { getAddBlockedMessage, getVariantStock } from '../lib/stock';
 import { availabilityView, findCartIssues, isProductUnavailable } from '../lib/menuAvailability';
-import { addQuantities, formatQuantity, isMeasuredUnit, subtractQuantities, unitLabel } from '../lib/quantity';
+import { addQuantities, isMeasuredUnit, subtractQuantities } from '../lib/quantity';
 import { toOrderModifiers } from '../lib/modifiers';
 import { toOrderCombo } from '../lib/combo';
 import { leaveAttempt, mayLeaveAttempt, recoverAttempt, sendOrder, type PlacedOrder } from '../lib/checkoutAttempt';
@@ -47,16 +53,17 @@ import { formatMoney } from '../lib/format';
 import { isAcceptingOrders } from '../lib/marketplace';
 import { getPaymentMethodLabel } from '../lib/paymentMethod';
 import { nearestBranchId, openBranches, pickupBranchHint } from '../lib/pickupBranch';
+import { useSubPageOpen } from '../lib/subPage';
 import { useBackLayer, useOffline } from '../platform/hooks';
-import { useLanguageStore, type TranslationKey } from '../store/languageStore';
+import { useLanguageStore } from '../store/languageStore';
 import { parseAmount, toAmount } from '../lib/money';
 import { cartLineTitles } from '../lib/cartLineTitle';
-import { DEFAULT_STORE_ADDRESS, getProductBasePrice, getStoreInfo, parsePrice } from '../lib/catalog';
+import { DEFAULT_STORE_ADDRESS, getStoreInfo, parsePrice } from '../lib/catalog';
 import { ORDERS_KEY } from '../hooks/useOrders';
-import AddressLocationField from '../features/address/AddressLocationField';
+import { AddressScreen, type AddressFields } from '../features/address/AddressScreen';
 import { AddressText } from '../features/address/AddressText';
 import { isOnAnyBranch, toLatLng } from '../features/address/coordinates';
-import type { AddressLocationValue, LatLng } from '../features/address/types';
+import type { LatLng } from '../features/address/types';
 import type { ApiErrorBody, ApiResponse, BranchSummary, Product, PromoValidation, StoreCatalog, StoreCatalogStore, StoreListItem, StoreSeller } from '../types';
 
 const NO_PRODUCTS: Product[] = [];
@@ -77,35 +84,10 @@ interface AppliedPromo {
 const OVER_STATUSES = ['delivered', 'canceled', 'rejected', 'refunded'];
 const nothing = () => {};
 
-const ORDER_TYPE_TABS: ReadonlyArray<{ type: CartOrderType; labelKey: TranslationKey; icon: LucideIcon }> = [
-  { type: 'delivery', labelKey: 'delivery', icon: Bike },
-  { type: 'pickup', labelKey: 'pickup', icon: Store },
-];
+// An address is the app's own: the moment it was added names it
+const newAddressId = () => Date.now();
 
-const PAYMENT_ICONS: Record<CartPaymentMethod, LucideIcon> = {
-  naqd: Banknote,
-  click: CreditCard,
-  payme: Smartphone,
-  paylov: CreditCard,
-  keshbek: Wallet,
-};
-
-// The address form of the cart: the location (text + pin) plus the few extra fields it asks for
-interface AddressDraft extends AddressLocationValue {
-  title: string;
-  apartment: string;
-  floor: string;
-}
-
-// The title of a new address is filled in when it is saved (in the customer's language)
-const EMPTY_ADDRESS_DRAFT: AddressDraft = {
-  title: '',
-  address: '',
-  lat: null,
-  lng: null,
-  apartment: '',
-  floor: '',
-};
+const ORDER_TYPES: readonly CartOrderType[] = ['delivery', 'pickup'];
 
 // Never invent an order number: use what the server sent, else the start of the order uuid, else nothing.
 function getOrderDisplayNumber(order: PlacedOrder): string {
@@ -131,8 +113,8 @@ export default function Cart() {
   const [promoCodeInput, setPromoCodeInput] = useState('');
   const [activePromo, setActivePromo] = useState<AppliedPromo | null>(null);
   const [promoError, setPromoError] = useState('');
-  // The promo code and the courier note are one compact row each; they open on tap
-  const [promoOpen, setPromoOpen] = useState(false);
+  const [isApplyingPromo, setIsApplyingPromo] = useState(false);
+  // The note is one row that opens on a tap
   const [noteOpen, setNoteOpen] = useState(false);
 
   // The upsell catalog of the store it was fetched for, so a different store's products are never shown
@@ -163,12 +145,13 @@ export default function Cart() {
   // Round X2: the store the checkout list answered without: it does not deliver to the selected address (pickup only)
   const [unlistedStoreId, setUnlistedStoreId] = useState<string | null>(null);
 
-  const [showAddressForm, setShowAddressForm] = useState(false);
-  const [editingAddressId, setEditingAddressId] = useState<number | null>(null);
-  const [addressDraft, setAddressDraft] = useState<AddressDraft>(EMPTY_ADDRESS_DRAFT);
-  const patchAddressDraft = useCallback((patch: Partial<AddressDraft>) => {
-    setAddressDraft((prev) => ({ ...prev, ...patch }));
-  }, []);
+  // The payment and the address are screens of their own over the cart; everything they choose is kept here
+  const { step, editedId, open: openStep, close: closeStep, closeAll: closeSteps } = useCartStep(items.length > 0);
+  // Which one is open when an answer comes: the person may have gone on meanwhile
+  const stepRef = useRef(step);
+  useEffect(() => {
+    stepRef.current = step;
+  });
 
   const { offline } = useOffline();
   const [isOrdering, setIsOrdering] = useState(false);
@@ -184,8 +167,13 @@ export default function Cart() {
   const [successOrderNumber, setSuccessOrderNumber] = useState('');
   // An online order that was placed but is not paid yet: the confirmation says so and offers to pay
   const [awaitedPayment, setAwaitedPayment] = useState<AwaitedPayment | null>(null);
+  // What the cart knew of the order it placed: the cart itself is emptied
+  const [placedSummary, setPlacedSummary] = useState<PlacedSummary | undefined>(undefined);
   // Nothing on the screen changes the order while it is being sent; in the installed app the back button waits too
   useBackLayer(isOrdering, nothing);
+  // The address form goes back by itself (AddressLocationField)
+  useBackLayer(step !== null && step !== 'map', closeStep);
+  useSubPageOpen(step !== null ? 'step' : orderSuccess ? 'end' : null);
 
   // Scroll to top on mount
   useEffect(() => {
@@ -323,66 +311,36 @@ export default function Cart() {
     return point && !isOnAnyBranch(point, branchPoints) ? point : null;
   };
 
-  const closeAddressForm = () => {
-    setShowAddressForm(false);
-    setEditingAddressId(null);
-    setAddressDraft(EMPTY_ADDRESS_DRAFT);
-  };
-
   const openNewAddressForm = () => {
     hapticFeedback('medium');
-    setEditingAddressId(null);
-    setAddressDraft(EMPTY_ADDRESS_DRAFT);
-    setShowAddressForm(true);
+    openStep('map');
   };
 
   // Editing is also how an address without a (trustworthy) map point gets one: the pin starts empty for it
   const openEditAddressForm = (address: Address) => {
     hapticFeedback('light');
-    const point = getAddressPoint(address);
-    setEditingAddressId(address.id);
-    setAddressDraft({
-      title: address.title,
-      address: address.address,
-      lat: point?.lat ?? null,
-      lng: point?.lng ?? null,
-      apartment: address.apartment ?? '',
-      floor: address.floor ?? '',
-    });
-    setShowAddressForm(true);
+    openStep('map', address.id);
   };
+  const editedAddress = addresses.find((address) => address.id === editedId) ?? null;
 
-  const draftPoint = toLatLng(addressDraft.lat, addressDraft.lng);
-  const canSaveAddress = addressDraft.address.trim() !== '' && draftPoint !== null;
-
-  const handleSaveAddress = () => {
-    if (!canSaveAddress || draftPoint === null) return;
-    hapticFeedback('medium');
-
-    const fields = {
-      title: addressDraft.title.trim() || t('cartNewAddress'),
-      address: addressDraft.address.trim(),
-      lat: draftPoint.lat,
-      lng: draftPoint.lng,
-      apartment: addressDraft.apartment.trim(),
-      floor: addressDraft.floor.trim(),
-    };
-
-    if (editingAddressId !== null) {
-      updateAddress(editingAddressId, fields);
-      setSelectedAddressId(editingAddressId);
+  const handleSaveAddress = (fields: AddressFields) => {
+    if (editedAddress !== null) {
+      updateAddress(editedAddress.id, fields);
+      setSelectedAddressId(editedAddress.id);
     } else {
-      const newId = Date.now();
+      const newId = newAddressId();
       addAddress({ id: newId, ...fields, is_default: false });
       setSelectedAddressId(newId);
     }
-    closeAddressForm();
+    closeSteps();
   };
 
-  const applyPromoCode = async (code: string) => {
+  // Whether the server took it
+  const applyPromoCode = async (code: string): Promise<boolean> => {
     hapticFeedback('medium');
-    if (!code.trim() || items.length === 0) return;
+    if (!code.trim() || items.length === 0) return false;
 
+    setIsApplyingPromo(true);
     try {
       const storeId = parseInt(items[0].storeId);
       const res = await api.post<ApiResponse<PromoValidation>>('/promo/validate', {
@@ -402,13 +360,31 @@ export default function Cart() {
         });
         setPromoError('');
         setPromoCodeInput('');
+        return true;
       }
     } catch (err) {
       logApiError('Failed to apply promo code:', err);
-      const errorMsg = (isAxiosError<ApiErrorBody>(err) && err.response?.data?.message) || t('cartPromoInvalid');
+      const failed = isAxiosError<ApiErrorBody>(err) ? err : null;
+      // No answer says nothing about the code
+      const errorMsg = failed && !failed.response ? t('cartPromoNoAnswer') : failed?.response?.data?.message || t('cartPromoInvalid');
       setPromoError(errorMsg);
       setActivePromo(null);
+    } finally {
+      setIsApplyingPromo(false);
     }
+    return false;
+  };
+
+  // A code that was typed and not applied would be lost without a word: it is applied first, and a refused one is said here
+  const hasUnappliedPromo = activePromo === null && promoCodeInput.trim() !== '';
+  const finishPayment = async () => {
+    if (hasUnappliedPromo && !(await applyPromoCode(promoCodeInput))) return;
+    if (stepRef.current === 'payment') closeStep();
+  };
+
+  const openPayment = () => {
+    hapticFeedback('light');
+    openStep('payment');
   };
 
   const removePromoCode = () => {
@@ -471,6 +447,9 @@ export default function Cart() {
   // A changed price is accepted with one tap; everything else needs the line out of the cart
   const lineProblems = issues.filter((issue) => issue.problem !== 'price_changed');
   const priceChanges = issues.filter((issue) => issue.problem === 'price_changed');
+  // Fewer of a dish that is short can still be ordered: it is not taken out by the main button
+  const canRemoveProblems = lineProblems.length > 0 && lineProblems.every((issue) => issue.problem !== 'insufficient');
+  const onlySoldOut = lineProblems.length === 1 && lineProblems[0].problem === 'sold_out' ? lineProblems[0] : null;
 
   // The lines as POST /orders (and its preview) take them. Prices are never sent: the server prices every line itself
   const orderItems = useMemo(() => items.map(item => ({
@@ -601,7 +580,7 @@ export default function Cart() {
   };
 
   // The order exists: the confirmation takes the cart's place
-  const showPlaced = (order: PlacedOrder, { emptied }: { emptied: boolean }) => {
+  const showPlaced = (order: PlacedOrder, { emptied, summary }: { emptied: boolean; summary?: PlacedSummary }) => {
     doneRef.current = true;
     // Analytics: the order the server made (it checks the uuid is this customer's own order)
     const placedUuid = order.order_uuid || order.uuid;
@@ -613,9 +592,12 @@ export default function Cart() {
     // Audit au4 F2: placed, but not paid yet (the payment page may be closed before paying): the confirmation
     // says the payment is awaited and can open the payment page again
     setAwaitedPayment(order.payment_url && placedUuid ? { orderUuid: placedUuid, expiresAt: order.payment_expires_at ?? null } : null);
+    setPlacedSummary(summary);
     setAttemptState(null);
     setOrderSuccess(true);
     if (emptied) clearCart();
+    // An earlier order may be found while a step is open: the confirmation is not that step
+    if (stepRef.current !== null) navigate('/cart', { replace: true });
   };
 
   // Found late, and over by now: it is in the orders, and what is in the cart was not ordered. false: it is not over
@@ -841,7 +823,11 @@ export default function Cart() {
         case 'placed':
           if (showOver(result.order)) return;
           // Changed in another tab while this one was sending: what is there now was not ordered
-          showPlaced(result.order, { emptied: JSON.stringify(orderItemsRef.current) === JSON.stringify(payload.items) });
+          showPlaced(result.order, {
+            emptied: JSON.stringify(orderItemsRef.current) === JSON.stringify(payload.items),
+            // The order as it was just sent, at the total the server took it at (expected_total)
+            summary: { storeName, minutes: deliveryMethod === 'delivery' ? quoted?.eta?.minutes ?? null : null, total },
+          });
           if (result.order.payment_url) {
             track('payment_redirect', { store_id: analyticsStoreId });
             platform.openPayment(result.order.payment_url);
@@ -927,7 +913,7 @@ export default function Cart() {
     if (!isOrderDisabled) return null;
     if (isStoreLocked) return t('cartStoreLockedButton');
     if (isNotAccepting) return tx('notAccepting');
-    if (lineProblems.length > 0) return t('cartRemoveSoldOutButton');
+    if (lineProblems.length > 0) return t(canRemoveProblems ? (lineProblems.length === 1 ? 'cartRemoveSoldOutOne' : 'cartRemoveSoldOut') : 'cartRemoveSoldOutButton');
     if (priceChanges.length > 0) return t('cartConfirmPricesButton');
     if (isQuoteBlocking && quote.status === 'refused') return quote.storeClosed ? tx('notAccepting') : t('cartNoDeliveryButton');
     if (deliveryMethod === null) return tx('notAccepting');
@@ -946,265 +932,255 @@ export default function Cart() {
 
   const blockReason = blockedBy();
 
+  // Dishes that can only be taken out: the main button does just that, and orders again once they are gone
+  const removesProblems = !isOrdering && !isStoreLocked && !isNotAccepting && canRemoveProblems;
+
   // The checkout action is Telegram's MainButton (or its stand-in in the bottom dock). The variant sheet takes it
-  // over while it is open and gives it back when it closes (useMainButton keeps a stack); while an address is being
-  // edited the form's own Save/Cancel are the actions, so it steps aside.
+  // over while it is open and gives it back when it closes (useMainButton keeps a stack); the screens of the address have
+  // buttons of their own, and the payment's leads back to the cart.
+  const inPayment = step === 'payment';
   useMainButton({
     // The total is only ever the server's: without it the button names no sum (and cannot be pressed)
-    text: blockReason ?? (total === null ? t('cartOrderButtonPlain') : t('cartOrderButton', { total: formatMoney(total) })),
-    onClick: handlePlaceOrder,
-    enabled: !isOrderDisabled,
+    text: inPayment ? t('cartDone') : blockReason ?? t('cartOrderButtonPlain'),
+    amount: inPayment || blockReason !== null || total === null ? undefined : formatMoney(total),
+    onClick: inPayment ? finishPayment : removesProblems ? removeUnavailableLines : handlePlaceOrder,
+    enabled: inPayment || removesProblems || !isOrderDisabled,
     // Every +/- asks for the quote and the total again: the button does not blink grey for it
     waiting: isOrderDisabled && !offline && blockReason === null,
-    progress: isOrdering,
-    visible: items.length > 0 && !orderSuccess && !showAddressForm,
+    // The order waits for the answer about a promo code too, also when the person went back to the cart meanwhile
+    progress: isOrdering || isApplyingPromo,
+    settle: !inPayment,
+    needsNetwork: !inPayment && !removesProblems,
+    visible: items.length > 0 && !orderSuccess && (step === null || inPayment),
   });
 
   if (orderSuccess) {
-    return <OrderPlaced orderNumber={successOrderNumber} awaitedPayment={awaitedPayment} />;
+    return <OrderPlaced orderNumber={successOrderNumber} awaitedPayment={awaitedPayment} summary={placedSummary} />;
   }
 
   if (items.length === 0) {
     return (
-      <div className="flex flex-col gap-4 px-4 pb-4 pt-2 animate-fade-in">
-        <PageHeader title={t('cartTitle')} />
-        <EmptyState
-          icon={ShoppingBag}
-          title={t('cartEmptyTitle')}
-          text={t('cartEmptyText')}
-          action={
-            <Link to="/" onClick={() => hapticFeedback('light')} className={buttonClasses()}>
-              {t('cartToCatalog')}
-            </Link>
-          }
-        />
+      <div className="flex flex-col px-5 pb-4 animate-fade-in">
+        <PageHeader large title={t('cartTitle')} />
+        <EmptyCart />
       </div>
     );
   }
 
-  // "45-xonadon, 3-qavat": the apartment and floor of a saved address, as the courier will read them
-  const addressDetails = (address: Address): string => {
-    const apartment = address.apartment?.trim();
-    const floor = address.floor?.trim();
-    if (apartment && floor) return t('cartAddressDetails', { apartment, floor });
-    if (apartment) return t('cartAddressApartment', { apartment });
-    return floor ? t('cartAddressFloor', { floor }) : '';
+  const sums: CartSumsProps = {
+    subtotal: shownSubtotal,
+    promo: activePromo ? `${activePromo.amount}${activePromo.type === 'percentage' ? '%' : ` ${t('cartSum')}`}` : null,
+    discount: discountAmount,
+    pickupTime: deliveryMethod === 'pickup' && pickupAt ? pickupLabel : null,
+    delivery: deliveryMethod !== 'delivery' ? null : {
+      fee: priced !== null || quote.status === 'ready' || quote.status === 'unconfigured' ? deliveryFee : null,
+      minutes: quoted?.eta?.minutes ?? null,
+    },
+    packaging: packagingLines,
+    total,
+    counting: preview.status === 'loading',
+    countingDelivery: quote.status === 'loading',
   };
+  const seller = catalog !== null && catalog.storeId === cartStoreId ? catalog.seller : null;
 
-  const radioIndicator = (selected: boolean) => (
-    <span
-      aria-hidden="true"
-      className={cx(
-        'flex size-6 shrink-0 items-center justify-center rounded-full border-2',
-        selected ? 'border-brand' : 'border-fg-subtle',
-      )}
-    >
-      {selected && <span className="size-3 rounded-full bg-brand" />}
-    </span>
+  if (step === 'payment') {
+    return (
+      <PaymentStep
+        methods={availablePaymentMethods}
+        method={effectivePaymentMethod}
+        onMethod={setChosenPaymentMethod}
+        orderType={deliveryMethod}
+        balance={balance}
+        cashbackCovers={isKeshbekAffordable}
+        promo={{
+          active: activePromo,
+          input: promoCodeInput,
+          error: promoError,
+          disabled: offline,
+          onInput: setPromoCodeInput,
+          onApply: () => void applyPromoCode(promoCodeInput),
+          onRemove: removePromoCode,
+        }}
+        sums={sums}
+        seller={seller}
+      />
+    );
+  }
+
+  if (step === 'address') {
+    return (
+      <AddressStep
+        addresses={addresses}
+        selectedId={selectedAddressId}
+        isOnMap={(address) => getAddressPoint(address) !== null}
+        onSelect={(address) => {
+          setSelectedAddressId(address.id);
+          closeStep();
+        }}
+        onEdit={openEditAddressForm}
+        onAdd={openNewAddressForm}
+      />
+    );
+  }
+
+  if (step === 'map') {
+    return (
+      <AddressScreen
+        key={editedAddress?.id ?? 'new'}
+        address={editedAddress}
+        point={editedAddress && getAddressPoint(editedAddress)}
+        fallbackCenter={mapFallbackCenter}
+        onSave={handleSaveAddress}
+        onBack={closeStep}
+      />
+    );
+  }
+
+  const quantityStepOf = (item: CartItem) => (isMeasuredUnit(item.unit) ? item.quantityStep ?? 0.1 : 1);
+  const minOrderMissing = minOrderLimit - shownSubtotal;
+  const selectedDetails = selectedAddress ? addressDetails(selectedAddress, t) : '';
+  // More dishes come first only where they are the way on (the sum is too small), or where nothing below has to be seen before
+  // ordering: with a delivery that is where it goes and how it is paid
+  const upsellFirst = (isMinOrderNotMet && isMinOrderKnown) || (deliveryMethod === 'pickup' && lineProblems.length === 0);
+  const upsellList = <CartUpsell products={upsellRecommendations} onAdd={(product) => upsell.start(product)} />;
+  const showsCashback = availablePaymentMethods.includes('keshbek');
+  const PaymentIcon = effectivePaymentMethod === null ? Banknote : PAYMENT_ICONS[effectivePaymentMethod];
+  const branchAddress = selectedBranch && (selectedBranch.address || (storeAddress === DEFAULT_STORE_ADDRESS ? tx('mainBranch') : storeAddress) || t('cartBranchNoAddress'));
+  const branchTitle = selectedBranch && (
+    <>
+      {selectedBranch.name || storeName || t('cartYourKitchen')}
+      {selectedBranch.is_open === false && <span className="font-medium"> · {t('cartBranchClosedNow')}</span>}
+    </>
+  );
+  const branchNote = selectedBranch && (
+    <>
+      <AddressText>{branchAddress ?? ''}</AddressText>
+      {selectedBranch.phone && <span className="block">{selectedBranch.phone}</span>}
+    </>
   );
 
-  const CHEVRON = 'size-5 shrink-0 text-fg-muted transition-transform';
-  const ROW = 'flex min-h-14 w-full cursor-pointer items-center gap-3 px-4 py-2 text-left';
-
   return (
-    <div inert={isOrdering} className="flex flex-col gap-4 px-4 pb-4 pt-2 animate-fade-in">
+    <div inert={isOrdering} className="flex flex-col px-5 pb-6 animate-fade-in">
       <AttemptNotice state={attemptState} onCheck={() => void recover()} onLeave={canLeaveAttempt ? () => void leaveEarlier() : undefined} />
       <PageHeader
+        large
         title={t('cartTitle')}
-        subtitle={`${storeName ? `${storeName} · ` : ''}${t('cartItemsCount', { n: items.length })}`}
-        action={<IconButton icon={Trash2} label={t('cartClear')} variant="danger" onClick={handleClearCart} />}
+        subtitle={storeName || undefined}
+        action={
+          <button type="button" aria-label={t('cartClear')} onClick={handleClearCart} className="-mr-2 min-h-11 shrink-0 cursor-pointer rounded-control px-2 text-body font-semibold text-fg-muted focus-visible:outline-2 focus-visible:outline-brand">
+            {t('cartClearConfirm')}
+          </button>
+        }
       />
 
-      {isStoreLocked && (
-        <div role="alert" className="flex items-start gap-3 rounded-card bg-danger-soft p-4 text-danger-soft-fg">
-          <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-          <div>
-            <p className="text-body font-bold">{t('cartStoreLockedTitle')}</p>
-            <p className="text-footnote">{t('cartSavedTryLater')}</p>
-          </div>
-        </div>
+      {(isStoreLocked || isNotAccepting) && (
+        <NightNotice role="alert" icon={Moon} title={isStoreLocked ? t('cartStoreLockedTitle') : tx('notAccepting')} className="mt-2">
+          {t('cartSavedTryLater')}
+        </NightNotice>
       )}
 
-      {isNotAccepting && (
-        <div role="alert" className="flex items-start gap-3 rounded-card bg-danger-soft p-4 text-danger-soft-fg">
-          <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-          <div>
-            <p className="text-body font-bold">{tx('notAccepting')}</p>
-            <p className="text-footnote">{t('cartSavedTryLater')}</p>
-          </div>
-        </div>
-      )}
+      {/* Delivery or pickup: a way the store switched off stays in sight, but can't be picked. A press on the way that is
+          already taken makes it the customer's own choice */}
+      <Segmented
+        reselect
+        label={t('cartOrderTypeLabel')}
+        value={deliveryMethod}
+        onChange={setChosenOrderType}
+        segments={ORDER_TYPES.map((type) => ({
+          value: type,
+          label: t(type),
+          disabled: !availableOrderTypes.includes(type),
+          note: availableOrderTypes.includes(type) ? undefined : t(isOutOfArea && type === 'delivery' ? 'cartDeliveryOutOfArea' : 'cartUnavailableNow'),
+        }))}
+        className="mt-3"
+      />
+      {deliveryMethod === null && <NightNotice role="alert" icon={Moon} className="mt-3">{t('cartNoOrderTypeNote')}</NightNotice>}
 
-      {lineProblems.length > 0 && (
-        <div role="alert" className="flex items-start gap-3 rounded-card bg-danger-soft p-4 text-danger-soft-fg">
-          <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-          <div className="flex min-w-0 flex-col items-start gap-2">
-            <p className="text-body font-bold">{t('cartLineProblemsTitle')}</p>
-            <p className="text-footnote">{t('cartLineProblemsText', { names: lineProblems.map((issue) => titleOf(issue.item)).join(', ') })}</p>
-            <Button variant="secondary" onClick={removeUnavailableLines}>
-              {t('cartRemoveSoldOut')}
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {priceChanges.length > 0 && (
-        <div role="alert" className="flex items-start gap-3 rounded-card bg-warning-soft p-4 text-warning-soft-fg">
-          <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-          <div className="flex min-w-0 flex-col items-start gap-2">
-            <p className="text-body font-bold">{t('cartPriceChangedTitle')}</p>
-            <p className="text-footnote">{t('cartPriceChangedText', { names: priceChanges.map((issue) => titleOf(issue.item)).join(', ') })}</p>
-            <Button variant="secondary" onClick={acceptNewPrices}>
-              {t('cartAcceptPrices')}
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {/* Delivery or pickup: a way the store switched off stays in sight, but can't be picked. Two halves, or one above the
-          other when the largest text of the phone leaves no room for both */}
-      <div role="group" aria-label={t('cartOrderTypeLabel')} className="flex flex-wrap gap-1 rounded-card border border-line bg-surface p-1">
-        {ORDER_TYPE_TABS.map(({ type, labelKey, icon: Icon }) => {
-          const isOffered = availableOrderTypes.includes(type);
-          const isActive = deliveryMethod === type;
+      <ul className="pt-2 pb-1">
+        {items.map((item) => {
+          const catalogVariant = findCatalogVariant(item.productId, item.variantId);
+          const issue = issueOf(item.id);
+          const quantityStep = quantityStepOf(item);
+          const minimum = isMeasuredUnit(item.unit) ? item.minQuantity ?? quantityStep : 1;
+          // The stock is the variant's: lines of it with other modifiers count too
+          const variantInCart = quantityOfVariant(items, item.variantId);
+          const itemStock = getVariantStock(catalogVariant);
           return (
-            <button
-              key={type}
-              type="button"
-              disabled={!isOffered}
-              aria-pressed={isActive}
-              onClick={() => {
-                selectionChanged();
-                setChosenOrderType(type);
+            <CartLine
+              key={item.id}
+              item={item}
+              title={titleOf(item)}
+              priced={pricedLineOf(item.id) ?? item}
+              issue={issue}
+              atStockLimit={itemStock !== null && addQuantities(variantInCart, quantityStep) > itemStock}
+              onRemove={() => {
+                hapticFeedback('medium');
+                removeItem(item.id);
               }}
-              className={cx(
-                'flex min-h-11 flex-[1_1_calc(50%-4px)] flex-col items-center justify-center rounded-control px-2 py-1 transition-colors',
-                !isOffered
-                  ? 'cursor-not-allowed text-fg-subtle'
-                  : isActive
-                    ? 'cursor-pointer bg-brand text-on-brand'
-                    : 'cursor-pointer text-fg-muted',
-              )}
-            >
-              <span className="flex items-center gap-2 text-body font-bold">
-                <Icon aria-hidden="true" className="size-[18px] shrink-0" />
-                {t(labelKey)}
-              </span>
-              {!isOffered && <span className="text-caption">{t(isOutOfArea && type === 'delivery' ? 'cartDeliveryOutOfArea' : 'cartUnavailableNow')}</span>}
-            </button>
+              onDecrement={() => {
+                hapticFeedback('medium');
+                const next = subtractQuantities(item.quantity, quantityStep);
+                if (next < minimum) removeItem(item.id);
+                else updateQuantity(item.id, next);
+              }}
+              onIncrement={() => {
+                const blocked = issue && issue.problem !== 'price_changed' ? issue.message : getAddBlockedMessage(catalogVariant, variantInCart, quantityStep);
+                if (blocked) {
+                  hapticFeedback('error');
+                  void showAlert(blocked);
+                  return;
+                }
+                hapticFeedback('light');
+                updateQuantity(item.id, addQuantities(item.quantity, quantityStep));
+              }}
+            />
           );
         })}
-      </div>
-      {deliveryMethod === null && (
-        <div role="alert" className="flex items-start gap-3 rounded-card bg-danger-soft p-4 text-danger-soft-fg">
-          <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-          <p className="text-footnote">{t('cartNoOrderTypeNote')}</p>
-        </div>
-      )}
+      </ul>
 
-      {/* Where: the delivery address, or the branch to pick up from; nothing while the store takes no order at all */}
-      {deliveryMethod === null ? null : deliveryMethod === 'delivery' ? (
-        <Section title={t('cartDeliveryAddress')}>
-          <Card className="flex flex-col gap-3">
-            {showAddressForm ? (
-              <div className="flex flex-col gap-3 rounded-card border border-line p-3 animate-fade-in">
-                <p className="text-body font-bold text-fg">{editingAddressId !== null ? t('cartEditAddress') : t('cartNewAddress')}</p>
-                <AddressLocationField
-                  key={editingAddressId ?? 'new'}
-                  value={addressDraft}
-                  onChange={patchAddressDraft}
-                  fallbackCenter={mapFallbackCenter}
-                  onClose={closeAddressForm}
-                />
-                <div className="grid grid-cols-2 gap-3">
-                  <input
-                    type="text"
-                    placeholder={t('cartApartment')}
-                    aria-label={t('cartApartment')}
-                    maxLength={20}
-                    value={addressDraft.apartment}
-                    onChange={e => patchAddressDraft({ apartment: e.target.value })}
-                    className={fieldClass}
-                  />
-                  <input
-                    type="text"
-                    placeholder={t('cartFloor')}
-                    aria-label={t('cartFloor')}
-                    maxLength={20}
-                    value={addressDraft.floor}
-                    onChange={e => patchAddressDraft({ floor: e.target.value })}
-                    className={fieldClass}
-                  />
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button variant="secondary" onClick={closeAddressForm} className="flex-1">
-                    {t('cartCancel')}
-                  </Button>
-                  <Button onClick={handleSaveAddress} disabled={!canSaveAddress} className="flex-1">
-                    {t('cartSave')}
-                  </Button>
-                </div>
-                {!canSaveAddress && (
-                  <p className="text-center text-footnote text-fg-muted">
-                    {t('cartSaveAddressHint')}
-                  </p>
-                )}
-              </div>
-            ) : (
-              <>
-                {addresses.length > 0 && (
-                  <div role="radiogroup" aria-label={t('cartAddresses')} className="flex flex-col gap-2">
-                    {addresses.map((addr) => {
-                      const hasMapPoint = getAddressPoint(addr) !== null;
-                      const isSelected = selectedAddressId === addr.id;
-                      const details = addressDetails(addr);
-                      return (
-                        <div
-                          key={addr.id}
-                          className={cx('flex items-center rounded-card border', isSelected ? 'border-brand bg-brand-soft' : 'border-line bg-surface')}
-                        >
-                          <button
-                            type="button"
-                            role="radio"
-                            aria-checked={isSelected}
-                            onClick={() => {
-                              selectionChanged();
-                              setSelectedAddressId(addr.id);
-                            }}
-                            className="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3 px-3 py-2 text-left"
-                          >
-                            {radioIndicator(isSelected)}
-                            <span className="min-w-0 flex-1">
-                              <span className="flex items-center gap-2">
-                                <span className="truncate text-body font-bold text-fg">{addr.title}</span>
-                                {addr.is_default && (
-                                  <span className="shrink-0 rounded-control border border-line bg-surface px-1.5 py-0.5 text-caption font-bold text-fg-muted">{t('cartDefaultAddress')}</span>
-                                )}
-                              </span>
-                              {/* Two lines: the street, which tells one address from another, comes after the city and the district */}
-                              <span className="line-clamp-2 text-footnote text-fg-muted"><AddressText>{addr.address}</AddressText></span>
-                              {/* Audit au4 F3: the apartment and floor go to the courier with the order */}
-                              {details && <span className="block truncate text-caption text-fg-muted" data-testid="address-details">{details}</span>}
-                              {!hasMapPoint && (
-                                <span className="mt-0.5 flex items-center gap-1 text-caption font-bold text-danger-soft-fg">
-                                  <MapPin aria-hidden="true" className="size-3.5" /> {t('cartNotOnMap')}
-                                </span>
-                              )}
-                            </span>
-                          </button>
-                          <IconButton icon={Pencil} label={t('cartEditAddress')} onClick={() => openEditAddressForm(addr)} className="mr-1" />
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-                <Button variant="secondary" fullWidth icon={PlusCircle} onClick={openNewAddressForm}>
-                  {t('cartAddAddress')}
-                </Button>
-                {!selectedAddress && (
-                  <p role="status" className="text-footnote text-danger-soft-fg">{t('cartChooseAddressNote')}</p>
-                )}
-                {selectedAddress && hasDeliveryLocation && (
+      {/* What has to be put right before the order, under the dishes it is about */}
+      <div className="flex flex-col gap-3 pb-4 empty:hidden">
+        {lineProblems.length > 0 && (
+          <SunNotice
+            role="alert"
+            icon={Info}
+            title={onlySoldOut ? t('cartSoldOutTitle', { name: titleOf(onlySoldOut.item) }) : t('cartLineProblemsTitle')}
+            // The main button removes them, unless fewer of a dish can still be ordered: then it is asked for here
+            action={!canRemoveProblems && <ShopButton size="sm" onClick={removeUnavailableLines}>{t(lineProblems.length === 1 ? 'cartRemoveSoldOutOne' : 'cartRemoveSoldOut')}</ShopButton>}
+          >
+            {onlySoldOut ? t('cartSoldOutText') : t('cartLineProblemsText', { names: lineProblems.map((issue) => titleOf(issue.item)).join(', ') })}
+          </SunNotice>
+        )}
+        {priceChanges.length > 0 && (
+          <SunNotice role="alert" icon={Tag} title={t('cartPriceChangedTitle')} action={<ShopButton size="sm" onClick={acceptNewPrices}>{t('cartAcceptPrices')}</ShopButton>}>
+            {t('cartPriceChangedText', { names: priceChanges.map((issue) => titleOf(issue.item)).join(', ') })}
+          </SunNotice>
+        )}
+        {isMinOrderNotMet && isMinOrderKnown && (
+          <SunNotice role="alert" icon={Info} title={minOrderMissing > 0 ? t('cartMinOrderMissing', { amount: formatMoney(minOrderMissing) }) : t('cartMinOrderTitle')}>
+            {t('cartMinOrderText', { min: formatMoney(minOrderLimit) })}
+          </SunNotice>
+        )}
+      </div>
+
+      {upsellFirst && upsellList}
+
+      <div className={cx(BAND, 'divide-y divide-line py-1')}>
+        {/* Where: the delivery address, or the branch to pick up from; nothing while the store takes no order at all */}
+        {deliveryMethod === 'delivery' && (
+          <section aria-label={t('cartDeliveryAddress')}>
+            <ListRow
+              icon={MapPin}
+              title={selectedAddress ? selectedAddress.title : t('cartDeliveryAddress')}
+              note={selectedAddress ? <><AddressText>{selectedAddress.address}</AddressText>{selectedDetails && <span data-testid="address-details">{`, ${selectedDetails}`}</span>}</> : t('cartChooseAddressNote')}
+              onClick={addresses.length === 0 ? openNewAddressForm : () => {
+                hapticFeedback('light');
+                openStep('address');
+              }}
+            />
+            {selectedAddress && (
+              <div className="pb-3 empty:hidden">
+                {hasDeliveryLocation ? (
                   <DeliveryQuoteNote
                     quote={quote}
                     onChoosePickup={
@@ -1216,66 +1192,46 @@ export default function Cart() {
                         : undefined
                     }
                   />
+                ) : (
+                  <SunNotice role="status" icon={Info} action={<ShopButton size="sm" onClick={() => openEditAddressForm(selectedAddress)}>{t('cartMarkOnMap')}</ShopButton>}>
+                    {t('cartAddressNoPointNote')}
+                  </SunNotice>
                 )}
-                {selectedAddress && !hasDeliveryLocation && (
-                  <div role="status" className="flex flex-col items-start gap-2 rounded-card bg-warning-soft p-3 text-warning-soft-fg">
-                    <p className="text-footnote">{t('cartAddressNoPointNote')}</p>
-                    <Button variant="secondary" icon={MapPin} onClick={() => openEditAddressForm(selectedAddress)}>
-                      {t('cartMarkOnMap')}
-                    </Button>
-                  </div>
-                )}
-              </>
+              </div>
             )}
-          </Card>
-        </Section>
-      ) : (
-        <Section title={t('cartPickupPlace')}>
-          <Card className="flex flex-col gap-3">
+          </section>
+        )}
+        {deliveryMethod === 'pickup' && (
+          <section aria-label={t('cartPickupPlace')} className="divide-y divide-line">
             {isOutOfArea && (
-              <div role="status" data-testid="cart-out-of-area-note" className="flex flex-col items-start gap-2 rounded-card bg-warning-soft p-3 text-warning-soft-fg">
-                <p className="text-footnote">{t('cartOutOfAreaPickupNote')}</p>
-                <Button variant="secondary" icon={MapPin} onClick={() => navigate('/profile')}>
-                  {t('outOfAreaChange')}
-                </Button>
+              <div data-testid="cart-out-of-area-note" className="py-3">
+                <SunNotice role="status" icon={Info} action={<ShopButton size="sm" onClick={() => navigate('/profile')}>{t('outOfAreaChange')}</ShopButton>}>
+                  {t('cartOutOfAreaPickupNote')}
+                </SunNotice>
               </div>
             )}
-            {storeBranches.length > 1 && (
-              <label className="flex flex-col gap-1.5">
-                <span className="text-footnote text-fg-muted">{t('cartChooseBranch')}</span>
-                <select
-                  value={selectedBranch?.id ?? ""}
-                  onChange={(e) => {
-                    const id = parseInt(e.target.value);
-                    setSelectedBranchId(id);
-                    selectionChanged();
-                  }}
-                  className={fieldClass}
-                >
-                  {storeBranches.map((branch) => (
-                    <option key={branch.id} value={branch.id}>
-                      {branch.is_open === false ? `${branch.name} (${t('cartBranchClosedNow')})` : branch.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-
-            {selectedBranch ? (
-              <div className="flex items-start gap-3 rounded-card bg-surface-2 p-3">
-                <Store aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-brand" />
-                <div className="min-w-0">
-                  <p className="text-body font-bold text-fg">{selectedBranch.name || storeName || t('cartYourKitchen')}{selectedBranch.is_open === false && <span className="font-medium text-warning-soft-fg"> · {t('cartBranchClosedNow')}</span>}</p>
-                  <p className="text-footnote text-fg-muted"><AddressText>{selectedBranch.address || (storeAddress === DEFAULT_STORE_ADDRESS ? tx('mainBranch') : storeAddress) || t('cartBranchNoAddress')}</AddressText></p>
-                  {selectedBranch.phone && (
-                    <p className="mt-1 flex items-center gap-1 text-footnote text-fg-muted">
-                      <Phone aria-hidden="true" className="size-3.5" /> {selectedBranch.phone}
-                    </p>
-                  )}
-                </div>
-              </div>
+            {!selectedBranch ? (
+              <p className="py-3 text-note text-danger-soft-fg">{t('cartNoBranches')}</p>
+            ) : storeBranches.length > 1 ? (
+              <SelectRow
+                icon={Store}
+                label={t('cartChooseBranch')}
+                title={branchTitle}
+                note={branchNote}
+                value={selectedBranch.id}
+                onChange={(id) => {
+                  setSelectedBranchId(parseInt(id));
+                  selectionChanged();
+                }}
+              >
+                {storeBranches.map((branch) => (
+                  <option key={branch.id} value={branch.id}>
+                    {branch.is_open === false ? `${branch.name} (${t('cartBranchClosedNow')})` : branch.name}
+                  </option>
+                ))}
+              </SelectRow>
             ) : (
-              <p className="text-footnote text-danger-soft-fg">{t('cartNoBranches')}</p>
+              <ListRow icon={Store} title={branchTitle} note={branchNote} />
             )}
             {selectedBranch && cartStoreId && (
               <PickupTimePicker
@@ -1288,342 +1244,80 @@ export default function Cart() {
                 }}
               />
             )}
-          </Card>
-        </Section>
-      )}
-
-      {/* The items */}
-      <Card padded={false}>
-        <ul className="divide-y divide-line">
-          {items.map((item) => {
-            const catalogVariant = findCatalogVariant(item.productId, item.variantId);
-            const issue = issueOf(item.id);
-            // Shown at the menu's current prices: the ones the order is charged at
-            const priced = pricedLineOf(item.id) ?? item;
-            // A changed price is a note under the line, not a reason to grey it out
-            const lineBlocked = issue !== undefined && issue.problem !== 'price_changed';
-            const measured = isMeasuredUnit(item.unit);
-            const step = item.quantityStep ?? 0.1;
-            const minimum = item.minQuantity ?? step;
-            // The stock is the variant's: lines of it with other modifiers count too
-            const variantInCart = quantityOfVariant(items, item.variantId);
-            const itemStock = getVariantStock(catalogVariant);
-            const isAtStockLimit = itemStock !== null && addQuantities(variantInCart, measured ? step : 1) > itemStock;
-            return (
-              <li key={item.id} className="flex gap-3 p-3">
-                <ProductImage src={item.image} className={cx('size-14 rounded-control', lineBlocked && 'opacity-50 grayscale')} />
-                <div className="min-w-0 flex-1">
-                  <p className="line-clamp-2 text-body font-bold text-fg">{titleOf(item)}</p>
-                  {item.combo && item.combo.length > 0 && (
-                    <ul aria-label={t('cartComboParts')} className="mt-0.5 text-footnote text-fg-muted">
-                      {item.combo.map((part, index) => (
-                        <li key={`${part.optionUuid}-${index}`} className="flex justify-between gap-2">
-                          <span className="min-w-0">{part.label}</span>
-                          {part.priceDelta > 0 && <span className="shrink-0 font-medium text-fg">{`+${formatMoney(part.priceDelta)}`}</span>}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {priced.modifiers && priced.modifiers.length > 0 && (
-                    <ul aria-label={t('cartChosenModifiers')} className="mt-0.5 text-footnote text-fg-muted">
-                      {priced.modifiers.map((modifier) => (
-                        <li key={modifier.uuid}>
-                          {modifier.name}
-                          {modifier.quantity > 1 ? ` × ${modifier.quantity}` : ''}
-                          {modifier.priceDelta !== 0 ? ` · +${formatMoney(modifier.priceDelta * modifier.quantity)}` : ''}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {issue && (
-                    <p role="status" className={cx('mt-1 flex flex-wrap items-center gap-1.5 text-footnote font-bold', lineBlocked ? 'text-danger-soft-fg' : 'text-warning-soft-fg')}>
-                      {issue.problem === 'sold_out' && <SoldOutBadge />}
-                      {issue.problem === 'sold_out' ? t('cartItemUnavailable') : issue.message}
-                    </p>
-                  )}
-                  <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                    <div>
-                      <p className={cx('text-body font-bold', lineBlocked ? 'text-fg-muted' : 'text-fg')}>{formatMoney(cartLineTotal(priced))}</p>
-                      {measured ? (
-                        <p className="text-caption text-fg-muted">
-                          {formatMoney(priced.price)} / {unitLabel(item.unit)} · {formatQuantity(item.quantity, item.unit)}
-                        </p>
-                      ) : (
-                        item.quantity > 1 && <p className="text-caption text-fg-muted">{formatMoney(priced.price)} × {item.quantity}</p>
-                      )}
-                    </div>
-                    <QuantityStepper
-                      quantity={item.quantity}
-                      valueLabel={measured ? formatQuantity(item.quantity, item.unit) : undefined}
-                      removeAtOne
-                      removeAt={measured ? minimum : 1}
-                      incrementDimmed={isAtStockLimit || lineBlocked}
-                      decrementLabel={item.quantity <= (measured ? minimum : 1) ? t('cartRemoveLine', { name: item.name }) : t('cartDecrease', { name: item.name })}
-                      incrementLabel={t('cartIncrease', { name: item.name })}
-                      onDecrement={() => {
-                        hapticFeedback('medium');
-                        const next = subtractQuantities(item.quantity, measured ? step : 1);
-                        if (next < (measured ? minimum : 1)) {
-                          removeItem(item.id);
-                        } else {
-                          updateQuantity(item.id, next);
-                        }
-                      }}
-                      onIncrement={() => {
-                        if (issue && lineBlocked) {
-                          hapticFeedback('error');
-                          void showAlert(issue.message);
-                          return;
-                        }
-                        const blocked = getAddBlockedMessage(catalogVariant, variantInCart, measured ? step : 1);
-                        if (blocked) {
-                          hapticFeedback('error');
-                          void showAlert(blocked);
-                          return;
-                        }
-                        hapticFeedback('light');
-                        updateQuantity(item.id, addQuantities(item.quantity, measured ? step : 1));
-                      }}
-                      className="ml-auto"
-                    />
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </Card>
-
-      {/* Upsell: a few more dishes of the same restaurant */}
-      {upsellRecommendations.length > 0 && (
-        <Section title={t('cartUpsellTitle')}>
-          <div className="scrollbar-hide -mx-4 flex gap-3 overflow-x-auto px-4">
-            {upsellRecommendations.map((product) => (
-              <div key={product.id} className="flex w-min min-w-36 shrink-0 flex-col gap-2 rounded-card border border-line bg-surface p-2">
-                <ProductImage src={product.image_url} className="aspect-square w-full rounded-control" />
-                {/* The button's word may make the card wider (the largest text of the phone), the dish's name never does */}
-                <div className="w-0 min-w-full flex-1">
-                  <h3 className="line-clamp-2 text-footnote font-bold text-fg">{product.name}</h3>
-                  <p className="mt-0.5 text-footnote text-fg-muted">{formatMoney(getProductBasePrice(product))}{product.variants?.some((variant) => isMeasuredUnit(variant.unit)) ? ` / ${unitLabel('kg')}` : ''}</p>
-                </div>
-                <Button variant="secondary" icon={Plus} fullWidth className="px-2! [&>svg]:shrink-0" onClick={() => upsell.start(product)}>
-                  {t('cartAdd')}
-                </Button>
-              </div>
-            ))}
-          </div>
-        </Section>
-      )}
-
-      {/* Promo code and the note for the courier: one compact row each */}
-      <Card padded={false} className="divide-y divide-line">
+          </section>
+        )}
         <div>
-          {activePromo ? (
-            <div className="flex min-h-14 items-center gap-3 px-4 py-2">
-              <Ticket aria-hidden="true" className="size-5 shrink-0 text-brand" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-body font-bold text-fg">{t('cartPromoActive', { code: activePromo.code })}</p>
-                {activePromo.description && <p className="truncate text-footnote text-fg-muted">{activePromo.description}</p>}
-              </div>
-              <Button variant="ghost" onClick={removePromoCode}>
-                {t('cartCancel')}
-              </Button>
-            </div>
-          ) : (
-            <>
-              <button type="button" aria-expanded={promoOpen} onClick={() => setPromoOpen((open) => !open)} className={ROW}>
-                <Ticket aria-hidden="true" className="size-5 shrink-0 text-brand" />
-                <span className="flex-1 text-body font-medium text-fg">{t('cartPromo')}</span>
-                <ChevronDown aria-hidden="true" className={cx(CHEVRON, promoOpen && 'rotate-180')} />
-              </button>
-              {promoOpen && (
-                <div className="flex gap-2 px-4 pb-3">
-                  <input
-                    type="text"
-                    value={promoCodeInput}
-                    onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())}
-                    placeholder={t('cartPromoPlaceholder')}
-                    aria-label={t('cartPromo')}
-                    autoComplete="off"
-                    autoCapitalize="characters"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    enterKeyHint="done"
-                    onKeyDown={(e) => {
-                      if (e.key !== 'Enter' || offline) return;
-                      e.currentTarget.blur(); // the keyboard goes away: the answer is under it
-                      applyPromoCode(promoCodeInput);
-                    }}
-                    className={`${fieldClass} flex-1`}
-                  />
-                  <Button onClick={() => applyPromoCode(promoCodeInput)} disabled={offline}>{t('cartApply')}</Button>
-                </div>
-              )}
-            </>
+          <ListRow
+            icon={PaymentIcon}
+            title={effectivePaymentMethod === null ? t('paymentMethod') : getPaymentMethodLabel(effectivePaymentMethod, t)}
+            note={effectivePaymentMethod === 'keshbek' && balance !== undefined ? t('cartBalance', { amount: formatMoney(balance) })
+              : effectivePaymentMethod !== null && effectivePaymentMethod !== 'keshbek' ? t(payWhenKey(effectivePaymentMethod, deliveryMethod)) : undefined}
+            onClick={openPayment}
+          />
+          {effectivePaymentMethod === null && (
+            <p role="alert" className="pb-3 pl-9 text-note text-danger-soft-fg">{t(availablePaymentMethods.length === 0 ? 'cartNoPaymentNote' : 'cartKeshbekShortNote')}</p>
           )}
-          {promoError && <p role="alert" className="px-4 pb-3 text-footnote text-danger-soft-fg">{promoError}</p>}
         </div>
         <div>
-          <button type="button" aria-expanded={noteOpen} onClick={() => setNoteOpen((open) => !open)} className={ROW}>
-            <MessageSquare aria-hidden="true" className="size-5 shrink-0 text-brand" />
+          <button type="button" aria-expanded={noteOpen} onClick={() => setNoteOpen((open) => !open)} className="flex min-h-[62px] w-full cursor-pointer items-center gap-3.5 rounded-control py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+            <MessageSquare aria-hidden="true" className="size-[22px] shrink-0 text-fg" />
             <span className="min-w-0 flex-1">
-              <span className="block text-body font-medium text-fg">{deliveryMethod === 'pickup' ? t('cartNote') : t('cartCourierNote')}</span>
-              {deliveryNote && !noteOpen && <span className="block truncate text-footnote text-fg-muted">{deliveryNote}</span>}
+              <span className="block text-item font-bold break-words text-fg">{t(deliveryMethod === 'pickup' ? 'cartNote' : 'cartCourierNote')}</span>
+              {!noteOpen && <span className={cx('text-note text-fg-muted', deliveryNote ? 'line-clamp-2 break-words' : 'block')}>{deliveryNote || t('cartNotePlaceholder')}</span>}
             </span>
-            <ChevronDown aria-hidden="true" className={cx(CHEVRON, noteOpen && 'rotate-180')} />
+            <ChevronDown aria-hidden="true" className={cx('size-5 shrink-0 text-fg-muted transition-transform', noteOpen ? 'rotate-180' : '-rotate-90')} />
           </button>
           {noteOpen && (
-            <div className="px-4 pb-3">
-              <textarea
-                rows={2}
-                placeholder={t('cartNotePlaceholder')}
-                aria-label={t('cartNote')}
-                value={deliveryNote}
-                onChange={(e) => setDeliveryNote(e.target.value)}
-                className={cx(fieldClass, 'resize-none py-2.5')}
-              />
-            </div>
+            <textarea
+              autoFocus
+              rows={2}
+              placeholder={t('cartNotePlaceholder')}
+              aria-label={t('cartNote')}
+              value={deliveryNote}
+              onChange={(e) => setDeliveryNote(e.target.value)}
+              className={cx(softFieldClass, 'mb-3 block resize-none')}
+            />
           )}
         </div>
-      </Card>
+        <div>
+          <ListRow
+            icon={Tag}
+            title={t(showsCashback ? 'cartPromoOrCashback' : 'cartPromo')}
+            note={activePromo ? t('cartPromoActive', { code: activePromo.code }) : showsCashback && balance ? t('cartCashbackHave', { amount: formatMoney(balance) }) : t('cartPromoPlaceholder')}
+            onClick={openPayment}
+          />
+          {promoError && <p role="alert" className="pb-3 pl-9 text-note text-danger-soft-fg">{promoError}</p>}
+        </div>
+      </div>
 
-      {/* Wave P: who sells the food, before the order is placed (consumer law art. 28-1) */}
-      {catalog && catalog.storeId === cartStoreId && <SellerInfo seller={catalog.seller} showOperator />}
+      {!upsellFirst && upsellList}
 
-      {/* Payment method: a vertical list of radios */}
-      <Section title={t('paymentMethod')}>
-        <Card padded={false}>
-          <div role="radiogroup" aria-label={t('paymentMethod')} className="divide-y divide-line">
-            {availablePaymentMethods.map((method) => {
-              const Icon = PAYMENT_ICONS[method];
-              const label = getPaymentMethodLabel(method, t);
-              const isDisabled = method === 'keshbek' && !isKeshbekAffordable;
-              const isSelected = effectivePaymentMethod === method;
-              return (
-                <button
-                  key={method}
-                  type="button"
-                  role="radio"
-                  aria-checked={isSelected}
-                  disabled={isDisabled}
-                  onClick={() => {
-                    selectionChanged();
-                    setChosenPaymentMethod(method);
-                  }}
-                  className={cx(ROW, 'disabled:cursor-not-allowed disabled:opacity-60')}
-                >
-                  <Icon aria-hidden="true" className={cx('size-5 shrink-0', isSelected ? 'text-brand' : 'text-fg-muted')} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-body font-medium text-fg">{label}</span>
-                    {method === 'keshbek' && balance !== undefined && (
-                      <span className="block text-footnote text-fg-muted">
-                        {t('cartBalance', { amount: formatMoney(balance) })}{isDisabled ? ` · ${t('cartBalanceShort')}` : ''}
-                      </span>
-                    )}
-                  </span>
-                  {radioIndicator(isSelected)}
-                </button>
-              );
-            })}
-          </div>
-        </Card>
-        {effectivePaymentMethod === null && (
-          <p role="alert" className="px-1 text-footnote text-danger-soft-fg">
-            {availablePaymentMethods.length === 0
-              ? t('cartNoPaymentNote')
-              : t('cartKeshbekShortNote')}
-          </p>
-        )}
-      </Section>
-
-      {/* Total (the checkout button is the MainButton) */}
-      <Card className="flex flex-col gap-3">
-        {isMinOrderNotMet && isMinOrderKnown && (
-          <div role="alert" className="flex items-start gap-3 rounded-control bg-warning-soft p-3 text-warning-soft-fg">
-            <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-            <div>
-              <p className="text-footnote font-bold">{t('cartMinOrderTitle')}</p>
-              <p className="text-footnote">{t('cartMinOrderText', { min: formatMoney(minOrderLimit), now: formatMoney(shownSubtotal) })}</p>
-            </div>
-          </div>
-        )}
+      <div className={cx(BAND, 'flex flex-col gap-3 pt-3.5')}>
         {/* Audit au4 F5: no order on the cart's saved prices: the menu must have loaded */}
         {!isMenuReady && (
           isMenuFailed ? (
-            <div role="alert" data-testid="cart-menu-error" className="flex flex-col items-start gap-2 rounded-control bg-danger-soft p-3 text-danger-soft-fg">
-              <p className="text-footnote">{t('cartMenuError')}</p>
-              <Button variant="secondary" icon={RefreshCw} onClick={refreshMenu}>
-                {t('retry')}
-              </Button>
+            <div data-testid="cart-menu-error">
+              <SunNotice role="alert" icon={Info} action={<ShopButton size="sm" icon={RefreshCw} onClick={refreshMenu}>{t('retry')}</ShopButton>}>{t('cartMenuError')}</SunNotice>
             </div>
           ) : (
-            <p role="status" className="text-footnote text-fg-muted">{t('cartMenuLoading')}</p>
+            <p role="status" className="text-note text-fg-muted">{t('cartMenuLoading')}</p>
           )
         )}
-        {/* The label takes its words on as many lines as it needs; the amount goes below only when not even its longest word fits beside it */}
-        <dl className="flex flex-col gap-2 text-body">
-          <div className="flex flex-wrap justify-between gap-x-3">
-            <dt className="flex-1 text-fg-muted">{t('cartItemsValue')}</dt>
-            <dd className="ml-auto text-right font-bold text-fg">{formatMoney(shownSubtotal)}</dd>
-          </div>
-          {activePromo && (
-            <div className="flex flex-wrap justify-between gap-x-3 text-success-soft-fg" data-testid="checkout-discount">
-              <dt className="flex-1">{t('cartPromoDiscount')} ({activePromo.amount}{activePromo.type === 'percentage' ? '%' : ` ${t('cartSum')}`})</dt>
-              {/* The server's figure (its cap applied); nothing is shown until it has answered for this cart */}
-              <dd className="ml-auto shrink-0 font-bold">{discountAmount !== null ? `- ${formatMoney(discountAmount)}` : preview.status === 'loading' ? t('cartCalculating') : '—'}</dd>
-            </div>
-          )}
-          {/* P6-34: the time the customer picked, in the summary he checks before ordering */}
-          {deliveryMethod === 'pickup' && pickupAt && pickupLabel && (
-            <div className="flex flex-wrap justify-between gap-x-3" data-testid="checkout-pickup-time">
-              <dt className="flex-1 text-fg-muted">{t('pickupAtLabel')}</dt>
-              <dd className="ml-auto shrink-0 font-bold text-fg">{pickupLabel}</dd>
-            </div>
-          )}
-          {deliveryMethod === 'delivery' && (
-            <div className="flex flex-wrap justify-between gap-x-3">
-              <dt className="flex-1 text-fg-muted">{t('cartCourier')}</dt>
-              <dd className="ml-auto text-right font-bold text-fg">
-                {priced !== null || quote.status === 'ready' || quote.status === 'unconfigured'
-                  ? deliveryFee > 0 ? formatMoney(deliveryFee) : t('cartFree')
-                  : quote.status === 'loading' ? t('cartCalculating') : '—'}
-              </dd>
-            </div>
-          )}
-          {/* Audit au4 F1: the branch's packaging lines (a bag, a bowl per soup), part of what the order is charged */}
-          {packagingLines.map((line, index) => (
-            <div key={`${line.name}-${index}`} className="flex justify-between gap-3" data-testid="checkout-packaging-line">
-              <dt className="max-w-full flex-1 break-words text-fg-muted">
-                {t('packagingLabel')}: {line.name}{line.quantity > 1 ? ` × ${line.quantity}` : ''}
-              </dt>
-              <dd className="ml-auto shrink-0 font-bold text-fg">{formatMoney(toAmount(line.amount))}</dd>
-            </div>
-          ))}
-        </dl>
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-line pt-3">
-          <span className="text-headline font-bold text-fg">{t('total')}</span>
-          <span className="ml-auto text-right text-title font-extrabold text-fg" data-testid="checkout-total">
-            {total !== null ? <Money amount={total} /> : preview.status === 'loading' ? t('cartCalculating') : '—'}
-          </span>
-        </div>
         {/* The total could not be asked for, or the server would refuse this order: no order until it is put right */}
         {preview.status === 'error' && (
-          <div role="alert" data-testid="checkout-preview-error" className="flex flex-col items-start gap-2 rounded-control bg-danger-soft p-3 text-danger-soft-fg">
-            <p className="text-footnote">{t('cartPreviewError')}</p>
-            <Button variant="secondary" icon={RefreshCw} onClick={preview.retry}>
-              {t('retry')}
-            </Button>
+          <div data-testid="checkout-preview-error">
+            <SunNotice role="alert" icon={Info} action={<ShopButton size="sm" icon={RefreshCw} onClick={preview.retry}>{t('retry')}</ShopButton>}>{t('cartPreviewError')}</SunNotice>
           </div>
         )}
         {previewRefusal && previewRefusal.promoMessage === null && (
-          <div role="alert" data-testid="checkout-preview-refused" className="flex flex-col items-start gap-2 rounded-control bg-warning-soft p-3 text-warning-soft-fg">
-            <p className="text-footnote">{previewRefusal.message}</p>
-            <Button variant="secondary" icon={RefreshCw} onClick={preview.retry}>
-              {t('retry')}
-            </Button>
+          <div data-testid="checkout-preview-refused">
+            <SunNotice role="alert" icon={Info} action={<ShopButton size="sm" icon={RefreshCw} onClick={preview.retry}>{t('retry')}</ShopButton>}>{previewRefusal.message}</SunNotice>
           </div>
         )}
-      </Card>
+        <CartSums {...sums} />
+        {/* Wave P: who sells the food, before the order is placed (consumer law art. 28-1) */}
+        <SellerInfo seller={seller} showOperator className="mt-1" />
+      </div>
 
       {/* The product sheet of an upsell dish: variant, modifiers, weight */}
       <ProductSheet

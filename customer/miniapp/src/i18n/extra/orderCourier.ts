@@ -5,7 +5,7 @@ export const orderCourierTexts = defineTexts({
   uz: {
     title: "Kuryeringiz yo'lda",
     code: 'Kuryerga aytadigan kod',
-    codeHint: "Kodni kuryerga faqat ovqatni qo'lingizga olganda ayting.",
+    codeHint: "Kodni faqat ovqat qo'lingizga tekkanda ayting.",
   },
   ru: {
     title: 'Ваш курьер в пути',

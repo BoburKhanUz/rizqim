@@ -27,7 +27,7 @@ Data293 _$Data293FromJson(Map<String, dynamic> json) => Data293(
   lastError: json['last_error'] as String?,
   lastRun: json['last_run'] == null
       ? null
-      : LastRun2.fromJson(json['last_run'] as Map<String, dynamic>),
+      : LastRun.fromJson(json['last_run'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data293ToJson(Data293 instance) => <String, dynamic>{

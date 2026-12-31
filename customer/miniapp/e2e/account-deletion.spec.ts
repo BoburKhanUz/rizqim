@@ -6,24 +6,24 @@ import { expect, relaunchAs, test } from './fixtures'
 // C1-W5: deleting the account from the Mini App (the installed app: e2e/app/account-deletion.spec.ts)
 test('what is lost is said first, the cashback is given up in so many words, then the waiting screen and the way back', async ({ page, api }) => {
   const deletion = installDeletion(api, '15000.00')
-  await page.goto('/profile')
+  await page.goto('/profile/settings')
   await expect(page.getByRole('button', { name: /^Telefon orqali kirishni yoqish/ })).toBeVisible()
-  await page.getByRole('button', { name: "Hisobni o'chirish" }).scrollIntoViewIfNeeded()
+  const ask = page.getByRole('link', { name: "Hisobni o'chirish" })
+  await ask.scrollIntoViewIfNeeded()
   await look(page, 'tg-profile-account')
-  await page.getByRole('button', { name: "Hisobni o'chirish" }).click()
-  const dialog = page.getByRole('dialog')
-  await expect(dialog).toContainText(/Keshbekingiz: 15\s000/)
-  await expect(dialog).toContainText('Nima qoladi')
+  await ask.click()
+  await expect(page.getByText(/^Keshbekingiz: 15\s000/)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Nima qoladi' })).toBeVisible()
   await look(page, 'tg-deletion-explain')
-  const next = dialog.getByRole('button', { name: 'Davom etish' })
+  const next = page.getByRole('button', { name: 'Davom etish' })
   await expect(next).toBeDisabled()
-  await dialog.getByRole('checkbox').check()
+  await page.getByRole('checkbox').check()
   await next.click()
-  await dialog.getByRole('textbox').fill('111111')
-  await expect(dialog).toContainText("Kod noto'g'ri")
+  await page.getByRole('textbox').fill('111111')
+  await expect(page.getByText(/Kod noto'g'ri/)).toBeVisible()
   await look(page, 'tg-deletion-code')
   expect(deletion.state).toBeNull()
-  await dialog.getByRole('textbox').fill('123456')
+  await page.getByRole('textbox').fill('123456')
 
   await expect(page.getByRole('heading', { name: "Hisobingiz o'chiriladi" })).toBeVisible()
   await expect(page.getByText(/10/).first()).toBeVisible()
@@ -40,13 +40,14 @@ test('what is lost is said first, the cashback is given up in so many words, the
 
 test('asked for in a Mini App opened long ago: it has to be opened again to take it back, and says so', async ({ page, api }) => {
   const deletion = installDeletion(api, '0.00')
-  await page.goto('/profile')
-  await expect(page.getByRole('button', { name: "Hisobni o'chirish" })).toBeVisible()
+  await page.goto('/profile/settings')
+  const ask = page.getByRole('link', { name: "Hisobni o'chirish" })
+  await expect(ask).toBeVisible()
   // The server takes no launch older than 10 minutes, and every session ends with the request
   api.now = () => Date.now() + 11 * 60_000
-  await page.getByRole('button', { name: "Hisobni o'chirish" }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Davom etish' }).click()
-  await page.getByRole('dialog').getByRole('textbox').fill('123456')
+  await ask.click()
+  await page.getByRole('button', { name: 'Davom etish' }).click()
+  await page.getByRole('textbox').fill('123456')
   await expect(page.getByRole('heading', { name: "Hisobingiz o'chiriladi" })).toBeVisible()
 
   await page.getByRole('button', { name: "O'chirishni bekor qilish" }).click()
@@ -62,6 +63,19 @@ test('asked for in a Mini App opened long ago: it has to be opened again to take
   await page.getByRole('button', { name: "O'chirishni bekor qilish" }).click()
   await expect(page.getByRole('heading', { name: 'Lavash' })).toBeVisible()
   expect(deletion.state).toBeNull()
+})
+
+test('the answer is lost on the way: the request was made, and the waiting screen comes by itself', async ({ page, api }) => {
+  const deletion = installDeletion(api, '0.00')
+  await page.goto('/profile/delete')
+  await page.getByRole('button', { name: 'Davom etish' }).click()
+  await page.route('**/me/deletion', async (route) => {
+    api.handle('POST', '/me/deletion', {}, route.request().postDataJSON(), await route.request().headerValue('authorization'))
+    await route.abort('connectionreset')
+  })
+  await page.getByRole('textbox').fill('123456')
+  await expect(page.getByRole('heading', { name: "Hisobingiz o'chiriladi" })).toBeVisible()
+  expect(deletion.state).not.toBeNull()
 })
 
 test('held back: the reason is said', async ({ page, api }) => {
@@ -80,11 +94,11 @@ test('held back by a courier’s debt: the day the account goes anyway is said',
   await look(page, 'tg-deletion-courier-debt')
 })
 
-test('switched off on the server: the profile does not mention it', async ({ page, api }) => {
+test('switched off on the server: the settings do not mention it', async ({ page, api }) => {
   installDeletion(api, '0.00').open = false
   const asked = page.waitForResponse('**/api/v1/user')
-  await page.goto('/profile')
+  await page.goto('/profile/settings')
   await asked
-  await expect(page.getByRole('heading', { name: 'Profil', level: 1 })).toBeVisible()
-  await expect(page.getByRole('button', { name: "Hisobni o'chirish" })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Sozlamalar', level: 1 })).toBeVisible()
+  await expect(page.getByRole('link', { name: "Hisobni o'chirish" })).toHaveCount(0)
 })

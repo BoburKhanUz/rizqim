@@ -50,11 +50,8 @@ class AccountLinkingService
      */
     public function candidates(string $phone): \Illuminate\Database\Eloquent\Collection
     {
-        $holders = $this->provenCustomers($phone)->limit(50)->get();
-        $oldest = now()->subDays(max(1, (int) config('customer_app.proof_max_age_days', 180)));
-
-        return $holders->filter(function (User $user) use ($oldest) {
-            if (self::hasTelegram($user) || $user->phone_verified_at?->greaterThanOrEqualTo($oldest)) {
+        return $this->provenCustomers($phone)->limit(50)->get()->filter(function (User $user) {
+            if (self::namesTheHolder($user)) {
                 return true;
             }
 
@@ -63,6 +60,26 @@ class AccountLinkingService
 
             return false;
         })->values();
+    }
+
+    /**
+     * The same accounts, only read: for a caller who has not proved $phone by an SMS code (POST /auth/phone/send-code,
+     * a code of the bot), so an old proof is not taken from anybody.
+     *
+     * @return \Illuminate\Database\Eloquent\Collection<int, User>
+     */
+    public function currentCandidates(string $phone): \Illuminate\Database\Eloquent\Collection
+    {
+        return $this->provenCustomers($phone)->limit(50)->get()->filter(self::namesTheHolder(...))->values();
+    }
+
+    /**
+     * H5: a proof without Telegram names the phone's holder only while it is young.
+     */
+    private static function namesTheHolder(User $user): bool
+    {
+        return self::hasTelegram($user)
+            || $user->phone_verified_at?->greaterThanOrEqualTo(now()->subDays(max(1, (int) config('customer_app.proof_max_age_days', 180)))) === true;
     }
 
     /**

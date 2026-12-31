@@ -69,14 +69,21 @@ class SessionCore {
     // --- the sign-in steps
 
     Map<String, Object> verify(String phone, String code) {
+        return verify(phone, code, null);
+    }
+
+    /** `channel`: "telegram" for a code the bot sent; null for one from an SMS, and then nothing is said of it. */
+    Map<String, Object> verify(String phone, String code, String channel) {
         String install;
         try {
             install = install();
         } catch (Vault.Unreadable e) {
             return notNow(); // a new id would be another phone
         }
-        return step("/auth/phone/verify", map("phone", phone, "code", code, "device",
-            map("type", "customer_mobile", "uuid", install, "name", deviceName, "platform", "android", "app_version", appVersion)));
+        Map<String, Object> body = map("phone", phone, "code", code, "device",
+            map("type", "customer_mobile", "uuid", install, "name", deviceName, "platform", "android", "app_version", appVersion));
+        if (channel != null) body.put("channel", channel);
+        return step("/auth/phone/verify", body);
     }
 
     Map<String, Object> selectAccount(String selectionToken, String ref) {

@@ -1,12 +1,13 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { CheckCircle2, LocateFixed, MapPin, Search } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { CheckCircle2, MapPin, Search } from 'lucide-react';
 import LazyMapPicker from '../../components/map/LazyMapPicker';
 import { roundCoordinate } from '../../components/map/geo';
 import { useAddressTexts } from '../../i18n/extra/orders';
 import { hapticFeedback } from '../../lib/telegram';
 import { platform } from '../../platform';
-import { useBackLayer } from '../../platform/hooks';
-import { Button, Spinner, fieldClass } from '../../components/ui';
+import { useBackLayer, useKeyboard } from '../../platform/hooks';
+import { FOCUS } from '../../components/look/classes';
+import { Spinner, cx } from '../../components/ui';
 import { AddressText } from './AddressText';
 import { reverseGeocode, searchAddress } from './geocodeApi';
 import { GeolocationError, getCurrentPosition } from './geolocation';
@@ -37,7 +38,7 @@ function placeNames(place: GeocodedPlace): PlaceNames {
 interface Notice {
   tone: 'info' | 'warn';
   text: string;
-  /** Said under the "find my location" button instead of below the map, which may be off the screen (installed app). */
+  /** Said in place of why the location is asked for (installed app). */
   byButton?: boolean;
 }
 
@@ -51,19 +52,21 @@ interface AddressLocationFieldProps {
   fallbackCenter?: LatLng | null;
   /** Marks the address text as required for the surrounding <form>. */
   required?: boolean;
-  mapHeight?: number;
+  mapHeight?: number | string;
+  /** A screen of its own: the map goes across it, and this stands on a sheet over the map's end. `lead`: beside the search. */
+  screen?: { lead?: ReactNode; heading: ReactNode };
   /** Closes the form this is in: in the installed app the system back does it first, before leaving the page. */
   onClose?: () => void;
 }
 
 /**
- * The "where do we deliver" part of an address form: find yourself ("Joylashuvimni aniqlash"), look an address up,
- * or drop/drag a pin. The pin is the source of truth (the courier and the delivery zone use its coordinates); the
+ * The "where do we deliver" part of an address form: find yourself ("Joylashuvim"), look an address up,
+ * or drop/drag a pin, all on the map. The pin is the source of truth (the courier and the delivery zone use its coordinates); the
  * address text is what the pin resolves to, via the backend, and can be edited.
  *
  * Coordinates stay null until a real point is picked.
  */
-export default function AddressLocationField({ value, onChange, onPlaceNames, fallbackCenter = null, required = false, mapHeight = 220, onClose }: AddressLocationFieldProps) {
+export default function AddressLocationField({ value, onChange, onPlaceNames, fallbackCenter = null, required = false, mapHeight = 300, screen, onClose }: AddressLocationFieldProps) {
   const t = useAddressTexts();
   const inApp = platform.kind === 'app';
   const whyId = useId();
@@ -80,6 +83,8 @@ export default function AddressLocationField({ value, onChange, onPlaceNames, fa
   const typedRef = useRef(value.address.trim() !== '');
   const reverseAbortRef = useRef<AbortController | null>(null);
   const searchAbortRef = useRef<AbortController | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const keyboard = useKeyboard();
   const reverseTimerRef = useRef<number | null>(null);
 
   useEffect(() => () => {
@@ -181,6 +186,8 @@ export default function AddressLocationField({ value, onChange, onPlaceNames, fa
       setResults(found);
       if (found.length === 0) {
         setNotice({ tone: 'info', text: t('nothingFound') });
+      } else {
+        inputRef.current?.blur(); // the keyboard goes away: what was found is under it
       }
     } catch {
       if (controller.signal.aborted) return;
@@ -213,102 +220,125 @@ export default function AddressLocationField({ value, onChange, onPlaceNames, fa
 
   const canSearch = value.address.trim().length >= MIN_SEARCH_LENGTH && !isSearching;
 
-  return (
-    <div className="flex flex-col gap-3">
-      <Button type="button" variant="secondary" fullWidth icon={LocateFixed} loading={isLocating} onClick={handleLocate} aria-describedby={inApp ? whyId : undefined}>
-        {isLocating ? t('locating') : t('locate')}
-      </Button>
-      {/* The phone asks for the permission on that tap: why, before it does. Telegram asks in its own way */}
-      {inApp && (
-        <div id={whyId} role="status" className="-mt-1 text-footnote">
-          {notice?.byButton ? <p className="text-warning-soft-fg">{notice.text}</p> : <p className="text-fg-muted">{t('locateWhy')}</p>}
-        </div>
-      )}
+  const round = 'flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full';
+  // The keyboard leaves half of the screen: the map gives way to what is being typed
+  const typing = screen !== undefined && keyboard.open;
+  const height = typing ? 148 : mapHeight;
 
-      <div className="flex gap-2">
-        <input
-          type="text"
-          required={required}
-          value={value.address}
-          enterKeyHint="search"
-          aria-label={t('address')}
-          placeholder={t('addressPlaceholder')}
-          onChange={(event) => {
-            typedRef.current = event.target.value.trim() !== '';
-            setResults(null);
-            setSuggestion(null);
-            setNotice(null);
-            onChange({ address: event.target.value });
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              event.preventDefault();
-              void handleSearch();
-            }
-          }}
-          className={`${fieldClass} flex-1 select-text`}
-        />
+  return (
+    <div className="flex flex-col">
+      {/* So little of the map has no room for its buttons under the search */}
+      <div className={cx('relative', typing && '[&_.leaflet-control-zoom]:hidden')}>
+        <LazyMapPicker position={position} onPick={handlePick} fallbackCenter={fallbackCenter} height={height} underSheet={screen !== undefined} />
+        {/* The edges of the screen are the system's back gesture and the page's own scroll: no map to drag there */}
+        {screen && ['left-0', 'right-0'].map((side) => <span key={side} aria-hidden="true" data-testid="map-edge" className={cx('absolute inset-y-0 z-10 w-4', side)} />)}
+
+        <div className={cx('pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col gap-2 [&>*]:pointer-events-auto', screen ? 'p-3.5' : 'p-2.5')}>
+          <div className="flex gap-2.5">
+            {screen?.lead}
+            <div className="flex min-w-0 flex-1 items-center rounded-full bg-surface shadow-float focus-within:ring-2 focus-within:ring-ink">
+              <input
+                ref={inputRef}
+                type="text"
+                required={required}
+                value={value.address}
+                enterKeyHint="search"
+                aria-label={t('address')}
+                placeholder={t('addressPlaceholder')}
+                onChange={(event) => {
+                  typedRef.current = event.target.value.trim() !== '';
+                  setResults(null);
+                  setSuggestion(null);
+                  setNotice(null);
+                  onChange({ address: event.target.value });
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    void handleSearch();
+                  }
+                }}
+                className="min-h-11 min-w-0 flex-1 bg-transparent pl-4 text-item text-fg outline-none select-text placeholder:text-fg-muted"
+              />
+              <button type="button" onClick={handleSearch} disabled={!canSearch} aria-label={t('search')} title={t('search')} className={cx(round, FOCUS, 'text-fg disabled:cursor-not-allowed disabled:text-fg-muted')}>
+                {isSearching ? <Spinner /> : <Search aria-hidden="true" className="size-5" />}
+              </button>
+            </div>
+          </div>
+
+          {results !== null && results.length > 0 && (
+            <ul className="max-h-[min(280px,40svh)] divide-y divide-line overflow-y-auto rounded-button bg-surface shadow-float" aria-label={t('found')}>
+              {results.map((place) => (
+                <li key={`${place.lat},${place.lng},${place.address}`}>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectResult(place)}
+                    className="flex min-h-13 w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left text-note font-semibold text-fg active:bg-soft"
+                  >
+                    <MapPin aria-hidden="true" className="size-5 shrink-0 text-fg-muted" />
+                    <span className="min-w-0 flex-1"><AddressText>{place.address}</AddressText></span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
         <button
           type="button"
-          onClick={handleSearch}
-          disabled={!canSearch}
-          aria-label={t('search')}
-          title={t('search')}
-          className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-control bg-brand text-on-brand transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50 motion-safe:active:scale-95"
+          onClick={handleLocate}
+          disabled={isLocating}
+          aria-busy={isLocating || undefined}
+          aria-describedby={inApp ? whyId : undefined}
+          className={cx(
+            'absolute z-10 min-h-[46px] cursor-pointer items-center gap-2 rounded-full bg-surface pr-4 pl-3 text-body font-bold text-fg shadow-float',
+            FOCUS,
+            typing ? 'hidden' : 'flex',
+            // Above the credits of the map
+            screen ? 'right-3.5 bottom-14' : 'right-2.5 bottom-7',
+          )}
         >
-          {isSearching ? <Spinner /> : <Search aria-hidden="true" className="size-5" />}
+          {isLocating ? <Spinner className="size-5" /> : <MapPin aria-hidden="true" className="size-5 text-action" />}
+          {/* The name in full ("Joylashuvimni aniqlash") begins with the word that is seen ("Joylashuvim") */}
+          {isLocating ? t('locating') : (
+            <>
+              <span aria-hidden="true">{t('locateShort')}</span>
+              <span className="sr-only">{t('locate')}</span>
+            </>
+          )}
         </button>
       </div>
 
-      {results !== null && results.length > 0 && (
-        <ul className="divide-y divide-line overflow-hidden rounded-control border border-line bg-surface" aria-label={t('found')}>
-          {results.map((place) => (
-            <li key={`${place.lat},${place.lng},${place.address}`}>
-              <button
-                type="button"
-                onClick={() => handleSelectResult(place)}
-                className="flex min-h-11 w-full cursor-pointer items-start gap-2 px-3 py-2.5 text-left text-footnote text-fg active:bg-brand-soft"
-              >
-                <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand" />
-                <span className="min-w-0 flex-1"><AddressText>{place.address}</AddressText></span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {suggestion !== null && (
-        <button
-          type="button"
-          onClick={handleApplySuggestion}
-          className="min-h-11 w-full cursor-pointer rounded-control bg-brand-soft px-3 py-2.5 text-left text-footnote text-brand-soft-fg"
-        >
-          <span className="block text-caption font-bold">{t('byMap')}</span>
-          {suggestion}
-        </button>
-      )}
-
-      <LazyMapPicker position={position} onPick={handlePick} fallbackCenter={fallbackCenter} height={mapHeight} />
-
-      <div role="status" className="flex flex-col gap-1">
-        {isResolving && (
-          <p className="flex items-center gap-1.5 text-footnote text-fg-muted">
-            <Spinner className="size-3.5" /> {t('resolving')}
-          </p>
+      <div className={cx('flex flex-col', screen ? 'relative z-10 -mt-7 rounded-t-panel bg-page px-5 pt-5' : 'pt-2.5')}>
+        {screen?.heading}
+        {suggestion !== null && (
+          <button type="button" onClick={handleApplySuggestion} className={cx('mt-1.5 mb-2 min-h-11 w-full cursor-pointer rounded-button bg-soft px-4 py-2.5 text-left text-note text-fg', FOCUS)}>
+            <span className="block font-bold">{t('byMap')}</span>
+            {suggestion}
+          </button>
         )}
-        {notice && !notice.byButton && (
-          <p className={notice.tone === 'warn' ? 'text-footnote text-warning-soft-fg' : 'text-footnote text-fg-muted'}>{notice.text}</p>
+        {/* The phone asks for the permission on the tap of the button: why, before it does. Telegram asks in its own way */}
+        {inApp && (
+          <div id={whyId} role="status" className="text-note">
+            {notice?.byButton ? <p className="font-semibold text-warning-soft-fg">{notice.text}</p> : position === null && <p className="text-fg-muted">{t('locateWhy')}</p>}
+          </div>
         )}
-        {position ? (
-          <p className="flex items-start gap-1.5 text-footnote text-success-soft-fg">
-            <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            {t('pinSet')}
-          </p>
-        ) : (
-          <p className="text-footnote text-warning-soft-fg">
-            {t('pinMissing')}
-          </p>
-        )}
+        <div role="status" className="flex flex-col gap-0.5 text-note">
+          {isResolving && (
+            <p className="flex items-center gap-1.5 text-fg-muted">
+              <Spinner className="size-3.5" /> {t('resolving')}
+            </p>
+          )}
+          {notice && !notice.byButton && <p className={notice.tone === 'warn' ? 'font-semibold text-warning-soft-fg' : 'text-fg-muted'}>{notice.text}</p>}
+          {position ? (
+            <p className="flex items-start gap-1.5 text-fg-muted">
+              <CheckCircle2 aria-hidden="true" className="mt-px size-[18px] shrink-0 text-success-soft-fg" />
+              {t('pinSet')}
+            </p>
+          ) : (
+            <p className="text-warning-soft-fg">{t('pinMissing')}</p>
+          )}
+        </div>
       </div>
     </div>
   );

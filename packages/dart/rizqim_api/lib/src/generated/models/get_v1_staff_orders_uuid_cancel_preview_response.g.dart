@@ -12,7 +12,7 @@ _$GetV1StaffOrdersUuidCancelPreviewResponseFromJson(
 ) => GetV1StaffOrdersUuidCancelPreviewResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data544.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data545.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1StaffOrdersUuidCancelPreviewResponseToJson(

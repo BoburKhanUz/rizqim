@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type { LatLngTuple, LeafletEvent, LeafletMouseEvent, Marker as LeafletMarker } from 'leaflet';
 import { MapContainer, Marker, TileLayer, useMap, useMapEvents, ZoomControl } from 'react-leaflet';
+import { cx } from '@rizqim/ui';
 import { useAddressTexts } from '../../i18n/extra/orders';
 import { platform } from '../../platform';
 import { openAttributionLink } from './attributionLink';
@@ -20,8 +21,10 @@ export interface MapPickerProps {
   onPick: (position: LatLng) => void;
   /** Where the map opens while there is no pin yet (the restaurant, say). Moves the view only, never a value. */
   fallbackCenter?: LatLng | null;
-  /** Height in px. */
-  height?: number;
+  /** Height in px, or any CSS height. */
+  height?: number | string;
+  /** Across the whole screen, with a sheet lying over its last 28px: no edge of its own, the credits stand above the sheet. */
+  underSheet?: boolean;
 }
 
 // Tap anywhere to drop the pin there
@@ -51,7 +54,7 @@ function FollowPosition({ lat, lng, lastPickRef }: { lat: number | null; lng: nu
   return null;
 }
 
-export default function MapPicker({ position, onPick, fallbackCenter = null, height = 220 }: MapPickerProps) {
+export default function MapPicker({ position, onPick, fallbackCenter = null, height = 220, underSheet = false }: MapPickerProps) {
   const t = useAddressTexts();
   const inApp = platform.kind === 'app';
   // MapContainer reads these once, on mount; FollowPosition moves the view afterwards
@@ -78,7 +81,7 @@ export default function MapPicker({ position, onPick, fallbackCenter = null, hei
 
   return (
     <div
-      className="rz-map relative isolate overflow-hidden rounded-card border border-line bg-surface-2"
+      className={cx('rz-map rz-picker relative isolate overflow-hidden bg-soft', underSheet ? 'rz-map-sheet' : 'rounded-photo')}
       style={{ height }}
       onClickCapture={openAttributionLink}
     >
@@ -87,12 +90,12 @@ export default function MapPicker({ position, onPick, fallbackCenter = null, hei
         zoom={initialView.zoom}
         maxZoom={MAP_MAX_ZOOM}
         scrollWheelZoom={false}
-        zoomControl={!inApp}
+        zoomControl={false}
         className="h-full w-full"
       >
         <TileLayer url={MAP_TILE_URL} attribution={MAP_ATTRIBUTION} maxZoom={MAP_MAX_ZOOM} />
-        {/* Leaflet's own buttons are named in English */}
-        {inApp && <ZoomControl zoomInTitle={t('zoomIn')} zoomOutTitle={t('zoomOut')} />}
+        {/* Below: the search stands at the top. Leaflet's own buttons are named in English */}
+        <ZoomControl position="bottomleft" {...(inApp ? { zoomInTitle: t('zoomIn'), zoomOutTitle: t('zoomOut') } : {})} />
         <PickOnTap onPick={handlePick} />
         <FollowPosition lat={lat} lng={lng} lastPickRef={lastPickRef} />
         <KeepSized />

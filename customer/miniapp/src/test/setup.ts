@@ -3,6 +3,7 @@ import { cleanup } from '@testing-library/react';
 import { afterEach } from 'vitest';
 // The API the staff screens' hooks (@rizqim/staff) read; main.tsx registers it in the app
 import '../services/staffApi';
+import { resetPressTimes } from '../hooks/pressTimes';
 import { resetLaunch } from '../lib/launch';
 import { resetSessionStatus } from '../lib/session';
 import { TEST_TELEGRAM_ID } from './telegramId';
@@ -15,4 +16,5 @@ afterEach(() => {
   localStorage.setItem('mock_telegram_id', TEST_TELEGRAM_ID);
   resetSessionStatus();
   resetLaunch();
+  resetPressTimes();
 });

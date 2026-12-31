@@ -8,6 +8,7 @@ import { useAuthStore } from '../store/authStore';
 import { useCartStore } from '../store/cartStore';
 import { makeProduct, makeStore, makeUser, makeVariant } from '../test/factories';
 import type { StoreListItem, StoreSeller } from '../types';
+import { openPayment } from '../test/cartSteps';
 import Cart from './Cart';
 
 // Wave P (receipts): before paying, the checkout says who sells the food (consumer law art. 28-1: before the contract),
@@ -54,7 +55,7 @@ beforeEach(() => {
 });
 
 describe('Cart: the seller before payment', () => {
-  it('shows the seller block above the payment methods', async () => {
+  it('shows the seller block in the cart and with the payment, both before the order is placed', async () => {
     await renderCart({ legal_name: '"Evos" MChJ', tin: '305123456', legal_address: 'Toshkent, Yunusobod 5', phone: null, complaint_contact: '+998901112233' });
 
     const seller = await screen.findByTestId('seller-info');
@@ -62,9 +63,10 @@ describe('Cart: the seller before payment', () => {
     expect(within(seller).getByText('305123456')).toBeInTheDocument();
     expect(within(seller).getByText('Toshkent, Yunusobod 5')).toBeInTheDocument();
     expect(within(seller).getByText(/\+998901112233/)).toBeInTheDocument();
-    // Before the payment choice in the page
-    const payment = screen.getByRole('radiogroup', { name: "To'lov usuli" });
-    expect(seller.compareDocumentPosition(payment) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    await openPayment();
+    expect(screen.getByRole('radiogroup', { name: "To'lov usuli" })).toBeInTheDocument();
+    expect(within(screen.getByTestId('seller-info')).getByText('305123456')).toBeInTheDocument();
   });
 
   it('shows no seller block when the store has none', async () => {

@@ -8,7 +8,7 @@ part of 'data79.dart';
 
 Data79 _$Data79FromJson(Map<String, dynamic> json) => Data79(
   subscriptions: (json['subscriptions'] as List<dynamic>)
-      .map((e) => Subscriptions2.fromJson(e as Map<String, dynamic>))
+      .map((e) => Subscriptions.fromJson(e as Map<String, dynamic>))
       .toList(),
   awayUntil: json['away_until'] as String?,
 );

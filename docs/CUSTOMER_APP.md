@@ -138,7 +138,7 @@ bir xil: [PLAY_CONSOLE.md](PLAY_CONSOLE.md), 2-bo'lim. Mijoz ilovasiniki:
 |---|---|
 | Privacy policy | `https://rizqim.uz/maxfiylik` (ilova ichida ham bor: kirish ekrani va Profil) |
 | Ads, Advertising ID | No, No (manifestda ruxsat yo'q, `check-manifest.sh` tekshiradi) |
-| Account deletion | Ilova ichida Profil → «Hisobni o'chirish» va [yuqoridagi sahifa](https://support.google.com/googleplay/android-developer/answer/13327111). Serverda `ACCOUNT_DELETION_ENABLED=true` bo'lsin, aks holda yo'l ishlamaydi |
+| Account deletion | Ilova ichida Profil → «Sozlamalar» → «Hisobni o'chirish» va [yuqoridagi sahifa](https://support.google.com/googleplay/android-developer/answer/13327111). Serverda `ACCOUNT_DELETION_ENABLED=true` bo'lsin, aks holda yo'l ishlamaydi |
 | Target audience | Taklif: 18 and over (yurist) |
 | Content rating | So'rovnoma. Zo'ravonlik, qimor yo'q. Odamlar sharh yozadi va uni boshqalar ko'radi: foydalanuvchi matni haqidagi savolga **ha** |
 | Foreground service, Background location, Full-screen intent | E'lon qilinmaydi: manifestda yo'q |
@@ -159,7 +159,7 @@ Ular serverdagi sozlamadan olinadi, bu hujjatga ham, chatga ham **yozilmaydi**.
 > Enter the phone number, press "Kod olish" (Get a code) and type the 6-digit code below. The code is permanent; no SMS is sent. Username: +998… Password: ……
 > The language is changed at the top of the first screen. If the app asks for a name, type any name.
 > The review account can browse, fill the cart and open checkout; placing a real order is disabled. Prices and restaurants are real, in Uzbekistan.
-> Account deletion: Profile → Delete account.
+> Account deletion: Profile → Settings → Delete account.
 
 Yuborishdan oldin inglizcha tugma nomlarini telefonda solishtiring.
 
@@ -198,3 +198,5 @@ Toifa: Food & Drink. Mamlakat: O'zbekiston. Contact details: e-pochta (shart), s
 
 - Yangi buyurtmani to'xtatish yoki ilovani o'chirish: OPERATIONS 48.2. Play'dan olib tashlash o'rnatilgan ilovalarni to'xtatmaydi.
 - Xato versiya: Play'da eski raqamga qaytib bo'lmaydi, tuzatilgan fayl kattaroq `versionCode` bilan chiqadi.
+- Kirish kodi kelmadi: Telegram'li mijozga kod avval botdan keladi, ilova buni ekranda aytadi va "SMS orqali olish" darhol ishlaydi. Bot umuman
+  ishlamay qolsa `CUSTOMER_BOT_CODE_ENABLED=false` (hamma kod SMS bilan; AUTH.md, «Kod Telegram bot orqali»).

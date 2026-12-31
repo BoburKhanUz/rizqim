@@ -7,25 +7,11 @@ part of 'data515.dart';
 // **************************************************************************
 
 Data515 _$Data515FromJson(Map<String, dynamic> json) => Data515(
-  serverTime: json['server_time'] as String,
-  clockSkewSeconds: (json['clock_skew_seconds'] as num?)?.toInt(),
-  clockWarning: json['clock_warning'] as bool,
-  stoppedAt: (json['stopped_at'] as num?)?.toInt(),
-  results: (json['results'] as List<dynamic>)
-      .map((e) => Results4.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  unreadable: (json['unreadable'] as List<dynamic>)
-      .map((e) => Unreadable.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  device: Device24.fromJson(json['device'] as Map<String, dynamic>),
+  shift: Shift12.fromJson(json['shift'] as Map<String, dynamic>),
+  report: Report3.fromJson(json['report'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data515ToJson(Data515 instance) => <String, dynamic>{
-  'server_time': instance.serverTime,
-  'clock_skew_seconds': instance.clockSkewSeconds,
-  'clock_warning': instance.clockWarning,
-  'stopped_at': instance.stoppedAt,
-  'results': instance.results,
-  'unreadable': instance.unreadable,
-  'device': instance.device,
+  'shift': instance.shift,
+  'report': instance.report,
 };

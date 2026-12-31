@@ -257,7 +257,7 @@ export interface OfflineState {
 export interface AppHooks {
   /** Pulling the page down runs `refresh` (the page's own refetch). */
   usePullToRefresh(refresh: () => Promise<unknown> | void, options?: PullToRefreshOptions): PullToRefresh;
-  /** The on-screen keyboard. Always closed in Telegram (its WebView resizes instead). */
+  /** The on-screen keyboard. In Telegram told by the visible height, on the customer's screens only (staff: always closed). */
   useKeyboard(): KeyboardState;
   useOffline(): OfflineState;
   /**

@@ -51,7 +51,7 @@ public class SessionPlugin extends Plugin {
 
     @PluginMethod
     public void verify(PluginCall call) {
-        answer(call, () -> core.verify(call.getString("phone", ""), call.getString("code", "")));
+        answer(call, () -> core.verify(call.getString("phone", ""), call.getString("code", ""), call.getString("channel")));
     }
 
     @PluginMethod

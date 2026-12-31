@@ -5,7 +5,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'items9.dart';
-import 'channel2.dart';
+import 'channel5.dart';
 import 'type4.dart';
 import 'payment_method.dart';
 
@@ -39,7 +39,7 @@ class V1OrdersRequestBody {
   final List<Items9> items;
 
   /// P1-34: accepted for older apps, ignored: the channel is the sign-in's (channelOf)
-  final Channel2? channel;
+  final Channel5? channel;
   final Type4 type;
   @JsonKey(name: 'payment_method')
   final PaymentMethod paymentMethod;

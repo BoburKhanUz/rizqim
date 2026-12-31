@@ -75,10 +75,10 @@ test('staff never see the consent line', async ({ page, api }) => {
   expect(await page.evaluate((key) => localStorage.getItem(key), `consent-storage:${TELEGRAM_ID}`)).toBeNull()
 })
 
-test('the profile keeps the documents one tap away', async ({ page, api }) => {
+test('the settings keep the documents one tap away', async ({ page, api }) => {
   void api
-  await page.goto('/profile')
-  const documents = page.getByRole('region', { name: 'Hujjatlar' })
+  await page.goto('/profile/settings')
+  const documents = page.getByRole('region', { name: "Ma'lumot" })
   await documents.scrollIntoViewIfNeeded()
   await expect(documents.getByRole('link', { name: 'Foydalanish shartlari' })).toHaveAttribute('href', TERMS)
   await expect(documents.getByRole('link', { name: 'Maxfiylik siyosati' })).toHaveAttribute('href', PRIVACY)
@@ -87,5 +87,5 @@ test('the profile keeps the documents one tap away', async ({ page, api }) => {
   await documents.getByRole('link', { name: 'Maxfiylik siyosati' }).click()
   await documents.getByRole('link', { name: 'Foydalanish shartlari' }).click()
   expect(await openedLinks(page)).toEqual([PRIVACY, TERMS])
-  await expect(page).toHaveURL(/\/profile$/)
+  await expect(page).toHaveURL(/\/profile\/settings$/)
 })

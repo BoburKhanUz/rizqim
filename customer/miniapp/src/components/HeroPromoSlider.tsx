@@ -5,9 +5,10 @@ import { selectionChanged } from '../lib/twa';
 import { useVisibleInterval } from '../hooks/useVisibleInterval';
 import { track } from '../lib/analytics';
 import { catalogTexts } from '../i18n/extra/catalog';
+import { realImageUrl } from '../lib/image';
+import { PICTURES } from '../pictures';
 import { platform } from '../platform';
 import { cx } from './ui';
-import { Utensils } from 'lucide-react';
 import type { Promo } from '../types';
 
 const SLIDE_INTERVAL_MS = 5000;
@@ -79,45 +80,33 @@ export default function HeroPromoSlider({ promos = [] }: { promos?: Promo[] }) {
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
-        className="relative h-44 overflow-hidden rounded-card bg-brand-soft"
+        className="relative overflow-hidden rounded-photo bg-sun text-on-sun"
       >
         <div
-          className={cx('flex h-full transition-transform ease-out motion-reduce:transition-none', motion.slide)}
+          className={cx('flex min-h-[116px] transition-transform ease-out motion-reduce:transition-none', motion.slide)}
           style={{ transform: `translateX(-${activeIndex * 100}%)` }}
         >
           {promos.map((banner, index) => {
-            const hasImage = !!banner.image_url;
             const isClickable = !!banner.store_uuid;
-            // A photo gets a dark overlay and white text; a banner without a photo is the solid brand colour
-            const text = hasImage ? 'text-white' : 'text-on-brand'; // design-ok: text over a photo with a dark overlay
+            const photo = realImageUrl(banner.image_url);
             const content = (
               <>
-                {hasImage ? (
-                  <>
-                    <img src={banner.image_url ?? undefined} alt="" decoding="async" className="absolute inset-0 size-full object-cover" />
-                    <span className="absolute inset-0 bg-scrim" />
-                    <span className="absolute inset-0 bg-linear-to-t from-scrim via-scrim/60 to-transparent" />
-                  </>
-                ) : (
-                  <span aria-hidden="true" className="absolute inset-0 overflow-hidden bg-brand">
-                    <span className="absolute -right-14 -top-20 size-60 rounded-full bg-on-brand/5" />
-                    {/* A set table, in the corner the words never reach */}
-                    <span data-testid="promo-drawing" aria-hidden="true" className="absolute right-4 top-3 flex size-22 items-center justify-center rounded-full bg-on-brand/10">
-                      <span className="flex size-16 items-center justify-center rounded-full bg-on-brand/10">
-                        <Utensils strokeWidth={1.75} className="size-8 text-on-brand" />
-                      </span>
-                    </span>
-                  </span>
-                )}
-                <span className={cx('absolute inset-x-0 bottom-0 flex flex-col items-start gap-1.5 p-4', text)}>
-                  {isClickable && (
-                    <span className="rounded-control bg-surface px-2 py-0.5 text-caption font-bold text-fg">{t('promo')}</span>
-                  )}
-                  <span className="line-clamp-2 text-left text-headline font-bold">{banner.title}</span>
+                <span className="flex min-w-0 flex-1 flex-col items-start justify-center gap-1.5 py-4 pl-5 pr-2 text-left">
+                  {isClickable && <span className="text-footnote font-semibold">{t('promo')}</span>}
+                  <span className="line-clamp-3 text-title font-extrabold break-words">{banner.title}</span>
+                </span>
+                {/* The picture is a plate that goes over the edge of the banner; the words never reach it */}
+                <span aria-hidden="true" data-testid="promo-drawing" className="relative w-[134px] shrink-0">
+                  <img
+                    src={photo ?? PICTURES.plate}
+                    alt=""
+                    decoding="async"
+                    className="absolute left-0 top-1/2 size-40 max-w-none -translate-y-1/2 rounded-full object-cover"
+                  />
                 </span>
               </>
             );
-            const slideClass = 'relative block h-full w-full shrink-0 overflow-hidden';
+            const slideClass = 'relative flex w-full shrink-0 overflow-hidden';
             const slideLabel = `${index + 1} / ${promos.length}`;
             return isClickable ? (
               <button
@@ -150,7 +139,7 @@ export default function HeroPromoSlider({ promos = [] }: { promos?: Promo[] }) {
       </div>
 
       {promos.length > 1 && (
-        <div className="-mb-3 flex justify-center">
+        <div className="-mb-4 flex justify-center">
           {promos.map((_, idx) => (
             <button
               key={idx}

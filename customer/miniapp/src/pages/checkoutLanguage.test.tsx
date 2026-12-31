@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -33,9 +34,11 @@ describe.each([
 
   it('the name of the tab bar', () => {
     render(
-      <MemoryRouter>
-        <BottomNav items={getNavItems('customer')} />
-      </MemoryRouter>,
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <BottomNav items={getNavItems('customer')} />
+        </MemoryRouter>
+      </QueryClientProvider>,
     );
     expect(screen.getByRole('navigation').getAttribute('aria-label')).not.toMatch(foreign);
   });

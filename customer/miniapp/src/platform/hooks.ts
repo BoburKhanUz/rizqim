@@ -6,7 +6,7 @@
 //   useBackLayer(isSheetOpen, closeSheet);               // the system back closes the sheet first
 //   useResumeRefresh([ORDERS_KEY], 5 * 60_000);          // read again after 5 minutes in the background
 //
-// In Telegram they do nothing (pull to refresh and the system back are the app build's). The app's implementation is
+// In Telegram all but the keyboard do nothing (pull to refresh and the system back are the app build's). The app's implementation is
 // src/platform/app/appHooks.ts (C1-W3).
 import { appHooks } from '#platform-impl/appHooks';
 import type { AppHooks } from './types';

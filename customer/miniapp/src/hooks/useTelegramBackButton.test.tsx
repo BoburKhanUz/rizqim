@@ -30,6 +30,7 @@ const fake = {
 };
 vi.mock('../lib/telegram', () => ({ tg: fake }));
 
+const { useSubPage } = await import('../lib/subPage');
 const { useTelegramBackButton } = await import('./useTelegramBackButton');
 
 const ROOTS = new Set(['/', '/orders']);
@@ -89,6 +90,21 @@ describe.each(['6.1', '8.0'])('useTelegramBackButton on Telegram %s', (version) 
     act(() => navigateTo('/orders'));
     expect(backButton.isVisible).toBe(false);
     expect(backHandlers.size).toBe(0);
+  });
+
+  it('is shown over a root screen while a screen of its own is open there (the cart\'s payment)', () => {
+    startAt('/');
+    render(
+      <BrowserRouter>
+        <Shell />
+      </BrowserRouter>,
+    );
+    act(() => useSubPage.setState({ open: 'step' }));
+    expect(backButton.isVisible).toBe(true);
+    // The placed order has its own ways out
+    act(() => useSubPage.setState({ open: 'end' }));
+    expect(backButton.isVisible).toBe(false);
+    act(() => useSubPage.setState({ open: null }));
   });
 
   it('goes back in the app history, and keeps one handler from screen to screen', async () => {

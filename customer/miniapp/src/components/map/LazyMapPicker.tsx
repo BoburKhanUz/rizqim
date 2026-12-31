@@ -19,7 +19,7 @@ export default function LazyMapPicker(props: MapPickerProps) {
         fallback={
           <div
             role="status"
-            className="flex items-center justify-center gap-2 rounded-card border border-line bg-surface-2 text-footnote text-fg-muted"
+            className={`flex items-center justify-center gap-2 ${props.underSheet ? '' : 'rounded-photo'} bg-soft text-note text-fg-muted`}
             style={{ height }}
           >
             <Spinner className="size-4" />

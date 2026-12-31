@@ -176,6 +176,7 @@ qilgan bo'lmasin) qurilma tanish emas. Demak "tanish"ning yagona ma'nosi: **o'sh
 | H2d | Qurilma yangi va hisob oldin mavjud (Telegram'siz nomzod — darhol; Telegram'li — bot tasdig'idan keyin) → 202 `existing_account`: **faqat** hisob ochilgan oy va yil. Ekran: "Bu raqamda <oy yil> da ochilgan hisob bor. **Bu mening hisobim** / **Meniki emas**". "Meniki" → sessiya (200), qurilma tanish bo'ladi, H4 xabari ketadi. "Meniki emas" → yangi bo'sh hisob (pastda). Javob va ekran holati boshqa hech narsa bermaydi (ism, tarix, balans, Telegram borligi yo'q) | Tekshiruv 2/1, 2/2: boshqa odam ekib qo'ygan yoki oldingi egadan qolgan hisobga bilmasdan kirib qolmaslik |
 | H2e | Bir nechta nomzod → 409 `account_selection_required`: ro'yxatda har hisob uchun faqat ochilgan oy va yil; tanlangani H2b–H2d dan o'tadi | Bugungi doimiy 409 o'rniga |
 | H3 | **Telegram orqali tasdiq**: pastda | — |
+| H3a | **Kirish kodi avval botdan, SMS — zaxira** (egasi qarori, 31.12.2026): pastda. H2c va H3 SMS kod bilan kirganda o'z kuchida | SMS puli; Telegram'li odam bitta kod bilan kiradi |
 | H4 | Yangi qurilma "Meniki" bilan kirgach: hisobning Telegram'iga (bo'lsa) va boshqa ilova qurilmalariga xabar: "Hisobingizga yangi qurilmadan kirildi" va **"Bu men emas"**. "Bu men emas": hisobning **hamma ilova sessiyalari yopiladi va hamma qurilma "tanish" ro'yxatidan chiqadi** — hamma (egasi ham) qayta SMS bilan kiradi va H2c/H2d dan o'tadi. **Qulf yo'q**. Ilovada xabarni faqat **o'zi shu xabardan oldin kirgan** qurilma ko'radi va javob beradi (xabar bilan yoki undan keyin kirgan qurilma — 404); o'z kirishi haqidagi xabar hali javobsiz qurilma boshqasi uchun **"Bu men"** deya olmaydi (404), "Bu men emas" deya oladi; egasi botda tasdiqlagan kirish (H3) shu qurilma uchun tasdiqlangan hisoblanadi (faqat o'sha qurilma, faqat o'sha kirish), faqat SMS bilan kirgan qurilma esa yo'q; Telegram tugmasi va Mini App sessiyasi har doim. Botdagi **"Bu men emas" ilovadagi "Bu men" dan keyin ham ishlaydi** (bir marta); teskarisi yo'q: "Bu men emas" hech qachon "Bu men" ga aylanmaydi | Tekshiruv 2/2: qulf Telegram'siz hisobda egani ham chiqarib qo'yardi |
 | H5 | **Isbot faqat raqamga egalik isbotlanganda yangilanadi**: muvaffaqiyatli SMS kod (kirish yoki ilova ichida qayta tasdiqlash) yoki o'z kontaktini ulashish. Token yangilanishi isbotni **yangilamaydi**. Telegram'siz hisobning isboti **180 kundan** eski bo'lsa: u nomzod emas, isbot undan olinadi, kirgan odam yangi bo'sh hisob oladi; eski hisob o'chmaydi (qo'llab-quvvatlash). Shuning uchun ilova isbot 150 kunlik bo'lganda "Raqamingizni tasdiqlang" ni taklif qiladi va 180-kuni majburiy qiladi (mavjud `POST /phone/send-code`, `/phone/verify-code`, o'sha raqam). Qo'shimcha: yangi qurilmada **birinchi 24 soat keshbek bilan to'lab bo'lmaydi** (`new_device_hold`, C0-S2). Istisno (C0-S2 tekshiruvi, m4): hisob shu qurilmada ochilgan yoki egasi shu kirishni Telegram'da tasdiqlagan bo'lsa kutish yo'q (`device_account_links.vouched`); faqat SMS kod bilan kirgan (o'g'irlangan raqam ham) kutadi. Kutish doim tugaydi; `POST /orders/preview` muddatini aytadi (`keshbek_held_until`) | Tekshiruv 2/2: isbot faollikni emas, raqamga egalikni o'lchasin |
 | H6 | Mini App'dan ilovaga uzatish: **1-versiyaga kirmaydi** (15-bo'lim) | — |
@@ -197,7 +198,19 @@ qilgan bo'lmasin) qurilma tanish emas. Demak "tanish"ning yagona ma'nosi: **o'sh
 - Chegaralar: bir hisobga bir vaqtda **bitta** ochiq so'rov (yangisi eskisini bekor qiladi, eski xabar "Eskirdi" ga
   tahrirlanadi); bir hisobga soatiga 3, kuniga 5 xabar. Oshgan so'rovga xabar **yuborilmaydi**, ilova esa farqini
   ko'rmaydi (muddat tugaguncha `pending`).
-- Bot xabari yetmasa (bot bloklangan): ilova farqini ko'rmaydi; chiqish yo'li — "Telegram'ga kira olmayman".
+- Bot xabari yetmasa (bot bloklangan): ilova farqini ko'rmaydi; chiqish yo'li — "Telegram'ga kira olmayman". Istisno H3a da:
+  kod so'ralganda Telegram egasiga yozib bo'lmasligini aytgan bo'lsa, tasdiq so'ralmaydi.
+
+**H3a: kirish kodi bot orqali, SMS — zaxira (31.12.2026).** Shartnoma va qabul qilingan farqlar: AUTH.md, «Kod Telegram bot orqali».
+
+- `send-code` `channel: "auto"`: bitta Telegram'li nomzod bo'lsa kod botdan; aks holda va har qanday xatoda SMS. `verify`
+  `channel: "telegram"` → 200 darhol. Asos: kod hisob egasining Telegram'iga borgan, bu H3 dagi tasdiq bilan bir xil egalik.
+- **H3 dan farqi**: kodni aldab so'rab olish mumkin (H3 da egasi qurilma nomini ko'radi). Shuning uchun qurilma tasdiqlangan
+  hisoblanmaydi (24 soat keshbek kutadi, H5), H4 xabari javobsiz turadi, raqam isboti yangilanmaydi.
+- **Bot bloklangan**: Telegram'ning o'z so'zi bilan (403 yoki `chat not found`) to'g'ri SMS koddan keyin H2c o'rniga H2d. Narxi: botni bloklagan
+  odamning raqamini olgan kishi H3 siz H2d ga yetadi (Telegram'siz hisobdagi kabi); H4 xabari boshqa qurilmalarga boradi. Egasi oxirgi
+  24 soatda kirishni rad etgan bo'lsa istisno ishlamaydi.
+- Bitta raqamga daqiqasiga bitta SMS va bitta bot kodi; hisobga soatiga 5, kuniga 10, platformaga kuniga 1000 bot kodi. O'chirish: `CUSTOMER_BOT_CODE_ENABLED=false`.
 
 **"Meniki emas" va "Telegram'ga kira olmayman"** (bir xil oqibat; `claim` da `not_mine` yoki `approval/decline`):
 ogohlantirish "Yangi bo'sh hisob ochiladi. Eski buyurtmalar va keshbek unda bo'lmaydi."
@@ -728,6 +741,9 @@ testlari javoblarini shu fayllarga solishtiradi. `customer_app.enabled` o'chiq: 
 | `release.min_version`, `release.latest`, `release.url` | `CUSTOMER_APP_MIN_VERSION`, `CUSTOMER_APP_LATEST_VERSION`, `CUSTOMER_APP_STORE_URL` | `0.0.0`, `0.0.0`, `''` |
 | `links.terms`, `links.privacy`, `links.delete_account`, `links.support` | sozlamada emas, hisoblanadi | `{services.site.url}/shartlar`, `/maxfiylik`, `/hisobni-ochirish` (sahifalar bor **[T]**: `infra/landing/site/`), `https://t.me/{services.telegram.bot_username}` |
 | `unknown_sms.per_day`, `.per_minute`, `.per_address_per_day`, `.per_phone_per_day` | `CUSTOMER_APP_UNKNOWN_SMS_*` | 300, 10, 40, 5 |
+| `bot_code.enabled` (H3a) | `CUSTOMER_BOT_CODE_ENABLED` | `true` |
+| `bot_code.per_hour`, `.per_day`, `.platform_per_minute`, `.platform_per_day` (H3a; muhitdan o'qilmaydi) | — | 5, 10, 60, 1000 |
+| `bot_code.timeout`, `.down_for`, `.down_at_most` (H3a; muhitdan o'qilmaydi) | — | 2.5, 45, 60 s |
 | `approval.ttl`, `.per_hour`, `.per_day`, `.device_block_hours` | — | 600 s, 3, 5, 24 |
 | `claim.ttl`, `selection.ttl`, `phone_change.ttl` | — | 600 s, 300 s, 900 s |
 | `proof_max_age_days` | — | 180 |
@@ -748,8 +764,8 @@ So'rash `ACCOUNT_DELETION_ENABLED` ortida: o'chiq bo'lsa `POST /me/deletion` va 
 
 | Yo'l | So'rov | Javob | Xato |
 |---|---|---|---|
-| `POST /auth/phone/send-code` (tokensiz, `throttle:otp-send`) | `{phone: "+998#########", client?: "customer_mobile"}` | 200 `{code: null}` har doim (mahalliy muhitda kod ko'rinadi, mavjud). `client` yo'q yoki sozlama o'chiq: bugungi xatti-harakat. `client = customer_mobile` va sozlama yoqiq: isbotli raqam → kod, SMS javobdan keyin (`sendAfterResponse`); notanish raqam → notanish chelaklar (kun, daqiqa, manzil) dan o'tsa o'sha yo'l bilan, o'tmasa **jim** (`answerWithoutSms`); tekshiruv raqami → jim | 429 faqat `throttle:otp-send` va platforma umumiy byudjeti (ikkala turga bir xil); 422 validatsiya |
-| `POST /auth/phone/verify` (tokensiz, `throttle:otp-verify`), mijoz tarmog'i (`account` yo'q yoki `customer`) | `{phone, code (6), device {type: "customer_mobile", uuid (majburiy), name?, platform?, app_version?, push_token?}}` | **200** KJ (H2a, H2b, tekshiruv hisobi). **202** `{reason: "approval_required", approval_token, match_code: "47", expires_in: 600}` (H2c). **202** `{reason: "existing_account", claim_token, opened_month: "2026-03", expires_in: 600}` (H2d) | tartib bilan: 422 `device_required` (qurilma yo'q yoki turi boshqa); 403 `customer_app_off`; 422 `code_invalid` yoki `code_expired` (5 daqiqa o'tgan yoki urinishlari tugagan: yangi kod so'raladi; matn bitta — `SIGN_IN_REFUSAL`; sabab faqat shu manzildan kod so'ralganiga qaraydi, raqamda hisob bor-yo'qligini aytmaydi); 403 `platform_account` (mavjud); 409 `account_selection_required` `{selection_token, selection_expires_in: 300, accounts: [{ref, opened_month}]}` (H2e) |
+| `POST /auth/phone/send-code` (tokensiz, `throttle:otp-send`) | `{phone: "+998#########", client?: "customer_mobile", channel?: "auto" \| "sms"}` (`channel`: H3a, javobda ham `channel`, `bot_url`) | 200 `{code: null}` har doim (mahalliy muhitda kod ko'rinadi, mavjud). `client` yo'q yoki sozlama o'chiq: bugungi xatti-harakat. `client = customer_mobile` va sozlama yoqiq: isbotli raqam → kod, SMS javobdan keyin (`sendAfterResponse`); notanish raqam → notanish chelaklar (kun, daqiqa, manzil) dan o'tsa o'sha yo'l bilan, o'tmasa **jim** (`answerWithoutSms`); tekshiruv raqami → jim | 429 faqat `throttle:otp-send` va platforma umumiy byudjeti (ikkala turga bir xil); 422 validatsiya |
+| `POST /auth/phone/verify` (tokensiz, `throttle:otp-verify`), mijoz tarmog'i (`account` yo'q yoki `customer`) | `{phone, code (6), channel?: "telegram" (H3a), device {type: "customer_mobile", uuid (majburiy), name?, platform?, app_version?, push_token?}}` | **200** KJ (H2a, H2b, tekshiruv hisobi). **202** `{reason: "approval_required", approval_token, match_code: "47", expires_in: 600}` (H2c). **202** `{reason: "existing_account", claim_token, opened_month: "2026-03", expires_in: 600}` (H2d) | tartib bilan: 422 `device_required` (qurilma yo'q yoki turi boshqa); 403 `customer_app_off`; 422 `code_invalid` yoki `code_expired` (5 daqiqa o'tgan yoki urinishlari tugagan: yangi kod so'raladi; matn bitta — `SIGN_IN_REFUSAL`; sabab faqat shu manzildan kod so'ralganiga qaraydi, raqamda hisob bor-yo'qligini aytmaydi); 403 `platform_account` (mavjud); 409 `account_selection_required` `{selection_token, selection_expires_in: 300, accounts: [{ref, opened_month}]}` (H2e) |
 | `POST /auth/phone/select-account` (tokensiz, `throttle:otp-verify`), mijoz tarmog'i (`ref` bor) | `{selection_token, ref}` | `verify` dagidek 200 yoki 202 | 422 `selection_invalid` (mavjud) |
 | `POST /phone/verify-code` (token bilan, mavjud) | o'zgarmaydi | o'zgarmaydi; yangi: muvaffaqiyatdan keyin hisobning **boshqa** ilova sessiyalari yopiladi (raqam o'zgargan bo'lsa); boshqa mijozda isbot bo'lib, u **bo'sh va Telegram'siz** bo'lsa isbot chaqiruvchiga o'tadi | yangi: 403 `use_phone_change` (sessiya `customer_mobile` qurilmasiniki va raqam hisobning isbotli raqamidan boshqa) |
 
@@ -1194,6 +1210,8 @@ bo'lsa (K1-W, K3-W), ular C1-W1 merge bo'lgandan keyin `platform` chegarasi qoid
 
 ## 20. O'zgarishlar tarixi
 
+- 31.12.2026, egasi qarori: kirish kodi avval Telegram botdan, SMS — zaxira (H3a, 3.1; 6.1 ga `channel` va
+  `CUSTOMER_BOT_CODE_ENABLED`). H2c va H3 SMS yo'lida o'zgarmadi, bot bloklangan holat bundan mustasno.
 - **29.12.2026, C1-I oxiri, C2-T va C2-R (telefon va egasisiz qismi).** Butun yo'l bitta testda: soxta serverda `customer/miniapp/e2e/app/journey.spec.ts` (to'lov sahifasi va
   qaytish bilan), haqiqiy serverda `e2e/stack/tests/phone-app.spec.ts` (to'lovsiz). `OPTIONS` ga nginx javob beradi. `app:check-production` ilova yoqilib, `https://localhost`,
   `localhost` yoki rasm manzili unutilgan bo'lsa aytadi. `docs/CUSTOMER_DEVICE_TEST.md`; do'kon matnlari va rasm skripti `customer/mobile/store/`; reliz hujjati

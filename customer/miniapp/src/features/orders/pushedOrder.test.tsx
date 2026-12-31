@@ -25,7 +25,6 @@ const order = (id: number, over: Partial<Order> = {}) =>
 
 let tap: (data: Record<string, string>) => void;
 let client: QueryClient;
-const scrolled: string[] = [];
 const settle = () => act(async () => { for (let i = 0; i < 5; i += 1) await new Promise((resolve) => setTimeout(resolve, 0)); });
 const tapOn = async (uuid: string) => {
   act(() => tap({ type: 'order_updates', order_uuid: uuid, status: 'preparing' }));
@@ -44,7 +43,7 @@ async function open(orders: Order[], at = '/') {
       <MemoryRouter initialEntries={[at]}>
         <Shell />
         <Routes>
-          <Route path="/orders" element={<Orders />} />
+          <Route path="/orders/:uuid?" element={<Orders />} />
           <Route path="*" element={<p>Boshqa sahifa</p>} />
         </Routes>
       </MemoryRouter>
@@ -55,14 +54,10 @@ async function open(orders: Order[], at = '/') {
 
 beforeEach(() => {
   client = new QueryClient();
-  scrolled.length = 0;
   isSending.mockReturnValue(false);
   usePushedOrderStore.setState({ wish: null });
   useLanguageStore.setState({ language: 'uz' });
   useAuthStore.getState().setAuth('token', makeUser(), null, false);
-  Element.prototype.scrollIntoView = function (this: Element) {
-    scrolled.push(this.querySelector('span')?.textContent ?? '');
-  };
   vi.spyOn(platform, 'push').mockReturnValue({
     permission: () => Promise.resolve('granted'),
     request: () => Promise.resolve('granted'),
@@ -88,10 +83,10 @@ it('opens the order of the notification, and only that one, from any page', asyn
   expect(screen.getByText('Taom 2')).toBeInTheDocument();
   expect(screen.queryByText('Taom 1')).not.toBeInTheDocument();
   expect(screen.queryByText('Taom 3')).not.toBeInTheDocument();
-  expect(scrolled).toEqual(['#K2']);
+  expect(screen.getByRole('heading', { name: 'Buyurtma #K2' })).toBeInTheDocument();
 });
 
-it('opens a finished one in the history, and reads the open page again', async () => {
+it('follows an order that has ended meanwhile into the history, and reads the open page again', async () => {
   const orders = [order(1), order(2)];
   await open(orders, '/orders');
   const asked = get.mock.calls.length;
@@ -100,15 +95,16 @@ it('opens a finished one in the history, and reads the open page again', async (
   await tapOn(uuidOf(2));
 
   expect(get.mock.calls.length).toBeGreaterThan(asked);
-  expect(screen.getByRole('region', { name: 'Buyurtmalar tarixi' })).toHaveTextContent('Taom 2');
-  // Where it was at first, then where it moved to
-  expect(scrolled).toEqual(['#K2', '#K2']);
+  expect(screen.getByRole('heading', { name: 'Buyurtma #K2' })).toBeInTheDocument();
+  expect(screen.getByTestId('order-status')).toHaveTextContent('Yetkazildi');
+  expect(screen.getByText('Taom 2')).toBeInTheDocument();
 });
 
-it('opens it once: closed by hand it stays closed, the same notification of another tap opens it again', async () => {
+it('opens it once: left it stays closed, the same notification of another tap opens it again', async () => {
   await open([order(1)], '/orders');
   await tapOn(uuidOf(1));
-  fireEvent.click(screen.getByRole('button', { name: /Yopish|Yig/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Orqaga' }));
+  await settle();
   await act(() => client.refetchQueries());
   expect(screen.queryByText('Taom 1')).not.toBeInTheDocument();
   await tapOn(uuidOf(1));
@@ -120,7 +116,6 @@ it('an order that is not among theirs opens nothing, now or later', async () => 
   await open(orders);
   await tapOn(uuidOf(9));
   expect(screen.getByText('#K1')).toBeInTheDocument();
-  expect(scrolled).toEqual([]);
   expect(usePushedOrderStore.getState().wish).toBeNull();
 });
 

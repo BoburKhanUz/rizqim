@@ -1,0 +1,9 @@
+{
+  "success": true,
+  "message": "Tasdiqlash kodi yuborildi.",
+  "data": {
+    "code": null,
+    "channel": "telegram",
+    "bot_url": "https://t.me/rizqim_bot"
+  }
+}

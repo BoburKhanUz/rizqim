@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'channel3.dart';
+import 'channel6.dart';
 
 part 'rates3.g.dart';
 
@@ -14,7 +14,7 @@ class Rates3 {
 
   factory Rates3.fromJson(Map<String, Object?> json) => _$Rates3FromJson(json);
 
-  final Channel3 channel;
+  final Channel6 channel;
   final num percent;
   final String? note;
 

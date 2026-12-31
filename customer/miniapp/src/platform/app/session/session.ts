@@ -11,6 +11,7 @@ import { closeStoresOf, forgetOthersThan, openStoresOf } from './accountStores';
 import { sessionBridge } from './bridge';
 import { attemptSaved } from '../storage/accountStorage';
 import { identity } from './identity';
+import { loadPendingCode } from '../signin/pendingCode';
 
 export type SessionPhase =
   /** Asking the plugin. */
@@ -282,10 +283,14 @@ async function runStart(): Promise<void> {
     return;
   }
   if (!held) {
+    // Killed while the person looked for the code: the sign-in goes on from there
+    await loadPendingCode(false);
+    if (mine !== epoch) return;
     useSession.setState({ phase: 'signedOut' });
     return;
   }
   noteExpiry(held.accessTokenExpiresAt);
+  void loadPendingCode(true);
   const person = await storedPerson();
   let token: string | null = held.accessToken;
   if (isStale()) {

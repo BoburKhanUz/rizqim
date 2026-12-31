@@ -13,7 +13,7 @@ import { ScrollKeeper } from './ScrollKeeper';
 
 // Pulled down, these pages read what they show again. A page that wants its own way calls usePullToRefresh itself:
 // the one asked for last is used
-const PULL_PAGES: ReadonlySet<string> = new Set(['/', '/stores', '/orders', '/notifications']);
+const PULL_PAGES = /^\/(?:stores|orders(?:\/[^/]+)?|notifications)?$/;
 
 // Back from the background: an order's state and the notifications at once, menus and what is sold out after a while
 const ON_RETURN: readonly QueryKey[] = [['orders'], ['notifications']];
@@ -25,7 +25,7 @@ export function ShellRouting({ tabs }: { tabs: ReadonlySet<string> }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  usePullToRefresh(() => queryClient.refetchQueries({ type: 'active' }, { cancelRefetch: false }), { enabled: PULL_PAGES.has(pathname) });
+  usePullToRefresh(() => queryClient.refetchQueries({ type: 'active' }, { cancelRefetch: false }), { enabled: PULL_PAGES.test(pathname) });
   useResumeRefresh(ON_RETURN);
   useResumeRefresh(AFTER_A_WHILE, A_WHILE_MS);
   usePushedOrder();

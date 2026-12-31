@@ -7,17 +7,11 @@ part of 'data337.dart';
 // **************************************************************************
 
 Data337 _$Data337FromJson(Map<String, dynamic> json) => Data337(
-  count: Count2.fromJson(json['count'] as Map<String, dynamic>),
-  lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines25.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  ingredients: (json['ingredients'] as List<dynamic>)
-      .map((e) => Ingredients5.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  replayed: json['replayed'] as bool,
+  count: Count.fromJson(json['count'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data337ToJson(Data337 instance) => <String, dynamic>{
+  'replayed': instance.replayed,
   'count': instance.count,
-  'lines': instance.lines,
-  'ingredients': instance.ingredients,
 };

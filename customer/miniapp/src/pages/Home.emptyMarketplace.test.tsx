@@ -80,7 +80,7 @@ describe('Home: empty marketplace after a sign-in without a store', () => {
     expect(screen.queryByText("Hozircha restoranlar yo'q")).not.toBeInTheDocument();
     expect(screen.queryByText('Siz uchun tavsiyalar')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: "Manzilni o'zgartirish" }));
+    fireEvent.click(screen.getByRole('link', { name: 'Boshqa manzil' }));
     expect(screen.getByText('Profil sahifasi')).toBeInTheDocument();
   });
 });
