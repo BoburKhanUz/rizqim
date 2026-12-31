@@ -4,11 +4,11 @@ namespace Tests\Unit\DayStory;
 
 use App\Domain\Pos\Reports\DayStory\Cell;
 use App\Domain\Pos\Reports\DayStory\Difference;
-use App\Domain\Pos\Reports\DayStory\Direction;
+use App\Domain\Pos\Reports\DayStory\StoryDirection;
 use App\Domain\Pos\Reports\DayStory\Explained;
 use App\Domain\Pos\Reports\DayStory\IngredientUse;
 use App\Domain\Pos\Reports\DayStory\Reason;
-use App\Domain\Pos\Reports\DayStory\ReasonKind;
+use App\Domain\Pos\Reports\DayStory\StoryReasonKind;
 use App\Domain\Pos\Reports\DayStory\Side;
 use App\Domain\Pos\Reports\DayStory\StoryChannel;
 use App\Support\Money;
@@ -50,7 +50,7 @@ class DifferenceTest extends TestCase
         $again = Difference::explain($value, $baseValue, $shuffled, $offSale, $orders);
         $this->assertSame(self::amounts($explained), self::amounts($again), 'the order of the rows changes nothing');
 
-        if ($explained->direction === Direction::SAME) {
+        if ($explained->direction === StoryDirection::SAME) {
             $this->assertSame([], $explained->reasons);
 
             return;
@@ -68,8 +68,8 @@ class DifferenceTest extends TestCase
             $previous = $size;
 
             $effect = match ($reason->kind) {
-                ReasonKind::SOLD_OUT, ReasonKind::NOT_ON_SALE, ReasonKind::DISH_QUANTITY, ReasonKind::CHANNEL_ORDERS => 'quantity',
-                ReasonKind::MENU_PRICE => 'price',
+                StoryReasonKind::SOLD_OUT, StoryReasonKind::NOT_ON_SALE, StoryReasonKind::DISH_QUANTITY, StoryReasonKind::CHANNEL_ORDERS => 'quantity',
+                StoryReasonKind::MENU_PRICE => 'price',
                 default => null,
             };
             if ($effect !== null) {
@@ -88,16 +88,16 @@ class DifferenceTest extends TestCase
             if ($effect === 'quantity' && $reason->quantity !== null) {
                 $this->assertSame($reason->amount->isPositive(), (float) $reason->quantity > (float) $reason->baseQuantity, 'the count moved the way the money did');
             }
-            if ($reason->kind === ReasonKind::CHANNEL_ORDERS) {
+            if ($reason->kind === StoryReasonKind::CHANNEL_ORDERS) {
                 $this->assertSame($reason->amount->isPositive(), $reason->count > $reason->baseCount);
             }
-            if ($reason->kind === ReasonKind::INGREDIENT_PRICE || $reason->kind === ReasonKind::DISH_COST) {
+            if ($reason->kind === StoryReasonKind::INGREDIENT_PRICE || $reason->kind === StoryReasonKind::DISH_COST) {
                 $cost = $cost->plus(BigRational::of($reason->amount->toString()));
-                $costShown = $costShown || $reason->kind === ReasonKind::DISH_COST;
+                $costShown = $costShown || $reason->kind === StoryReasonKind::DISH_COST;
             }
         }
         // Where the dishes' cost has its row, the ingredients beside it are not in it a second time
-        $ingredients = count(array_filter($explained->reasons, fn (Reason $reason) => $reason->kind === ReasonKind::INGREDIENT_PRICE));
+        $ingredients = count(array_filter($explained->reasons, fn (Reason $reason) => $reason->kind === StoryReasonKind::INGREDIENT_PRICE));
         if ($costShown && $ingredients < Difference::MAX_REASONS - 1 && count($explained->reasons) < Difference::MAX_REASONS) {
             $all = BigRational::zero();
             foreach ($cells as $cell) {
@@ -136,7 +136,7 @@ class DifferenceTest extends TestCase
             new Cell(StoryChannel::ONLINE, 'p4', 'Choy', 'v4', '', 'piece', new Side(12, 120_000, 60_000), new Side(0)),
         ], ['v1' => 1_798_621_800], ['hall' => [90, 82], 'online' => [25, 31]], [1, 7]);
 
-        $this->assertSame(Direction::DOWN, $explained->direction);
+        $this->assertSame(StoryDirection::DOWN, $explained->direction);
         $this->assertSame([
             ['sold_out', '-585200.00'], ['discount', '-296800.00'], ['ingredient_price', '-238000.00'], ['channel_orders', '150000.00'],
         ], array_map(fn (Reason $reason) => [$reason->kind->value, $reason->amount->toString()], $explained->reasons));
@@ -153,7 +153,7 @@ class DifferenceTest extends TestCase
         $cell = fn (bool $comparable) => new Cell(StoryChannel::HALL, 'p1', 'Osh', 'v1', '', 'piece', new Side(50, 2_000_000, 800_000, 100_000), new Side(), comparable: $comparable);
 
         $new = Difference::explain(Money::of(1_100_000), Money::zero(), [$cell(true)], [], [], [0, 5]);
-        $this->assertSame([ReasonKind::DISH_QUANTITY, ReasonKind::DISCOUNT], array_map(fn (Reason $reason) => $reason->kind, $new->reasons));
+        $this->assertSame([StoryReasonKind::DISH_QUANTITY, StoryReasonKind::DISCOUNT], array_map(fn (Reason $reason) => $reason->kind, $new->reasons));
 
         $recipe = Difference::explain(Money::of(1_100_000), Money::zero(), [$cell(false)], [], [], [0, 5]);
         $this->assertSame([], $recipe->reasons);
@@ -165,7 +165,7 @@ class DifferenceTest extends TestCase
         $cell = fn (?array $price) => new Cell(StoryChannel::HALL, 'p1', 'Manti', 'v1', '', 'piece', new Side(100, 3_300_000), new Side(100, 3_000_000), menuPrice: $price);
 
         $changed = Difference::explain(Money::of(3_300_000), Money::of(3_000_000), [$cell(['30000.00', '33000.00'])]);
-        $this->assertSame([[ReasonKind::MENU_PRICE, 'Manti', '30000.00', '33000.00']], array_map(fn (Reason $r) => [$r->kind, $r->name, $r->basePrice, $r->price], $changed->reasons));
+        $this->assertSame([[StoryReasonKind::MENU_PRICE, 'Manti', '30000.00', '33000.00']], array_map(fn (Reason $r) => [$r->kind, $r->name, $r->basePrice, $r->price], $changed->reasons));
         foreach ([null, ['33000.00', '30000.00']] as $price) {
             $additions = Difference::explain(Money::of(3_300_000), Money::of(3_000_000), [$cell($price)]);
             $this->assertSame([[], '300000.00'], [$additions->reasons, $additions->other->toString()], 'more expensive additions, or a price that went the other way');
@@ -178,7 +178,7 @@ class DifferenceTest extends TestCase
             new Cell(StoryChannel::HALL, 'p1', 'Osh', 'v1', '', 'kg', new Side('10.5', 2_000_000, 1_000_000), new Side('10.5', 2_000_000, 800_000)),
         ]);
 
-        $this->assertSame([[ReasonKind::DISH_COST, null, '-200000.00']], array_map(fn (Reason $r) => [$r->kind, $r->ingredientId, $r->amount->toString()], $explained->reasons));
+        $this->assertSame([[StoryReasonKind::DISH_COST, null, '-200000.00']], array_map(fn (Reason $r) => [$r->kind, $r->ingredientId, $r->amount->toString()], $explained->reasons));
     }
 
     public function test_a_dish_that_ran_out_is_told_once_and_only_when_fewer_were_sold(): void
@@ -190,21 +190,21 @@ class DifferenceTest extends TestCase
         ];
 
         $out = Difference::explain(Money::of(900_000), Money::of(1_700_000), $cells(10), ['v1' => 100], ['hall' => [30, 20], 'takeaway' => [15, 5]]);
-        $this->assertSame([[ReasonKind::SOLD_OUT, 'Osh (katta)', '15', '35', '-800000.00']], array_map(fn (Reason $r) => [$r->kind, $r->name, $r->quantity, $r->baseQuantity, $r->amount->toString()], $out->reasons));
-        $this->assertSame(ReasonKind::NOT_ON_SALE, Difference::explain(Money::of(900_000), Money::of(1_700_000), $cells(10), ['v1' => null])->reasons[0]->kind);
+        $this->assertSame([[StoryReasonKind::SOLD_OUT, 'Osh (katta)', '15', '35', '-800000.00']], array_map(fn (Reason $r) => [$r->kind, $r->name, $r->quantity, $r->baseQuantity, $r->amount->toString()], $out->reasons));
+        $this->assertSame(StoryReasonKind::NOT_ON_SALE, Difference::explain(Money::of(900_000), Money::of(1_700_000), $cells(10), ['v1' => null])->reasons[0]->kind);
 
         $more = Difference::explain(Money::of(2_100_000), Money::of(1_700_000), $cells(40), ['v1' => 100]);
-        $this->assertSame([ReasonKind::DISH_QUANTITY], array_map(fn (Reason $r) => $r->kind, $more->reasons), 'it ran out, and more were sold: that is not why');
+        $this->assertSame([StoryReasonKind::DISH_QUANTITY], array_map(fn (Reason $r) => $r->kind, $more->reasons), 'it ran out, and more were sold: that is not why');
     }
 
     public function test_almost_the_same_day_has_no_reasons(): void
     {
         $same = fn (int $value, int $base) => Difference::explain(Money::of($value), Money::of($base), [])->direction;
-        $this->assertSame(Direction::SAME, $same(4_049_999, 4_000_000));
-        $this->assertSame(Direction::UP, $same(4_050_000, 4_000_000), '50 000 so\'m is told');
-        $this->assertSame(Direction::DOWN, $same(980_000, 1_000_000), '2% is told');
-        $this->assertSame(Direction::SAME, $same(0, 0));
-        $this->assertSame(Direction::DOWN, $same(-300_000, -200_000), 'a loss that grew');
+        $this->assertSame(StoryDirection::SAME, $same(4_049_999, 4_000_000));
+        $this->assertSame(StoryDirection::UP, $same(4_050_000, 4_000_000), '50 000 so\'m is told');
+        $this->assertSame(StoryDirection::DOWN, $same(980_000, 1_000_000), '2% is told');
+        $this->assertSame(StoryDirection::SAME, $same(0, 0));
+        $this->assertSame(StoryDirection::DOWN, $same(-300_000, -200_000), 'a loss that grew');
     }
 
     /**

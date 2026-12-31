@@ -33,10 +33,10 @@ final class DayStory
     /** The weeks looked back for a day to compare with */
     private const WEEKS = [1, 2, 3, 4];
 
-    /** One reason: which facts it has depends on `kind` (ReasonKind); the others are null */
-    public const REASON = 'array{kind: \App\Domain\Pos\Reports\DayStory\ReasonKind, amount: string, name: string|null, channel: \App\Domain\Pos\Reports\DayStory\StoryChannel|null, at: string|null, quantity: string|null, base_quantity: string|null, unit: \App\Enums\MenuUnit|null, count: int|null, base_count: int|null, price: string|null, base_price: string|null}';
+    /** One reason: which facts it has depends on `kind` (StoryReasonKind); the others are null */
+    public const REASON = 'array{kind: \App\Domain\Pos\Reports\DayStory\StoryReasonKind, amount: string, name: string|null, channel: \App\Domain\Pos\Reports\DayStory\StoryChannel|null, at: string|null, quantity: string|null, base_quantity: string|null, unit: \App\Enums\MenuUnit|null, count: int|null, base_count: int|null, price: string|null, base_price: string|null}';
 
-    public const SHAPE = 'array{date: string, finished: bool, has_sales: bool, mode: \App\Domain\Pos\Reports\DayStory\StoryMode, value: string|null, base_date: string|null, base_value: string|null, difference: string|null, direction: \App\Domain\Pos\Reports\DayStory\Direction, reasons: list<' . self::REASON . '>, other: string|null}';
+    public const SHAPE = 'array{date: string, finished: bool, has_sales: bool, mode: \App\Domain\Pos\Reports\DayStory\StoryMode, value: string|null, base_date: string|null, base_value: string|null, difference: string|null, direction: \App\Domain\Pos\Reports\DayStory\StoryDirection, reasons: list<' . self::REASON . '>, other: string|null}';
 
     public function __construct(
         private readonly DayReport $days,
@@ -53,7 +53,7 @@ final class DayStory
     {
         $answer = [
             'date' => $date, 'finished' => false, 'has_sales' => false, 'mode' => StoryMode::REVENUE->value, 'value' => null,
-            'base_date' => null, 'base_value' => null, 'difference' => null, 'direction' => Direction::NONE->value, 'reasons' => [], 'other' => null,
+            'base_date' => null, 'base_value' => null, 'difference' => null, 'direction' => StoryDirection::NONE->value, 'reasons' => [], 'other' => null,
         ];
         $day = DaySales::of($this->days, $store, $branches, $wholeStore, $date);
         if (!$this->finished($store, $branches, $day)) {

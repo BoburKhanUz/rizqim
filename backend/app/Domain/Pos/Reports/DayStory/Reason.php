@@ -15,7 +15,7 @@ final readonly class Reason
      * @param  list<int>  $cells  the cells whose quantity (or price) effect this is: none is in two reasons of one kind of effect
      */
     public function __construct(
-        public ReasonKind $kind,
+        public StoryReasonKind $kind,
         public Money $amount,
         public ?string $name = null,
         public ?StoryChannel $channel = null,

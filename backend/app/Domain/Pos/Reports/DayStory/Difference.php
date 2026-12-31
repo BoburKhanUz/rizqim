@@ -69,7 +69,7 @@ final class Difference
     {
         $difference = $value->minus($baseValue);
         if (self::almostSame($difference, $baseValue)) {
-            return new Explained($difference, Direction::SAME, [], $difference);
+            return new Explained($difference, StoryDirection::SAME, [], $difference);
         }
 
         $sum = new self($cells, $offSale, $orders, $discounted);
@@ -77,7 +77,7 @@ final class Difference
         $reasons = $sum->shown([...$sum->quantities(), ...$sum->discounts(), ...$sum->prices(), ...$sum->costs()]);
         $other = $difference->minus(Money::sum('0', ...array_map(fn (Reason $reason) => $reason->amount, $reasons)));
 
-        return new Explained($difference, $difference->isPositive() ? Direction::UP : Direction::DOWN, $reasons, $other);
+        return new Explained($difference, $difference->isPositive() ? StoryDirection::UP : StoryDirection::DOWN, $reasons, $other);
     }
 
     public static function almostSame(Money $difference, Money $baseValue): bool
@@ -224,8 +224,8 @@ final class Difference
         $facts = $this->sold($cells);
 
         return $times === []
-            ? new Reason(ReasonKind::NOT_ON_SALE, self::money($amount), ...$facts, cells: $cells)
-            : new Reason(ReasonKind::SOLD_OUT, self::money($amount), ...$facts, at: max($times), cells: $cells);
+            ? new Reason(StoryReasonKind::NOT_ON_SALE, self::money($amount), ...$facts, cells: $cells)
+            : new Reason(StoryReasonKind::SOLD_OUT, self::money($amount), ...$facts, at: max($times), cells: $cells);
     }
 
     /**
@@ -233,7 +233,7 @@ final class Difference
      */
     private function dish(array $cells, BigRational $amount): Reason
     {
-        return new Reason(ReasonKind::DISH_QUANTITY, self::money($amount), ...$this->sold($cells), cells: $cells);
+        return new Reason(StoryReasonKind::DISH_QUANTITY, self::money($amount), ...$this->sold($cells), cells: $cells);
     }
 
     /**
@@ -244,7 +244,7 @@ final class Difference
         $channel = $this->cells[$cells[0]]->channel;
         [$before, $now] = $this->orders[$channel->value] ?? [0, 0];
 
-        return new Reason(ReasonKind::CHANNEL_ORDERS, self::money($amount), channel: $channel, count: $now, baseCount: $before, cells: $cells);
+        return new Reason(StoryReasonKind::CHANNEL_ORDERS, self::money($amount), channel: $channel, count: $now, baseCount: $before, cells: $cells);
     }
 
     /**
@@ -279,7 +279,7 @@ final class Difference
             }
         }
 
-        return $effect->isZero() ? [] : [new Reason(ReasonKind::DISCOUNT, self::money($effect), count: $this->discounted[1], baseCount: $this->discounted[0])];
+        return $effect->isZero() ? [] : [new Reason(StoryReasonKind::DISCOUNT, self::money($effect), count: $this->discounted[1], baseCount: $this->discounted[0])];
     }
 
     /**
@@ -303,7 +303,7 @@ final class Difference
         foreach ($groups as $effects) {
             $cells = array_keys($effects);
             [$before, $now] = $this->cells[$cells[0]]->menuPrice ?? ['0', '0'];
-            $reasons[] = new Reason(ReasonKind::MENU_PRICE, self::money(self::sum($effects)), ...$this->sold($cells), price: $now, basePrice: $before, cells: $cells);
+            $reasons[] = new Reason(StoryReasonKind::MENU_PRICE, self::money(self::sum($effects)), ...$this->sold($cells), price: $now, basePrice: $before, cells: $cells);
         }
 
         return $reasons;
@@ -348,10 +348,10 @@ final class Difference
                 continue;
             }
             $rest = $rest->minus($sums['effect'])->simplified();
-            $reasons[] = new Reason(ReasonKind::INGREDIENT_PRICE, $amount, ingredientId: $id, quantity: self::amount($sums['used']), price: $price->toString(), basePrice: $basePrice->toString());
+            $reasons[] = new Reason(StoryReasonKind::INGREDIENT_PRICE, $amount, ingredientId: $id, quantity: self::amount($sums['used']), price: $price->toString(), basePrice: $basePrice->toString());
         }
         if (!$rest->isZero()) {
-            $reasons[] = new Reason(ReasonKind::DISH_COST, self::money($rest));
+            $reasons[] = new Reason(StoryReasonKind::DISH_COST, self::money($rest));
         }
 
         return $reasons;

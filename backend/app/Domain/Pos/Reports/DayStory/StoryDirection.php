@@ -3,7 +3,7 @@
 namespace App\Domain\Pos\Reports\DayStory;
 
 /** Which way the day went against the day it is compared with. */
-enum Direction: string
+enum StoryDirection: string
 {
     case UP = 'up';
     case DOWN = 'down';

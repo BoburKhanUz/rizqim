@@ -3,7 +3,7 @@
 namespace Tests\Unit\DayStory;
 
 use App\Domain\Pos\Reports\DayStory\DayStoryText;
-use App\Domain\Pos\Reports\DayStory\ReasonKind;
+use App\Domain\Pos\Reports\DayStory\StoryReasonKind;
 use App\Domain\Pos\Reports\DayStory\StoryChannel;
 use PHPUnit\Framework\TestCase;
 
@@ -45,9 +45,9 @@ class DayStoryTextTest extends TestCase
     {
         $line = fn (array $reason) => DayStoryText::reasons($this->story('970000.00', [$reason]))[1];
         $said = [];
-        foreach (ReasonKind::cases() as $kind) {
+        foreach (StoryReasonKind::cases() as $kind) {
             foreach (['-20000.00', '20000.00'] as $amount) {
-                foreach ($kind === ReasonKind::CHANNEL_ORDERS ? StoryChannel::cases() : [null] as $channel) {
+                foreach ($kind === StoryReasonKind::CHANNEL_ORDERS ? StoryChannel::cases() : [null] as $channel) {
                     $said[] = $line(['kind' => $kind->value, 'amount' => $amount, 'name' => 'Manti', 'channel' => $channel?->value, 'at' => '14:10', 'count' => 2]);
                 }
             }

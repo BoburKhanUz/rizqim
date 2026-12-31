@@ -12,7 +12,7 @@ final readonly class Explained
      */
     public function __construct(
         public Money $difference,
-        public Direction $direction,
+        public StoryDirection $direction,
         public array $reasons,
         public Money $other,
     ) {}

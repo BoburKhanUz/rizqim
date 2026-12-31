@@ -6,7 +6,7 @@ namespace App\Domain\Pos\Reports\DayStory;
  * Why a day's profit (or takings) differs from the day it is compared with: the `kind` of a reason of
  * GET /owner/reports/day-story. Which facts each one carries: DayStory::REASON.
  */
-enum ReasonKind: string
+enum StoryReasonKind: string
 {
     /** The dish ran out: off sale from `at` until the end of the day, and fewer were sold */
     case SOLD_OUT = 'sold_out';
