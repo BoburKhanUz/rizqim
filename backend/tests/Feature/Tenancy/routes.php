@@ -772,7 +772,7 @@ $owner = [
     'POST api/v1/owner/menu-imports/{id}/apply' => [
         'params' => $id('menu_import'),
         'body' => fn (array $s) => [
-            'items' => [['key' => '1-1', 'name' => 'Mastava', 'category_id' => $s['product']->category_id, 'variants' => [['name' => null, 'unit' => 'piece', 'price' => 28000]]]],
+            'items' => [['key' => $s['menu_import']->photos()->where('n', 1)->value('id') . '-1', 'name' => 'Mastava', 'category_id' => $s['product']->category_id, 'variants' => [['name' => null, 'unit' => 'piece', 'price' => 28000]]]],
             'prices' => [['variant_id' => $s['variant']->id, 'price' => 21000, 'was' => (int) $s['variant']->fresh()->price]],
         ],
         'ok' => $o(200, 403, 403),
@@ -958,7 +958,10 @@ $owner = [
     'DELETE api/v1/owner/stock/imports/{id}' => ['params' => $id('stock_import'), 'ok' => $o(200, 200, 403)],
     'POST api/v1/owner/stock/imports/{id}/apply' => [
         'params' => $id('stock_import'),
-        'body' => fn (array $s) => ['lines' => [['key' => '1-1', 'new' => ['name' => 'Shakar', 'base_unit' => 'kg', 'unit' => 'kg'], 'quantity' => '7', 'unit' => 'kg', 'amount' => '63000']]],
+        'body' => fn (array $s) => ['lines' => [
+            ['key' => $s['stock_import']->photos()->where('n', 1)->value('id') . '-1', 'ingredient_id' => $s['ingredient']->id, 'quantity' => '7', 'unit' => 'kg', 'amount' => '63000'],
+            ['key' => $s['stock_import']->photos()->where('n', 2)->value('id') . '-1', 'new' => ['name' => 'Shakar', 'base_unit' => 'kg', 'unit' => 'kg'], 'quantity' => '2', 'unit' => 'kg', 'amount' => '30000'],
+        ]],
         'ok' => $o(200, 200, 403),
     ],
     'GET api/v1/owner/stock/imports/{id}/photos/{n}' => [
