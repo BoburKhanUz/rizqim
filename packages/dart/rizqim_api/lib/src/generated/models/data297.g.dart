@@ -8,10 +8,12 @@ part of 'data297.dart';
 
 Data297 _$Data297FromJson(Map<String, dynamic> json) => Data297(
   date: json['date'] as String,
-  finished: json['finished'] as bool,
-  hasSales: json['has_sales'] as bool,
+  state: StoryState.fromJson(json['state'] as String),
+  holiday: json['holiday'] as bool,
   mode: StoryMode.fromJson(json['mode'] as String),
   value: json['value'] as String?,
+  coveragePercent: json['coverage_percent'] as String?,
+  comparedValue: json['compared_value'] as String?,
   baseDate: json['base_date'] as String?,
   baseValue: json['base_value'] as String?,
   difference: json['difference'] as String?,
@@ -24,10 +26,12 @@ Data297 _$Data297FromJson(Map<String, dynamic> json) => Data297(
 
 Map<String, dynamic> _$Data297ToJson(Data297 instance) => <String, dynamic>{
   'date': instance.date,
-  'finished': instance.finished,
-  'has_sales': instance.hasSales,
+  'state': instance.state,
+  'holiday': instance.holiday,
   'mode': instance.mode,
   'value': instance.value,
+  'coverage_percent': instance.coveragePercent,
+  'compared_value': instance.comparedValue,
   'base_date': instance.baseDate,
   'base_value': instance.baseValue,
   'difference': instance.difference,

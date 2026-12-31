@@ -115797,7 +115797,7 @@
         "/v1/owner/reports/day-story": {
             "get": {
                 "operationId": "report.dayStory",
-                "description": "A finished business day (default: yesterday) against the same weekday a week before; when nothing was sold then,\ntwo, three or four weeks before. `mode` is what `value`, `base_value` and `difference` are: `profit`, the profit\nreport's `profit_after_discount` to the tiyin (for a caller who may see costs, when both days have enough costed\nsales), or `revenue`, the dishes' takings less the discounts; then nothing in the answer tells of costs.\n\n`reasons`: at most four, the largest first; `amount` is signed (above zero it added to the day). They and `other`\nadd up to `difference` exactly, no so'm is in two. `kind` says which facts a reason has, the others are null:\n`sold_out` (`name`, `at`, `quantity`, `base_quantity`, `unit`: the dish went off sale at `at` for the rest of the day),\n`not_on_sale` (the same without `at`: off the whole day), `dish_quantity` (`name`, `quantity`, `base_quantity`, `unit`),\n`channel_orders` (`channel`, `count`, `base_count`: orders), `discount` (`count`, `base_count`: bills with a discount),\n`menu_price` (`name`, `price`, `base_price`, `quantity`, `base_quantity`, `unit`), `ingredient_price` (`name`,\n`price` and `base_price` per `unit`, `quantity`: how much was used), `dish_cost` (none: the dishes cost more or less to make).\n\n`direction`: `up`, `down`, `same` (almost nothing changed: no reasons), `none` (nothing to compare with: `base_date`\nis null). `finished: false`: the day is not over (a shift is open): no figures. `has_sales: false`: nothing was sold.\nA branch-bound manager always gets their branch. The result is kept for a minute.",
+                "description": "A finished business day (default: yesterday) against the same weekday a week before; when that week was a holiday, sold\nnothing or next to nothing (under 30 % of what these weekdays usually take) or its shift is still open: two, three or\nfour weeks before. `mode` is what the figures are: `profit`, the profit report's `profit_after_discount` to the tiyin\n(for a caller who may see costs, when both days have enough costed sales), or `revenue`, the dishes' takings less the\ndiscounts; then nothing in the answer tells of costs.\n\n`state`: `compared`; `no_base` (no day to compare with) and `base_open` (its shift, of `base_date`, is not closed): only\n`value`; `no_sales`: nothing was sold; `open` (a shift is open) and `future`: no figures. `holiday`: the day is one of the\nbranch's holidays.\n\n`coverage_percent`: the share of the sales that has a cost, when `value` is the profit of a part of them; null: of all.\n`compared_value`: a dish whose cost is known on one of the days only would make a difference nobody earned, so the dishes\nknown on both days are compared: `compared_value` (the day), `base_value` and `difference` are of these; null: of all.\n\n`reasons`: at most four, the largest first; `amount` is signed (above zero it added to the day), and never more than the\nfacts beside it explain. They and `other` add up to `difference` exactly, no so'm is in two. `kind` says which facts a\nreason has, the others are null: `branch_closed`, `branch_opened` (`name`: a branch that sold on one of the days only,\nalways first), `sold_out`, `taken_off` (`name`, `branch` when there are more, `at`, `unit`, `base_quantity`: sold after\nthat hour on the other day), `not_on_sale` (the same without `at`: the whole day), `dish_quantity` (`name`, `quantity`,\n`base_quantity`, `unit`), `channel_orders` (`channel`, `count`, `base_count`: orders), `average_bill` (`channel`, `count`,\n`price`, `base_price`: an order's average), `additions` (`price`, `base_price`: what they brought, less their cost in\nmode `profit`), `discount` (`price`, `base_price`: given away), `menu_price` (`name`, `price`, `base_price`, `quantity`:\nsold since the change, `unit`), `ingredient_price` (`name`, `price` and `base_price` per `unit`, `quantity`: how much was\nused), `dish_cost` (none: the dishes cost more or less to make).\n\n`direction`: `up`, `down`, `same` (almost nothing changed: no reasons), `none` (not compared).\nA branch-bound manager always gets their branch. The result is kept for a minute.",
                 "summary": "Why the day earned more or less (\"Kechagi kun\")",
                 "tags": [
                     "Owner: reports"
@@ -115840,16 +115840,28 @@
                                                 "date": {
                                                     "type": "string"
                                                 },
-                                                "finished": {
-                                                    "type": "boolean"
+                                                "state": {
+                                                    "$ref": "#/components/schemas/StoryState"
                                                 },
-                                                "has_sales": {
+                                                "holiday": {
                                                     "type": "boolean"
                                                 },
                                                 "mode": {
                                                     "$ref": "#/components/schemas/StoryMode"
                                                 },
                                                 "value": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "coverage_percent": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "compared_value": {
                                                     "type": [
                                                         "string",
                                                         "null"
@@ -115888,6 +115900,12 @@
                                                                 "type": "string"
                                                             },
                                                             "name": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "branch": {
                                                                 "type": [
                                                                     "string",
                                                                     "null"
@@ -115960,6 +115978,7 @@
                                                             "kind",
                                                             "amount",
                                                             "name",
+                                                            "branch",
                                                             "channel",
                                                             "at",
                                                             "quantity",
@@ -115981,10 +116000,12 @@
                                             },
                                             "required": [
                                                 "date",
-                                                "finished",
-                                                "has_sales",
+                                                "state",
+                                                "holiday",
                                                 "mode",
                                                 "value",
+                                                "coverage_percent",
+                                                "compared_value",
                                                 "base_date",
                                                 "base_value",
                                                 "difference",
@@ -248084,18 +248105,36 @@
             },
             "StoryReasonKind": {
                 "type": "string",
-                "description": "Why a day's profit (or takings) differs from the day it is compared with: the `kind` of a reason of GET /owner/reports/day-story. Which facts each one carries: DayStory::REASON.\n| |\n|---|\n| `sold_out` <br/> The dish ran out: off sale from `at` until the end of the day, and fewer were sold |\n| `not_on_sale` <br/> The dish was off sale the whole day, and fewer (none) were sold |\n| `dish_quantity` <br/> More or fewer of one dish were sold, in all channels |\n| `channel_orders` <br/> More or fewer orders came through one channel (`channel`), over all dishes |\n| `discount` <br/> More or less was given away as discounts |\n| `menu_price` <br/> The dish's menu price was changed between the two days |\n| `ingredient_price` <br/> An ingredient cost more or less per kg, litre or piece (mode `profit` only) |\n| `dish_cost` <br/> The dishes cost more or less to make, and it cannot be told by which ingredient (mode `profit` only) |",
+                "description": "Why a day's profit (or takings) differs from the day it is compared with: the `kind` of a reason of GET /owner/reports/day-story. Which facts each one carries: DayStory::REASON.\n| |\n|---|\n| `branch_closed` <br/> The branch `name` sold nothing on the day, and did on the day compared with: all its money |\n| `branch_opened` <br/> The branch `name` sold on the day, and nothing on the day compared with: all its money |\n| `sold_out` <br/> The dish ran out at `at` and was off sale until the last sale: what was sold after that hour on the other day |\n| `taken_off` <br/> The dish was taken off sale at `at` for another reason than running out; else as `sold_out` |\n| `not_on_sale` <br/> The dish was off sale the whole day: what was sold of it on the other day |\n| `dish_quantity` <br/> More or fewer of one dish were sold, in all channels |\n| `channel_orders` <br/> More or fewer orders came through one channel (`channel`): each at the average of the day compared with |\n| `average_bill` <br/> The orders of one channel (`count`) were larger or smaller on average |\n| `additions` <br/> The additions to the dishes brought more or less, their own cost taken off (mode `profit`) |\n| `discount` <br/> More or less was given away as discounts |\n| `menu_price` <br/> The dish's menu price was changed between the two days: the step on what was sold since |\n| `ingredient_price` <br/> An ingredient cost more or less per kg, litre or piece (mode `profit` only) |\n| `dish_cost` <br/> The dishes cost more or less to make, and it cannot be told by which ingredient (mode `profit` only) |",
                 "enum": [
+                    "branch_closed",
+                    "branch_opened",
                     "sold_out",
+                    "taken_off",
                     "not_on_sale",
                     "dish_quantity",
                     "channel_orders",
+                    "average_bill",
+                    "additions",
                     "discount",
                     "menu_price",
                     "ingredient_price",
                     "dish_cost"
                 ],
                 "title": "StoryReasonKind"
+            },
+            "StoryState": {
+                "type": "string",
+                "description": "Whether a day could be explained, and why not: the `state` of GET /owner/reports/day-story.\n| |\n|---|\n| `future` <br/> The day has not come yet |\n| `open` <br/> The day is not over: a shift of it is still open, or today's was not opened yet |\n| `no_sales` <br/> Nothing was sold on the day |\n| `no_base` <br/> No ordinary finished day with sales among the same weekdays of the four weeks before |\n| `base_open` <br/> The same weekday before (`base_date`) has a shift nobody closed, and there is no other day to compare with |\n| `compared` <br/> Compared with `base_date` |",
+                "enum": [
+                    "future",
+                    "open",
+                    "no_sales",
+                    "no_base",
+                    "base_open",
+                    "compared"
+                ],
+                "title": "StoryState"
             },
             "SubscriptionInvoice": {
                 "type": "object",

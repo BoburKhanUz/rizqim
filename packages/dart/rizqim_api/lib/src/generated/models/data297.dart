@@ -4,6 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'story_state.dart';
 import 'story_mode.dart';
 import 'story_direction.dart';
 import 'reasons.dart';
@@ -14,10 +15,12 @@ part 'data297.g.dart';
 class Data297 {
   const Data297({
     required this.date,
-    required this.finished,
-    required this.hasSales,
+    required this.state,
+    required this.holiday,
     required this.mode,
     required this.value,
+    required this.coveragePercent,
+    required this.comparedValue,
     required this.baseDate,
     required this.baseValue,
     required this.difference,
@@ -30,11 +33,14 @@ class Data297 {
       _$Data297FromJson(json);
 
   final String date;
-  final bool finished;
-  @JsonKey(name: 'has_sales')
-  final bool hasSales;
+  final StoryState state;
+  final bool holiday;
   final StoryMode mode;
   final String? value;
+  @JsonKey(name: 'coverage_percent')
+  final String? coveragePercent;
+  @JsonKey(name: 'compared_value')
+  final String? comparedValue;
   @JsonKey(name: 'base_date')
   final String? baseDate;
   @JsonKey(name: 'base_value')

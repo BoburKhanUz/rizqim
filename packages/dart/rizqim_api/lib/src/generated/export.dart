@@ -281,6 +281,7 @@ export 'models/story_channel.dart';
 export 'models/story_direction.dart';
 export 'models/story_mode.dart';
 export 'models/story_reason_kind.dart';
+export 'models/story_state.dart';
 export 'models/subscription_invoice.dart';
 export 'models/subscription_invoice_status.dart';
 export 'models/subscription_status.dart';

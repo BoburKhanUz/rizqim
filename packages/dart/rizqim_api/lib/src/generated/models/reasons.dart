@@ -16,6 +16,7 @@ class Reasons {
     required this.kind,
     required this.amount,
     required this.name,
+    required this.branch,
     required this.channel,
     required this.at,
     required this.quantity,
@@ -33,6 +34,7 @@ class Reasons {
   final StoryReasonKind kind;
   final String amount;
   final String? name;
+  final String? branch;
   final StoryChannel? channel;
   final String? at;
   final String? quantity;
