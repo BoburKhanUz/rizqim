@@ -142,6 +142,8 @@ class StopListHistoryTest extends TestCase
         $this->assertEqualsCanonicalizing($both, StopListPeriod::query()->firstOrFail()->product_ids);
     }
 
+    // M4: drops a table: as the schema owner when the roles are split
+    #[\Tests\Concerns\AsSchemaOwner]
     public function test_a_history_that_cannot_be_written_stops_nothing(): void
     {
         Schema::drop('stop_list_history');
