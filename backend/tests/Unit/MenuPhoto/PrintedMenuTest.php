@@ -128,6 +128,15 @@ class PrintedMenuTest extends TestCase
         $this->assertSame($same, NameKey::of($one) === NameKey::of($other), NameKey::of($one) . ' / ' . NameKey::of($other));
     }
 
+    /** The partner panel has a copy of NameKey (nameKey.ts): both run the table in tests/Fixtures/name_key_cases.json. */
+    public function test_the_shared_table_of_names(): void
+    {
+        $table = json_decode((string) file_get_contents(__DIR__ . '/../../Fixtures/name_key_cases.json'), true, flags: JSON_THROW_ON_ERROR);
+
+        $this->assertNotEmpty($table['cases']);
+        $this->assertSame($table['cases'], array_map(fn (array $case) => [$case[0], NameKey::of($case[0])], $table['cases']));
+    }
+
     public function test_a_zero_too_many_or_too_few(): void
     {
         $tea = [5000, 50000, 5000, 12000, 15000, 14000];

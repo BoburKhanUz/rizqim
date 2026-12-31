@@ -124,6 +124,8 @@ jobs:
             # P1-25: the partner web (partner/web) and the TypeScript packages it links (packages/ts: ui, api-client)
             partnerweb:
               - 'partner/web/**'
+              # The table its key of a dish's name shares with the backend
+              - 'backend/tests/Fixtures/name_key_cases.json'
               - 'packages/ts/**'
               - '.github/workflows/ci.yml'
             # P4-12: the RIZQIM control center (platform/admin) and the TypeScript packages it links (packages/ts: ui, api-client)
