@@ -77,8 +77,9 @@
   --rz-plate-burger: #ffe3a6;
   --rz-plate-pizza: #f9dccb;
   --rz-plate-cake: #f8dde2;
-  /* The black card. In the dark theme it is a raised surface: black on dark would be a hole */
+  /* The black card. In the dark theme it is black without a hue, and its edge tells it from the ground */
   --rz-night: #0f172a;
+  --rz-night-line: transparent;
   --rz-on-night: #ffffff;
   --rz-night-muted: #cbd5e1;
 }
@@ -91,8 +92,8 @@
 
 /* Twice, as in the package: a dark theme that is asked for, and a dark system */
 :root[data-theme="dark"] {
-  --rz-ink: #f1f5f9;
-  --rz-on-ink: #0f172a;
+  --rz-ink: #f5f5f7;
+  --rz-on-ink: #101012;
   --rz-soft: rgba(255, 255, 255, 0.08);
   --rz-outline: rgba(255, 255, 255, 0.24);
   --rz-track: rgba(255, 255, 255, 0.16);
@@ -103,12 +104,14 @@
   --rz-plate-burger: #4a3d20;
   --rz-plate-pizza: #47342b;
   --rz-plate-cake: #463238;
-  --rz-night: #2a3a4f;
+  --rz-night: #101012;
+  --rz-night-line: rgba(255, 255, 255, 0.1);
+  --rz-night-muted: #c7c7cc;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --rz-ink: #f1f5f9;
-    --rz-on-ink: #0f172a;
+    --rz-ink: #f5f5f7;
+    --rz-on-ink: #101012;
     --rz-soft: rgba(255, 255, 255, 0.08);
     --rz-outline: rgba(255, 255, 255, 0.24);
     --rz-track: rgba(255, 255, 255, 0.16);
@@ -119,7 +122,9 @@
     --rz-plate-burger: #4a3d20;
     --rz-plate-pizza: #47342b;
     --rz-plate-cake: #463238;
-    --rz-night: #2a3a4f;
+    --rz-night: #101012;
+    --rz-night-line: rgba(255, 255, 255, 0.1);
+    --rz-night-muted: #c7c7cc;
   }
 }
 
@@ -137,6 +142,17 @@
   --radius-control: 14px;
   --radius-card: 18px;
   --radius-sheet: 28px;
+}
+/* The package's bluish greys stand out on Telegram's dark ground, which is a plain grey: here they have no hue. Twice, as above */
+:root[data-look="shop"][data-theme="dark"] {
+  --rz-fg-muted: #aeaeb2;
+  --rz-fg-subtle: var(--rz-host-fg-subtle, #8e8e93);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-look="shop"]:not([data-theme="light"]) {
+    --rz-fg-muted: #aeaeb2;
+    --rz-fg-subtle: var(--rz-host-fg-subtle, #8e8e93);
+  }
 }
 
 html[data-offline] {
@@ -159,6 +175,7 @@ html[data-offline] {
   --color-plate-pizza: var(--rz-plate-pizza);
   --color-plate-cake: var(--rz-plate-cake);
   --color-night: var(--rz-night);
+  --color-night-line: var(--rz-night-line);
   --color-on-night: var(--rz-on-night);
   --color-night-muted: var(--rz-night-muted);
 

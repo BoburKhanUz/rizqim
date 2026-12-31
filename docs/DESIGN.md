@@ -132,6 +132,8 @@ Xodim ekranlari, hamkor paneli va admin sayt yuqoridagi umumiy ko'rinishda qolad
 `src/lib/look.ts` rolga qarab `<html data-look="shop">` yoki `"staff"` qo'yadi. `shop` da `src/index.css` paket tokenlarini
 qayta bog'laydi (sahifa = `surface`, `brand` = `ink`, `surface-2` va `brand-soft` = `soft`), shuning uchun paketning
 `Button`, `Dialog`, `Field` kabi qismlari ham shu ko'rinishda chiqadi. Telegram bergan ranglar (`--rz-host-*`) avvalgidek ishlaydi.
+Qorong'i temada mijoz ekranining kulranglari tussiz (`fg-muted` `#aeaeb2`): Telegram'ning iPhone'dagi foni `#2c2c2e` oddiy kulrang,
+paketning ko'kimtir kulranglari unda ajralib qoladi. Yangi rang uchala fonda (`#17212b`, `#2c2c2e`, `#1c1c1e`) 4.5 dan past bo'lmasin (`src/test/darkShop.test.ts`).
 
 **Shrift.** "Rizqim Sans": lotin uchun Plus Jakarta Sans, kirill uchun Manrope (ikkalasi OFL, `src/fonts/`), qalinligi 500–800.
 Fayllar ilova ichida, tarmoqdan olinmaydi. U kelguncha telefonning kengligi tenglashtirilgan o'z shrifti turadi.
@@ -139,11 +141,12 @@ Fayllar ilova ichida, tarmoqdan olinmaydi. U kelguncha telefonning kengligi teng
 | Token | Light | Dark | Qayerda |
 |---|---|---|---|
 | `action` / `on-action` | `#f4590b` / `#ffffff` | shu | ekrandagi bitta asosiy tugma, dumaloq "+", belgilangan radio va katak, buyurtmaning hozirgi qadami, ochiq bo'lim (ikonka va yozuv), sevimlining yuragi. Boshqa hech qayerda |
-| `ink` / `on-ink` | `#0f172a` / `#ffffff` | `#f1f5f9` / `#0f172a` | kichik va ikkinchi asosiy tugma, savatdagi son |
+| `ink` / `on-ink` | `#0f172a` / `#ffffff` | `#f5f5f7` / `#101012` | kichik va ikkinchi asosiy tugma, savatdagi son |
 | `soft` | `#f4f5f7` (xodim ochgan do'kon sahifasida `ink`, 4,5%: u yerda sahifaning o'zi `#f4f5f7`) | oq, 8% | sokin tugma, maydon, oddiy eslatma, bo'limlar orasidagi 8px tasma |
 | `sun` / `on-sun` | `#ffe3a6` / `#0f172a` | `#4a3a16` / `#ffe3a6` | aksiya, kirish ekranining tepasi, "taom tugadi" va "eng kam summa" eslatmalari, to'lov kutilayotgan holat |
 | `plate`, `plate-kebab`, `plate-burger`, `plate-pizza`, `plate-cake` | `#f8e3c0`, `#f1ddc6`, `#ffe3a6`, `#f9dccb`, `#f8dde2` | sokin to'q | turkum rasmi turgan joy |
-| `night` / `on-night` / `night-muted` | `#0f172a` / `#ffffff` / `#cbd5e1` | `#2a3a4f` / shu / shu | keshbek, do'stni taklif qilish, "Ertaga 09:00 da ochiladi" |
+| `night` / `on-night` / `night-muted` | `#0f172a` / `#ffffff` / `#cbd5e1` | `#101012` / shu / `#c7c7cc` | qora kartochka: keshbek, do'stni taklif qilish, "Ertaga 09:00 da ochiladi" |
+| `night-line` | yo'q | oq, 10% | qora kartochkaning ingichka cheti: qorong'i sahifada uni fondan ajratadi |
 | `outline` / `track` | `#cbd2da` / `#dfe3e8` | oq, 24% / 16% | tanlanmagan tanlov chizig'i / qadamlar chizig'i |
 
 O'lchamlar: matn `note` 14/20, `item` 16/22, `main` 19/24, `heading` 21/27, `screen` 25/30, `hero` 28/35; radius `field` 16,
@@ -155,12 +158,12 @@ O'lchamlar: matn `note` 14/20, `item` 16/22, `main` 19/24, `heading` 21/27, `scr
 |---|---|---|
 | `on-action` / `action` | **3.34** | **3.34** |
 | `action` / sahifa (ochiq bo'lim yozuvi) | **3.34** | 4.87 |
-| `on-ink` / `ink` | 17.85 | 16.3 |
+| `on-ink` / `ink` | 17.85 | 17.46 |
 | `fg` / `soft` | 16.37 | 11.75 |
-| `fg-muted` / sahifa | 5.43 | 6.71 |
-| `fg-muted` / `soft` | 4.97 | 5.3 |
+| `fg-muted` / sahifa (`#17212b`; Telegram'da `#2c2c2e`) | 5.43 | 7.37; 6.3 |
+| `fg-muted` / `soft` | 4.97 | 5.8; 4.9 |
 | `on-sun` / `sun` | 14.27 | 8.8 |
-| `night-muted` / `night` | 12.02 | 7.79 |
+| `night-muted` / `night` | 12.02 | 11.29 |
 
 **Egasining qarori (31.12.2026):** `#f4590b` ustidagi oq yozuv (3.34:1) 4.5:1 dan past, lekin ikki joyda ruxsat etilgan: 19px/800 va
 undan katta tugma yozuvi hamda ochiq bo'limning 13px yozuvi (u ikonka va qalinlik bilan ham ajraladi). Kichikroq oq yozuv kerak

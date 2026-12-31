@@ -118,16 +118,18 @@ describe('CustomerProfile: the list', () => {
 // online through RIZQIM, is delivered: the page names the minimum and the online payment, and promises no more
 describe('CustomerProfile: the invitation', () => {
   it.each([
-    ['uz', /RIZQIM'da onlayn to'laydi, taomlar kamida 50\s000/, /Yetkazish puli 50\s000/],
-    ['ru', /онлайн в RIZQIM, блюда от 50\s000/, /Доставка в 50\s000.* не входит/],
-    ['en', /first RIZQIM order online, dishes from.*50[\s,]000/, /Delivery does not count towards.*50[\s,]000/],
-  ] as const)('says its conditions (%s)', async (language, order, delivery) => {
+    ['uz', /RIZQIM'da onlayn to'laydi, taomlar kamida 50\s000/, /Yetkazish puli 50\s000/, /so'mdo'stingiz uchun sizga keshbek/],
+    ['ru', /онлайн в RIZQIM, блюда от 50\s000/, /Доставка в 50\s000.* не входит/, /кешбэк вам за приглашённого друга/],
+    ['en', /first RIZQIM order online, dishes from.*50[\s,]000/, /Delivery does not count towards.*50[\s,]000/, /cashback for you, for inviting a friend/],
+  ] as const)('says its conditions (%s)', async (language, order, delivery, whose) => {
     useLanguageStore.setState({ language });
     renderAt('/profile/invite');
     await flush();
     const said = document.body.textContent ?? '';
     expect(said).toMatch(order);
     expect(said).toMatch(delivery);
+    // The one who invites gets it, not the friend (backend: ReferralService)
+    expect(said).toMatch(whose);
     expect(said).toMatch(/5[\s,]000/);
     expect(said).toMatch(/10/);
     expect(said).not.toMatch(/muvaffaqiyatli|успешного|successful|har bir|кажд|every|each/);

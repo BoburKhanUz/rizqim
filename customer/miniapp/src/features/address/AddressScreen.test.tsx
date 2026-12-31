@@ -4,6 +4,7 @@ import { MainButtonHost } from '../../components/ui/MainButtonHost';
 import { useLanguageStore } from '../../store/languageStore';
 import type { Address } from '../../store/useAddressStore';
 import { AddressScreen } from './AddressScreen';
+import { AddressIcon } from './AddressIcon';
 import { addressKindOf } from './addressKinds';
 import type { AddressLocationValue } from './types';
 
@@ -56,5 +57,17 @@ describe('AddressScreen', () => {
     expect(addressKindOf('Дом')).toBe('home');
     expect(addressKindOf('Work')).toBe('work');
     expect(addressKindOf('Onamnikida')).toBeNull();
+  });
+
+  it.each([
+    ['house', ['Uy', 'uyi', 'UYIM', 'Uyimiz', ' Uy manzil ', 'Uy manzili', 'Uy manzilim', 'Mening uyim', 'Uy 2', 'Уй', 'Уйим', 'Дом', 'мой дом', 'Home', 'My home']],
+    ['briefcase-business', ['Ish', 'ishim', 'Ishxona', 'Ishxonam', 'Ish joyi', 'Ish joyim', 'Ofis', 'Иш', 'Ишхона', 'Работа', 'Моя работа', 'Офис', 'Work', 'Office']],
+    ['map-pin', ['Onamnikida', 'Kocha Asosiy', 'Uygur', 'Ishonch', "Uyg'ur mahallasi", 'Домодедово', 'Boshqa', 'Homeland', '']],
+  ])('draws %s for a name that says so', (icon, titles) => {
+    for (const title of titles) {
+      const { container, unmount } = render(<AddressIcon title={title} />);
+      expect(container.querySelector('svg')?.getAttribute('class'), title).toContain(`lucide-${icon}`);
+      unmount();
+    }
   });
 });

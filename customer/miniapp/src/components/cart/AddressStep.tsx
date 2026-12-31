@@ -1,16 +1,14 @@
-import { BriefcaseBusiness, House, MapPin, Pencil, type LucideIcon } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import { cx, PageHeader } from '../ui';
 import { RoundButton } from '../look';
 import { FOCUS } from '../look/classes';
+import { AddressIcon } from '../../features/address/AddressIcon';
 import { AddressText } from '../../features/address/AddressText';
-import { addressKindOf } from '../../features/address/addressKinds';
 import { useMainButton } from '../../hooks/useMainButton';
 import { selectionChanged } from '../../lib/twa';
 import { useLanguageStore } from '../../store/languageStore';
 import type { Address } from '../../store/useAddressStore';
 import { addressDetails } from './addressDetails';
-
-const ICONS: Record<'home' | 'work' | 'other', LucideIcon> = { home: House, work: BriefcaseBusiness, other: MapPin };
 
 interface AddressStepProps {
   addresses: Address[];
@@ -31,7 +29,6 @@ export function AddressStep({ addresses, selectedId, isOnMap, onSelect, onEdit, 
       <PageHeader back title={t('cartDeliveryAddress')} />
       <div role="radiogroup" aria-label={t('cartAddresses')} className="divide-y divide-line">
         {addresses.map((address) => {
-          const Icon = ICONS[addressKindOf(address.title) ?? 'other'];
           const taken = selectedId === address.id;
           const details = addressDetails(address, t);
           return (
@@ -46,7 +43,7 @@ export function AddressStep({ addresses, selectedId, isOnMap, onSelect, onEdit, 
                 }}
                 className={cx('flex min-w-0 flex-1 cursor-pointer items-center gap-3.5 rounded-control py-3 text-left', FOCUS)}
               >
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-field bg-soft"><Icon aria-hidden="true" className="size-[22px]" /></span>
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-field bg-soft"><AddressIcon title={address.title} className="size-[22px]" /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-item font-bold break-words text-fg">
                     {address.title}

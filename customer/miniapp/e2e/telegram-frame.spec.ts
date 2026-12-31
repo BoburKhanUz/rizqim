@@ -82,6 +82,44 @@ test('a dish has one button, on its own sheet, with its count beside it', async 
   expect(host.shown).toEqual([])
 })
 
+test('the gift of the invitation is whole on its card, and not on the words', async ({ page, api }) => {
+  void api
+  await hostedByTelegram(page)
+  for (const language of ['uz', 'ru', 'en']) {
+    await page.goto('/profile/invite')
+    await page.evaluate((to) => localStorage.setItem('restaurant-language-store', JSON.stringify({ state: { language: to }, version: 0 })), language)
+    for (const [width, zoom] of [[320, 1], [360, 1], [390, 1], [430, 1], [320, 1.3], [360, 1.3], [390, 1.3]]) {
+      await page.setViewportSize({ width, height: 844 })
+      await page.reload()
+      await expect(mainButton(page)).toBeVisible()
+      const found = await page.evaluate((scale) => {
+        const gift = document.querySelector<SVGElement>('main svg.lucide-gift, #root svg.lucide-gift')!
+        const card = gift.closest<HTMLElement>('.bg-night')!
+        for (const words of card.querySelectorAll('p')) {
+          const { fontSize, lineHeight } = getComputedStyle(words)
+          words.style.fontSize = `${parseFloat(fontSize) * scale}px`
+          words.style.lineHeight = `${parseFloat(lineHeight) * scale}px`
+        }
+        const [inner, outer] = [gift.getBoundingClientRect(), card.getBoundingClientRect()]
+        const said = [...card.querySelectorAll('p')].map((words) => {
+          const range = document.createRange()
+          range.selectNodeContents(words)
+          return [...range.getClientRects()]
+        }).flat()
+        return {
+          margin: Math.min(inner.left - outer.left, inner.top - outer.top, outer.right - inner.right, outer.bottom - inner.bottom),
+          over: said.some((line) => line.right > inner.left && line.left < inner.right && line.bottom > inner.top && line.top < inner.bottom),
+          cut: said.some((line) => line.right > outer.right - 10),
+          size: inner.width,
+        }
+      }, zoom)
+      expect.soft(found.margin, `${language} ${width} ${zoom}: the margin`).toBeGreaterThanOrEqual(12)
+      expect.soft(found, `${language} ${width} ${zoom}`).toMatchObject({ over: false, cut: false })
+      expect.soft(found.size).toBeGreaterThanOrEqual(96)
+    }
+  }
+})
+
 const editProfile = async (page: Page, host: TelegramHost) => {
   await page.getByRole('button', { name: 'Tahrirlash' }).click()
   await expect.poll(() => host.button().is_visible).toBe(true)
