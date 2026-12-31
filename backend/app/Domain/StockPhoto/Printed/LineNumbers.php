@@ -2,10 +2,12 @@
 
 namespace App\Domain\StockPhoto\Printed;
 
+use App\Domain\PhotoImport\NameKey;
 use App\Domain\Pos\Stock\StockReceipts;
 use App\Enums\MenuUnit;
 use App\Enums\StockLineAsk;
 use App\Enums\StockLineMark;
+use App\Enums\StockLineOut;
 use App\Enums\StockPackUnit;
 use App\Enums\StockRowUnit;
 use Brick\Math\BigDecimal;
@@ -21,7 +23,7 @@ use Brick\Math\RoundingMode;
  * @phpstan-import-type Field from Paper
  * @phpstan-import-type Remembered from Goods
  * @phpstan-type Unit array{unit: StockRowUnit, label: string, each: string|null}
- * @phpstan-type Numbers array{printed_pack: string|null, quantity: string|null, unit: StockRowUnit, unit_label: string, units: list<Unit>, amount: string|null, unit_price: string|null, last_price: string|null, marks: list<StockLineMark>, options: list<array{quantity: string|null, amount: string|null}>, ask: StockLineAsk|null, pack: array{count: string, unit: StockPackUnit, label: string, each: string|null}|null, lesson: StockPackUnit|null}
+ * @phpstan-type Numbers array{printed_pack: string|null, quantity: string|null, unit: StockRowUnit, unit_label: string, units: list<Unit>, amount: string|null, unit_price: string|null, last_price: string|null, marks: list<StockLineMark>, options: list<array{quantity: string|null, amount: string|null}>, ask: StockLineAsk|null, pack: array{count: string, unit: StockPackUnit, label: string, each: string|null}|null, lesson: StockPackUnit|null, leave_out: StockLineOut|null}
  */
 final class LineNumbers
 {
@@ -34,6 +36,9 @@ final class LineNumbers
     private const ROUNDED_SOM = '100';
 
     private const ROUNDED_MOST = '0.02';
+
+    /** How the word for goods that went back begins (NameKey) */
+    private const RETURNED = '/vozvrat|qaytar|qaytdi|qaytib/';
 
     /** What the ingredient is kept in; of a new one, what it will be */
     private readonly MenuUnit $base;
@@ -65,6 +70,8 @@ final class LineNumbers
 
     /** The quantity is not the number on the paper */
     private bool $worked = false;
+
+    private ?StockLineOut $out = null;
 
     private ?BigDecimal $count = null;
 
@@ -116,9 +123,15 @@ final class LineNumbers
         $known = $known === null ? null : BigDecimal::of($known);
         $line = new self($row, $keptIn, $kept, $thousands, $known?->isPositive() === true ? $known : null);
         $line->chooseUnit();
-        $line->readMoney($line->readCount());
-        $line->doubtCount();
-        $line->guessPack();
+        $line->out = $line->leftOut();
+        if ($line->out === null || $line->out === StockLineOut::FREE) {
+            $older = $line->readCount();
+            if ($line->out === null) {
+                $line->readMoney($older);
+            }
+            $line->doubtCount();
+            $line->guessPack();
+        }
 
         return $line->answer($priced, $seesMoney);
     }
@@ -127,6 +140,22 @@ final class LineNumbers
     private function quantity(int $seen): PrintedQuantity
     {
         return PrintedQuantity::of($this->row['count']['seen'][$seen] ?? '', $this->row['unit'], $this->row['pack'], $this->row['name'], $this->keptIn ?? StockRowUnit::from($this->row['kept'])->base());
+    }
+
+    /** What is no goods received, or not surely: went back, never came, cost nothing. */
+    private function leftOut(): ?StockLineOut
+    {
+        [$price, $sum] = [$this->row['price']['seen'][0] ?? '', $this->row['sum']['seen'][0] ?? ''];
+        if ($this->read->negative || PrintedMoney::isNegative($sum) || PrintedMoney::isNegative($price) || preg_match(self::RETURNED, NameKey::of($this->row['name'])) === 1) {
+            return StockLineOut::RETURN;
+        }
+        $worthless = PrintedMoney::isZero($sum) || ($this->isBlank($this->row['sum']) && PrintedMoney::isZero($price));
+        if ($this->read->zero || ($this->read->blank && $worthless)) {
+            // A nought beside money that was paid is a digit read wrong, unless a hand wrote it
+            return $worthless || $this->isBlank($this->row['sum']) || $this->row['count']['state'] === Paper::CORRECTED ? StockLineOut::NOTHING : null;
+        }
+
+        return $worthless ? StockLineOut::FREE : null;
     }
 
     // --- The unit -----------------------------------------------------------------------------------------------------
@@ -524,7 +553,7 @@ final class LineNumbers
      */
     private function isBlank(array $field): bool
     {
-        return $field['state'] === Paper::CLEAR && $field['seen'] === [];
+        return $field['state'] === Paper::CLEAR && PrintedMoney::isBlank($field['seen'][0] ?? '');
     }
 
     private function fits(BigDecimal $count, BigDecimal $price, BigDecimal $sum): bool
@@ -627,6 +656,7 @@ final class LineNumbers
             'pack' => $pack === null || $this->count === null ? null
                 : ['count' => (string) self::plain($this->count), 'unit' => $pack, 'label' => $pack->label(), 'each' => self::plain($foreign ? $weight : $this->each)],
             'lesson' => $foreign ? null : $this->lesson,
+            'leave_out' => $this->out,
         ];
     }
 

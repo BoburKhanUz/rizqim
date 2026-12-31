@@ -13,7 +13,7 @@ use App\Enums\StockRowUnit;
  * @phpstan-type Box array{x: float, y: float, w: float, h: float}
  * @phpstan-type Field array{state: string, seen: list<string>}
  * @phpstan-type Row array{name: string, box: Box|null, count: Field, unit: string, pack: string, price: Field, sum: Field, ingredient_id: int|null, new_name: string, kept: string, sure: bool}
- * @phpstan-type Page array{number: string, date: string, supplier: string, total: string, lines: list<Row>}
+ * @phpstan-type Page array{number: string, date: string, supplier: string, total: string, lines: list<Row>, cut?: int}  cut: how many lines more the photo has than we take
  */
 final class Paper
 {
@@ -54,6 +54,7 @@ final class Paper
             'kept' => (StockRowUnit::tryFrom(is_string($row['kept'] ?? null) ? $row['kept'] : '') ?? StockRowUnit::KG)->value,
             'sure' => ($row['sure'] ?? null) === true,
         ], array_slice(array_values($rows), 0, self::LINES_MAX));
+        $cut = count($rows) - count($lines);
 
         return $lines === [] ? null : [
             'number' => mb_substr((string) preg_replace('/^[\s№#:]+(?=\S)/u', '', Checked::text($answer->answer['number'] ?? null)), 0, 64),
@@ -61,7 +62,7 @@ final class Paper
             'supplier' => Checked::text($answer->answer['supplier'] ?? null),
             'total' => self::short($answer->answer['total'] ?? null),
             'lines' => $lines,
-        ];
+        ] + ($cut > 0 ? ['cut' => $cut] : []);
     }
 
     /**
@@ -77,6 +78,9 @@ final class Paper
             foreach (['price', 'sum'] as $name) {
                 foreach ($row[$name]['seen'] as $text) {
                     $money = PrintedMoney::read($text);
+                    if ($money?->full === true) {
+                        return false;
+                    }
                     if ($money === null || !$money->bare) {
                         continue;
                     }

@@ -14,7 +14,7 @@ final class PaperDate
     /** How the months begin in Uzbek and Russian, in Latin letters (NameKey) */
     private const MONTHS = ['yan' => 1, 'fev' => 2, 'mar' => 3, 'apr' => 4, 'may' => 5, 'iyun' => 6, 'iyul' => 7, 'avg' => 8, 'sen' => 9, 'okt' => 10, 'noy' => 11, 'dek' => 12];
 
-    private const OLDEST_DAYS = 730;
+    private const OLDEST_DAYS = 400;
 
     public static function read(string $text, CarbonImmutable $today): ?string
     {
@@ -28,6 +28,12 @@ final class PaperDate
         }
 
         return self::made($latest->year, $month, $day, $latest) ?? self::made($latest->year - 1, $month, $day, $latest);
+    }
+
+    /** Whether a paper entered today can be of this day (Y-m-d): the same bounds for a date a person types */
+    public static function isPossible(string $date, CarbonImmutable $today): bool
+    {
+        return self::read($date, $today) === $date;
     }
 
     /**
