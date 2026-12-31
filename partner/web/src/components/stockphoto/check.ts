@@ -98,7 +98,7 @@ export interface Row {
   out: StockLine['leave_out'];
   // It came for nothing: no sum is written, and that is meant so
   free: boolean;
-  // The person has said themselves how much a sack holds that was worked out from the price
+  // How much a sack holds was worked out from the price, and the person chose it or typed a number themselves
   confirmed: boolean;
 }
 
@@ -161,7 +161,7 @@ export function rowOf(line: StockLine, edits: Edits): Row {
     jump: null,
     out: edit?.answered ? null : line.leave_out,
     free: line.leave_out === 'free' && !isMore(amount),
-    confirmed: line.marks.includes('pack_from_price') && (said || edit?.answered === true),
+    confirmed: line.marks.includes('pack_from_price') && said,
   };
   if (asksEach && each === null) row.open.push('each');
   if (!isMore(quantity) && !counted) row.open.unshift('quantity');
@@ -207,11 +207,13 @@ export interface Tally {
   total: string;
 }
 
-// What is asked stands first, as long as the list is open: nothing moves under the finger that answers it
+// What is asked stands first, as long as the list is open: nothing moves under the finger that answers it. Goods the paper has as
+// not received are asked about only once they are taken in, and come in at their own place
 export function tally(lines: readonly StockLine[], edits: Edits): Tally {
   const result: Tally = { rows: [], skipped: [], open: 0, yellow: false, total: '0' };
   let total = 0n;
-  for (const line of [...lines.filter((one) => one.ask), ...lines.filter((one) => !one.ask)]) {
+  const first = (line: StockLine) => line.ask !== null && line.leave_out === null;
+  for (const line of [...lines.filter(first), ...lines.filter((one) => !first(one))]) {
     const row = rowOf(line, edits);
     if (editOf(line, edits)?.skip ?? line.leave_out !== null) {
       result.skipped.push(row);

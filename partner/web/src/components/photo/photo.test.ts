@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { StaffApiError } from '@rizqim/staff';
+import { createTranslator } from '@/i18n';
 import { cutLine, frameOf } from './geometry';
 import { stepOf, type PhotoImport } from './kind';
+import { photoTrouble } from './words';
 
 describe('the photo', () => {
   const page = { width: 900, height: 1200 };
@@ -31,3 +34,14 @@ describe('the photo', () => {
   });
 });
 
+
+describe('why photos were not taken', () => {
+  const t = createTranslator('uz');
+  const refused = (errors: Record<string, string[]>, message: string) => new StaffApiError(422, { success: false, message, errors });
+
+  it('says which photo it is about, once', () => {
+    const twice = 'Bu rasm ikki marta tanlangan. Har sahifani bir marta yuboring.';
+    expect(photoTrouble({ limit: 'stock_photo_limit' }, refused({ 'photos.1': [twice] }, twice), t)).toBe(`2-rasm: ${twice}`);
+    expect(photoTrouble({ limit: 'stock_photo_limit' }, refused({ photo: [twice] }, twice), t)).toBe(twice);
+  });
+});

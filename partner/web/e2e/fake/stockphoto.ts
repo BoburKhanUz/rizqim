@@ -60,6 +60,7 @@ interface AppliedLine {
 export const paperPicture = (n: 1 | 2): string => join(__dirname, 'pictures', `paper-${n}.jpg`)
 
 export const LOCKED = "To'lanmagan hisob-faktura sababli yangi sozlamalar yopilgan. To'lov qilinishi bilan darhol ochiladi. Kassa to'lov qabul qilishda davom etadi."
+export const TWICE = 'Bu rasm ikki marta tanlangan. Har sahifani bir marta yuboring.'
 export const SPENT = "Bugun rasm o'qish chegarasiga yetdi. Ertaga yana o'qish mumkin."
 const LABEL: Record<Unit, string> = { kg: 'kg', l: 'l', piece: 'dona', bunch: "bog'lam" }
 
@@ -167,10 +168,12 @@ export class FakeStockPhoto {
   uploadsLeft = 10
   /** Whether the day's readings are used up: 429 `stock_photo_limit`. */
   spent = false
-  /** An unpaid subscription: no photo is taken and nothing is applied, as in the menu's import. */
+  /** An unpaid subscription: no photo is taken; what was read may still be entered. */
   locked = false
   /** The answers of this many requests to apply are lost on the way, though the server did its work. */
   loseAnswers = 0
+  /** Runs once, right before the next request to apply is looked at: what somebody else did on the way. */
+  meanwhile: (() => void) | null = null
   private counter = 40
   private keys = new Map<string, Reply>()
 
@@ -243,7 +246,9 @@ export class FakeStockPhoto {
     const lines = (input.lines ?? []) as AppliedLine[]
     const errors: Record<string, string[]> = {}
     if (lines.length === 0) errors.lines = ['Kamida bitta masalliq qoldiring.']
+    if (lines.length > opened.lines_max) errors.lines = [`Bir kirimda ko'pi bilan ${opened.lines_max} ta qator bo'ladi.`]
     lines.forEach((line, index) => {
+      if (!opened.lines.some((one) => one.key === line.key)) errors[`lines.${index}.key`] = ["Bu qator ro'yxatda yo'q. Sahifani yangilang."]
       if (!/^\d{1,9}(\.\d{1,6})?$/.test(line.quantity) || Number(line.quantity) === 0) errors[`lines.${index}.quantity`] = ["Miqdor 0 dan katta son bo'lsin (ko'pi bilan 6 xona kasr)."]
       if (line.amount !== null && line.amount !== undefined && !/^\d{1,12}(\.\d{1,2})?$/.test(line.amount)) errors[`lines.${index}.amount`] = ["Summa so'mda, 0 dan katta son bo'lsin (ko'pi bilan 2 xona kasr)."]
       if (!line.amount && !line.free && opened.lines.find((one) => one.key === line.key)?.leave_out === 'free') errors[`lines.${index}.amount`] = ["Qog'ozda narxi 0. Summasini yozing yoki tekinga kelgan bo'lsa, shuni belgilang."]
@@ -291,7 +296,7 @@ export class FakeStockPhoto {
     if (!this.on) return fail(403, 'Kirimni rasmdan kiritish yoqilmagan.', undefined, { reason: 'stock_photo_off' })
     const form = req.body instanceof FormData ? req.body : null
 
-    if (req.method === 'POST' && this.locked) return fail(403, LOCKED, undefined, { reason: 'subscription_locked', locked_since: '2026-11-19T00:00:00+05:00' })
+    if (req.method === 'POST' && form && this.locked) return fail(403, LOCKED, undefined, { reason: 'subscription_locked', locked_since: '2026-11-19T00:00:00+05:00' })
     // Looked at before the pictures
     if (req.method === 'POST' && form && this.uploadsLeft-- <= 0) return fail(429, 'Too Many Attempts.')
     if (req.method === 'POST' && form && this.spent) return fail(429, SPENT, undefined, { reason: 'stock_photo_limit' })
@@ -301,6 +306,8 @@ export class FakeStockPhoto {
       if (known) return known
       const photos = form.getAll('photos[]') as File[]
       if (photos.length > 4) return fail(422, 'The given data was invalid.', { photos: ["Ko'pi bilan 4 ta rasm yuklash mumkin."] })
+      const twice = photos.findIndex((photo, index) => photos.slice(0, index).some((one) => one.size === photo.size))
+      if (twice >= 0) return fail(422, TWICE, { [`photos.${twice}`]: [TWICE] })
       const heavy = photos.findIndex((photo) => photo.size > 2 * 1024 * 1024 || photo.type !== 'image/jpeg')
       if (heavy >= 0) return fail(422, 'The given data was invalid.', { [`photos.${heavy}`]: ['Rasm 2 MB dan katta.'] })
       const reply = created(this.start(photos.length, Number(form.get('branch_id') ?? 1)))
@@ -320,6 +327,8 @@ export class FakeStockPhoto {
       return ok(opened)
     }
     if (rest === '/apply' && req.method === 'POST') {
+      this.meanwhile?.()
+      this.meanwhile = null
       const reply = this.apply(opened, body ?? {})
       if (this.loseAnswers === 0) return reply
       this.loseAnswers--

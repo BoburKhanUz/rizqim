@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { unreadable } from './axe'
 import { OWNER, OWNER_PERMISSIONS, type FakeBackend } from './fake/backend'
-import { paperPicture, LOCKED, SPENT } from './fake/stockphoto'
+import { fakeLine, paperPicture, LOCKED, SPENT, TWICE } from './fake/stockphoto'
 import { expect, openSignedIn, test } from './fixtures'
 
 // A stock receipt from a photo of an invoice or of the market list (/stock/receipts/photo): the photo, ONE list in which only what is
@@ -175,6 +175,120 @@ test('two readings of what a sack weighs: one press answers the question', async
   await enter(page).click()
   await expect(page.getByText('7 ta masalliq omborga kirdi')).toBeVisible()
   expect((applied(api)[0].body as unknown as Body).lines).toContainEqual({ key: '1-7', ingredient_id: 16, quantity: '25', unit: 'kg', amount: '300000', pack_each: '25' })
+})
+
+test('eggs by the pack: how many pieces one holds is asked in words of its own', async ({ page, api, signIn }) => {
+  api.stockPhoto.paper.lines.push(fakeLine('88-14', 0.68, 'Яйцо куриное', 'Tuxum', null, 180000, { unit: 'piece', unit_label: 'dona', units: [{ unit: 'piece', label: 'dona', each: '1' }], new: { name: 'Tuxum', base_unit: 'piece', unit: 'piece' }, printed_pack: '6 упак', ask: 'pack', pack: { count: '6', unit: 'pack', label: 'paket', each: null }, photo: 1 }))
+  api.stockPhoto.ready()
+  for (const [name, size, colorScheme] of [['computer', COMPUTER, 'light'], ['dark', PHONE, 'dark'], ['phone', PHONE, 'light']] as const) {
+    await page.emulateMedia({ colorScheme })
+    await page.setViewportSize(size)
+    if (name === 'computer') await openSignedIn(page, signIn, '/stock/receipts/photo', STOREKEEPER)
+    await expect(row(page, 'Tuxum')).toContainText('1 upakovkada necha dona?')
+    await shot(page, `${name}-eggs`)
+    expect(await unreadable(page)).toEqual([])
+  }
+  await page.getByRole('textbox', { name: 'Tuxum: 1 upakovkada necha dona?' }).fill('30')
+  await enter(page).click()
+  await expect(page.getByText('8 ta masalliq omborga kirdi')).toBeVisible()
+  expect((applied(api)[0].body as unknown as Body).lines).toContainEqual({ key: '88-14', new: { name: 'Tuxum', base_unit: 'piece', unit: 'piece' }, quantity: '180', unit: 'piece', amount: '180000', pack_each: '30' })
+})
+
+test('what a sack held the last time and what the price says now: one press chooses', async ({ page, api, signIn }) => {
+  Object.assign(api.stockPhoto.paper.lines[6], { marks: ['pack_differs'], quantity: '25', options: [{ quantity: '25', amount: '300000.00' }, { quantity: '50', amount: '300000.00' }], pack: { count: '1', unit: 'sack', label: 'qop', each: '25' } })
+  api.stockPhoto.ready()
+  const sack = row(page, 'Un (oliy nav)')
+  for (const [name, size, colorScheme] of [['computer', COMPUTER, 'light'], ['dark', PHONE, 'dark'], ['phone', PHONE, 'light']] as const) {
+    await page.emulateMedia({ colorScheme })
+    await page.setViewportSize(size)
+    if (name === 'computer') await openSignedIn(page, signIn, '/stock/receipts/photo', STOREKEEPER)
+    if (name === 'dark') await button(page, 'Un (oliy nav): tuzatish').click()
+    await expect(sack).toContainText(/Avval 1 qop = 25\skg edi, narxiga qarab 50\skg chiqadi/)
+    await expect(sack.getByRole('button', { name: '50 kg' })).toBeVisible()
+    await sack.scrollIntoViewIfNeeded()
+    await shot(page, `${name}-pack-differs`)
+    expect(await unreadable(page)).toEqual([])
+  }
+  await sack.getByRole('button', { name: '50 kg' }).click()
+  await enter(page).click()
+  await expect(page.getByText('7 ta masalliq omborga kirdi')).toBeVisible()
+  expect((applied(api)[0].body as unknown as Body).lines).toContainEqual({ key: '1-7', ingredient_id: 16, quantity: '50', unit: 'kg', amount: '300000', pack_each: '50' })
+})
+
+test('goods that went back, never came or cost nothing are left out with the reason, and one press takes them in', async ({ page, api, signIn }) => {
+  const { lines } = api.stockPhoto.paper
+  Object.assign(lines[3], { marks: [], options: [], quantity: null, amount: null, unit_price: null, ask: 'quantity', leave_out: 'return' })
+  Object.assign(lines[4], { quantity: null, amount: null, unit_price: null, ask: 'quantity', leave_out: 'nothing' })
+  Object.assign(lines[2], { amount: null, unit_price: null, leave_out: 'free' })
+  api.stockPhoto.ready()
+  for (const [name, size, colorScheme] of [['computer', COMPUTER, 'light'], ['dark', PHONE, 'dark'], ['phone', PHONE, 'light']] as const) {
+    await page.emulateMedia({ colorScheme })
+    await page.setViewportSize(size)
+    if (name === 'computer') await openSignedIn(page, signIn, '/stock/receipts/photo', STOREKEEPER)
+    await expect(page.getByRole('listitem').filter({ hasText: 'Piyoz' })).toContainText("Qog'ozda qaytarilgan deb yozilgan")
+    await expect(page.locator('[data-line]')).toHaveCount(4)
+    await shot(page, `${name}-left-out`, true)
+    expect(await unreadable(page)).toEqual([])
+  }
+  // Nothing of them is asked while they are left out
+  await expect(enter(page)).toBeVisible()
+  await button(page, "O'simlik yog'i: Kiritish").click()
+  await expect(row(page, "O'simlik yog'i")).toContainText('Tekin kelgan deb kiritiladi')
+  await button(page, 'Sabzi: Kiritish').click()
+  await expect(button(page, 'Yana 1 ta joy qoldi')).toBeVisible()
+  await page.getByRole('textbox', { name: 'Sabzi: Qancha keldi?' }).fill('4')
+  await shot(page, 'phone-taken-in', true)
+  await enter(page).click()
+  await expect(page.getByText('6 ta masalliq omborga kirdi')).toBeVisible()
+  const sent = (applied(api)[0].body as unknown as Body).lines
+  expect(sent).toContainEqual(expect.objectContaining({ key: '1-3', quantity: '20', amount: null, free: true }))
+  expect(sent.map((line) => line.key)).not.toContain('1-4')
+})
+
+test('a photo taken again while the list was on its way: the list is new, and that is said in one line', async ({ page, api, signIn }) => {
+  await page.setViewportSize(PHONE)
+  const opened = api.stockPhoto.ready()
+  await openSignedIn(page, signIn, '/stock/receipts/photo', STOREKEEPER)
+  await button(page, 'Un (oliy nav): tuzatish').click()
+  await row(page, 'Un (oliy nav)').getByRole('button', { name: '25 kg' }).click()
+  api.stockPhoto.meanwhile = () => {
+    opened.lines = opened.lines.map((line, index) => ({ ...line, key: `9107-${index + 1}` }))
+  }
+  await enter(page).click()
+  await expect(page.getByText("ro'yxat yangilandi", { exact: false })).toBeInViewport()
+  await expect(page.getByText("Bu qator ro'yxatda yo'q", { exact: false })).toHaveCount(0)
+  await expect(page.locator('[data-line="9107-7"]')).toBeVisible()
+  await shot(page, 'phone-list-changed')
+  await enter(page).click()
+  await expect(page.getByText('7 ta masalliq omborga kirdi')).toBeVisible()
+  // The choice belonged to the list before
+  expect((applied(api)[1].body as unknown as Body).lines).toContainEqual(expect.objectContaining({ key: '9107-7', quantity: '50' }))
+})
+
+test('a very long paper: what did not fit and what is too much for one receipt is said before the button is pressed', async ({ page, api, signIn }) => {
+  await page.setViewportSize(PHONE)
+  Object.assign(api.stockPhoto.ready(), { lines_cut: 12, lines_max: 6 })
+  await openSignedIn(page, signIn, '/stock/receipts/photo', STOREKEEPER)
+  await expect(page.getByText("Qog'ozda yana 12 ta qator bor", { exact: false })).toBeInViewport()
+  const many = page.getByText("Bir kirimda ko'pi bilan 6 ta qator bo'ladi", { exact: false })
+  await expect(many.first()).toBeInViewport()
+  await shot(page, 'phone-long')
+  expect(await unreadable(page)).toEqual([])
+  await button(page, 'Guruch (lazer): tuzatish').click()
+  await button(page, 'Bu qatorni kiritmaslik').click()
+  await expect(many).toHaveCount(0)
+  await enter(page).click()
+  await expect(page.getByText('6 ta masalliq omborga kirdi')).toBeVisible()
+})
+
+test('the same picture chosen twice: which one, in one sentence', async ({ page, signIn }) => {
+  await page.setViewportSize(PHONE)
+  await openSignedIn(page, signIn, '/stock/receipts/photo', STOREKEEPER)
+  await page.getByTestId('photo-files').setInputFiles([paperPicture(1), paperPicture(1)])
+  await expect(page.getByRole('img', { name: "Qog'ozning 2-rasmi" })).toBeVisible()
+  await button(page, "O'qishni boshlash").click()
+  await expect(page.getByText(`2-rasm: ${TWICE}`, { exact: true })).toBeVisible()
+  await shot(page, 'phone-twice')
 })
 
 test('a yellow row opens its two choices in place; any other row its sheet', async ({ page, api, signIn }) => {
@@ -447,7 +561,7 @@ test('a limit is said in its own words, and the chosen photos stay', async ({ pa
   await expect(page.getByRole('heading', { name: "Qog'oz o'qilmoqda", level: 1 })).toBeVisible()
 })
 
-test('an unpaid subscription: said in the words of the server, at the photos and beside the button', async ({ page, api, signIn }) => {
+test('an unpaid subscription: said in the words of the server at the photos; what was read is still entered', async ({ page, api, signIn }) => {
   await page.setViewportSize(PHONE)
   api.stockPhoto.locked = true
   await openSignedIn(page, signIn, '/stock/receipts/photo', STOREKEEPER)
@@ -459,9 +573,6 @@ test('an unpaid subscription: said in the words of the server, at the photos and
 
   api.stockPhoto.ready()
   await page.reload()
-  await enter(page).click()
-  await expect(page.getByText(LOCKED)).toBeInViewport()
-  api.stockPhoto.locked = false
   await enter(page).click()
   await expect(page.getByText('7 ta masalliq omborga kirdi')).toBeVisible()
 })

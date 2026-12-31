@@ -142,6 +142,12 @@ export function Checking({ kind, current, arrived, onRequest, onDone, onDiscarde
   const side = tab ?? marked?.photo ?? first;
   const reason = paperLine(tally, current.paper.total, words);
 
+  const notes = [
+    current.same_as && sameAsText(current.same_as, timezone, words),
+    current.lines_cut > 0 && t('sph_lines_cut', { n: current.lines_cut }),
+    tally.rows.length > current.lines_max && t('sph_too_many_lines', { n: current.lines_max }),
+  ].filter((note) => typeof note === 'string');
+
   const button = (
     <Button
       ref={main}
@@ -173,18 +179,12 @@ export function Checking({ kind, current, arrived, onRequest, onDone, onDiscarde
     // What was sent is what stands here: nothing in it is changed on the way
     <div ref={list} inert={sending} aria-busy={sending || undefined} className="flex min-w-0 flex-col gap-4">
       {photosError && <InlineError title={t('ph_photos_failed')} message={`${describeError(photosError, t).message} ${t('ph_photos_retry')}`} retryLabel={t('retry')} onRetry={retry} />}
-      {current.same_as && (
-        <p role="note" className="flex items-start gap-2.5 rounded-card bg-warning-soft px-4 py-3 text-body font-bold text-warning-soft-fg">
+      {notes.map((note) => (
+        <p key={note} role="note" className="flex items-start gap-2.5 rounded-card bg-warning-soft px-4 py-3 text-body font-bold text-warning-soft-fg">
           <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-          {sameAsText(current.same_as, timezone, words)}
+          {note}
         </p>
-      )}
-      {current.lines_cut > 0 && (
-        <p role="note" className="flex items-start gap-2.5 rounded-card bg-warning-soft px-4 py-3 text-body font-bold text-warning-soft-fg">
-          <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-          {t('sph_lines_cut', { n: current.lines_cut })}
-        </p>
-      )}
+      ))}
       {!wide && asked && (
         <button
           type="button"
@@ -218,7 +218,7 @@ export function Checking({ kind, current, arrived, onRequest, onDone, onDiscarde
           <h2 className="px-1 text-body font-bold text-fg">{t('sph_skipped')}</h2>
           <ul className={LIST}>
             {tally.skipped.map(({ line, target }) => (
-              <SkippedRow key={line.key} name={target.name} note={line.leave_out && outText(line.leave_out, t)} back={t('sph_take_in')} onBack={() => edit(line, { skip: false })} />
+              <SkippedRow key={line.key} name={target.name} note={line.leave_out && outText(line.leave_out, t)} back={line.leave_out ? t('sph_take_in') : undefined} onBack={() => edit(line, { skip: false })} />
             ))}
           </ul>
         </section>

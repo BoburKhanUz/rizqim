@@ -92,7 +92,7 @@ describe('a line', () => {
     expect(reasonsOf(rowOf(flour, NO_EDITS), uz).map(plain)).toEqual(['Narxiga qarab 1 qop = 50 kg']);
     const other = edited(flour, { quantity: '25', amount: '300000.00' });
     expect(reasonsOf(rowOf(flour, other), uz).map(plain)).toEqual(['1 qop = 25 kg']);
-    expect(sentOf(flour, other)).toEqual({ key: '1-7', ingredient_id: 7, quantity: '25', unit: 'kg', amount: '300000', pack_each: '25' });
+    expect(sentOf(flour, other)).toEqual({ key: '1-7', ingredient_id: 7, quantity: '25', unit: 'kg', amount: '300000', pack_each: '25', pack_confirmed: true });
   });
 
   it('of a sum that does not fit shows both sums', () => {
@@ -314,6 +314,11 @@ describe('what the paper has as no goods received', () => {
     expect(reasonsOf(tally([back], edited(back, { skip: false })).rows[0]!, uz)).toContain("Qog'ozda qaytarilgan deb yozilgan");
   });
 
+  it('stands at its own place when it is taken in, and what is asked of the others still comes first', () => {
+    const asks = { ...back, ask: 'quantity' as const };
+    expect(tally([meat, asks, greens], edited(asks, { skip: false })).rows.map((row) => row.line.key)).toEqual([greens.key, meat.key, asks.key]);
+  });
+
   it('a gift that is taken in is said to be one, unless a sum is typed', () => {
     const taken = edited(gift, { skip: false });
     expect(reasonsOf(tally([gift], taken).rows[0]!, uz)).toEqual(['Tekin kelgan deb kiritiladi']);
@@ -327,7 +332,8 @@ describe('how much a sack holds', () => {
   it('worked out from the price is remembered only when the person says it', () => {
     expect(sentOf(flour)).not.toHaveProperty('pack_confirmed');
     expect(sentOf(flour, edited(flour, { quantity: '50' }))).toMatchObject({ pack_each: '50', pack_confirmed: true });
-    expect(sentOf(flour, edited(flour, { answered: true }))).toMatchObject({ pack_confirmed: true });
+    // Something else was corrected in the sheet: of the weight nothing was said
+    expect(sentOf(flour, edited(flour, { amount: '310000', answered: true }))).not.toHaveProperty('pack_confirmed');
     expect(sentOf(flour, edited(flour, { quantity: '25' }))).toMatchObject({ pack_each: '25', pack_confirmed: true });
   });
 

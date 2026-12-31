@@ -81,6 +81,8 @@ export function useApply({ current, edits, setEdits, known, onFound, onRefused, 
     }
     const view = describeError(error, t);
     const { byKey, rest } = placeErrors(view.fields, body, current.items);
+    // A photo was taken again while this was on its way: its dishes have other names now
+    if (Object.values(byKey).some((fields) => 'key' in fields)) return refuse([await ask().then(() => t('ph_list_changed'), (failure: unknown) => describeError(failure, t).message)]);
     refuse(answered ? [view.message, ...rest] : [t(isStaffApiError(error) ? 'mph_answer_broken' : 'mph_answer_lost')], byKey);
     // No answer, or the import is closed or a photo of it is taken again elsewhere: what became of it is the server's to say, and the
     // step follows from it
