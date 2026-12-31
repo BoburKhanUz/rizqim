@@ -11,7 +11,7 @@ import { useBranchScope } from '../shell/BranchScope';
 import { useDayStory, type DayStory } from './dayStoryApi';
 import { dayInWords } from './dayWords';
 import { Difference } from './Difference';
-import { reasonWords, signedAmount, storyMoney } from './storyWords';
+import { coverageText, figureTitle, reasonWords, signedAmount, storyMoney } from './storyWords';
 
 // "Kechagi kun" (/reports/yesterday): what yesterday earned, against the same weekday before it, and why it differs.
 // `date` is another day, when the address names one. The branch is the one of the top bar.
@@ -40,18 +40,33 @@ export function YesterdayView({ date }: { date: string | null }) {
 
 function Story({ story }: { story: DayStory }) {
   const { t, language } = useI18n();
-  if (!story.finished) return <EmptyState icon={Clock} title={t('ds_open')} text={t('ds_openText')} />;
-  if (!story.has_sales || story.value === null) return <EmptyState icon={CalendarX} title={t('ds_noSales')} />;
+  if (story.state === 'future') return <EmptyState icon={Clock} title={t('ds_future')} />;
+  if (story.state === 'open') return <EmptyState icon={Clock} title={t('ds_open')} text={t('ds_openText')} />;
+  if (story.state === 'no_sales' || story.value === null) return <EmptyState icon={CalendarX} title={t('ds_noSales')} />;
 
   const changed = story.direction === 'up' || story.direction === 'down';
+  const coverage = coverageText(story, language, t);
+  const notes = [...(story.compared_value === null ? [] : (['ds_knownOnBoth'] as const)), ...(story.holiday ? (['ds_holiday'] as const) : [])];
   const other = story.other === null ? null : signedAmount(story.other, language);
 
   return (
     <div className="flex flex-col gap-6">
       <Card>
-        <p className="text-body font-bold text-fg-muted">{t(story.mode === 'profit' ? 'ds_profit' : 'ds_revenue')}</p>
+        <p className="text-body font-bold text-fg-muted">{figureTitle(story, t)}</p>
         <p className="mb-1 text-display font-extrabold text-fg">{storyMoney(story.value, language)}</p>
-        {story.direction === 'none' ? <p className="text-body text-fg-muted">{t('ds_noBase')}</p> : <p><Difference story={story} /></p>}
+        {coverage && <p className="mb-2 text-body text-fg-muted">{coverage}</p>}
+        {story.state === 'compared' ? (
+          <p>
+            <Difference story={story} />
+          </p>
+        ) : (
+          <p className="text-body text-fg-muted">{story.state === 'base_open' && story.base_date ? t('ds_baseOpen', { day: dayInWords(story.base_date, language) }) : t('ds_noBase')}</p>
+        )}
+        {notes.map((note) => (
+          <p key={note} className="mt-2 text-body text-fg-muted">
+            {t(note)}
+          </p>
+        ))}
       </Card>
 
       {changed && (

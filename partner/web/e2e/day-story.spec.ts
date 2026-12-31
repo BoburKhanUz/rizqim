@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { story } from '../src/components/daystory/storyFixtures'
+import { REASONS, reason, story, uncompared } from '../src/components/daystory/storyFixtures'
 import { unreadable } from './axe'
 import { expect, openSignedIn, OWNER, test } from './fixtures'
 
@@ -32,7 +32,7 @@ test('the card opens the page, the page says why, and the full report is of that
   await expect(page.getByText('30-dekabr, chorshanba')).toBeVisible()
   await expect(page.getByText("o'tgan chorshanbaga nisbatan")).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Nega kamaydi' })).toBeVisible()
-  await expect(row(page, "Lag'mon erta tugadi")).toContainText("14:10 dan keyin sotilmagan. O'tgan chorshanbadan 22 ta kam.")
+  await expect(row(page, "Lag'mon erta tugadi")).toContainText("14:10 dan keyin sotilmagan. O'tgan chorshanba shu soatdan keyin 22 ta sotilgan.")
   await expect(row(page, "Lag'mon erta tugadi")).toContainText('−585 200')
   await expect(row(page, "Onlayn buyurtma ko'paydi")).toContainText('+150 000')
 
@@ -67,17 +67,39 @@ test('another day by its address, and the branch of the top bar', async ({ page,
 test('a day that is not finished, and one without a sale', async ({ page, api, signIn, reverb }) => {
   void reverb
   await page.setViewportSize(PHONE)
-  api.reports.story = { ...story, finished: false, value: null, base_date: null, direction: 'none', reasons: [], other: null }
+  api.reports.story = { ...story, ...uncompared, state: 'open', value: null }
   await openSignedIn(page, signIn, '/reports/yesterday')
   await expect(page.getByText('Smena hali yopilmagan')).toBeVisible()
   await shot(page, 'tugamagan-telefon')
-  api.reports.story = { ...story, has_sales: false, value: '0.00', base_date: null, direction: 'none', reasons: [], other: null }
+  api.reports.story = { ...story, ...uncompared, state: 'no_sales', value: '0.00' }
   await page.reload()
   await expect(page.getByText("Bu kuni sotuv bo'lmagan")).toBeVisible()
   await page.goto('/dashboard')
   await expect(page.getByRole('heading', { level: 1, name: 'Bosh sahifa' })).toBeVisible()
   await page.waitForLoadState('networkidle')
   await expect(page.getByRole('link', { name: /^Kechagi kun/ })).toHaveCount(0)
+})
+
+test('a profit of a part of the sales, compared over the dishes known on both days, on a holiday', async ({ page, api, signIn, reverb }) => {
+  void reverb
+  await page.setViewportSize(PHONE)
+  api.reports.story = {
+    ...story, holiday: true, coverage_percent: '72.4', compared_value: '3900000.00', other: '-31400.00',
+    reasons: [
+      reason({ kind: 'branch_closed', amount: '-600000.00', name: 'Chilonzor filiali' }),
+      reason({ kind: 'taken_off', amount: '-300000.00', name: 'Manti', branch: 'Markaz', at: '15:00', base_quantity: '12', unit: 'piece' }),
+      reason({ kind: 'average_bill', amount: '-188600.00', channel: 'hall', count: 82, price: '40000.00', base_price: '42300.00' }),
+      REASONS.online,
+    ],
+  }
+  await openSignedIn(page, signIn, '/reports/yesterday')
+  await expect(page.getByText('Taxminiy foyda')).toBeVisible()
+  await expect(page.getByText("Tannarxi kiritilgan taomlar bo'yicha: sotuvning 72,4 %")).toBeVisible()
+  await expect(page.getByText('Bu kuni bayram edi.')).toBeVisible()
+  await expect(row(page, "Zalda o'rtacha chek kichraydi")).toContainText("42 300 dan 40 000 so'mga tushgan, 82 ta buyurtma bo'lgan.")
+  expect(await sideways(page)).toBeLessThanOrEqual(0)
+  expect(await unreadable(page)).toEqual([])
+  await shot(page, 'taxminiy-telefon')
 })
 
 const TITLES = { uz: 'Kechagi kun', ru: 'Вчерашний день', en: 'Yesterday' }

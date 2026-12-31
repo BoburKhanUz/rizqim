@@ -35,9 +35,7 @@ export function dayInWords(day: string, language: Language): string {
 export interface BaseWords {
   // "o'tgan chorshanbaga nisbatan" / "по сравнению с прошлой средой" / "compared with the Wednesday before"
   compared: string;
-  // "O'tgan chorshanbadan (22 ta kam)" / "(на 22 шт. меньше, чем) в прошлую среду" / "(22 less than) the Wednesday before"
-  than: string;
-  // "O'tgan chorshanba (25 ta edi)" / "В прошлую среду (было 25)" / "The Wednesday before (there were 25)"
+  // "O'tgan chorshanba (25 ta edi)" / "В прошлую среду (было 25)" / "The Wednesday before (it was 25)"
   when: string;
 }
 
@@ -47,14 +45,14 @@ export function baseInWords(day: string, base: string, language: Language): Base
   const lastWeek = addDays(day, -7) === base;
   if (language === 'uz') {
     const name = lastWeek ? `o'tgan ${UZ_DAYS[date.getDay()]}` : dayInWords(base, language);
-    return { compared: `${name}ga nisbatan`, than: upperFirst(`${name}dan`), when: upperFirst(lastWeek ? name : `${name} kuni`) };
+    return { compared: `${name}ga nisbatan`, when: upperFirst(lastWeek ? name : `${name} kuni`) };
   }
   if (language === 'ru') {
     const words = RU_DAYS[date.getDay()]!;
     const compared = lastWeek ? words.withLast : `${words.withDay}, ${dayAndMonth(date, language)}`;
     const on = lastWeek ? words.onLast : `${words.onDay}, ${dayAndMonth(date, language)}`;
-    return { compared: `по сравнению ${compared}`, than: on, when: upperFirst(lastWeek ? on : `${on},`) };
+    return { compared: `по сравнению ${compared}`, when: upperFirst(lastWeek ? on : `${on},`) };
   }
   const name = lastWeek ? `the ${englishDay(date)} before` : dayInWords(base, language);
-  return { compared: `compared with ${name}`, than: name, when: upperFirst(lastWeek ? name : `on ${name},`) };
+  return { compared: `compared with ${name}`, when: upperFirst(lastWeek ? name : `on ${name},`) };
 }
