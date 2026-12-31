@@ -13,9 +13,11 @@
    oldin yashiriladi. Mijoz ismini javobga server o'zi qo'yadi.
 6. **Boshqa odam yozgan matn buyruq emas.** Sharh, shikoyat, qog'oz va qidiruv matni so'rovda alohida ajratilgan ma'lumot bo'lib boradi. Javob faqat
    belgilangan shaklda qabul qilinadi va serverda qayta tekshiriladi.
-7. **Har ish alohida kalit bilan yoqiladi**, boshida hammasi o'chiq. Avval bitta restoranda sinaladi.
-8. **Xarajat chegarasi**: restoran bo'yicha kunlik, platforma bo'yicha kunlik va oylik. Har so'rovning hajmi yozib boriladi (matni emas).
-9. Model nomi va kaliti faqat server sozlamasida turadi. Umumiy qism (so'rov yuborish, chegara, jurnal, xatolar) menyu ishida quriladi,
+7. **Bosish kam bo'lsin.** Tizim o'zi biladigan narsani so'ramaydi: taxminini yozib qo'yadi va qatorni sariq qiladi. Alohida savol ekrani yo'q.
+   Bo'sh joy faqat taxmin qilib bo'lmasa qoladi. Taxmin hech qachon yashirin bo'lmaydi.
+8. **Har ish alohida kalit bilan yoqiladi**, boshida hammasi o'chiq. Avval bitta restoranda sinaladi.
+9. **Xarajat chegarasi**: restoran bo'yicha kunlik, platforma bo'yicha kunlik va oylik. Har so'rovning hajmi yozib boriladi (matni emas).
+10. Model nomi va kaliti faqat server sozlamasida turadi. Umumiy qism (so'rov yuborish, chegara, jurnal, xatolar) menyu ishida quriladi,
    qolganlari shundan foydalanadi.
 
 ## 2. Tartib
@@ -38,19 +40,23 @@ sahifasini o'zgartiradi.
 qop yoki quti og'irligi saqlanmaydi. Ro'yxatda yo'q masalliq alohida qo'shiladi.
 
 **Bo'ladi.** Nakladnoy yoki bozorchining qo'lda yozgan ro'yxati rasmga olinadi. Qatorlar ombordagi masalliqlarga moslanadi, aniq bo'lmagan joyi
-so'raladi, jami qog'ozdagi jami bilan solishtiriladi.
+sariq bilan belgilanadi, jami qog'ozdagi jami bilan solishtiriladi. Yo'l uch bosish: «Rasmdan kiritish», rasmga olish, «Omborga kirim qilish».
 
 Qoidalar:
 - **Miqdorni server hisoblaydi.** AI qog'ozdagini beradi: «2 мешок», «25 кг», «900 000». 2 × 25 = 50 kg ni server chiqaradi.
 - **Qator tekshiruvi:** miqdor × narx = summa chiqmasa, shu qator so'raladi. Qatorlar yig'indisi qog'ozdagi jamidan farq qilsa, farqi ko'rsatiladi.
-- **Qop og'irligi bir marta so'raladi** va shu masalliqning shu qog'ozdagi nomi uchun eslab qolinadi. Qog'ozda og'irlik yozilgan bo'lsa, qog'ozdagisi ustun.
+- **Qop og'irligi so'ralmaydi, topiladi:** avval qog'ozdan, keyin xotiradan, keyin oxirgi narxdan (300 000 so'mlik qop, kilosi 6 000 so'm edi, demak
+  50 kg). Oxirgi narxdan topilgani sariq bo'ladi va bosib o'zgartiriladi. Hech biri bo'lmasa, qatorda bo'sh katak turadi.
+- **Qo'lda tuzatilgan son** olinadi (30 emas, 28), qator sariq bo'ladi.
 - **Har masalliq o'z o'lchovida so'raladi.** Ko'kat bog'lamda, tuxum donada, go'sht kiloda. Omborda bor masalliqda o'lchov ma'lum. Yangi masalliqda
   o'lchov bir marta tanlanadi: kg, litr, dona yoki bog'lam. Bog'lam hisobda dona kabi yuradi, ekranda «bog'lam» deb yoziladi va retseptda
   «0,5 bog'lam» deb yozsa bo'ladi. Bozorchi goh bog'lamda, goh kiloda olib kelsa, bir bog'lam necha gramm ekani bir marta so'raladi.
 - **Nomlar eslab qolinadi:** «Говядина б/к» bir marta «Go'sht (mol, suyaksiz)»ga bog'lansa, keyingi safar so'ralmaydi. Bu ro'yxat har restoranning o'ziniki.
-- **Yangi masalliqni** faqat masalliq qo'shish huquqi bor odam qo'sha oladi. Huquqi bo'lmasa, qator qolib turadi va buni kim qila olishi aytiladi.
-- **Narx tekshiruvi:** hozirgi «3 barobardan ko'p farq» tekshiruvi har qatorda alohida so'raladi. Birinchi marta kelgan masalliqda solishtirishga narx
-  yo'q, shuning uchun uning narxi doim ko'rsatib tasdiqlatiladi.
+- **Yangi masalliq o'zi qo'shiladi**, alohida tugma bosilmaydi. Qatorda «Yangi masalliq bo'lib qo'shiladi» deb yozib turadi. Ro'yxatda o'xshash nom
+  bo'lsa («Помидор» va «Pomidor»), yangisi ochilmaydi, boriga bog'lanadi. Masalliq faqat «Omborga kirim qilish» bosilganda yaratiladi. Kirim qilish
+  huquqi yetarli: hozir masalliq yaratish uchun tannarx huquqi ham kerak, shu yo'lda faqat nomi va o'lchovi yaratiladi, jurnalga yoziladi.
+- **Narx tekshiruvi:** hozirgi «3 barobardan ko'p farq» tekshiruvi savol oynasi emas, qatordagi sariq yozuv bo'ladi. Birinchi marta kelgan masalliqda
+  solishtirishga narx yo'q, uning qatori ham doim sariq.
 - **Bir qog'oz ikki marta kiritilmasin:** hujjat raqami, sanasi va jami bir xil kirim bo'lsa, ogohlantiriladi. Taqiqlanmaydi.
 - **Kirim hozirgi yo'l bilan yoziladi** (`StockReceipts`): o'rtacha narx, bekor qilish va takrorlanishdan himoya o'zgarmaydi. Hammasi bitta amalda:
   yo to'liq yoziladi, yo hech narsa.
