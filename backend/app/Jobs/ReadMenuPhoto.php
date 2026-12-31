@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Domain\Ai\Picture;
 use App\Domain\Ai\PictureAnswer;
 use App\Domain\MenuPhoto\MenuImports;
+use App\Domain\MenuPhoto\MenuPhoto;
 use App\Domain\MenuPhoto\Printed\DishList;
 use App\Domain\MenuPhoto\Reader\MenuReader;
 use App\Domain\PhotoImport\ReadPhoto;
@@ -28,6 +29,11 @@ class ReadMenuPhoto extends ReadPhoto
     {
         return Category::query()->where('is_active', true)->whereDoesntHave('children')->orderBy('sort_order')->pluck('name', 'id')
             ->mapWithKeys(fn (mixed $name, int|string $id) => [(int) $id => (string) $name])->all();
+    }
+
+    protected function isOn(): bool
+    {
+        return MenuPhoto::onFor($this->storeId);
     }
 
     protected function read(Picture $picture): PictureAnswer

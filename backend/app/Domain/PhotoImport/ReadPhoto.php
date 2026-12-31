@@ -43,6 +43,9 @@ abstract class ReadPhoto implements ShouldQueue
         $this->onConnection((string) config('queue.photos.connection'))->onQueue((string) config('queue.photos.queue'));
     }
 
+    /** Whether the store may still use this: what was switched off while the photo waited is not sent anywhere */
+    abstract protected function isOn(): bool;
+
     /**
      * Asks the reader.
      *
@@ -86,6 +89,11 @@ abstract class ReadPhoto implements ShouldQueue
     public function handle(): void
     {
         if ($this->wanted()->whereNull('started_at')->update(['started_at' => now()]) !== 1) {
+            return;
+        }
+        if (!$this->isOn()) {
+            $this->finish(null, MenuImportPhotoFailure::UNAVAILABLE);
+
             return;
         }
         $photo = static::photos()->where('store_id', $this->storeId)->findOrFail($this->photoId);
