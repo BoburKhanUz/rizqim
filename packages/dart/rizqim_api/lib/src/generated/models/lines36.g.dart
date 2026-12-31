@@ -11,12 +11,12 @@ Lines36 _$Lines36FromJson(Map<String, dynamic> json) => Lines36(
   photo: (json['photo'] as num).toInt(),
   box: json['box'] == null
       ? null
-      : Box12.fromJson(json['box'] as Map<String, dynamic>),
+      : Box11.fromJson(json['box'] as Map<String, dynamic>),
   printed: json['printed'] as String,
   printedPack: json['printed_pack'] as String?,
   ingredient: json['ingredient'] == null
       ? null
-      : Ingredient8.fromJson(json['ingredient'] as Map<String, dynamic>),
+      : Ingredient7.fromJson(json['ingredient'] as Map<String, dynamic>),
   newValue: json['new'] == null
       ? null
       : NewValue6.fromJson(json['new'] as Map<String, dynamic>),
@@ -24,7 +24,7 @@ Lines36 _$Lines36FromJson(Map<String, dynamic> json) => Lines36(
   unit: StockRowUnit.fromJson(json['unit'] as String),
   unitLabel: json['unit_label'] as String,
   units: (json['units'] as List<dynamic>)
-      .map((e) => Units6.fromJson(e as Map<String, dynamic>))
+      .map((e) => Units5.fromJson(e as Map<String, dynamic>))
       .toList(),
   amount: json['amount'] as String?,
   unitPrice: json['unit_price'] as String?,
@@ -33,14 +33,14 @@ Lines36 _$Lines36FromJson(Map<String, dynamic> json) => Lines36(
       .map((e) => StockLineMark.fromJson(e as String))
       .toList(),
   options: (json['options'] as List<dynamic>)
-      .map((e) => Options13.fromJson(e as Map<String, dynamic>))
+      .map((e) => Options12.fromJson(e as Map<String, dynamic>))
       .toList(),
   ask: json['ask'] == null
       ? null
       : StockLineAsk.fromJson(json['ask'] as String),
   pack: json['pack'] == null
       ? null
-      : Pack6.fromJson(json['pack'] as Map<String, dynamic>),
+      : Pack5.fromJson(json['pack'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Lines36ToJson(Lines36 instance) => <String, dynamic>{

@@ -8,14 +8,12 @@ part of 'paper5.dart';
 
 Paper5 _$Paper5FromJson(Map<String, dynamic> json) => Paper5(
   number: json['number'] as String?,
-  date: json['date'] as String?,
+  date: json['date'] == null ? null : DateTime.parse(json['date'] as String),
   supplier: json['supplier'] as String?,
-  total: json['total'] as String?,
 );
 
 Map<String, dynamic> _$Paper5ToJson(Paper5 instance) => <String, dynamic>{
   'number': instance.number,
-  'date': instance.date,
+  'date': instance.date?.toIso8601String(),
   'supplier': instance.supplier,
-  'total': instance.total,
 };

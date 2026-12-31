@@ -21,7 +21,7 @@ Receipt3 _$Receipt3FromJson(Map<String, dynamic> json) => Receipt3(
   documentDate: json['document_date'] as String?,
   supplier: json['supplier'] as String?,
   lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines41.fromJson(e as Map<String, dynamic>))
+      .map((e) => Lines42.fromJson(e as Map<String, dynamic>))
       .toList(),
   totalAmount: json['total_amount'] as String?,
 );

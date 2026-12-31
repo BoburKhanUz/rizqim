@@ -68,7 +68,7 @@ Data409 _$Data409FromJson(Map<String, dynamic> json) => Data409(
   createdAt: json['created_at'] as String?,
   updatedAt: json['updated_at'] as String?,
   lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines57.fromJson(e as Map<String, dynamic>))
+      .map((e) => Lines58.fromJson(e as Map<String, dynamic>))
       .toList(),
   payments: (json['payments'] as List<dynamic>)
       .map((e) => Payments14.fromJson(e as Map<String, dynamic>))

@@ -61,12 +61,12 @@ class StockImportController extends StockController
 
     private const REFUSED = 'array{success: false, message: string, data: array{reason: string}}';
 
-    /** KB; what the browser sends is far below it. Public as the rest: the API description reads the rules */
+    /** KB; what the browser sends is far below it. Public, as all the rules use: the API description reads them */
     public const PHOTO_KB = 2048;
 
     public const LINES_MAX = StockImports::LINES_MAX;
 
-    private const DECIMAL = 'regex:/^\d{1,9}(\.\d{1,6})?$/';
+    public const DECIMAL = 'regex:/^\d{1,9}(\.\d{1,6})?$/';
 
     public function __construct(private readonly StockImports $imports, private readonly StockView $view, PermissionService $permissions)
     {

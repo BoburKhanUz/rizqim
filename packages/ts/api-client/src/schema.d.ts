@@ -13770,8 +13770,7 @@ export interface paths {
          *     409 `price_jump`: a unit price more than 3 times, or less than a third of, the known one, on a line whose key is not in
          *     `seen_jumps` (`data.lines[]`: `key`, `ingredient_id`, `name`, and with a cost permission `current_price`, `new_price`);
          *     `stock_import_reading`: a photo is still being read; `stock_import_closed`: the import was discarded; `stock_busy`: the
-         *     ledger is busy, try again.⚠️ Cannot generate request documentation: Cannot evaluate validation rules (1 evaluators failed):
-         *       [NodeRulesEvaluator] Cannot access private constant App\Http\Controllers\Api\V1\Management\Stock\StockImportController::DECIMAL (at /home/user/rizqim/.claude/worktrees/d-panel/backend/vendor/dedoc/scramble/src/Support/OperationExtensions/RulesEvaluator/ConstFetchEvaluator.php:42)
+         *     ledger is busy, try again.
          */
         post: operations["stockImport.apply"];
         delete?: never;
@@ -64849,10 +64848,37 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: number;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    paper?: {
+                        number?: string | null;
+                        /** Format: date */
+                        date?: string | null;
+                        supplier?: string | null;
+                    };
+                    lines: {
+                        key: string;
+                        ingredient_id?: number | null;
+                        new?: {
+                            name?: string;
+                            base_unit?: components["schemas"]["MenuUnit"];
+                            unit?: components["schemas"]["StockRowUnit"] | null;
+                        } | null;
+                        quantity: string;
+                        unit: components["schemas"]["StockRowUnit"];
+                        amount?: string | null;
+                        pack_each?: string | null;
+                    }[];
+                    seen_jumps?: string[] | null;
+                };
+            };
+        };
         responses: {
             200: {
                 headers: {

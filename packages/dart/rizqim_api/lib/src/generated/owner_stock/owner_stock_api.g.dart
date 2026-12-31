@@ -517,16 +517,20 @@ class _OwnerStockApi implements OwnerStockApi {
   }
 
   @override
-  Future<PostV1OwnerStockImportsIdApplyResponse> stockImportApply() async {
+  Future<PostV1OwnerStockImportsIdApplyResponse> stockImportApply({
+    required int id,
+    required V1OwnerStockImportsIdApplyRequestBody body,
+  }) async {
     final _extra = <String, dynamic>{};
     final queryParameters = <String, dynamic>{};
     final _headers = <String, dynamic>{};
-    const Map<String, dynamic>? _data = null;
+    final _data = <String, dynamic>{};
+    _data.addAll(body.toJson());
     final _options = _setStreamType<PostV1OwnerStockImportsIdApplyResponse>(
       Options(method: 'POST', headers: _headers, extra: _extra)
           .compose(
             _dio.options,
-            '/v1/owner/stock/imports/{id}/apply',
+            '/v1/owner/stock/imports/${id}/apply',
             queryParameters: queryParameters,
             data: _data,
           )

@@ -68,7 +68,7 @@ Data389 _$Data389FromJson(Map<String, dynamic> json) => Data389(
   createdAt: json['created_at'] as String?,
   updatedAt: json['updated_at'] as String?,
   lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines48.fromJson(e as Map<String, dynamic>))
+      .map((e) => Lines49.fromJson(e as Map<String, dynamic>))
       .toList(),
   payments: (json['payments'] as List<dynamic>)
       .map((e) => Payments8.fromJson(e as Map<String, dynamic>))

@@ -44,6 +44,7 @@ import '../models/v1_owner_stock_counts_request_body.dart';
 import '../models/v1_owner_stock_counts_uuid_cancel_request_body.dart';
 import '../models/v1_owner_stock_counts_uuid_lines_request_body.dart';
 import '../models/v1_owner_stock_counts_uuid_reopen_request_body.dart';
+import '../models/v1_owner_stock_imports_id_apply_request_body.dart';
 import '../models/v1_owner_stock_receipts_request_body.dart';
 import '../models/v1_owner_stock_receipts_uuid_void_request_body.dart';
 import '../models/v1_owner_stock_thresholds_request_body.dart';
@@ -321,10 +322,12 @@ abstract class OwnerStockApi {
   /// 409 `price_jump`: a unit price more than 3 times, or less than a third of, the known one, on a line whose key is not in.
   /// `seen_jumps` (`data.lines[]`: `key`, `ingredient_id`, `name`, and with a cost permission `current_price`, `new_price`);.
   /// `stock_import_reading`: a photo is still being read; `stock_import_closed`: the import was discarded; `stock_busy`: the.
-  /// ledger is busy, try again.⚠️ Cannot generate request documentation: Cannot evaluate validation rules (1 evaluators failed):.
-  ///   [NodeRulesEvaluator] Cannot access private constant App\Http\Controllers\Api\V1\Management\Stock\StockImportController::DECIMAL (at /home/user/rizqim/.claude/worktrees/d-panel/backend/vendor/dedoc/scramble/src/Support/OperationExtensions/RulesEvaluator/ConstFetchEvaluator.php:42).
+  /// ledger is busy, try again.
   @POST('/v1/owner/stock/imports/{id}/apply')
-  Future<PostV1OwnerStockImportsIdApplyResponse> stockImportApply();
+  Future<PostV1OwnerStockImportsIdApplyResponse> stockImportApply({
+    @Path('id') required int id,
+    @Body() required V1OwnerStockImportsIdApplyRequestBody body,
+  });
 
   /// A photo of an import.
   ///

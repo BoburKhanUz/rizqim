@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'lines40.dart';
+import 'lines41.dart';
 
 part 'data365.g.dart';
 
@@ -54,7 +54,7 @@ class Data365 {
   @JsonKey(name: 'document_date')
   final String? documentDate;
   final String? supplier;
-  final List<Lines40> lines;
+  final List<Lines41> lines;
   @JsonKey(name: 'total_amount')
   final String? totalAmount;
 

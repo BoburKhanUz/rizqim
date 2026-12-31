@@ -6,7 +6,7 @@ import 'package:json_annotation/json_annotation.dart';
 
 import 'halls10.dart';
 import 'quote5.dart';
-import 'lines57.dart';
+import 'lines58.dart';
 import 'payments14.dart';
 import 'warnings21.dart';
 
@@ -165,7 +165,7 @@ class Data409 {
   final String? createdAt;
   @JsonKey(name: 'updated_at')
   final String? updatedAt;
-  final List<Lines57> lines;
+  final List<Lines58> lines;
   final List<Payments14> payments;
   final List<Warnings21> warnings;
 

@@ -4,15 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'box11.dart';
-import 'ingredient7.dart';
 import 'new_value5.dart';
 import 'stock_row_unit.dart';
-import 'units5.dart';
-import 'stock_line_mark.dart';
-import 'options12.dart';
-import 'stock_line_ask.dart';
-import 'pack5.dart';
 
 part 'lines35.g.dart';
 
@@ -20,55 +13,31 @@ part 'lines35.g.dart';
 class Lines35 {
   const Lines35({
     required this.key,
-    required this.photo,
-    required this.box,
-    required this.printed,
-    required this.printedPack,
-    required this.ingredient,
-    required this.newValue,
     required this.quantity,
     required this.unit,
-    required this.unitLabel,
-    required this.units,
-    required this.amount,
-    required this.unitPrice,
-    required this.lastPrice,
-    required this.marks,
-    required this.options,
-    required this.ask,
-    required this.pack,
+    this.ingredientId,
+    this.newValue,
+    this.amount,
+    this.packEach,
   });
 
   factory Lines35.fromJson(Map<String, Object?> json) =>
       _$Lines35FromJson(json);
 
   final String key;
-  final int photo;
-  final Box11? box;
-  final String printed;
-  @JsonKey(name: 'printed_pack')
-  final String? printedPack;
-  final Ingredient7? ingredient;
+  @JsonKey(name: 'ingredient_id')
+  final int? ingredientId;
 
   /// The name has been replaced because it contains a keyword. Original name: `new`.
   /// The name has been replaced because it contains a keyword. Original name: `new`.
   /// The name has been replaced because it contains a keyword. Original name: `new`.
   @JsonKey(name: 'new')
   final NewValue5? newValue;
-  final String? quantity;
+  final String quantity;
   final StockRowUnit unit;
-  @JsonKey(name: 'unit_label')
-  final String unitLabel;
-  final List<Units5> units;
   final String? amount;
-  @JsonKey(name: 'unit_price')
-  final String? unitPrice;
-  @JsonKey(name: 'last_price')
-  final String? lastPrice;
-  final List<StockLineMark> marks;
-  final List<Options12> options;
-  final StockLineAsk? ask;
-  final Pack5? pack;
+  @JsonKey(name: 'pack_each')
+  final String? packEach;
 
   Map<String, Object?> toJson() => _$Lines35ToJson(this);
 }

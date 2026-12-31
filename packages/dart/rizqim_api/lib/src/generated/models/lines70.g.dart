@@ -9,11 +9,11 @@ part of 'lines70.dart';
 Lines70 _$Lines70FromJson(Map<String, dynamic> json) => Lines70(
   name: json['name'] as String,
   qty: json['qty'] as String,
-  unit: json['unit'] as String?,
   price: json['price'] as String,
   total: json['total'] as String,
-  modifiers: (json['modifiers'] as List<dynamic>)
-      .map((e) => e as String)
+  unit: json['unit'] as String?,
+  modifiers: (json['modifiers'] as List<dynamic>?)
+      ?.map((e) => e as String)
       .toList(),
   note: json['note'] as String?,
 );

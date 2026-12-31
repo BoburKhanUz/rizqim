@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'lines42.dart';
+import 'lines43.dart';
 
 part 'writeoffs2.g.dart';
 
@@ -46,7 +46,7 @@ class Writeoffs2 {
   final String? voidedByName;
   @JsonKey(name: 'void_reason')
   final String? voidReason;
-  final List<Lines42> lines;
+  final List<Lines43> lines;
   @JsonKey(name: 'total_amount')
   final String? totalAmount;
   @JsonKey(name: 'total_amount_partial')

@@ -18,7 +18,7 @@ Writeoffs2 _$Writeoffs2FromJson(Map<String, dynamic> json) => Writeoffs2(
   voidedByName: json['voided_by_name'] as String?,
   voidReason: json['void_reason'] as String?,
   lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines42.fromJson(e as Map<String, dynamic>))
+      .map((e) => Lines43.fromJson(e as Map<String, dynamic>))
       .toList(),
   totalAmount: json['total_amount'] as String?,
   totalAmountPartial: json['total_amount_partial'] as bool?,

@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'lines64.dart';
+import 'lines65.dart';
 import 'room_fee4.dart';
 import 'channels4.dart';
 
@@ -23,7 +23,7 @@ class Data428 {
       _$Data428FromJson(json);
 
   final String text;
-  final List<Lines64> lines;
+  final List<Lines65> lines;
   @JsonKey(name: 'room_fee')
   final RoomFee4? roomFee;
   final Channels4 channels;

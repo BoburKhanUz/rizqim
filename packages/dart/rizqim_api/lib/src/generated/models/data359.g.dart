@@ -15,13 +15,13 @@ Data359 _$Data359FromJson(Map<String, dynamic> json) => Data359(
   photos: (json['photos'] as List<dynamic>)
       .map((e) => Photos12.fromJson(e as Map<String, dynamic>))
       .toList(),
-  paper: Paper6.fromJson(json['paper'] as Map<String, dynamic>),
+  paper: Paper7.fromJson(json['paper'] as Map<String, dynamic>),
   total: json['total'] as String,
   sameAs: json['same_as'] == null
       ? null
       : SameAs6.fromJson(json['same_as'] as Map<String, dynamic>),
   lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines36.fromJson(e as Map<String, dynamic>))
+      .map((e) => Lines37.fromJson(e as Map<String, dynamic>))
       .toList(),
   result: json['result'] == null
       ? null
