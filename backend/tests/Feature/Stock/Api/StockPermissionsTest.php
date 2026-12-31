@@ -124,14 +124,18 @@ class StockPermissionsTest extends TestCase
                 if (isset(StockControlPermissionsTest::ROUTES["{$method} {$route->uri()}"])) {
                     continue;
                 }
-                $routes[] = "{$method} {$route->uri()}";
+                // A receipt from a photo (docs/STOCK_PHOTO.md) sends files: its calls are StockImportTest's, the gates are these
+                $photo = str_starts_with($route->uri(), 'api/v1/owner/stock/imports');
+                if (!$photo) {
+                    $routes[] = "{$method} {$route->uri()}";
+                }
                 $middleware = $route->gatherMiddleware();
                 // A signed-in member of a store's staff, bound to the tenant, never a PIN session of a till
                 foreach (['auth:sanctum', 'staff.store', 'tenant', 'not-staff-session'] as $required) {
                     $this->assertContains($required, $middleware, "{$method} {$route->uri()}");
                 }
                 $permission = implode(',', array_filter($middleware, fn ($name) => is_string($name) && str_starts_with($name, 'permission:')));
-                $this->assertContains($permission, ['permission:stock.view,stock.manage', 'permission:stock.manage'], "{$method} {$route->uri()}");
+                $this->assertContains($permission, $photo ? ['permission:stock.manage'] : ['permission:stock.view,stock.manage', 'permission:stock.manage'], "{$method} {$route->uri()}");
                 foreach ($middleware as $name) {
                     // Any role the owner granted (no role: gate), on every plan, in every format, also while billing is locked
                     $this->assertFalse(

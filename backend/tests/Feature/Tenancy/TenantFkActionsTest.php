@@ -208,7 +208,7 @@ class TenantFkActionsTest extends TestCase
     public function test_the_migration_rolls_back_and_forward(): void
     {
         $migration = require database_path(self::MIGRATION);
-        $this->assertSame(['NO ACTION' => 252, 'SET NULL' => 4], $this->actions());
+        $this->assertSame(['NO ACTION' => 261, 'SET NULL' => 4], $this->actions());
 
         $migration->down();
         // The NO ACTION left are not this migration's list: ingredient_prices' three (A1, 2026_12_29_100400) and the
@@ -217,15 +217,16 @@ class TenantFkActionsTest extends TestCase
         // 2027_01_10_100100), and the eleven of the order alarm's (Phase 8 H0, 2027_01_11_100100),
         // and the twenty-two of the couriers' cash (Phase 7 K2, 2027_01_12_100100), the two of staff_departures and
         // courier_earnings.paid_by, the six of the refused receipts' two tables (2027_01_16_100200), the
-        // three of the delivery tariffs (2027_01_18_100210) and the three of the menu imports (2027_01_20_100100)
-        $this->assertSame(['CASCADE' => 43, 'NO ACTION' => 119, 'SET NULL' => 94], $this->actions());
+        // three of the delivery tariffs (2027_01_18_100210), the three of the menu imports (2027_01_20_100100) and the nine
+        // of the stock receipts from photos (2027_01_21_100100)
+        $this->assertSame(['CASCADE' => 43, 'NO ACTION' => 128, 'SET NULL' => 94], $this->actions());
         $this->assertSame(array_fill_keys(self::ORDER_RECORDS, 'CASCADE'), $this->orderRecords());
         $this->assertSame([], $this->statistics());
         $this->assertSame([], array_filter($this->keys(), fn (object $key) => !$key->validated));
 
         $migration->up();
         $migration->up(); // and again: nothing to do, no error
-        $this->assertSame(['NO ACTION' => 252, 'SET NULL' => 4], $this->actions());
+        $this->assertSame(['NO ACTION' => 261, 'SET NULL' => 4], $this->actions());
         $this->assertSame([], $this->problems());
         $this->assertSame(array_fill_keys(self::ORDER_RECORDS, 'NO ACTION'), $this->orderRecords());
         $this->assertSame(self::STATISTICS, $this->statistics());
@@ -298,16 +299,16 @@ class TenantFkActionsTest extends TestCase
         $this->assertSame('r', DB::scalar("SELECT relkind FROM pg_class WHERE oid = 'audit_logs'::regclass"));
         $this->assertSame([], $this->problems(), 'the plain journals');
         // Plain again, fiscal_receipts has its old key to itself back
-        $this->assertSame(['NO ACTION' => 253, 'SET NULL' => 4], $this->actions());
+        $this->assertSame(['NO ACTION' => 262, 'SET NULL' => 4], $this->actions());
 
         $m3->up();
         $this->assertSame('p', DB::scalar("SELECT relkind FROM pg_class WHERE oid = 'audit_logs'::regclass"));
         $this->assertSame([], $this->problems(), 'the partitioned journals');
-        $this->assertSame(['NO ACTION' => 252, 'SET NULL' => 4], $this->actions());
+        $this->assertSame(['NO ACTION' => 261, 'SET NULL' => 4], $this->actions());
 
         // And the T5 migration finds nothing to do on them, whichever shape they are in
         (require database_path(self::MIGRATION))->up();
-        $this->assertSame(['NO ACTION' => 252, 'SET NULL' => 4], $this->actions());
+        $this->assertSame(['NO ACTION' => 261, 'SET NULL' => 4], $this->actions());
     }
 
     /**
