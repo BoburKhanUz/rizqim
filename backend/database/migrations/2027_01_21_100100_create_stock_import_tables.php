@@ -99,15 +99,19 @@ return new class extends Migration
                     $table->foreignId('ingredient_id')->constrained()->noActionOnDelete();
                     // What it was counted in: kg | l | piece | bunch
                     $table->string('unit', 8);
-                    // Base units in one sack or box; kilograms (litres) in one piece or bunch
+                    // Base units in one sack or box, and which of them: a sack of 25 kg says nothing about a box
                     $table->decimal('pack_each', 16, 6)->nullable();
+                    $table->string('pack_unit', 8)->nullable();
+                    // Kilograms (litres) in one piece or bunch, and which of the two
                     $table->decimal('piece_each', 16, 6)->nullable();
+                    $table->string('piece_unit', 8)->nullable();
                     $table->timestamps();
 
                     $table->unique(['store_id', 'name_key']);
                     $table->index('ingredient_id');
                 });
-                DB::statement('ALTER TABLE stock_paper_names ADD CONSTRAINT stock_paper_names_each_check CHECK ((pack_each IS NULL OR pack_each > 0) AND (piece_each IS NULL OR piece_each > 0))');
+                DB::statement('ALTER TABLE stock_paper_names ADD CONSTRAINT stock_paper_names_each_check CHECK ((pack_each IS NULL OR pack_each > 0) AND (piece_each IS NULL OR piece_each > 0) '
+                    . 'AND (pack_each IS NULL) = (pack_unit IS NULL) AND (piece_each IS NULL) = (piece_unit IS NULL))');
             });
         }
 

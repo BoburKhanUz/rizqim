@@ -15,6 +15,7 @@ use Carbon\CarbonImmutable;
  * @phpstan-import-type Page from Paper
  * @phpstan-import-type Row from Paper
  * @phpstan-import-type Known from Goods
+ * @phpstan-import-type Remembered from Goods
  * @phpstan-import-type Numbers from LineNumbers
  * @phpstan-type Head array{number: string|null, date: string|null, supplier: string|null, total: string|null}
  */
@@ -62,7 +63,7 @@ final class Sheet
     /**
      * What the store said of a line's printed name last time.
      *
-     * @return array{ingredient_id: int, unit: StockRowUnit, pack_each: string|null, piece_each: string|null}|null
+     * @return Remembered|null
      */
     public function remembered(string $key): ?array
     {

@@ -323,6 +323,59 @@ class StockImportApplyTest extends TestCase
         $this->assertSame(0, StockPaperName::where('store_id', '!=', $this->store->id)->count());
     }
 
+    /** What the system made of the last price is not what this store said: only a person's word is remembered. */
+    public function test_a_guess_from_the_price_is_no_lesson(): void
+    {
+        $line = ['name' => 'Мука в/с', 'ingredient_id' => $this->goods['flour']->id, 'unit' => 'мешок', 'count' => '2', 'sum' => '600 000'];
+        $kept = function (): ?array {
+            $name = StockPaperName::where('store_id', $this->store->id)->sole();
+
+            return $name->pack_each === null ? null : [(float) $name->pack_each, $name->pack_unit?->value];
+        };
+        $shown = $this->look($id = $this->paper($line))->json('data.lines.0');
+        $this->assertSame([['pack_from_price'], '100', '50'], [$shown['marks'], $shown['quantity'], $shown['pack']['each']]);
+        $this->assertArrayNotHasKey('lesson', $shown);
+        // Nobody objected; the panel sends back what it was shown, or nothing
+        $this->apply($id, $this->asShown($id))->assertOk();
+        $this->assertNull($kept());
+        $id = $this->paper($line);
+        $this->apply($id, $this->lines($id, ['pack_each' => null]))->assertOk();
+        $this->assertNull($kept());
+        // Another quantity of the same sacks: one was torn
+        $id = $this->paper($line);
+        $this->apply($id, $this->lines($id, ['quantity' => '97']))->assertOk();
+        $this->assertNull($kept());
+        // Confirmed
+        $id = $this->paper($line);
+        $this->apply($id, $this->lines($id, ['pack_confirmed' => true]))->assertOk();
+        $this->assertSame([50.0, 'sack'], $kept());
+        $this->assertSame([], $this->look($this->paper($line))->json('data.lines.0.marks'));
+        // The price speaks of sacks of 25 now: both are offered, and the one chosen is the answer
+        $shown = $this->look($id = $this->paper(['sum' => '300 000'] + $line))->json('data.lines.0');
+        $this->assertSame([['pack_differs'], ['100', '50']], [$shown['marks'], array_column($shown['options'], 'quantity')]);
+        $this->apply($id, $this->lines($id, ['quantity' => '50']))->assertOk();
+        $this->assertSame([25.0, 'sack'], $kept());
+        // Of a sack, and of nothing else
+        $this->assertSame('pack', $this->look($this->paper(['unit' => 'кор', 'sum' => ''] + $line))->json('data.lines.0.ask'));
+    }
+
+    /** Eggs are kept by the piece: how many a packet holds is asked once. */
+    public function test_packets_of_what_is_kept_by_the_piece(): void
+    {
+        $eggs = $this->ingredient('Tuxum', 'piece');
+        $line = ['name' => 'Яйцо', 'ingredient_id' => $eggs->id, 'unit' => 'упак', 'count' => '3', 'sum' => '', 'kept' => 'piece'];
+        $id = $this->paper($line);
+        $this->assertSame(['pack', null], [$this->look($id)->json('data.lines.0.ask'), $this->look($id)->json('data.lines.0.quantity')]);
+        $this->apply($id, $this->lines($id, ['quantity' => '90', 'pack_each' => '30']))->assertOk();
+        $this->assertSame([null, '90'], [$this->look($id = $this->paper($line))->json('data.lines.0.ask'), $this->look($id)->json('data.lines.0.quantity')]);
+        // "2 x 30 шт" is no word about a piece
+        $id = $this->paper(['count' => '2 x 30 шт', 'unit' => ''] + $line);
+        $this->apply($id, $this->asShown($id))->assertOk();
+        $this->assertSame('150.000000', $this->held($eggs)[0]);
+        $this->assertSame(['pack', 30.0], [StockPaperName::sole()->pack_unit?->value, (float) StockPaperName::sole()->pack_each]);
+        $this->assertSame('5', $this->look($this->paper(['count' => '5', 'unit' => 'шт'] + $line))->json('data.lines.0.quantity'));
+    }
+
     /** "balki ko'kat kilolikdir?": the store chooses the unit once, and says once what a bunch weighs. */
     public function test_greens_by_the_kilogram_or_by_the_bunch(): void
     {

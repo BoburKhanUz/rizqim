@@ -11,6 +11,9 @@ enum StockLineMark: string
     /** How much a sack or a box holds was worked out from the last price */
     case PACK_FROM_PRICE = 'pack_from_price';
 
+    /** How much a sack holds is what this store said last time, and the last price speaks of another size */
+    case PACK_DIFFERS = 'pack_differs';
+
     /** The count times the price is not the paper's sum: the paper's sum is taken */
     case SUM = 'sum';
 

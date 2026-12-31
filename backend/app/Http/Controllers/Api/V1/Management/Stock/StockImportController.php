@@ -203,7 +203,9 @@ class StockImportController extends StockController
      * `lines` (1–100): the lines the person kept, each `key` once, with the ingredient (`ingredient_id`, or `new`: name and
      * unit alone, created now with a record in the audit log), `quantity` in `unit`, `amount` (what was paid; may be left out)
      * and `pack_each`: how many base units one sack or box held (remembered for this printed name), or, for a `unit` the
-     * ingredient is not kept in, how many kilograms (litres) one piece or bunch weighs (needed then unless remembered).
+     * ingredient is not kept in, how many kilograms (litres) one piece or bunch weighs (needed then unless remembered). A size
+     * worked out from the last price (`pack_from_price`) is remembered only when the person says it: another `pack_each`, the
+     * other of the two `options`, or `pack_confirmed` true.
      * `paper`: the number, date and supplier to keep with the receipt.
      *
      * One receipt, as POST /owner/stock/receipts makes it: all or nothing. Asked again, or by somebody else meanwhile, answers
@@ -240,6 +242,7 @@ class StockImportController extends StockController
             'lines.*.unit' => ['required', 'string', Rule::enum(StockRowUnit::class)],
             'lines.*.amount' => ['nullable', 'string', 'regex:/^\d{1,12}(\.\d{1,2})?$/'],
             'lines.*.pack_each' => ['nullable', 'string', self::DECIMAL],
+            'lines.*.pack_confirmed' => 'nullable|boolean',
             'seen_jumps' => 'nullable|array|max:' . self::LINES_MAX,
             'seen_jumps.*' => 'string|max:16',
         ], UzValidation::messages([
@@ -255,7 +258,7 @@ class StockImportController extends StockController
             'paper.number' => 'Hujjat raqami', 'paper.date' => 'Hujjat sanasi', 'paper.supplier' => 'Kimdan olingani',
             'lines' => 'Masalliqlar', 'lines.*.key' => 'Qator', 'lines.*.ingredient_id' => 'Masalliq', 'lines.*.new' => 'Yangi masalliq',
             'lines.*.new.name' => 'Masalliq nomi', 'lines.*.new.base_unit' => "O'lchov birligi", 'lines.*.new.unit' => "O'lchov birligi",
-            'lines.*.quantity' => 'Miqdor', 'lines.*.unit' => "O'lchov birligi", 'lines.*.amount' => 'Summa', 'lines.*.pack_each' => 'Bittasida qancha',
+            'lines.*.quantity' => 'Miqdor', 'lines.*.unit' => "O'lchov birligi", 'lines.*.amount' => 'Summa', 'lines.*.pack_each' => 'Bittasida qancha', 'lines.*.pack_confirmed' => 'Bittasida qancha',
         ]);
 
         $lines = array_map(fn (array $line) => [
@@ -266,6 +269,7 @@ class StockImportController extends StockController
             'unit' => StockRowUnit::from((string) $line['unit']),
             'amount' => isset($line['amount']) && $line['amount'] !== '' ? (string) $line['amount'] : null,
             'pack_each' => isset($line['pack_each']) && $line['pack_each'] !== '' ? (string) $line['pack_each'] : null,
+            'pack_confirmed' => (bool) ($line['pack_confirmed'] ?? false),
         ], array_values($data['lines']));
         $paper = fn (string $field): ?string => filled($data['paper'][$field] ?? null) ? trim((string) $data['paper'][$field]) : null;
 

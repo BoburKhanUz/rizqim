@@ -7,6 +7,8 @@ use App\Domain\Pos\Costing\CostingIngredients;
 use App\Domain\StockPhoto\Printed\Goods;
 use App\Enums\IngredientKind;
 use App\Enums\MenuUnit;
+use App\Enums\StockPackUnit;
+use App\Enums\StockRowUnit;
 use App\Models\Ingredient;
 use App\Models\StockPaperName;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -19,7 +21,7 @@ use Illuminate\Validation\ValidationException;
  *
  * @phpstan-import-type Known from Goods
  * @phpstan-import-type Remembered from Goods
- * @phpstan-type Said array{ingredient_id: int, unit: \App\Enums\StockRowUnit, pack_each?: string, piece_each?: string}
+ * @phpstan-type Said array{ingredient_id: int, unit: StockRowUnit, pack_each?: string, pack_unit?: StockPackUnit, piece_each?: string, piece_unit?: StockRowUnit}
  */
 final class StoreGoods
 {
@@ -48,7 +50,7 @@ final class StoreGoods
         $known = Ingredient::query()->where('store_id', $storeId)->orderByRaw('archived_at IS NOT NULL')->orderBy('id')->get(['id', 'name', 'base_unit', 'kind', 'archived_at'])
             ->map(fn (Ingredient $one) => ['id' => $one->id, 'name' => (string) $one->name, 'base' => $one->base_unit, 'prepared' => $one->isPrepared(), 'archived' => $one->isArchived()]);
         $remembered = StockPaperName::query()->where('store_id', $storeId)->whereIn('name_key', array_values(array_unique(array_map(NameKey::of(...), $printed))))->get()
-            ->mapWithKeys(fn (StockPaperName $one) => [$one->name_key => ['ingredient_id' => $one->ingredient_id, 'unit' => $one->unit, 'pack_each' => $one->pack_each, 'piece_each' => $one->piece_each]]);
+            ->mapWithKeys(fn (StockPaperName $one) => [$one->name_key => ['ingredient_id' => $one->ingredient_id, 'unit' => $one->unit, 'pack_each' => $one->pack_each, 'pack_unit' => $one->pack_unit, 'piece_each' => $one->piece_each, 'piece_unit' => $one->piece_unit]]);
 
         return new Goods(array_values($known->all()), $remembered->all());
     }
@@ -115,7 +117,7 @@ final class StoreGoods
             }
             $kept = StockPaperName::query()->firstOrNew(['store_id' => $storeId, 'name_key' => $key]);
             if ($kept->exists && $kept->ingredient_id !== $said['ingredient_id']) {
-                $kept->fill(['pack_each' => null, 'piece_each' => null]); // of another ingredient
+                $kept->fill(['pack_each' => null, 'pack_unit' => null, 'piece_each' => null, 'piece_unit' => null]); // of another ingredient
             }
             $kept->fill($said)->save();
         }

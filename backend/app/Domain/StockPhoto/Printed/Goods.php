@@ -4,6 +4,7 @@ namespace App\Domain\StockPhoto\Printed;
 
 use App\Domain\PhotoImport\NameKey;
 use App\Enums\MenuUnit;
+use App\Enums\StockPackUnit;
 use App\Enums\StockRowUnit;
 
 /**
@@ -11,7 +12,7 @@ use App\Enums\StockRowUnit;
  * one of the same name (an archived one too: it comes back), else the reader's pick out of our list, else a new one.
  *
  * @phpstan-type Known array{id: int, name: string, base: MenuUnit|null, prepared: bool, archived: bool}
- * @phpstan-type Remembered array{ingredient_id: int, unit: StockRowUnit, pack_each: string|null, piece_each: string|null}
+ * @phpstan-type Remembered array{ingredient_id: int, unit: StockRowUnit, pack_each: string|null, pack_unit: StockPackUnit|null, piece_each: string|null, piece_unit: StockRowUnit|null}
  */
 final class Goods
 {

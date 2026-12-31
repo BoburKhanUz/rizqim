@@ -21,7 +21,7 @@ use Brick\Math\RoundingMode;
  * @phpstan-import-type Field from Paper
  * @phpstan-import-type Remembered from Goods
  * @phpstan-type Unit array{unit: StockRowUnit, label: string, each: string|null}
- * @phpstan-type Numbers array{printed_pack: string|null, quantity: string|null, unit: StockRowUnit, unit_label: string, units: list<Unit>, amount: string|null, unit_price: string|null, last_price: string|null, marks: list<StockLineMark>, options: list<array{quantity: string|null, amount: string|null}>, ask: StockLineAsk|null, pack: array{count: string, unit: StockPackUnit, label: string, each: string|null}|null}
+ * @phpstan-type Numbers array{printed_pack: string|null, quantity: string|null, unit: StockRowUnit, unit_label: string, units: list<Unit>, amount: string|null, unit_price: string|null, last_price: string|null, marks: list<StockLineMark>, options: list<array{quantity: string|null, amount: string|null}>, ask: StockLineAsk|null, pack: array{count: string, unit: StockPackUnit, label: string, each: string|null}|null, lesson: StockPackUnit|null}
  */
 final class LineNumbers
 {
@@ -53,6 +53,12 @@ final class LineNumbers
 
     /** What the paper counts, when one of it is not one of `unit` */
     private ?StockPackUnit $pack = null;
+
+    /** The pack the paper names, so that what one of it holds can be remembered; null: it names none */
+    private ?StockPackUnit $lesson = null;
+
+    /** How much one holds is what this store said last time */
+    private bool $remembered = false;
 
     /** The size the paper itself gives that pack */
     private ?string $printedPack = null;
@@ -190,9 +196,24 @@ final class LineNumbers
 
         $this->pack = $pack;
         $this->printedPack = $inOne === null ? null : $size->text;
-        $inOne ??= self::decimal($this->kept['pack_each'] ?? ($pack === StockPackUnit::PIECE && $this->unit->base() === $this->base ? $this->kept['piece_each'] ?? null : null));
+        $this->lesson = $times->isEqualTo(1) && ($this->printed?->pack === $pack || $this->printed?->isPiece() === true) ? $pack : null;
+        if ($inOne === null) {
+            $inOne = $this->remembered($pack);
+            $this->remembered = $inOne !== null;
+        }
         $this->each = $inOne?->multipliedBy($times);
         $this->worked = true;
+    }
+
+    /** What this store said one of these very packs holds */
+    private function remembered(StockPackUnit $pack): ?BigDecimal
+    {
+        return self::decimal(match (true) {
+            $this->kept === null => null,
+            $this->kept['pack_unit'] === $pack => $this->kept['pack_each'],
+            $pack === StockPackUnit::PIECE && $this->kept['piece_unit'] === StockRowUnit::PIECE && $this->base !== MenuUnit::PIECE => $this->kept['piece_each'],
+            default => null,
+        });
     }
 
     /** The row's unit is not of the family the ingredient is kept in: bunches of something kept in kilograms, or the reverse */
@@ -210,9 +231,8 @@ final class LineNumbers
         if ($unit === StockRowUnit::BUNCH && $this->base !== MenuUnit::PIECE && $this->size?->base === $this->base) {
             return $this->size->each; // "пучок 100 гр"
         }
-        $crossed = fn (StockRowUnit $one) => $one->base() !== MenuUnit::PIECE && $this->base !== MenuUnit::PIECE && $one->base() !== $this->base;
 
-        return $this->kept !== null && $crossed($unit) === $crossed($this->kept['unit']) ? self::decimal($this->kept['piece_each']) : null;
+        return $this->kept !== null && $this->kept['piece_unit'] === $unit ? self::decimal($this->kept['piece_each']) : null;
     }
 
     /**
@@ -476,14 +496,24 @@ final class LineNumbers
 
     // --- A pack nobody knows ------------------------------------------------------------------------------------------
 
-    /** How much a sack holds, from what it cost and the last price. */
+    /** How much a sack holds, from what it cost and the last price; what the store said of it stands, and is doubted aloud. */
     private function guessPack(): void
     {
-        if ($this->each !== null || $this->count === null || $this->amount === null || $this->known === null) {
+        if (($this->each !== null && !$this->remembered) || $this->count === null || $this->amount === null || $this->known === null) {
             return;
         }
         $sizes = UsualPack::of($this->amount->dividedBy($this->count, 4, RoundingMode::HalfUp), $this->known, $this->base);
         if ($sizes === null) {
+            return;
+        }
+        if ($this->each !== null) {
+            // As far from it as from a usual size (UsualPack): the price moved, or these are other sacks
+            $worked = BigRational::of($this->amount)->dividedBy($this->count)->dividedBy($this->known);
+            if (!$this->each->isEqualTo($sizes[0]) && !UsualPack::isNear($worked, $this->each)) {
+                $this->mark(StockLineMark::PACK_DIFFERS);
+                $this->options([$this->count, null, $this->amount], [$this->count, BigDecimal::of($sizes[0]), $this->amount]);
+            }
+
             return;
         }
         $this->each = BigDecimal::of($sizes[0]);
@@ -545,6 +575,7 @@ final class LineNumbers
             },
             'pack' => $pack === null || $this->count === null ? null
                 : ['count' => (string) self::plain($this->count), 'unit' => $pack, 'label' => $pack->label(), 'each' => self::plain($foreign ? $weight : $this->each)],
+            'lesson' => $foreign ? null : $this->lesson,
         ];
     }
 

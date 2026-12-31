@@ -14,6 +14,7 @@ use App\Domain\StockPhoto\Printed\Sheet;
 use App\Enums\MenuImportPhotoStatus;
 use App\Enums\MenuImportStatus;
 use App\Enums\MenuUnit;
+use App\Enums\StockLineMark;
 use App\Enums\StockRowUnit;
 use App\Jobs\ReadStockPhoto;
 use App\Models\Branch;
@@ -27,6 +28,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Idempotency\IdempotencyService;
 use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -44,7 +46,9 @@ use Ramsey\Uuid\Uuid;
  *
  * @phpstan-import-type Page from Printed\Paper
  * @phpstan-import-type Head from Sheet
- * @phpstan-type Kept array{key: string, ingredient_id: int|null, new: array{name: string, base_unit: MenuUnit}|null, quantity: string, unit: StockRowUnit, amount: string|null, pack_each: string|null}
+ * @phpstan-import-type Remembered from Printed\Goods
+ * @phpstan-import-type Said from StoreGoods
+ * @phpstan-type Kept array{key: string, ingredient_id: int|null, new: array{name: string, base_unit: MenuUnit}|null, quantity: string, unit: StockRowUnit, amount: string|null, pack_each: string|null, pack_confirmed: bool}
  * @phpstan-type Result array{receipt_uuid: string, lines: int, created: int, total: string}
  */
 final class StockImports extends PhotoImports
@@ -130,7 +134,7 @@ final class StockImports extends PhotoImports
             'paper' => $paper,
             'total' => $total,
             'same_as' => $import->closed === null ? $this->sameAs($import, $paper, $total, $viewer) : null,
-            'lines' => $lines,
+            'lines' => array_map(fn (array $line) => array_diff_key($line, ['lesson' => true]), $lines),
             'result' => $import->result,
         ];
     }
@@ -302,8 +306,8 @@ final class StockImports extends PhotoImports
      *
      * @param  Kept  $line
      * @param  array<string, mixed>  $shown  the line as they saw it
-     * @param  array{ingredient_id: int, unit: StockRowUnit, pack_each: string|null, piece_each: string|null}|null  $kept
-     * @return array{ingredient_id: int, unit: StockRowUnit, pack_each?: string, piece_each?: string}
+     * @param  Remembered|null  $kept
+     * @return Said
      */
     private function said(Ingredient $ingredient, array $line, array $shown, ?array $kept, int $i): array
     {
@@ -311,18 +315,46 @@ final class StockImports extends PhotoImports
         if ($line['pack_each'] !== null && !BigDecimal::of($line['pack_each'])->isPositive()) {
             throw ValidationException::withMessages(["lines.{$i}.pack_each" => "Bittasida qancha borligi 0 dan katta bo'lsin."]);
         }
+        $asShown = ($shown['ingredient']['id'] ?? $ingredient->id) === $ingredient->id && $shown['unit'] === $line['unit'];
         if ($ingredient->base_unit !== null && $line['unit']->base() !== $ingredient->base_unit) {
             // Bunches of something kept in kilograms: without the weight of one there is nothing to receive
-            $same = $kept !== null && $kept['ingredient_id'] === $ingredient->id ? $kept['piece_each'] : null;
-            $each = $line['pack_each'] ?? $same ?? ($shown['unit'] === $line['unit'] && ($shown['ingredient']['id'] ?? null) === $ingredient->id ? $shown['pack']['each'] ?? null : null);
+            $same = $kept !== null && $kept['ingredient_id'] === $ingredient->id && $kept['piece_unit'] === $line['unit'] ? $kept['piece_each'] : null;
+            $each = $line['pack_each'] ?? $same ?? ($asShown ? $shown['pack']['each'] ?? null : null);
 
-            return $said + ['piece_each' => $each ?? throw ValidationException::withMessages(["lines.{$i}.pack_each" => "1 {$line['unit']->label()} qancha kelishini yozing."])];
+            return $said + [
+                'piece_each' => $each ?? throw ValidationException::withMessages(["lines.{$i}.pack_each" => "1 {$line['unit']->label()} qancha kelishini yozing."]),
+                'piece_unit' => $line['unit'],
+            ];
         }
-        // A sack taken as it was shown, its weight worked out from the price, is a sack the person has agreed to
-        $agreed = ($shown['ingredient']['id'] ?? $ingredient->id) === $ingredient->id && $shown['quantity'] !== null && BigDecimal::of($shown['quantity'])->isEqualTo($line['quantity']) && $shown['unit'] === $line['unit'] ? $shown['pack']['each'] ?? null : null;
-        $each = $shown['pack'] === null ? null : $line['pack_each'] ?? $agreed;
+        $each = $shown['lesson'] === null ? null : $this->packSaid($line, $shown, $asShown);
 
-        return $said + ($each === null ? [] : ['pack_each' => $each]);
+        return $said + ($each === null ? [] : ['pack_each' => $each, 'pack_unit' => $shown['lesson']]);
+    }
+
+    /**
+     * How much one sack holds, when somebody said so: the paper, this store before, or the person now by typing it, choosing
+     * between two sizes or confirming one. What the system made of the last price is no lesson because nobody objected to it.
+     *
+     * @param  Kept  $line
+     * @param  array<string, mixed>  $shown
+     */
+    private function packSaid(array $line, array $shown, bool $asShown): ?string
+    {
+        $each = $shown['pack']['each'] ?? null;
+        $sent = $line['pack_each'];
+        if ($sent !== null && ($line['pack_confirmed'] || $each === null || !BigDecimal::of($sent)->isEqualTo($each))) {
+            return $sent;
+        }
+        if (!$asShown || $each === null) {
+            return null;
+        }
+        $is = fn (?string $quantity) => $quantity !== null && BigDecimal::of($quantity)->isEqualTo($line['quantity']);
+        $guessed = in_array(StockLineMark::PACK_FROM_PRICE, $shown['marks'], true);
+        if (($guessed || in_array(StockLineMark::PACK_DIFFERS, $shown['marks'], true)) && $is($shown['options'][1]['quantity'] ?? null)) {
+            return (string) BigDecimal::of($line['quantity'])->dividedBy($shown['pack']['count'], 6, RoundingMode::HalfUp);
+        }
+
+        return $guessed || !$is($shown['quantity']) ? null : $each;
     }
 
     /**

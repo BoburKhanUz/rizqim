@@ -206,9 +206,15 @@ class PrintedPaperTest extends TestCase
         $line = $this->line('мешок', '1', '300 000', '300 000', name: 'Мука 50 кг', kept: $kept, known: '6100');
         $this->assertSame(['50', '1 × 50 кг'], [$line['quantity'], $line['printed_pack']]);
         // Remembered
-        $line = $this->line('мешок', '1', '300 000', '300 000', kept: $kept, known: '6100');
+        $line = $this->line('мешок', '1', '300 000', '300 000', kept: $kept);
         $this->assertSame(['40', null, '40'], [$line['quantity'], $line['printed_pack'], $line['pack']['each'] ?? null]);
         $this->assertYellow([], $line);
+        $this->assertYellow([], $this->line('мешок', '1', '240 000', '240 000', kept: $kept, known: '6100'));
+        // Remembered, and the last price speaks of another size: both are offered
+        $line = $this->line('мешок', '1', '300 000', '300 000', kept: $kept, known: '6100');
+        $this->assertSame(['40', '40'], [$line['quantity'], $line['pack']['each'] ?? null]);
+        $this->assertYellow(['pack_differs'], $line);
+        $this->assertSame([['quantity' => '40', 'amount' => '300000.00'], ['quantity' => '50', 'amount' => '300000.00']], $line['options']);
         // From the last price
         $line = $this->line('мешок', '1', '300 000', '300 000', known: '6100');
         $this->assertSame(['50', '50'], [$line['quantity'], $line['pack']['each'] ?? null]);
@@ -220,6 +226,25 @@ class PrintedPaperTest extends TestCase
             $this->assertSame([null, StockLineAsk::PACK, '900000.00', null], [$line['quantity'], $line['ask'], $line['amount'], $line['unit_price']]);
             $this->assertSame(['count' => '3', 'unit' => StockPackUnit::SACK, 'label' => 'qop', 'each' => null], $line['pack']);
         }
+    }
+
+    /** What one box holds says nothing about a sack, a packet or a piece. */
+    public function test_a_remembered_weight_is_that_of_its_own_pack(): void
+    {
+        $box = $this->kept(pack: '20', of: StockPackUnit::BOX);
+        $this->assertSame('60', $this->line('ящик', '3', '', '', kept: $box)['quantity']);
+        foreach (['мешок', 'упак', 'шт', 'бут'] as $unit) {
+            $line = $this->line($unit, '3', '', '', kept: $box);
+            $this->assertSame([null, StockLineAsk::PACK], [$line['quantity'], $line['ask']], $unit);
+        }
+        // Eggs in packets: as many as the store said
+        $eggs = $this->kept(StockRowUnit::PIECE, pack: '30', of: StockPackUnit::PACK);
+        $this->assertSame('90', $this->line('упак', '3', '', '', base: MenuUnit::PIECE, kept: $eggs)['quantity']);
+        $this->assertSame(StockLineAsk::PACK, $this->line('кор', '3', '', '', base: MenuUnit::PIECE, kept: $eggs)['ask']);
+        // A bunch is not a piece
+        $bunch = $this->kept(StockRowUnit::BUNCH, piece: '0.1');
+        $this->assertSame([['kg', '1'], ['piece', null]], $this->choices($this->line('кг', '3', '', '', kept: ['unit' => StockRowUnit::KG] + $bunch)));
+        $this->assertSame(StockLineAsk::PACK, $this->line('шт', '3', '', '', kept: $bunch)['ask']);
     }
 
     public function test_bottles_and_packets_with_their_size(): void
@@ -417,7 +442,7 @@ class PrintedPaperTest extends TestCase
 
     public function test_kilograms_of_something_kept_by_the_bunch(): void
     {
-        $line = $this->line('кг', '2', '', '30 000', base: MenuUnit::PIECE, likely: 'bunch', kept: $this->kept(StockRowUnit::BUNCH, piece: '0.1'), known: '1500');
+        $line = $this->line('кг', '2', '', '30 000', base: MenuUnit::PIECE, likely: 'bunch', kept: $this->kept(StockRowUnit::BUNCH, piece: '0.1', weighed: StockRowUnit::KG), known: '1500');
         $this->assertSame(['2', StockRowUnit::KG, null, '15000', '15000'], [$line['quantity'], $line['unit'], $line['ask'], $line['unit_price'], $line['last_price']]);
         $this->assertSame([['kg', '0.1'], ['bunch', '1']], $this->choices($line));
         $this->assertSame(StockLineAsk::PACK, $this->line('кг', '2', '', '', base: MenuUnit::PIECE)['ask']);
@@ -558,9 +583,9 @@ class PrintedPaperTest extends TestCase
         return LineNumbers::of($this->row($unit, $count, $price, $sum, $name, $pack, $likely, $sure), $base, $kept, $thousands, $known, $priced, $seesMoney);
     }
 
-    private function kept(StockRowUnit $unit = StockRowUnit::KG, ?string $pack = null, ?string $piece = null, int $id = 1): array
+    private function kept(StockRowUnit $unit = StockRowUnit::KG, ?string $pack = null, ?string $piece = null, int $id = 1, StockPackUnit $of = StockPackUnit::SACK, ?StockRowUnit $weighed = null): array
     {
-        return ['ingredient_id' => $id, 'unit' => $unit, 'pack_each' => $pack, 'piece_each' => $piece];
+        return ['ingredient_id' => $id, 'unit' => $unit, 'pack_each' => $pack, 'pack_unit' => $pack === null ? null : $of, 'piece_each' => $piece, 'piece_unit' => $piece === null ? null : $weighed ?? $unit];
     }
 
     /** @return list<array{string, string|null}> */
