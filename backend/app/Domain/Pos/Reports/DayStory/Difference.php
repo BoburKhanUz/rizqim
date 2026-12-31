@@ -14,6 +14,8 @@ use Brick\Math\RoundingMode;
  * - quantity: (qA - qB) x B's margin per unit (not sold on B: A's per unit),
  * - price: qA x (revenue per unit A - B),
  * - cost: -qA x (cost per unit A - B),
+ *   (of a dish that earned on one of the days and lost on the other, turned(): quantity (qA - qB) x A's margin per unit, price
+ *   and cost on qB; else more of a dish that earns now would be told as a loss, and more of one that loses as an earning)
  * - additions: aA - aB,
  * - discount: -(dA - dB).
  * They add up to the cell's whole difference, so no so'm is in two reasons. Fractions are exact; each reason is rounded once,
@@ -24,7 +26,7 @@ use Brick\Math\RoundingMode;
  * left of the money goes to the next true reason, and at last to `other`: never into the reason that happened to be there.
  *
  * The order: a branch that sold on one of the days only (all its money, first and whatever its size); the dishes sold below
- * their cost (told before the larger ones, and never a part of the orders or the average order: more of them is worse); the
+ * their cost on the day (told before the larger ones, and never a part of the orders or the average order: more of them is worse); the
  * dishes that went off sale; then, again and again, the largest of "one dish in all channels", "more or fewer orders in one channel" and "larger or
  * smaller orders in one channel". The same figures always give the same answer.
  */
@@ -118,6 +120,16 @@ final class Difference
         if (!$now->sold() || !$base->sold()) {
             return ['quantity' => $now->margin()->minus($base->margin())->simplified(), 'price' => $zero, 'cost' => $zero];
         }
+        if (self::turned($cell)) {
+            // qB / qA: what the day's money would be for the quantity sold on the base day
+            $scale = $base->quantity->dividedBy($now->quantity);
+
+            return [
+                'quantity' => BigRational::one()->minus($scale)->multipliedBy($now->margin())->simplified(),
+                'price' => $scale->multipliedBy($now->revenue)->minus($base->revenue)->simplified(),
+                'cost' => $base->cost->minus($scale->multipliedBy($now->cost))->simplified(),
+            ];
+        }
         // qA / qB: what the base day's money would be for the quantity sold now
         $scale = $now->quantity->dividedBy($base->quantity);
 
@@ -126,6 +138,18 @@ final class Difference
             'price' => $now->revenue->minus($scale->multipliedBy($base->revenue))->simplified(),
             'cost' => $scale->multipliedBy($base->cost)->minus($now->cost)->simplified(),
         ];
+    }
+
+    /** Sold on both days, and its margin has another sign on the day than on the base day */
+    private static function turned(Cell $cell): bool
+    {
+        return $cell->now->sold() && $cell->base->sold() && $cell->now->margin()->getSign() !== $cell->base->margin()->getSign();
+    }
+
+    /** The day by whose margin one more or fewer is counted. The sign of that margin is the asked day's whenever it sold then. */
+    private static function countedBy(Cell $cell): Side
+    {
+        return $cell->base->sold() && !self::turned($cell) ? $cell->base : $cell->now;
     }
 
     /**
@@ -173,7 +197,7 @@ final class Difference
     }
 
     /**
-     * The dishes sold below what they cost, whose number changed: that many more or fewer, each of them a loss. One row for a
+     * The dishes sold below what they cost on the day (not sold then: on the base day), whose number changed: that many more or fewer, each of them a loss. One row for a
      * variant that loses wherever it is sold, else one for the channel and branch it loses in.
      *
      * @return list<Reason>
@@ -183,8 +207,7 @@ final class Difference
         $loss = [];
         $gaining = [];
         foreach ($this->cells as $i => $cell) {
-            // What the quantity is worth by: the base day's money, of a dish new since the day's
-            $from = $cell->base->sold() ? $cell->base : $cell->now;
+            $from = self::countedBy($cell);
             if (!$cell->now->regular() || !$cell->base->regular() || !$from->sold()) {
                 continue;
             }
@@ -378,7 +401,8 @@ final class Difference
     }
 
     /**
-     * What the changed number of orders brought: each what an order of the base day did. Null: as many as before, or nothing
+     * What the changed number of orders brought: each what an order of the base day did (a dish that turned() at what it
+     * brings now). Null: as many as before, or nothing
      * to go by. A channel without an order on the base day: whatever its dishes brought.
      */
     private function ordersBring(string $channel): ?BigRational
@@ -392,9 +416,15 @@ final class Difference
 
             return $brought->isPositive() ? $brought : null;
         }
-        $margin = self::sum(array_map(fn (int $i) => $this->cells[$i]->base->margin(), $this->cellsOf($channel)));
+        $margin = self::sum(array_map(fn (int $i) => self::ofBaseDay($this->cells[$i]), $this->cellsOf($channel)));
 
         return $margin->isPositive() ? $margin->multipliedBy($traffic->orders - $traffic->baseOrders)->dividedBy($traffic->baseOrders)->simplified() : null;
+    }
+
+    /** What the number sold on the base day brings, at the margin its change is counted by */
+    private static function ofBaseDay(Cell $cell): BigRational
+    {
+        return self::turned($cell) ? $cell->now->margin()->multipliedBy($cell->base->quantity)->dividedBy($cell->now->quantity)->simplified() : $cell->base->margin();
     }
 
     /**
@@ -609,7 +639,7 @@ final class Difference
                     continue;
                 }
                 $sums = $ingredients[$use->ingredientId] ?? array_fill_keys(['effect', 'used', 'spent', 'baseUsed', 'baseSpent'], BigRational::zero());
-                foreach (['effect' => $use->effect(), 'used' => $use->used, 'spent' => $use->spent, 'baseUsed' => $use->baseUsed, 'baseSpent' => $use->baseSpent] as $key => $value) {
+                foreach (['effect' => $use->effect(self::turned($cell)), 'used' => $use->used, 'spent' => $use->spent, 'baseUsed' => $use->baseUsed, 'baseSpent' => $use->baseSpent] as $key => $value) {
                     $sums[$key] = $sums[$key]->plus($value)->simplified();
                 }
                 $ingredients[$use->ingredientId] = $sums;

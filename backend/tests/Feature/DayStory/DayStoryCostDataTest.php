@@ -155,6 +155,19 @@ class DayStoryCostDataTest extends TestCase
         $this->assertExact($story);
     }
 
+    public function test_the_dishes_left_out_may_move_by_a_twentieth_of_the_takings(): void
+    {
+        // The teas have no recipe: 1 000 000 of 2 000 000 so'm, then 60 000 or 140 000 less
+        foreach ([[self::BASE, 200], ['2026-12-29', 188], [self::DAY, 172], ['2026-12-22', 200]] as [$date, $teas]) {
+            $this->bill($this->shiftOn($date), [['Cheeseburger', '20', '1000000', $this->variant->id], ['Choy', (string) $teas, (string) ($teas * 5000), $this->tea->id]], $this->utc($date, '12:00'));
+        }
+        $this->sweepBoth();
+
+        $of = fn (string $date) => array_intersect_key($this->story("?date={$date}"), ['mode' => 1, 'difference' => 1]);
+        $this->assertSame(['mode' => 'profit', 'difference' => '0.00'], $of('2026-12-29'), '3 %');
+        $this->assertSame(['mode' => 'revenue', 'difference' => '-140000.00'], $of(self::DAY), '7 %');
+    }
+
     public function test_a_dish_sold_below_its_cost_says_so_before_anything_else(): void
     {
         $this->at('2026-12-13 07:00:00');
