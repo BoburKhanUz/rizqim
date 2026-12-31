@@ -244,18 +244,17 @@ class BotCode
     private function deliver(string $chatId, string $code): int
     {
         $message = ['chat_id' => $chatId, 'text' => BotMessages::signInCode($code), 'entities' => json_encode(BotMessages::signInCodeEntities($code))];
-        $buttons = BotMessages::signInCodeButtons($code);
         $timeout = max(1.0, (float) config('customer_app.bot_code.timeout', 2.5));
         $began = microtime(true);
         $plain = false;
 
         try {
-            $response = $this->api->call('sendMessage', $message + ($buttons === [] ? [] : ['reply_markup' => json_encode(['inline_keyboard' => $buttons])]), null, $timeout);
+            $response = $this->api->call('sendMessage', $message + ['reply_markup' => json_encode(['inline_keyboard' => BotMessages::signInCodeButtons($code)])], null, $timeout);
             $left = $timeout - (microtime(true) - $began);
             // (In less than a second Telegram may well not answer)
-            if ($buttons !== [] && self::refusesTheButton($response) && $left >= 1.0) {
-                // Without Telegram's words: they may quote the button's link, which holds the code
-                Log::warning('Telegram refused the button under a sign-in code, sent again without it (is LINKS_URL a public address?)');
+            if (self::refusesTheButton($response) && $left >= 1.0) {
+                // Without Telegram's words: they may quote the button, which holds the code
+                Log::warning('Telegram refused the button under a sign-in code, sent again without it');
                 $plain = true;
                 $response = $this->api->call('sendMessage', $message, null, $left);
             }
@@ -285,7 +284,7 @@ class BotCode
     }
 
     /**
-     * A 400 about the keyboard (BUTTON_URL_INVALID, "inline keyboard button URL ... is invalid", REPLY_MARKUP_INVALID):
+     * A 400 about the keyboard (BUTTON_..._INVALID, "can't parse inline keyboard button", REPLY_MARKUP_INVALID):
      * nothing was delivered, and it is no word about the holder.
      */
     private static function refusesTheButton(Response $response): bool

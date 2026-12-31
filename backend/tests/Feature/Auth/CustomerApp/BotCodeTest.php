@@ -56,7 +56,7 @@ class BotCodeTest extends TestCase
     {
         parent::setUp();
         $this->setUpCustomerApp();
-        config(['services.telegram.bot_username' => '@rizqim_bot', 'services.links.url' => 'https://links.rizqim.uz']);
+        config(['services.telegram.bot_username' => '@rizqim_bot']);
     }
 
     private function ask(string $phone = self::PHONE, ?string $channel = 'auto', string $ip = '10.8.0.1'): TestResponse
@@ -170,8 +170,8 @@ class BotCodeTest extends TestCase
         $this->assertTrue(Hash::check($this->botCodes()[0], $kept->code_hash));
     }
 
-    /** The digits copy themselves when touched, and the one button takes them to the app: in the link's fragment, which no server sees */
-    public function test_the_message_copies_the_code_and_goes_back_to_the_app(): void
+    /** The digits copy themselves when touched, and so does the one button. No link goes with it */
+    public function test_the_code_can_be_copied_and_the_message_has_no_link(): void
     {
         $this->customer(telegramId: self::CHAT);
         $code = $this->botCode();
@@ -184,40 +184,15 @@ class BotCodeTest extends TestCase
         $utf16 = mb_convert_encoding($message['text'], 'UTF-16LE', 'UTF-8');
         $this->assertSame($code, mb_convert_encoding(substr($utf16, 2 * $entities[0]['offset'], 2 * $entities[0]['length']), 'UTF-8', 'UTF-16LE'));
 
-        $this->assertSame(['inline_keyboard' => [[['text' => 'Ilovaga qaytish', 'url' => "https://links.rizqim.uz/k/#{$code}"]]]], $message['reply_markup']);
-        $link = parse_url($message['reply_markup']['inline_keyboard'][0][0]['url']);
-        $this->assertSame(['scheme' => 'https', 'host' => 'links.rizqim.uz', 'path' => '/k/', 'fragment' => $code], $link);
-
-        // The host of the payment's way back, whatever it is
-        config(['services.links.url' => 'https://links.example.test/']);
-        $code = $this->botCode();
-        $this->assertSame("https://links.example.test/k/#{$code}", $this->botMessages(self::CHAT)[1]['reply_markup']['inline_keyboard'][0][0]['url']);
-    }
-
-    /** @return array<string, array{?string}> */
-    public static function noLinkHost(): array
-    {
-        return ['nothing' => [null], 'empty' => [''], 'not https' => ['http://localhost:8080'], 'no address' => ['https://'], 'a word' => ['links.rizqim.uz']];
-    }
-
-    #[DataProvider('noLinkHost')]
-    public function test_without_a_link_host_there_is_no_button(?string $url): void
-    {
-        config(['services.links.url' => $url]);
-        $this->customer(telegramId: self::CHAT);
-        $code = $this->botCode();
-
-        $this->assertArrayNotHasKey('reply_markup', $this->botMessages(self::CHAT)[0]);
-        $this->assertArrayHasKey('entities', $this->botMessages(self::CHAT)[0]);
-        $this->enter($code)->assertOk();
+        $this->assertSame(['inline_keyboard' => [[['text' => 'Kodni nusxalash', 'copy_text' => ['text' => $code]]]]], $message['reply_markup']);
+        $this->assertDoesNotMatchRegularExpression('~https?:|t\.me|"url"~', (string) json_encode($message, JSON_UNESCAPED_SLASHES));
     }
 
     /** @return array<string, array{string}> */
     public static function keyboardRefusals(): array
     {
         return [
-            'the link' => ["Bad Request: inline keyboard button URL 'https://links.rizqim.uz/k/#482193' is invalid: Wrong HTTP URL"],
-            'the link, in the API\'s own words' => ['Bad Request: BUTTON_URL_INVALID'],
+            'the copied text' => ['Bad Request: BUTTON_COPY_TEXT_INVALID'],
             'the button' => ["Bad Request: can't parse inline keyboard button: Text buttons are unallowed in the inline keyboard"],
             'the whole of it' => ['Bad Request: REPLY_MARKUP_INVALID'],
         ];
@@ -248,7 +223,7 @@ class BotCodeTest extends TestCase
         $says = fn (int $status, string $words) => fn () => Http::response(['ok' => false, 'error_code' => $status, 'description' => $words], $status);
 
         return [
-            'the keyboard again' => [$says(400, 'Bad Request: BUTTON_URL_INVALID'), 'approval_required', false],
+            'the keyboard again' => [$says(400, 'Bad Request: BUTTON_COPY_TEXT_INVALID'), 'approval_required', false],
             'blocked' => [$says(403, 'Forbidden: bot was blocked by the user'), 'existing_account', false],
             'down' => [$says(502, 'Bad Gateway'), 'approval_required', true],
             // It had only what was left of the time
@@ -261,7 +236,7 @@ class BotCodeTest extends TestCase
     {
         $this->customer(telegramId: self::CHAT);
         $this->telegramAnswer = fn (array $params) => isset($params['reply_markup'])
-            ? Http::response(['ok' => false, 'error_code' => 400, 'description' => 'Bad Request: BUTTON_URL_INVALID'], 400)
+            ? Http::response(['ok' => false, 'error_code' => 400, 'description' => 'Bad Request: BUTTON_COPY_TEXT_INVALID'], 400)
             : $answer();
 
         $this->ask()->assertOk()->assertExactJson(self::SMS_ANSWER);
@@ -293,7 +268,7 @@ class BotCodeTest extends TestCase
                 usleep($this->refuseAfter);
 
                 return new Response(new \GuzzleHttp\Psr7\Response(isset($params['reply_markup']) ? 400 : 200, [], (string) json_encode(
-                    isset($params['reply_markup']) ? ['ok' => false, 'description' => 'Bad Request: BUTTON_URL_INVALID'] : ['ok' => true])));
+                    isset($params['reply_markup']) ? ['ok' => false, 'description' => 'Bad Request: BUTTON_COPY_TEXT_INVALID'] : ['ok' => true])));
             }
         });
 
@@ -1343,7 +1318,7 @@ class BotCodeTest extends TestCase
         $this->customer(telegramId: '7355512345');
 
         foreach (self::keyboardRefusals() as [$words]) {
-            // As Telegram does: with the button's own link, and so the code, in it
+            // As Telegram does: with the button, and so the code, in it
             $this->telegramAnswer = fn (array $params) => Http::response(['ok' => false, 'error_code' => 400,
                 'description' => $words . ' ' . json_encode($params['reply_markup'] ?? null)], 400);
             $this->ask()->assertOk();
