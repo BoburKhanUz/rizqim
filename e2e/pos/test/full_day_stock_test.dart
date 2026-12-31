@@ -860,7 +860,10 @@ void main() {
       expect(text(1), contains("Taxminiy foyda: 443 340 so'm"));
       expect(text(1), contains('Tannarx ulushi 29,5 %'));
       expect(text(1), contains('sotuvning 89,3 %'));
-      expect(text(1), contains("Qolgan 75 000 so'mlik sotuv foydaga qo'shilmagan"));
+      expect(
+        text(1),
+        contains("Qolgan 75 000 so'mlik sotuv foydaga qo'shilmagan"),
+      );
       // The store room: rice is low, today's write-offs
       expect(text(2), contains('Kam qoldi'));
       expect(text(2), contains('Guruch'));
