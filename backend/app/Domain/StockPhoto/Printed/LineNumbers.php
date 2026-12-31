@@ -23,7 +23,7 @@ use Brick\Math\RoundingMode;
  * @phpstan-import-type Field from Paper
  * @phpstan-import-type Remembered from Goods
  * @phpstan-type Unit array{unit: StockRowUnit, label: string, each: string|null}
- * @phpstan-type Numbers array{printed_pack: string|null, quantity: string|null, unit: StockRowUnit, unit_label: string, units: list<Unit>, amount: string|null, unit_price: string|null, last_price: string|null, marks: list<StockLineMark>, options: list<array{quantity: string|null, amount: string|null}>, ask: StockLineAsk|null, pack: array{count: string, unit: StockPackUnit, label: string, each: string|null}|null, lesson: StockPackUnit|null, leave_out: StockLineOut|null}
+ * @phpstan-type Numbers array{printed_pack: string|null, quantity: string|null, unit: StockRowUnit, unit_label: string, units: list<Unit>, amount: string|null, unit_price: string|null, last_price: string|null, marks: list<StockLineMark>, options: list<array{quantity: string|null, amount: string|null}>, ask: StockLineAsk|null, pack: array{count: string, unit: StockPackUnit, label: string, each: string|null}|null, lesson: StockPackUnit|null, in_base: string|null, leave_out: StockLineOut|null}
  */
 final class LineNumbers
 {
@@ -718,6 +718,7 @@ final class LineNumbers
             'pack' => $pack === null || $this->count === null ? null
                 : ['count' => (string) self::plain($this->count), 'unit' => $pack, 'label' => $pack->label(), 'each' => self::plain($foreign ? $weight : $this->each)],
             'lesson' => $foreign ? null : $this->lesson,
+            'in_base' => self::plain($inBase),
             'leave_out' => $this->out,
         ];
     }
