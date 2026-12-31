@@ -7,6 +7,7 @@ use App\Models\District;
 use App\Models\Region;
 use Database\Seeders\LocationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -61,5 +62,33 @@ class PlaceNamesTest extends TestCase
         $this->assertSame('Своё название', District::where('name_uz', 'Baliqchi tumani')->value('name_ru'));
         $this->assertNull(District::where('name_uz', 'Yangi Marhamat tumani')->value('name_ru'));
         $this->assertSame('Андижанская область', Region::where('name_uz', 'Andijon viloyati')->value('name_ru'));
+    }
+
+    #[DataProvider('addressTexts')]
+    public function test_an_address_text_names_its_region_and_district_in_uzbek(string $text, string $expected): void
+    {
+        $this->seed(LocationSeeder::class);
+
+        $this->assertSame([$expected], PlaceNames::inUzbek([$text]));
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function addressTexts(): array
+    {
+        return [
+            'district and region' => ['Amir Temur, Асакинский район, Андижанская область', 'Amir Temur, Asaka tumani, Andijon viloyati'],
+            'a city is as bare as it was' => ['улица Навои, Андижан, Андижанская область', 'улица Навои, Andijon, Andijon viloyati'],
+            'a city with its kind' => ['город Андижан, Андижанская область', 'Andijon shahri, Andijon viloyati'],
+            'a city in its district' => ['Асака, Асакинский район, Андижанская область', 'Asaka, Asaka tumani, Andijon viloyati'],
+            'Tashkent has no region' => ['Чиланзарский район, Ташкент', 'Chilonzor tumani, Toshkent'],
+            'Karakalpakstan' => ['Нукус, Республика Каракалпакстан', 'Nukus, Qoraqalpog‘iston Respublikasi'],
+            'Uzbek in Cyrillic' => ['Асака тумани, Андижон вилояти', 'Asaka tumani, Andijon viloyati'],
+            'a street or a cafe with the name of a city' => ['Андижан, улица Навои, Асака, Andijon viloyati', 'Андижан, улица Навои, Asaka, Andijon viloyati'],
+            'a mahalla named like a city of another region' => ['Ширин, Асакинский район, Андижанская область', 'Ширин, Asaka tumani, Andijon viloyati'],
+            'a cafe named like the capital' => ['Ташкент, Andijon viloyati', 'Ташкент, Andijon viloyati'],
+            'an office is a building' => ['Асака тумани ҳокимияти, Asaka tumani', 'Асака тумани ҳокимияти, Asaka tumani'],
+            'a district the list does not have' => ['Неизвестный район, Andijon viloyati', 'Неизвестный район, Andijon viloyati'],
+            'nothing Russian' => ['Bobur ko‘chasi,Asaka Tumani', 'Bobur ko‘chasi,Asaka Tumani'],
+        ];
     }
 }

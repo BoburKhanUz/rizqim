@@ -89,6 +89,93 @@ final class PlaceNames
     }
 
     /**
+     * Address texts with their regions and districts named in Uzbek: a comma-separated part that is a listed place written
+     * in Cyrillic gets the row's own spelling ("Асакинский район" → "Asaka tumani"), every other part stays as it is
+     * (streets are searched for by the name they have).
+     *
+     * A part without its kind may as well be a cafe or a mahalla, so it counts only at the end of the text, among the
+     * regions and districts, and in its own region; it stays without a kind ("Андижан" → "Andijon").
+     *
+     * @param  list<string>  $addresses
+     * @return list<string>
+     */
+    public static function inUzbek(array $addresses): array
+    {
+        if (!preg_grep('/\p{Cyrillic}/u', $addresses)) {
+            return $addresses;
+        }
+
+        $regions = self::byName(Region::query()->orderBy('id')->get()->all());
+        $districts = self::byName(District::query()->orderBy('id')->get()->all());
+
+        return array_map(fn (string $address): string => self::addressInUzbek($address, $regions, $districts), $addresses);
+    }
+
+    /**
+     * @param  array<string, array<int, Region>>  $regions
+     * @param  array<string, array<int, District>>  $districts
+     */
+    private static function addressInUzbek(string $address, array $regions, array $districts): string
+    {
+        $parts = explode(',', $address);
+        $regionId = null;
+        $amongPlaces = true;
+
+        // From the end: the region comes last and says whose districts the parts before it are
+        foreach (array_reverse($parts, true) as $index => $part) {
+            $named = self::parse(trim($part));
+            $row = null;
+            if ($named !== null && !$named['office'] && ($named['kind'] !== null || $amongPlaces)) {
+                $key = self::key($named);
+                $region = $named['kind'] !== null || $regionId === null ? self::only(array_values($regions[$key] ?? [])) : null;
+                $regionId ??= $region?->getKey();
+
+                $listed = $districts[$key] ?? [];
+                $row = $region
+                    ?? self::only(array_values(array_filter($listed, fn (District $district): bool => $district->getAttribute('region_id') === $regionId)))
+                    ?? ($named['kind'] !== null ? self::only(array_values($listed)) : null);
+            }
+
+            $amongPlaces = $amongPlaces && $row !== null;
+            if ($named !== null && $row !== null && preg_match('/\p{Cyrillic}/u', $part) === 1) {
+                $uzbek = (string) $row->getAttribute('name_uz');
+                $parts[$index] = str_replace(trim($part), $named['kind'] !== null ? $uzbek : (string) preg_replace('/\s+shahri$/ui', '', $uzbek), $part);
+            }
+        }
+
+        return implode(',', $parts);
+    }
+
+    /**
+     * @template T of Region|District
+     *
+     * @param  array<int, T>  $rows
+     * @return array<string, array<int, T>> the rows by each of their two names, then by id
+     */
+    private static function byName(array $rows): array
+    {
+        $byName = [];
+        foreach ($rows as $row) {
+            foreach (['name_uz', 'name_ru'] as $column) {
+                $name = self::parse($row->getAttribute($column));
+                if ($name !== null) {
+                    $byName[self::key($name)][(int) $row->getKey()] = $row;
+                }
+            }
+        }
+
+        return $byName;
+    }
+
+    /**
+     * @param  array{base: string, kind: string|null, office: bool}  $name
+     */
+    private static function key(array $name): string
+    {
+        return $name['base'] . '|' . ($name['kind'] ?? self::CITY);
+    }
+
+    /**
      * Whether two spellings are the same name of the same place.
      */
     public static function samePlace(string $one, string $other): bool
@@ -99,7 +186,7 @@ final class PlaceNames
     }
 
     /**
-     * @param  array{base: string, kind: string|null}  $named
+     * @param  array{base: string, kind: string|null, office: bool}  $named
      */
     private static function isRow(array $named, Region|District $row): bool
     {
@@ -118,17 +205,17 @@ final class PlaceNames
     }
 
     /**
-     * @param  array{base: string, kind: string|null}  $named
+     * @param  array{base: string, kind: string|null, office: bool}  $named
      */
     private static function same(array $named, string $listed): bool
     {
         $row = self::parse($listed);
 
-        return $row !== null && $named['base'] === $row['base'] && ($named['kind'] ?? self::CITY) === ($row['kind'] ?? self::CITY);
+        return $row !== null && self::key($named) === self::key($row);
     }
 
     /**
-     * @return array{base: string, kind: string|null}|null null for what cannot be a name at all
+     * @return array{base: string, kind: string|null, office: bool}|null null for what cannot be a name at all
      */
     private static function parse(mixed $name): ?array
     {
@@ -139,17 +226,20 @@ final class PlaceNames
         $text = strtr(mb_strtolower($name), self::CYRILLIC);
         $text = (string) preg_replace("/['‘’ʻʼ`´]/u", '', $text);
         $kind = null;
+        $office = false;
         $base = [];
         foreach (preg_split('/[^a-z0-9]+/', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
             if (isset(self::KINDS[$word])) {
                 $kind = self::KINDS[$word];
-            } elseif (!in_array($word, self::OFFICE_WORDS, true)) {
+            } elseif (in_array($word, self::OFFICE_WORDS, true)) {
+                $office = true;
+            } else {
                 $base[] = $word;
             }
         }
 
         $base = implode(' ', $base);
 
-        return $base === '' ? null : ['base' => self::OLD_SPELLINGS[$base] ?? $base, 'kind' => $kind];
+        return $base === '' ? null : ['base' => self::OLD_SPELLINGS[$base] ?? $base, 'kind' => $kind, 'office' => $office];
     }
 }
