@@ -4,8 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'entries5.dart';
-import 'summary10.dart';
+import 'ingredients6.dart';
+import 'dishes5.dart';
 
 part 'data368.g.dart';
 
@@ -13,10 +13,17 @@ part 'data368.g.dart';
 class Data368 {
   const Data368({
     required this.branchId,
+    required this.seesMoney,
     required this.from,
     required this.to,
-    required this.entries,
-    required this.summary,
+    required this.ingredients,
+    required this.dishes,
+    this.ingredientsAmount,
+    this.ingredientsAmountPartial,
+    this.dishesAmount,
+    this.dishesAmountPartial,
+    this.unsoldAmount,
+    this.unsoldAmountPartial,
   });
 
   factory Data368.fromJson(Map<String, Object?> json) =>
@@ -24,10 +31,24 @@ class Data368 {
 
   @JsonKey(name: 'branch_id')
   final int branchId;
+  @JsonKey(name: 'sees_money')
+  final bool seesMoney;
   final String from;
   final String to;
-  final List<Entries5> entries;
-  final Summary10 summary;
+  final List<Ingredients6> ingredients;
+  final List<Dishes5> dishes;
+  @JsonKey(name: 'ingredients_amount')
+  final String? ingredientsAmount;
+  @JsonKey(name: 'ingredients_amount_partial')
+  final bool? ingredientsAmountPartial;
+  @JsonKey(name: 'dishes_amount')
+  final String? dishesAmount;
+  @JsonKey(name: 'dishes_amount_partial')
+  final bool? dishesAmountPartial;
+  @JsonKey(name: 'unsold_amount')
+  final String? unsoldAmount;
+  @JsonKey(name: 'unsold_amount_partial')
+  final bool? unsoldAmountPartial;
 
   Map<String, Object?> toJson() => _$Data368ToJson(this);
 }

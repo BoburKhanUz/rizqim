@@ -417,6 +417,17 @@ trait TenancyWorld
             $w['menu_import']->readings()->create(['store_id' => $store->id, 'n' => $n, 'path' => $path, 'width' => 900, 'height' => 1200, 'status' => 'done', 'started_at' => now(), 'finished_at' => now(),
                 'dishes' => [['name' => $p . 'Mastava ' . $n, 'heading' => $p . 'Taomlar', 'category_id' => $this->sharedCategory->id, 'box' => null, 'variants' => [['name' => null, 'unit' => 'piece', 'price' => (int) $this->n('28000', true), 'reason' => null, 'options' => []]]]]]);
         }
+        // An open import of a stock receipt from photos, read as well: the manager's, who sees only their own
+        config(['stock.photo.enabled' => true, 'stock.photo.reader' => \App\Domain\StockPhoto\StockPhoto::READER_FAKE, 'stock.photo.disk' => 'menu-photos']);
+        \Laravel\Pennant\Feature::for($store)->activate(\App\Features\Features::STOCK_PHOTO);
+        $w['stock_import'] = \App\Models\StockImport::create(['store_id' => $store->id, 'branch_id' => $branch, 'created_by' => $w['manager']->id]);
+        foreach ([1, 2] as $n) {
+            $path = "stock-imports/{$store->id}/world-{$n}.jpg";
+            \App\Domain\StockPhoto\StockImports::disk()->put($path, $p . 'rasm');
+            $number = fn (string $text) => ['state' => 'clear', 'seen' => [$text]];
+            $w['stock_import']->readings()->create(['store_id' => $store->id, 'n' => $n, 'path' => $path, 'picture_hash' => hash('sha256', $path), 'width' => 900, 'height' => 1000, 'status' => 'done', 'started_at' => now(), 'finished_at' => now(),
+                'paper' => ['number' => $p . '418', 'date' => '', 'supplier' => $p . 'Savdo', 'total' => '', 'lines' => [['name' => $p . 'Shakar ' . $n, 'box' => null, 'count' => $number('7'), 'unit' => 'kg', 'pack' => '', 'price' => $number($this->n('9000')), 'sum' => $number(''), 'ingredient_id' => null, 'new_name' => $p . 'Shakar ' . $n, 'kept' => 'kg', 'sure' => true]]]]);
+        }
         $this->own($o, 'PUT', '/owner/daily-menu', ['branch_id' => $branch, 'date' => '2026-06-10', 'product_ids' => [$w['tea_product']->id, $w['product']->id]]);
 
         $this->own($o, 'POST', '/owner/batches', ['branch_id' => $branch, 'product_id' => $w['plov_product']->id, 'quantity' => '10', 'label' => $p . 'Qozon']);

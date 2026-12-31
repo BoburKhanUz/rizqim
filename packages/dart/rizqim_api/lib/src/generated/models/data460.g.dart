@@ -7,15 +7,13 @@ part of 'data460.dart';
 // **************************************************************************
 
 Data460 _$Data460FromJson(Map<String, dynamic> json) => Data460(
-  requests: (json['requests'] as List<dynamic>)
-      .map((e) => Requests2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  missed: (json['missed'] as List<dynamic>)
-      .map((e) => Missed.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  account: Account5.fromJson(json['account'] as Map<String, dynamic>),
+  entry: Entry4.fromJson(json['entry'] as Map<String, dynamic>),
+  fiscal: Fiscal35.fromJson(json['fiscal'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data460ToJson(Data460 instance) => <String, dynamic>{
-  'requests': instance.requests,
-  'missed': instance.missed,
+  'account': instance.account,
+  'entry': instance.entry,
+  'fiscal': instance.fiscal,
 };

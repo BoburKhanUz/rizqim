@@ -5,7 +5,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'reason4.dart';
-import 'lines38.dart';
+import 'lines45.dart';
 
 part 'v1_owner_stock_writeoffs_request_body.g.dart';
 
@@ -31,7 +31,7 @@ class V1OwnerStockWriteoffsRequestBody {
   final Reason4 reason;
   final String? note;
   final bool? confirm;
-  final List<Lines38> lines;
+  final List<Lines45> lines;
 
   Map<String, Object?> toJson() =>
       _$V1OwnerStockWriteoffsRequestBodyToJson(this);

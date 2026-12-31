@@ -6,6 +6,7 @@ use App\Enums\RecipeTarget;
 use App\Jobs\AggregateFunnelJob;
 use App\Jobs\CostSoldLines;
 use App\Jobs\ReadMenuPhoto;
+use App\Jobs\ReadStockPhoto;
 use App\Jobs\RefreshCampaignStatsJob;
 use App\Jobs\SendOrderReport;
 use App\Jobs\SendOwnerDailyReport;
@@ -157,15 +158,18 @@ class BackgroundQueueSplitTest extends TestCase
     }
 
     /**
-     * Reading a photo (App\Jobs\ReadMenuPhoto) takes up to four minutes and a menu is eight of them: a queue and a worker of
+     * Reading a photo (App\Jobs\ReadMenuPhoto, ReadStockPhoto) takes up to four minutes and a menu is eight of them: a queue and a worker of
      * their own, so that no evening report waits. In order: the reader's limit, the job's, the worker's, the time to stop, and
      * only then would the queue hand the photo to somebody else.
      */
     public function test_photos_are_read_on_a_queue_of_their_own_with_time_for_a_dense_page(): void
     {
         $job = new ReadMenuPhoto(1, 7);
-        $this->assertSame(['photos', 'photos'], [$job->connection, $job->queue]);
-        $this->assertSame(1, $job->tries);
+        $stock = new ReadStockPhoto(1, 7);
+        foreach ([$job, $stock] as $one) {
+            $this->assertSame(['photos', 'photos'], [$one->connection, $one->queue]);
+            $this->assertSame([1, $job->timeout], [$one->tries, $one->timeout]);
+        }
 
         $compose = (string) file_get_contents(base_path('../docker-compose.yml'));
         $this->assertSame(1, preg_match('/^  queue-photos:\n((?:    .*\n)+)/m', $compose, $service));
@@ -182,7 +186,7 @@ class BackgroundQueueSplitTest extends TestCase
         $this->assertStringNotContainsString('container_name', $service[1]);
 
         $reader = config('menu.photo.timeout');
-        $this->assertSame(240, $reader);
+        $this->assertSame([240, 240], [$reader, config('stock.photo.timeout')]);
         $steps = [$reader, $job->timeout, (int) $worker[1], (int) $stop[1], config('queue.connections.photos.retry_after')];
         foreach (array_slice($steps, 1) as $i => $step) {
             $this->assertGreaterThanOrEqual($steps[$i] + 10, $step, implode(' < ', $steps));
@@ -191,16 +195,19 @@ class BackgroundQueueSplitTest extends TestCase
         // One worker busy with a reading of full length is no line that stands still
         $this->assertGreaterThan((int) $stop[1], config('menu.photo.still_minutes') * 60);
         // A reading that is still going is not yet taken for a lost one
-        $this->assertGreaterThan(config('queue.connections.photos.retry_after'), config('menu.photo.stuck_minutes') * 60);
+        $this->assertGreaterThan(config('queue.connections.photos.retry_after'), min(config('menu.photo.stuck_minutes'), config('stock.photo.stuck_minutes')) * 60);
     }
 
     public function test_the_reader_never_gets_more_time_than_its_job(): void
     {
-        $_ENV['MENU_PHOTO_TIMEOUT'] = $_SERVER['MENU_PHOTO_TIMEOUT'] = '900';
-        try {
-            $this->assertLessThanOrEqual((new ReadMenuPhoto(1, 7))->timeout - 30, (require config_path('menu.php'))['photo']['timeout']);
-        } finally {
-            unset($_ENV['MENU_PHOTO_TIMEOUT'], $_SERVER['MENU_PHOTO_TIMEOUT']);
+        foreach (['menu', 'stock'] as $kind) {
+            $name = strtoupper($kind) . '_PHOTO_TIMEOUT';
+            $_ENV[$name] = $_SERVER[$name] = '900';
+            try {
+                $this->assertLessThanOrEqual((new ReadMenuPhoto(1, 7))->timeout - 30, (require config_path("{$kind}.php"))['photo']['timeout']);
+            } finally {
+                unset($_ENV[$name], $_SERVER[$name]);
+            }
         }
     }
 

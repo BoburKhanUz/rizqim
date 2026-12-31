@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 final class PhotoLine
 {
     /** Where the photos of each feature lie: `started_at` with an index of its own, set when a worker takes the photo */
-    private const TABLES = ['menu_import_photos'];
+    private const TABLES = ['menu_import_photos', 'stock_import_photos'];
 
     /** When a photo was begun last, whoever's; null: never */
     public static function lastStart(): ?CarbonImmutable

@@ -2,9 +2,6 @@
 
 namespace App\Http\Controllers\Api\V1\Menu;
 
-use App\Domain\Ai\PhotoFile;
-use App\Domain\Ai\PhotoRefused;
-use App\Domain\Ai\Picture;
 use App\Domain\MenuPhoto\MenuImports;
 use App\Domain\MenuPhoto\Printed\PrintedPrice;
 use App\Enums\MenuImportPhotoFailure;
@@ -12,6 +9,7 @@ use App\Enums\MenuImportPhotoStatus;
 use App\Enums\MenuImportStatus;
 use App\Enums\MenuImportUnit;
 use App\Enums\MenuPriceDoubt;
+use App\Http\Controllers\Concerns\TakesPhotos;
 use App\Jobs\ReadMenuPhoto;
 use App\Models\MenuImport;
 use App\Models\ProductVariant;
@@ -23,7 +21,6 @@ use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
@@ -35,6 +32,8 @@ use Symfony\Component\HttpFoundation\Response;
 #[Group('Owner: menu from photos', "Menyuni rasmdan kiritish (menu.manage; o'chiq bo'lsa 403 menu_photo_off).")]
 class MenuImportController extends MenuStaffController
 {
+    use TakesPhotos;
+
     private const ITEM = 'array{key: string, photo: int, box: array{x: float, y: float, w: float, h: float}|null, name: string, heading: string, category_id: int|null, '
         . 'variants: list<array{name: string|null, unit: ' . MenuImportUnit::class . ', price: int|null, reason: ' . MenuPriceDoubt::class . '|null, options: list<int>}>, '
         . 'existing: array{product_id: int, variant_id: int|null, price: int|null}|null}';
@@ -77,17 +76,10 @@ class MenuImportController extends MenuStaffController
         $request->validate([
             'photos' => 'required|array|min:1|max:' . MenuImports::PHOTOS_MAX,
             'photos.*' => 'required|file|max:' . self::PHOTO_KB,
-        ], self::photoMessages('photos.*') + UzValidation::messages(['photos.required' => 'Menyu rasmini tanlang.', 'photos.max' => 'Ko\'pi bilan :max ta rasm yuklash mumkin.']), ['photos' => 'Rasmlar', 'photos.*' => 'Rasm']);
+        ], self::photoMessages('photos.*', self::PHOTO_KB) + UzValidation::messages(['photos.required' => 'Menyu rasmini tanlang.', 'photos.max' => 'Ko\'pi bilan :max ta rasm yuklash mumkin.']), ['photos' => 'Rasmlar', 'photos.*' => 'Rasm']);
 
         $this->imports->mayStart($storeId);
-
-        $pictures = [];
-        foreach (array_values((array) $request->file('photos')) as $i => $file) {
-            $pictures[] = self::picture($file, "photos.{$i}");
-        }
-        if ($pictures === []) {
-            throw ValidationException::withMessages(['photos' => 'Menyu rasmini tanlang.']);
-        }
+        $pictures = self::pictures($request, 'Menyu rasmini tanlang.');
 
         return $this->success($this->imports->present($this->imports->start($storeId, $pictures, $request)), '', 201);
     }
@@ -133,16 +125,11 @@ class MenuImportController extends MenuStaffController
     {
         $path = $this->imports->photo($this->import($request, $id), $n)->path;
         $jpeg = $path === null ? null : MenuImports::disk()->get($path);
-        if ($jpeg === null) {
+        if ($path === null || $jpeg === null) {
             return $this->error('Rasm topilmadi.', [], 404);
         }
 
-        // A photo taken again has the same address: the browser asks anew, and gets 304 for the one it has
-        $response = response($jpeg, 200, ['Content-Type' => 'image/jpeg', 'Content-Disposition' => 'inline', 'X-Content-Type-Options' => 'nosniff']);
-        $response->setEtag(md5($path))->setCache(['private' => true, 'no_cache' => true]);
-        $response->isNotModified($request);
-
-        return $response;
+        return self::photoResponse($request, $jpeg, $path);
     }
 
     /**
@@ -158,7 +145,7 @@ class MenuImportController extends MenuStaffController
     public function replacePhoto(Request $request, int $id, int $n): JsonResponse
     {
         $import = $this->import($request, $id);
-        $request->validate(['photo' => 'required|file|max:' . self::PHOTO_KB], self::photoMessages('photo') + UzValidation::messages(['photo.required' => 'Menyu rasmini tanlang.']), ['photo' => 'Rasm']);
+        $request->validate(['photo' => 'required|file|max:' . self::PHOTO_KB], self::photoMessages('photo', self::PHOTO_KB) + UzValidation::messages(['photo.required' => 'Menyu rasmini tanlang.']), ['photo' => 'Rasm']);
         $this->imports->mayReplace($import, $n);
         $picture = self::picture($request->file('photo'), 'photo');
 
@@ -201,7 +188,7 @@ class MenuImportController extends MenuStaffController
 
         $data = $request->validate([
             'items' => 'present|array|max:' . self::DISHES_MAX,
-            'items.*.key' => 'required|string|max:16|distinct:strict',
+            'items.*.key' => 'required|string|max:32|distinct:strict',
             'items.*.name' => 'required|string|max:255',
             'items.*.category_id' => 'required|integer|min:1|max:999999999999999999',
             'items.*.variants' => 'required|array|min:1|max:' . self::VARIANTS_MAX,
@@ -263,34 +250,6 @@ class MenuImportController extends MenuStaffController
         }
 
         return $import;
-    }
-
-    private static function fresh(JsonResponse $response): JsonResponse
-    {
-        $response->headers->set('Cache-Control', 'no-store, private');
-
-        return $response;
-    }
-
-    private static function picture(mixed $file, string $field): Picture
-    {
-        try {
-            return PhotoFile::clean($file instanceof UploadedFile ? $file->getContent() : '');
-        } catch (PhotoRefused $e) {
-            throw ValidationException::withMessages([$field => $e->getMessage()]);
-        }
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private static function photoMessages(string $field): array
-    {
-        return [
-            "{$field}.max" => 'Rasm ' . intdiv(self::PHOTO_KB, 1024) . ' MB dan katta bo\'lmasin.',
-            "{$field}.file" => 'Rasm yuklanmadi. Qayta urinib ko\'ring.',
-            "{$field}.uploaded" => 'Rasm yuklanmadi. Qayta urinib ko\'ring.',
-        ];
     }
 
     /**

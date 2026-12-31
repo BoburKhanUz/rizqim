@@ -156,7 +156,7 @@ enum AlertKind: string
             self::REPORTS_QUEUE_AGE => 'Hisobotlar navbatidagi vazifalar (egalarning kechki Telegram hisobotlari, CSV eksport, statistika yig\'malari) uzoq kutmoqda. Sotuv, to\'lov va cheklarga ta\'sir qilmaydi.',
             self::ALERTS_EXPIRED_SPIKE => 'Yangi buyurtma signali 10 daqiqa chalindi (telefonlar, Telegram, SMS), lekin hech kim javob bermadi, va bunday signallar ko\'paydi. Bir restoranda bo\'lsa u yerda signal eshitilmayapti; bir nechtasida birdan bo\'lsa signalning o\'zi yetib bormayapti.',
             self::ALERTS_QUEUE_AGE => 'Yangi buyurtma signalini telefonlarga yuboradigan vazifalar navbatda kutib qoldi. Signal 30 soniya yashaydi: navbat ikki daqiqa orqada bo\'lsa telefonlar jim. Birorta restoranda hamkor ilovasi yoqilmagan bo\'lsa tekshirilmaydi.',
-            self::PHOTOS_QUEUE_AGE => 'Restoranlar yuborgan rasmlar (masalan qog\'oz menyu) navbatda kutmoqda va anchadan beri birortasini o\'qish boshlanmadi: ularga «rasm o\'qilmadi» deb ko\'rinadi. Navbat yurib tursa-yu, bitta rasm juda uzoq kutsa, bu faqat diqqat. Sotuv, to\'lov va cheklarga ta\'sir qilmaydi.',
+            self::PHOTOS_QUEUE_AGE => 'Restoranlar yuborgan rasmlar (qog\'oz menyu, ombor kirimining qog\'ozi) navbatda kutmoqda va anchadan beri birortasini o\'qish boshlanmadi: ularga «rasm o\'qilmadi» deb ko\'rinadi. Navbat yurib tursa-yu, bitta rasm juda uzoq kutsa, bu faqat diqqat. Sotuv, to\'lov va cheklarga ta\'sir qilmaydi.',
         };
     }
 

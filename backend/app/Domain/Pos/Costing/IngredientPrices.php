@@ -143,6 +143,20 @@ final class IngredientPrices
             ->orderByDesc('effective_from')->orderByDesc('id')->first();
     }
 
+    /**
+     * The prices in force now (current()) of many ingredients at once.
+     *
+     * @param  list<int>  $ids
+     * @return array<int, string> ingredient id => price; not there: never priced
+     */
+    public function currentMany(int $storeId, array $ids): array
+    {
+        return $ids === [] ? [] : IngredientPrice::where('store_id', $storeId)->whereIn('ingredient_id', $ids)
+            ->selectRaw('DISTINCT ON (ingredient_id) ingredient_id, price')
+            ->orderBy('ingredient_id')->orderByDesc('effective_from')->orderByDesc('id')
+            ->pluck('price', 'ingredient_id')->map(fn ($price) => (string) $price)->all();
+    }
+
     /** The row that was in force at $instant; null: not priced yet then. */
     public function at(Ingredient $ingredient, CarbonInterface $instant): ?IngredientPrice
     {

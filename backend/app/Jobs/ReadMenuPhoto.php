@@ -3,91 +3,22 @@
 namespace App\Jobs;
 
 use App\Domain\Ai\Picture;
-use App\Domain\Ai\PictureUnanswered;
+use App\Domain\Ai\PictureAnswer;
 use App\Domain\MenuPhoto\MenuImports;
 use App\Domain\MenuPhoto\MenuPhoto;
 use App\Domain\MenuPhoto\Printed\DishList;
 use App\Domain\MenuPhoto\Reader\MenuReader;
-use App\Enums\MenuImportPhotoFailure;
-use App\Enums\MenuImportPhotoStatus;
+use App\Domain\PhotoImport\ReadPhoto;
 use App\Models\Category;
 use App\Models\MenuImport;
 use App\Models\MenuImportPhoto;
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Foundation\Bus\Dispatchable;
-use Illuminate\Queue\InteractsWithQueue;
-use Illuminate\Support\Facades\Log;
-use Throwable;
 
-/**
- * Reads one photo of a menu import (docs/MENU_PHOTO.md) and stores its dishes, or why there are none. On the queue
- * of photos (config/queue.php): a reading takes up to four minutes, and nothing else may wait for it. Tried once: the reader
- * tries again itself, and the person can take the photo again. Switched off meanwhile, for the restaurant or for everybody:
- * the photo goes nowhere.
- *
- * The photo is claimed with one UPDATE, so it is read once however often the job comes; a photo replaced, left out or whose
- * import is closed meanwhile is neither read nor written. Queued jobs run without a bound store: every query names it.
- */
-class ReadMenuPhoto implements ShouldQueue
+/** Reads the dishes off one photo of a menu import (docs/MENU_PHOTO.md). */
+class ReadMenuPhoto extends ReadPhoto
 {
-    use Dispatchable;
-    use InteractsWithQueue;
-    use Queueable;
-
-    public int $tries = 1;
-
-    /** Below the worker's 300 s, above the reader's own limit (config menu.photo.timeout) */
-    public int $timeout = 280;
-
-    public bool $failOnTimeout = true;
-
-    public function __construct(
-        public int $photoId,
-        public int $storeId,
-    ) {
-        $this->onConnection((string) config('queue.photos.connection'))->onQueue((string) config('queue.photos.queue'));
-    }
-
-    public function handle(): void
-    {
-        $photo = $this->wanted()->whereNull('started_at')->first();
-        if ($photo === null) {
-            return;
-        }
-        // Given up (MenuImportPhoto::state()): the person has been told, and it stays so now that the line moves again
-        if ($photo->state() === MenuImportPhotoStatus::FAILED || !MenuPhoto::onFor($this->storeId)) {
-            $this->finish(null, MenuImportPhotoFailure::UNAVAILABLE);
-
-            return;
-        }
-        if ($this->wanted()->whereNull('started_at')->update(['started_at' => now()]) !== 1) {
-            return;
-        }
-        $began = microtime(true);
-
-        try {
-            $jpeg = $photo->path === null ? null : MenuImports::disk()->get($photo->path);
-            if ($jpeg === null) {
-                throw new PictureUnanswered('The picture is not on the disk');
-            }
-            $categories = self::categories();
-            $reading = app(MenuReader::class)->read(new Picture($jpeg, $photo->width, $photo->height), $categories);
-            $dishes = DishList::of($reading, $categories);
-            $this->finish($dishes, $dishes === null ? MenuImportPhotoFailure::UNREADABLE : null, $reading->usage);
-            $this->log('Menu photo read', $began, $reading->usage, ['dishes' => count($dishes ?? [])]);
-        } catch (PictureUnanswered $e) {
-            $this->finish(null, MenuImportPhotoFailure::UNAVAILABLE, $e->usage);
-            $this->log('Menu photo not read', $began, $e->usage, ['error' => $e->getMessage()], 'warning');
-        }
-    }
-
-    /** Anything unforeseen, and the time being over. */
-    public function failed(?Throwable $e): void
-    {
-        $this->finish(null, MenuImportPhotoFailure::UNAVAILABLE);
-    }
+    /** @var array<int, string> the categories the reader was given */
+    private array $offered = [];
 
     /**
      * The categories a dish can be put into, as the panel offers them (OwnerCatalogController::getCategories).
@@ -100,44 +31,53 @@ class ReadMenuPhoto implements ShouldQueue
             ->mapWithKeys(fn (mixed $name, int|string $id) => [(int) $id => (string) $name])->all();
     }
 
-    /**
-     * The photo while it is still to be read.
-     *
-     * @return Builder<MenuImportPhoto>
-     */
-    private function wanted(): Builder
+    protected function isOn(): bool
     {
-        return MenuImportPhoto::query()->whereKey($this->photoId)->where('store_id', $this->storeId)->where('status', MenuImportPhotoStatus::READING)
-            ->whereNull('left_at')->whereIn('menu_import_id', MenuImport::query()->where('store_id', $this->storeId)->open()->select('id'));
+        return MenuPhoto::onFor($this->storeId);
     }
 
-    /**
-     * @param  list<array<string, mixed>>|null  $dishes
-     * @param  array<string, int>  $usage
-     */
-    private function finish(?array $dishes, ?MenuImportPhotoFailure $reason, array $usage = []): void
+    protected function read(Picture $picture): PictureAnswer
     {
-        $written = $this->wanted()->update([
-            'status' => $reason === null ? MenuImportPhotoStatus::DONE : MenuImportPhotoStatus::FAILED,
-            'reason' => $reason,
-            'dishes' => $dishes === null ? null : json_encode($dishes, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
-            'finished_at' => now(),
-        ]);
-        if ($usage !== []) {
-            // What was spent is kept whatever became of the photo meanwhile
-            MenuImportPhoto::query()->whereKey($this->photoId)->where('store_id', $this->storeId)
-                ->update(['usage' => json_encode($usage, JSON_THROW_ON_ERROR)] + ($written === 0 ? ['finished_at' => now()] : []));
-        }
+        return app(MenuReader::class)->read($picture, $this->offered = self::categories());
     }
 
-    /**
-     * Numbers alone: never a word of what stands on the photo.
-     *
-     * @param  array<string, int>  $usage
-     * @param  array<string, mixed>  $more
-     */
-    private function log(string $message, float $began, array $usage, array $more, string $level = 'info'): void
+    protected function checked(PictureAnswer $answer): ?array
     {
-        Log::log($level, $message, ['store_id' => $this->storeId, 'photo_id' => $this->photoId, 'seconds' => round(microtime(true) - $began, 1)] + $usage + $more);
+        return DishList::of($answer, $this->offered);
+    }
+
+    protected static function imports(): string
+    {
+        return MenuImports::class;
+    }
+
+    protected static function photos(): Builder
+    {
+        return MenuImportPhoto::query();
+    }
+
+    protected static function openImports(): Builder
+    {
+        return MenuImport::query()->open();
+    }
+
+    protected static function importKey(): string
+    {
+        return 'menu_import_id';
+    }
+
+    protected static function contents(): string
+    {
+        return 'dishes';
+    }
+
+    protected static function called(): string
+    {
+        return 'Menu photo';
+    }
+
+    protected static function count(?array $checked): array
+    {
+        return ['dishes' => count($checked ?? [])];
     }
 }

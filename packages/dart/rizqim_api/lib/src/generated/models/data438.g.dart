@@ -7,15 +7,25 @@ part of 'data438.dart';
 // **************************************************************************
 
 Data438 _$Data438FromJson(Map<String, dynamic> json) => Data438(
-  handoverUuid: json['handover_uuid'] as String,
-  cashMovementUuid: json['cash_movement_uuid'] as String,
-  balance: json['balance'] as String,
-  held: json['held'] as String,
+  channel: Channel8.fromJson(json['channel'] as String),
+  menuVersion: json['menu_version'] as String,
+  branch: Branch19.fromJson(json['branch'] as Map<String, dynamic>),
+  categories: (json['categories'] as List<dynamic>)
+      .map((e) => Category.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  products: (json['products'] as List<dynamic>)
+      .map((e) => Products.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  availability: Availability.fromJson(
+    json['availability'] as Map<String, dynamic>,
+  ),
 );
 
 Map<String, dynamic> _$Data438ToJson(Data438 instance) => <String, dynamic>{
-  'handover_uuid': instance.handoverUuid,
-  'cash_movement_uuid': instance.cashMovementUuid,
-  'balance': instance.balance,
-  'held': instance.held,
+  'channel': instance.channel,
+  'menu_version': instance.menuVersion,
+  'branch': instance.branch,
+  'categories': instance.categories,
+  'products': instance.products,
+  'availability': instance.availability,
 };

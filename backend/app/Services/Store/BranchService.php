@@ -7,6 +7,7 @@ use App\Domain\Delivery\ZoneResolver;
 use App\Domain\Marketplace\BranchHours;
 use App\Domain\Partner\Pause\BranchPauses;
 use App\Domain\Pos\Setup\PosSettings;
+use App\Domain\StockPhoto\StockImports;
 use App\Enums\BranchStatus;
 use App\Features\Features;
 use App\Models\Branch;
@@ -268,6 +269,9 @@ class BranchService
                 foreach (['order_alert_subscriptions', 'partner_alert_settings', 'branch_pauses', 'branch_delivery_tariffs'] as $table) {
                     DB::table($table)->where('branch_id', $branch->id)->delete();
                 }
+                // A receipt that was being entered from a photo, or was thrown away: one that was applied has its receipt, and the
+                // branch its history
+                StockImports::forget($branch);
                 $branch->delete();
 
                 // The row is gone: the log keeps the store and the branch's last state (branch_id would point nowhere)

@@ -772,7 +772,7 @@ $owner = [
     'POST api/v1/owner/menu-imports/{id}/apply' => [
         'params' => $id('menu_import'),
         'body' => fn (array $s) => [
-            'items' => [['key' => '1-1', 'name' => 'Mastava', 'category_id' => $s['product']->category_id, 'variants' => [['name' => null, 'unit' => 'piece', 'price' => 28000]]]],
+            'items' => [['key' => $s['menu_import']->photos()->where('n', 1)->value('id') . '-1', 'name' => 'Mastava', 'category_id' => $s['product']->category_id, 'variants' => [['name' => null, 'unit' => 'piece', 'price' => 28000]]]],
             'prices' => [['variant_id' => $s['variant']->id, 'price' => 21000, 'was' => (int) $s['variant']->fresh()->price]],
         ],
         'ok' => $o(200, 403, 403),
@@ -951,6 +951,31 @@ $owner = [
     'GET api/v1/owner/stock/balances' => ['body' => $branch, 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/stock/movements' => ['body' => fn (array $s) => ['branch_id' => $s['branch']->id, 'ingredient_id' => $s['ingredient']->id], 'filter' => true, 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/stock/purchases' => ['body' => $period, 'ok' => $o(200, 200, 403)],
+    // A receipt from a photo of its paper (the world's reader is the fake one): stock.manage, as a receipt by hand
+    'POST api/v1/owner/stock/imports' => ['ok' => $o(422, 422, 403), 'not_ref' => ['cash_movement_uuid' => 'without the files no request comes as far as the expense: StockImportTest sends them']],
+    'GET api/v1/owner/stock/imports/open' => ['body' => $branch, 'filter' => true, 'ok' => $o(200, 200, 403)],
+    'GET api/v1/owner/stock/imports/{id}' => ['params' => $id('stock_import'), 'ok' => $o(200, 200, 403)],
+    // The world's is the manager's: nobody else throws it away
+    'DELETE api/v1/owner/stock/imports/{id}' => ['params' => $id('stock_import'), 'ok' => $o(403, 200, 403)],
+    'POST api/v1/owner/stock/imports/{id}/apply' => [
+        'params' => $id('stock_import'),
+        'body' => fn (array $s) => ['lines' => [
+            ['key' => $s['stock_import']->photos()->where('n', 1)->value('id') . '-1', 'ingredient_id' => $s['ingredient']->id, 'quantity' => '7', 'unit' => 'kg', 'amount' => '63000'],
+            ['key' => $s['stock_import']->photos()->where('n', 2)->value('id') . '-1', 'new' => ['name' => 'Shakar', 'base_unit' => 'kg', 'unit' => 'kg'], 'quantity' => '2', 'unit' => 'kg', 'amount' => '30000'],
+        ]],
+        'ok' => $o(200, 200, 403),
+    ],
+    'GET api/v1/owner/stock/imports/{id}/photos/{n}' => [
+        // The file again: as the menu's above
+        'params' => function (array $s) {
+            \App\Domain\StockPhoto\StockImports::disk()->put("stock-imports/{$s['store']->id}/world-1.jpg", 'rasm');
+
+            return ['id' => $s['stock_import']->id, 'n' => 1];
+        },
+        'ok' => $o(200, 200, 403),
+    ],
+    'POST api/v1/owner/stock/imports/{id}/photos/{n}' => ['params' => fn (array $s) => ['id' => $s['stock_import']->id, 'n' => 1], 'ok' => $o(422, 422, 403)],
+    'DELETE api/v1/owner/stock/imports/{id}/photos/{n}' => ['params' => fn (array $s) => ['id' => $s['stock_import']->id, 'n' => 2], 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/stock/receipts' => ['body' => $period, 'ok' => $o(200, 200, 403)],
     'POST api/v1/owner/stock/receipts' => [
         'body' => fn (array $s) => [
@@ -1263,6 +1288,8 @@ return [
         'POST api/v1/owner/settings/upload' => 'a multipart file upload; the harness sends JSON only',
         'POST api/v1/owner/menu-imports' => 'a multipart file upload; the harness sends JSON only (the import belongs to the caller\'s store: tests/Feature/MenuPhoto/MenuImportTest.php)',
         'POST api/v1/owner/menu-imports/{id}/photos/{n}' => 'a multipart file upload; the harness sends JSON only. Another store\'s import is 404 in tests/Feature/MenuPhoto/MenuImportTest.php',
+        'POST api/v1/owner/stock/imports' => 'a multipart file upload; the harness sends JSON only. Another store\'s branch is 404 and expense 422 in tests/Feature/StockPhoto/StockImportTest.php',
+        'POST api/v1/owner/stock/imports/{id}/photos/{n}' => 'a multipart file upload, as above: another store\'s import is 404 in the same test',
         'POST api/v1/owner/pos/sync/import' => 'a multipart file upload (a till\'s rescue file); the harness sends JSON only. The file names its till: another store\'s is 404 device_not_found (PosSyncImportTest::test_another_stores_till_is_not_found)',
         'POST api/v1/pos/shifts' => 'one open shift per till: the world\'s till keeps its shift open for every payment route (A\'s call answers 409 shift already open)',
         'POST api/v1/pos/clock/in' => 'the world clocks the cashier in so that clock/out is proved; clock in again is 409 (no ids in the route either)',

@@ -7,19 +7,27 @@ part of 'lines35.dart';
 // **************************************************************************
 
 Lines35 _$Lines35FromJson(Map<String, dynamic> json) => Lines35(
-  ingredientId: (json['ingredient_id'] as num).toInt(),
-  name: json['name'] as String?,
-  baseUnit: json['base_unit'] as String?,
+  key: json['key'] as String,
   quantity: json['quantity'] as String,
+  unit: StockRowUnit.fromJson(json['unit'] as String),
+  ingredientId: (json['ingredient_id'] as num?)?.toInt(),
+  newValue: json['new'] == null
+      ? null
+      : NewValue5.fromJson(json['new'] as Map<String, dynamic>),
   amount: json['amount'] as String?,
-  unitCost: json['unit_cost'] as String?,
+  packEach: json['pack_each'] as String?,
+  packConfirmed: json['pack_confirmed'] as bool?,
+  free: json['free'] as bool?,
 );
 
 Map<String, dynamic> _$Lines35ToJson(Lines35 instance) => <String, dynamic>{
+  'key': instance.key,
   'ingredient_id': instance.ingredientId,
-  'name': instance.name,
-  'base_unit': instance.baseUnit,
+  'new': instance.newValue,
   'quantity': instance.quantity,
+  'unit': instance.unit,
   'amount': instance.amount,
-  'unit_cost': instance.unitCost,
+  'pack_each': instance.packEach,
+  'pack_confirmed': instance.packConfirmed,
+  'free': instance.free,
 };

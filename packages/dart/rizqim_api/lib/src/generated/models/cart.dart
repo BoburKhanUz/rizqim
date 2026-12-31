@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'lines64.dart';
+import 'lines71.dart';
 import 'payment12.dart';
 
 part 'cart.g.dart';
@@ -31,7 +31,7 @@ class Cart {
   final int seq;
   final String? session;
   final String state;
-  final List<Lines64> lines;
+  final List<Lines71> lines;
   final String subtotal;
   final String discount;
   final String total;

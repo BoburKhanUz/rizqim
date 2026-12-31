@@ -13665,6 +13665,165 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/owner/stock/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start an import
+         * @description multipart/form-data: `photos[]`, 1 to 4 photos of ONE paper in the order of its pages (JPG, PNG or WebP, each at most
+         *     2 MB and 2600 px on the long side), `branch_id` (a branch-bound caller: their own), `cash_movement_uuid` (optional: the
+         *     branch's bozorlik expense the goods were bought with). Each photo is read on its own; ask GET /owner/stock/imports/{id}
+         *     every 2–3 seconds until `status` is not `reading`. The caller's own open import in the branch, if any, is discarded;
+         *     a colleague's stays as it is. 422 `photos.N`: the same picture twice. 403 `subscription_locked`: the store's subscription
+         *     is unpaid (receipts by hand stay open). Send an Idempotency-Key. 429 `stock_photo_limit`: the day's limit of the store is
+         *     used up; 429 without a reason: ten uploads a minute.
+         */
+        post: operations["stockImport.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/stock/imports/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's open import in a branch
+         * @description The one they started that is being read, waits to be looked at or has failed; `data: null` when there is none. A
+         *     colleague's is never answered here.
+         */
+        get: operations["stockImport.open"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/stock/imports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An import
+         * @description `lines`: what stands on the photos read so far, in the order of the paper; empty once the import is applied or discarded.
+         *     `lines_cut`: how many lines more the photos have than were taken (a photo gives 100 at most); one receipt takes
+         *     `lines_max`. `key`: the line's name, new when its photo is taken again.
+         *     `box`: where the line is on its photo, as parts of its width and height (approximate; null: not known). `printed`: the
+         *     name as printed; `printed_pack`: "2 × 25 кг", how the quantity was made up. Exactly one of `ingredient` (the store's) and
+         *     `new` (it adds itself when the import is applied) is there.
+         *
+         *     `quantity` is in `unit` (`unit_label` for people); `units`: what may be chosen instead, the row's own first. `each`: "1"
+         *     when the ingredient is kept in that very unit; else how many kilograms (litres) are in ONE piece or bunch, null when
+         *     nobody knows. `amount`: what was paid for the line. `unit_price`, `last_price`: so'm for one `unit`; `last_price` only
+         *     with `sees_money`.
+         *
+         *     `marks` (or `ask`) not empty: a yellow row, something was worked out or guessed; `options`: the other likely readings,
+         *     the one taken first. `ask`: the one thing nobody could work out, `quantity`, or `pack`: how many base units one
+         *     `pack.unit` holds (`pack.each` null; `pack.count` of them came). `leave_out` not null: left out until the person says
+         *     otherwise, because the goods went back (`return`), never came (`nothing`), or cost nothing (`free`). `total`: the sum of
+         *     the lines. `same_as`: a live receipt with the same number, date and total, or from the very same picture.
+         */
+        get: operations["stockImport.show"];
+        put?: never;
+        post?: never;
+        /**
+         * Throw an import away
+         * @description Its pictures are deleted at once. 409 `stock_import_closed`: it is applied already. 403 `stock_import_not_yours`: a
+         *     colleague started it, and only they throw it away.
+         */
+        delete: operations["stockImport.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/stock/imports/{id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Omborga kirim qilish: the list into the stock
+         * @description `lines` (1–100): the lines the person kept, each `key` once, with the ingredient (`ingredient_id`, or `new`: name and
+         *     unit alone, created now with a record in the audit log), `quantity` in `unit`, `amount` (what was paid; may be left out)
+         *     and `pack_each`: how many base units one sack or box held (remembered for this printed name), or, for a `unit` the
+         *     ingredient is not kept in, how many kilograms (litres) one piece or bunch weighs (needed then unless remembered). A size
+         *     worked out from the last price (`pack_from_price`) is remembered only when the person says it: another `pack_each`, the
+         *     other of the two `options`, or `pack_confirmed` true. `free` true with no `amount` (or "0"): it came for nothing; a line
+         *     whose `leave_out` is `free` needs one or the other.
+         *     `paper`: the number, date (tomorrow at the latest, 400 days ago at the earliest) and supplier to keep with the receipt.
+         *     422 `lines.N.key`: the photo was taken again meanwhile, load the import anew.
+         *
+         *     One receipt, as POST /owner/stock/receipts makes it: all or nothing. Asked again, or by somebody else meanwhile, answers
+         *     the first result with `already` true and changes nothing.
+         *
+         *     409 `same_paper`: this paper is in the stock already, booked by a colleague meanwhile perhaps; `data.same_as` as in the
+         *     import. To go on all the same, send its `uuid` as `seen_same_as` (also when the import itself showed `same_as`).
+         *
+         *     409 `price_jump`: a unit price more than 3 times, or less than a third of, the known one, on a line whose key is not in
+         *     `seen_jumps` (`data.lines[]`: `key`, `ingredient_id`, `name`, and with a cost permission `current_price`, `new_price`);
+         *     `stock_import_reading`: a photo is still being read; `stock_import_closed`: the import was discarded; `stock_busy`: the
+         *     ledger is busy, try again.
+         */
+        post: operations["stockImport.apply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/stock/imports/{id}/photos/{n}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A photo of an import
+         * @description The picture itself (image/jpeg), as the reader got it. 404 once it is deleted: when the import is discarded, or 30
+         *     days after it was made.
+         */
+        get: operations["stockImport.photo"];
+        put?: never;
+        /**
+         * Take a photo again
+         * @description multipart/form-data: `photo`, as in POST /owner/stock/imports. Takes the place of photo `n` with its lines, and is read
+         *     anew. 409 `stock_import_closed`: applied or discarded. 429 `stock_photo_limit`: the import has asked for 12 readings;
+         *     429 without a reason: ten uploads a minute.
+         */
+        post: operations["stockImport.replacePhoto"];
+        /**
+         * Leave a photo out
+         * @description Its lines go too. 409 `stock_import_last_photo`: an import has at least one photo; `stock_import_closed`: applied or
+         *     discarded.
+         */
+        delete: operations["stockImport.removePhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/owner/stock/movements": {
         parameters: {
             query?: never;
@@ -13761,8 +13920,9 @@ export interface paths {
          * @description Newest first, cursor pages (`cursor` from `next_cursor`, `per_page` 1–200, default 50); `from` / `to`: days of
          *     the store's time zone, at most 93 apart; `voided`: 1 only voided, 0 only live. Each: `uuid`, `branch_id`,
          *     `received_at`, `note`, `created_by_name`, `cash_movement_uuid` and `cash_movement_category` (the bozorlik expense
-         *     it was entered from), `voided_at`, `voided_by_name`, `void_reason`, `lines[]` (`ingredient_id`, `name`,
-         *     `base_unit`, `quantity` in the base unit). With a cost permission also `total_amount` and per line `amount`,
+         *     it was entered from), `voided_at`, `voided_by_name`, `void_reason`, `document_number`, `document_date`, `supplier`
+         *     (of the paper, when it was entered from a photo; else null), `lines[]` (`ingredient_id`, `name`, `base_unit`,
+         *     `quantity` in the base unit). With a cost permission also `total_amount` and per line `amount`,
          *     `unit_cost`. `next_cursor` is also repeated at the top level as `meta.next_cursor`.
          */
         get: operations["stockReceipt.index"];
@@ -21717,11 +21877,60 @@ export interface components {
          */
         StockCountStatus: "draft" | "submitted" | "posted" | "cancelled";
         /**
+         * StockLineAsk
+         * @description The one thing about a line read from a paper that nobody could work out.
+         *     | |
+         *     |---|
+         *     | `quantity` <br/> How much came |
+         *     | `pack` <br/> How much one sack, box, piece or bunch holds |
+         * @enum {string}
+         */
+        StockLineAsk: "quantity" | "pack";
+        /**
+         * StockLineMark
+         * @description Why a line read from a paper is yellow: what was worked out or guessed about it, for a person to look at.
+         *     | |
+         *     |---|
+         *     | `corrected` <br/> A number was changed by hand on the paper: the handwritten one is taken |
+         *     | `pack_from_price` <br/> How much a sack or a box holds was worked out from the last price |
+         *     | `pack_differs` <br/> How much a sack holds is what this store said last time, and the last price speaks of another size |
+         *     | `sum` <br/> The count times the price is not the paper's sum: the paper's sum is taken |
+         *     | `price` <br/> More than 3 times, or less than a third of, the known price (the `price_jump` rule of a receipt) |
+         *     | `first_price` <br/> An ingredient that never had a price, and a quantity the system worked out: nothing to compare with |
+         *     | `repeated` <br/> It stands at the foot of the photo before too: photos of a long paper overlap |
+         *     | `unsure` <br/> The reader is not sure of the ingredient, a digit or the unit; or part of the quantity's text says nothing to us |
+         * @enum {string}
+         */
+        StockLineMark: "corrected" | "pack_from_price" | "pack_differs" | "sum" | "price" | "first_price" | "repeated" | "unsure";
+        /**
+         * StockLineOut
+         * @description Why a line of a paper is left out of the receipt until a person says otherwise.
+         *     | |
+         *     |---|
+         *     | `return` <br/> The goods went back: a receipt only takes in |
+         *     | `nothing` <br/> None of it came |
+         *     | `free` <br/> It came and cost nothing: a gift, or a price nobody wrote |
+         * @enum {string}
+         */
+        StockLineOut: "return" | "nothing" | "free";
+        /**
          * StockMovementKind
          * @description A2 (ombor daftari): what a row of the stock ledger (stock_movements.kind) is. - IN: stock-in ("kirim"); quantity > 0. Its reversal (a voided receipt) is an IN row with a negative quantity. - SALE: what a sold line took, by its recipe; quantity < 0. - BATCH_OPEN: what a qozon took when it was opened or topped up; quantity < 0. - RETURN: a posted line voided before it reached the kitchen: the exact negation of its SALE rows; quantity > 0. - ADJUST (wave A3): what a posted stock count corrected: counted minus expected; either sign. - WASTE (wave A3): raw ingredients written off (a manual write-off, or a line that was cooked and voided before   payment); quantity < 0. The reversal of a voided write-off is a WASTE row with a positive quantity.  Only IN changes the moving average; the others move the quantity at the average in force. One exception: an ADJUST that adds stock where the branch has no average yet adopts the price it carries (AverageCost::apply).
          * @enum {string}
          */
         StockMovementKind: "in" | "sale" | "batch_open" | "return" | "adjust" | "waste";
+        /**
+         * StockPackUnit
+         * @description What a paper counts goods in when it does not say how much one of them holds.
+         * @enum {string}
+         */
+        StockPackUnit: "sack" | "box" | "pack" | "bottle" | "piece" | "bunch" | "kg" | "l";
+        /**
+         * StockRowUnit
+         * @description What the quantity of a line read from a paper is counted in: the base units of an ingredient, and the bunch of greens.
+         * @enum {string}
+         */
+        StockRowUnit: "kg" | "l" | "piece" | "bunch";
         /**
          * StopListSubject
          * @description What a branch stop-list entry switches off: a whole product, one of its variants, or a modifier. P6-55 / B9: or an ingredient (module ingredient_stoplist): every dish critically linked to it closes on the branch (MenuAvailability, OrderLineBuilder::stopList resolve it into products; App\Domain\Pos\Ingredients\IngredientStops).
@@ -64222,6 +64431,821 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
         };
     };
+    "stockImport.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    photos: string[];
+                    branch_id?: number | null;
+                    /** Format: uuid */
+                    cash_movement_uuid?: string | null;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            status: components["schemas"]["MenuImportStatus"];
+                            branch_id: number;
+                            created_at: string;
+                            sees_money: boolean;
+                            photos: {
+                                n: number;
+                                status: components["schemas"]["MenuImportPhotoStatus"];
+                                reason: components["schemas"]["MenuImportPhotoFailure"] | null;
+                                lines: number;
+                                width: number;
+                                height: number;
+                            }[];
+                            paper: {
+                                number: string | null;
+                                date: string | null;
+                                supplier: string | null;
+                                total: string | null;
+                            };
+                            total: string;
+                            same_as: {
+                                uuid: string;
+                                received_at: string;
+                                created_by: string | null;
+                            } | null;
+                            lines: {
+                                key: string;
+                                photo: number;
+                                box: {
+                                    x: number;
+                                    y: number;
+                                    w: number;
+                                    h: number;
+                                } | null;
+                                printed: string;
+                                printed_pack: string | null;
+                                ingredient: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                new: {
+                                    name: string;
+                                    base_unit: components["schemas"]["MenuUnit"];
+                                    unit: components["schemas"]["StockRowUnit"];
+                                } | null;
+                                quantity: string | null;
+                                unit: components["schemas"]["StockRowUnit"];
+                                unit_label: string;
+                                units: {
+                                    unit: components["schemas"]["StockRowUnit"];
+                                    label: string;
+                                    each: string | null;
+                                }[];
+                                amount: string | null;
+                                unit_price: string | null;
+                                last_price: string | null;
+                                marks: components["schemas"]["StockLineMark"][];
+                                options: {
+                                    quantity: string | null;
+                                    amount: string | null;
+                                }[];
+                                ask: components["schemas"]["StockLineAsk"] | null;
+                                pack: {
+                                    count: string;
+                                    unit: components["schemas"]["StockPackUnit"];
+                                    label: string;
+                                    each: string | null;
+                                } | null;
+                                leave_out: components["schemas"]["StockLineOut"] | null;
+                            }[];
+                            lines_max: number;
+                            lines_cut: number;
+                            result: {
+                                receipt_uuid: string;
+                                lines: number;
+                                created: number;
+                                total: string;
+                            } | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description stock_photo_limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "stockImport.open": {
+        parameters: {
+            query?: {
+                /** @description The branch (a branch-bound caller: their own). */
+                branch_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            status: components["schemas"]["MenuImportStatus"];
+                            branch_id: number;
+                            created_at: string;
+                            sees_money: boolean;
+                            photos: {
+                                n: number;
+                                status: components["schemas"]["MenuImportPhotoStatus"];
+                                reason: components["schemas"]["MenuImportPhotoFailure"] | null;
+                                lines: number;
+                                width: number;
+                                height: number;
+                            }[];
+                            paper: {
+                                number: string | null;
+                                date: string | null;
+                                supplier: string | null;
+                                total: string | null;
+                            };
+                            total: string;
+                            same_as: {
+                                uuid: string;
+                                received_at: string;
+                                created_by: string | null;
+                            } | null;
+                            lines: {
+                                key: string;
+                                photo: number;
+                                box: {
+                                    x: number;
+                                    y: number;
+                                    w: number;
+                                    h: number;
+                                } | null;
+                                printed: string;
+                                printed_pack: string | null;
+                                ingredient: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                new: {
+                                    name: string;
+                                    base_unit: components["schemas"]["MenuUnit"];
+                                    unit: components["schemas"]["StockRowUnit"];
+                                } | null;
+                                quantity: string | null;
+                                unit: components["schemas"]["StockRowUnit"];
+                                unit_label: string;
+                                units: {
+                                    unit: components["schemas"]["StockRowUnit"];
+                                    label: string;
+                                    each: string | null;
+                                }[];
+                                amount: string | null;
+                                unit_price: string | null;
+                                last_price: string | null;
+                                marks: components["schemas"]["StockLineMark"][];
+                                options: {
+                                    quantity: string | null;
+                                    amount: string | null;
+                                }[];
+                                ask: components["schemas"]["StockLineAsk"] | null;
+                                pack: {
+                                    count: string;
+                                    unit: components["schemas"]["StockPackUnit"];
+                                    label: string;
+                                    each: string | null;
+                                } | null;
+                                leave_out: components["schemas"]["StockLineOut"] | null;
+                            }[];
+                            lines_max: number;
+                            lines_cut: number;
+                            result: {
+                                receipt_uuid: string;
+                                lines: number;
+                                created: number;
+                                total: string;
+                            } | null;
+                        } | null;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "stockImport.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            status: components["schemas"]["MenuImportStatus"];
+                            branch_id: number;
+                            created_at: string;
+                            sees_money: boolean;
+                            photos: {
+                                n: number;
+                                status: components["schemas"]["MenuImportPhotoStatus"];
+                                reason: components["schemas"]["MenuImportPhotoFailure"] | null;
+                                lines: number;
+                                width: number;
+                                height: number;
+                            }[];
+                            paper: {
+                                number: string | null;
+                                date: string | null;
+                                supplier: string | null;
+                                total: string | null;
+                            };
+                            total: string;
+                            same_as: {
+                                uuid: string;
+                                received_at: string;
+                                created_by: string | null;
+                            } | null;
+                            lines: {
+                                key: string;
+                                photo: number;
+                                box: {
+                                    x: number;
+                                    y: number;
+                                    w: number;
+                                    h: number;
+                                } | null;
+                                printed: string;
+                                printed_pack: string | null;
+                                ingredient: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                new: {
+                                    name: string;
+                                    base_unit: components["schemas"]["MenuUnit"];
+                                    unit: components["schemas"]["StockRowUnit"];
+                                } | null;
+                                quantity: string | null;
+                                unit: components["schemas"]["StockRowUnit"];
+                                unit_label: string;
+                                units: {
+                                    unit: components["schemas"]["StockRowUnit"];
+                                    label: string;
+                                    each: string | null;
+                                }[];
+                                amount: string | null;
+                                unit_price: string | null;
+                                last_price: string | null;
+                                marks: components["schemas"]["StockLineMark"][];
+                                options: {
+                                    quantity: string | null;
+                                    amount: string | null;
+                                }[];
+                                ask: components["schemas"]["StockLineAsk"] | null;
+                                pack: {
+                                    count: string;
+                                    unit: components["schemas"]["StockPackUnit"];
+                                    label: string;
+                                    each: string | null;
+                                } | null;
+                                leave_out: components["schemas"]["StockLineOut"] | null;
+                            }[];
+                            lines_max: number;
+                            lines_cut: number;
+                            result: {
+                                receipt_uuid: string;
+                                lines: number;
+                                created: number;
+                                total: string;
+                            } | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "stockImport.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            status: components["schemas"]["MenuImportStatus"];
+                            branch_id: number;
+                            created_at: string;
+                            sees_money: boolean;
+                            photos: {
+                                n: number;
+                                status: components["schemas"]["MenuImportPhotoStatus"];
+                                reason: components["schemas"]["MenuImportPhotoFailure"] | null;
+                                lines: number;
+                                width: number;
+                                height: number;
+                            }[];
+                            paper: {
+                                number: string | null;
+                                date: string | null;
+                                supplier: string | null;
+                                total: string | null;
+                            };
+                            total: string;
+                            same_as: {
+                                uuid: string;
+                                received_at: string;
+                                created_by: string | null;
+                            } | null;
+                            lines: {
+                                key: string;
+                                photo: number;
+                                box: {
+                                    x: number;
+                                    y: number;
+                                    w: number;
+                                    h: number;
+                                } | null;
+                                printed: string;
+                                printed_pack: string | null;
+                                ingredient: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                new: {
+                                    name: string;
+                                    base_unit: components["schemas"]["MenuUnit"];
+                                    unit: components["schemas"]["StockRowUnit"];
+                                } | null;
+                                quantity: string | null;
+                                unit: components["schemas"]["StockRowUnit"];
+                                unit_label: string;
+                                units: {
+                                    unit: components["schemas"]["StockRowUnit"];
+                                    label: string;
+                                    each: string | null;
+                                }[];
+                                amount: string | null;
+                                unit_price: string | null;
+                                last_price: string | null;
+                                marks: components["schemas"]["StockLineMark"][];
+                                options: {
+                                    quantity: string | null;
+                                    amount: string | null;
+                                }[];
+                                ask: components["schemas"]["StockLineAsk"] | null;
+                                pack: {
+                                    count: string;
+                                    unit: components["schemas"]["StockPackUnit"];
+                                    label: string;
+                                    each: string | null;
+                                } | null;
+                                leave_out: components["schemas"]["StockLineOut"] | null;
+                            }[];
+                            lines_max: number;
+                            lines_cut: number;
+                            result: {
+                                receipt_uuid: string;
+                                lines: number;
+                                created: number;
+                                total: string;
+                            } | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description stock_import_not_yours */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description stock_import_closed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "stockImport.apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    paper?: {
+                        number?: string | null;
+                        /** Format: date */
+                        date?: string | null;
+                        supplier?: string | null;
+                    };
+                    lines: {
+                        key: string;
+                        ingredient_id?: number | null;
+                        new?: {
+                            name?: string;
+                            base_unit?: components["schemas"]["MenuUnit"];
+                            unit?: components["schemas"]["StockRowUnit"] | null;
+                        } | null;
+                        quantity: string;
+                        unit: components["schemas"]["StockRowUnit"];
+                        amount?: string | null;
+                        pack_each?: string | null;
+                        pack_confirmed?: boolean | null;
+                        free?: boolean | null;
+                    }[];
+                    seen_jumps?: string[] | null;
+                    /** Format: uuid */
+                    seen_same_as?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            receipt_uuid: string;
+                            lines: number;
+                            created: number;
+                            total: string;
+                            already: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description same_paper, price_jump, stock_import_reading, stock_import_closed, stock_busy */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "stockImport.photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture */
+            200: {
+                headers: {
+                    "Content-Disposition"?: "inline";
+                    "X-Content-Type-Options"?: "nosniff";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "stockImport.replacePhoto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description Maximum file size: 2048 kilobytes.
+                     */
+                    photo: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            status: components["schemas"]["MenuImportStatus"];
+                            branch_id: number;
+                            created_at: string;
+                            sees_money: boolean;
+                            photos: {
+                                n: number;
+                                status: components["schemas"]["MenuImportPhotoStatus"];
+                                reason: components["schemas"]["MenuImportPhotoFailure"] | null;
+                                lines: number;
+                                width: number;
+                                height: number;
+                            }[];
+                            paper: {
+                                number: string | null;
+                                date: string | null;
+                                supplier: string | null;
+                                total: string | null;
+                            };
+                            total: string;
+                            same_as: {
+                                uuid: string;
+                                received_at: string;
+                                created_by: string | null;
+                            } | null;
+                            lines: {
+                                key: string;
+                                photo: number;
+                                box: {
+                                    x: number;
+                                    y: number;
+                                    w: number;
+                                    h: number;
+                                } | null;
+                                printed: string;
+                                printed_pack: string | null;
+                                ingredient: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                new: {
+                                    name: string;
+                                    base_unit: components["schemas"]["MenuUnit"];
+                                    unit: components["schemas"]["StockRowUnit"];
+                                } | null;
+                                quantity: string | null;
+                                unit: components["schemas"]["StockRowUnit"];
+                                unit_label: string;
+                                units: {
+                                    unit: components["schemas"]["StockRowUnit"];
+                                    label: string;
+                                    each: string | null;
+                                }[];
+                                amount: string | null;
+                                unit_price: string | null;
+                                last_price: string | null;
+                                marks: components["schemas"]["StockLineMark"][];
+                                options: {
+                                    quantity: string | null;
+                                    amount: string | null;
+                                }[];
+                                ask: components["schemas"]["StockLineAsk"] | null;
+                                pack: {
+                                    count: string;
+                                    unit: components["schemas"]["StockPackUnit"];
+                                    label: string;
+                                    each: string | null;
+                                } | null;
+                                leave_out: components["schemas"]["StockLineOut"] | null;
+                            }[];
+                            lines_max: number;
+                            lines_cut: number;
+                            result: {
+                                receipt_uuid: string;
+                                lines: number;
+                                created: number;
+                                total: string;
+                            } | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description stock_import_closed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description stock_photo_limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "stockImport.removePhoto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            status: components["schemas"]["MenuImportStatus"];
+                            branch_id: number;
+                            created_at: string;
+                            sees_money: boolean;
+                            photos: {
+                                n: number;
+                                status: components["schemas"]["MenuImportPhotoStatus"];
+                                reason: components["schemas"]["MenuImportPhotoFailure"] | null;
+                                lines: number;
+                                width: number;
+                                height: number;
+                            }[];
+                            paper: {
+                                number: string | null;
+                                date: string | null;
+                                supplier: string | null;
+                                total: string | null;
+                            };
+                            total: string;
+                            same_as: {
+                                uuid: string;
+                                received_at: string;
+                                created_by: string | null;
+                            } | null;
+                            lines: {
+                                key: string;
+                                photo: number;
+                                box: {
+                                    x: number;
+                                    y: number;
+                                    w: number;
+                                    h: number;
+                                } | null;
+                                printed: string;
+                                printed_pack: string | null;
+                                ingredient: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                new: {
+                                    name: string;
+                                    base_unit: components["schemas"]["MenuUnit"];
+                                    unit: components["schemas"]["StockRowUnit"];
+                                } | null;
+                                quantity: string | null;
+                                unit: components["schemas"]["StockRowUnit"];
+                                unit_label: string;
+                                units: {
+                                    unit: components["schemas"]["StockRowUnit"];
+                                    label: string;
+                                    each: string | null;
+                                }[];
+                                amount: string | null;
+                                unit_price: string | null;
+                                last_price: string | null;
+                                marks: components["schemas"]["StockLineMark"][];
+                                options: {
+                                    quantity: string | null;
+                                    amount: string | null;
+                                }[];
+                                ask: components["schemas"]["StockLineAsk"] | null;
+                                pack: {
+                                    count: string;
+                                    unit: components["schemas"]["StockPackUnit"];
+                                    label: string;
+                                    each: string | null;
+                                } | null;
+                                leave_out: components["schemas"]["StockLineOut"] | null;
+                            }[];
+                            lines_max: number;
+                            lines_cut: number;
+                            result: {
+                                receipt_uuid: string;
+                                lines: number;
+                                created: number;
+                                total: string;
+                            } | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description stock_import_last_photo, stock_import_closed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "stock.movements": {
         parameters: {
             query?: {
@@ -64437,6 +65461,9 @@ export interface operations {
                                 voided_at: string | null;
                                 voided_by_name: string | null;
                                 void_reason: string | null;
+                                document_number: string | null;
+                                document_date: string | null;
+                                supplier: string | null;
                                 lines: {
                                     ingredient_id: number;
                                     name: string | null;
@@ -64511,6 +65538,9 @@ export interface operations {
                                 voided_at: string | null;
                                 voided_by_name: string | null;
                                 void_reason: string | null;
+                                document_number: string | null;
+                                document_date: string | null;
+                                supplier: string | null;
                                 lines: {
                                     ingredient_id: number;
                                     name: string | null;
@@ -64546,6 +65576,9 @@ export interface operations {
                                 voided_at: string | null;
                                 voided_by_name: string | null;
                                 void_reason: string | null;
+                                document_number: string | null;
+                                document_date: string | null;
+                                supplier: string | null;
                                 lines: {
                                     ingredient_id: number;
                                     name: string | null;
@@ -64594,6 +65627,9 @@ export interface operations {
                             voided_at: string | null;
                             voided_by_name: string | null;
                             void_reason: string | null;
+                            document_number: string | null;
+                            document_date: string | null;
+                            supplier: string | null;
                             lines: {
                                 ingredient_id: number;
                                 name: string | null;
@@ -64651,6 +65687,9 @@ export interface operations {
                                 voided_at: string | null;
                                 voided_by_name: string | null;
                                 void_reason: string | null;
+                                document_number: string | null;
+                                document_date: string | null;
+                                supplier: string | null;
                                 lines: {
                                     ingredient_id: number;
                                     name: string | null;

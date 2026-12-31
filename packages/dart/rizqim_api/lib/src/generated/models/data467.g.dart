@@ -7,23 +7,15 @@ part of 'data467.dart';
 // **************************************************************************
 
 Data467 _$Data467FromJson(Map<String, dynamic> json) => Data467(
-  orderUuid: json['order_uuid'] as String,
-  shortCode: json['short_code'] as String?,
-  amount: json['amount'] as String,
-  orderTotal: json['order_total'] as String,
-  orderType: json['order_type'] as String,
-  customerName: json['customer_name'] as String?,
-  decidedAt: json['decided_at'] as String?,
-  billRefund: json['bill_refund'] as bool?,
+  requests: (json['requests'] as List<dynamic>)
+      .map((e) => Requests2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  missed: (json['missed'] as List<dynamic>)
+      .map((e) => Missed.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data467ToJson(Data467 instance) => <String, dynamic>{
-  'order_uuid': instance.orderUuid,
-  'short_code': instance.shortCode,
-  'amount': instance.amount,
-  'order_total': instance.orderTotal,
-  'order_type': instance.orderType,
-  'customer_name': instance.customerName,
-  'decided_at': instance.decidedAt,
-  'bill_refund': instance.billRefund,
+  'requests': instance.requests,
+  'missed': instance.missed,
 };

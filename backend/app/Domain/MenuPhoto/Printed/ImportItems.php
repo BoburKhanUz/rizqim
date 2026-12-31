@@ -3,6 +3,8 @@
 namespace App\Domain\MenuPhoto\Printed;
 
 use App\Domain\MenuPhoto\MenuImports;
+use App\Domain\PhotoImport\ImportedPhoto;
+use App\Domain\PhotoImport\NameKey;
 use App\Enums\MenuPriceDoubt;
 
 /**
@@ -21,18 +23,13 @@ final class ImportItems
     /** Two prices of one size: the higher is so many times the lower at most */
     private const NEAR = 1.3;
 
-    /** An item's name within its import: the photo's number and the dish's place on it, both from 1. */
-    public static function key(int $photo, int $index): string
-    {
-        return $photo . '-' . ($index + 1);
-    }
-
     /**
      * @param  array<int, list<Dish>>  $photos  a photo's number => its dishes
      * @param  array<string, OnMenu>  $menu  NameKey => the store's dish of that name
+     * @param  array<int, int>  $ids  a photo's number => its id, for the keys (ImportedPhoto::key); without one its number
      * @return list<Item>
      */
-    public static function of(array $photos, array $menu): array
+    public static function of(array $photos, array $menu, array $ids = []): array
     {
         $items = [];
         $seen = [];
@@ -45,7 +42,7 @@ final class ImportItems
                 }
                 $seen[$same] = true;
                 $items[] = [
-                    'key' => self::key($n, $index),
+                    'key' => ImportedPhoto::key($ids[$n] ?? $n, $index),
                     'photo' => $n,
                     'box' => $dish['box'],
                     'name' => $dish['name'],

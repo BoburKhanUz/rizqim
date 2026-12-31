@@ -4,51 +4,55 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'lines34.dart';
+import 'menu_import_status.dart';
+import 'photos11.dart';
+import 'paper6.dart';
+import 'same_as5.dart';
+import 'lines36.dart';
+import 'result11.dart';
 
 part 'data358.g.dart';
 
 @JsonSerializable()
 class Data358 {
   const Data358({
-    required this.uuid,
+    required this.id,
+    required this.status,
     required this.branchId,
-    required this.receivedAt,
-    required this.note,
-    required this.createdByName,
-    required this.cashMovementUuid,
-    required this.cashMovementCategory,
-    required this.voidedAt,
-    required this.voidedByName,
-    required this.voidReason,
+    required this.createdAt,
+    required this.seesMoney,
+    required this.photos,
+    required this.paper,
+    required this.total,
+    required this.sameAs,
     required this.lines,
-    this.totalAmount,
+    required this.linesMax,
+    required this.linesCut,
+    required this.result,
   });
 
   factory Data358.fromJson(Map<String, Object?> json) =>
       _$Data358FromJson(json);
 
-  final String uuid;
+  final int id;
+  final MenuImportStatus status;
   @JsonKey(name: 'branch_id')
   final int branchId;
-  @JsonKey(name: 'received_at')
-  final String receivedAt;
-  final String? note;
-  @JsonKey(name: 'created_by_name')
-  final String? createdByName;
-  @JsonKey(name: 'cash_movement_uuid')
-  final String? cashMovementUuid;
-  @JsonKey(name: 'cash_movement_category')
-  final String? cashMovementCategory;
-  @JsonKey(name: 'voided_at')
-  final String? voidedAt;
-  @JsonKey(name: 'voided_by_name')
-  final String? voidedByName;
-  @JsonKey(name: 'void_reason')
-  final String? voidReason;
-  final List<Lines34> lines;
-  @JsonKey(name: 'total_amount')
-  final String? totalAmount;
+  @JsonKey(name: 'created_at')
+  final String createdAt;
+  @JsonKey(name: 'sees_money')
+  final bool seesMoney;
+  final List<Photos11> photos;
+  final Paper6 paper;
+  final String total;
+  @JsonKey(name: 'same_as')
+  final SameAs5? sameAs;
+  final List<Lines36> lines;
+  @JsonKey(name: 'lines_max')
+  final int linesMax;
+  @JsonKey(name: 'lines_cut')
+  final int linesCut;
+  final Result11? result;
 
   Map<String, Object?> toJson() => _$Data358ToJson(this);
 }
