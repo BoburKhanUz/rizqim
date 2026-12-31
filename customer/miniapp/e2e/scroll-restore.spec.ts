@@ -27,7 +27,7 @@ test('a tab opened from the bar is where it was left', async ({ page, api }) => 
   await nav.getByRole('link', { name: 'Profil' }).click()
   await expect(page.getByRole('heading', { name: 'Ali Valiyev' }).first()).toBeVisible()
   expect(await scrollY(page)).toBe(0)
-  await nav.getByRole('link', { name: 'Katalog' }).click()
+  await nav.getByRole('link', { name: 'Bosh sahifa' }).click()
   await expect(page.getByRole('heading', { name: 'Lavash' })).toBeVisible()
   await expect.poll(() => scrollY(page)).toBe(left)
 })

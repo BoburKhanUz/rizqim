@@ -10,6 +10,8 @@ export interface KeyboardInput {
   /** The page's height now, and the height of the part of it that is visible. */
   inner: number;
   visual: number;
+  /** How far the visible part was moved down over the page (iOS moves it to show the field). */
+  offset?: number;
 }
 
 const CLOSED: KeyboardState = { open: false, height: 0 };
@@ -20,9 +22,9 @@ const MIN_KEYBOARD_PX = 120;
  * Open or closed, and how much of the page the keyboard COVERS (0 where the shell made the page smaller for it: the
  * bottom of the page is then right above the keyboard already).
  */
-export function keyboardState({ native, typing, base, inner, visual }: KeyboardInput): KeyboardState {
+export function keyboardState({ native, typing, base, inner, visual, offset = 0 }: KeyboardInput): KeyboardState {
   if (native.open) return { open: true, height: Math.max(0, Math.round(native.height - Math.max(0, base - inner))) };
-  if (typing && base - Math.min(inner, visual) >= MIN_KEYBOARD_PX) return { open: true, height: Math.max(0, Math.round(inner - visual)) };
+  if (typing && base - Math.min(inner, visual) >= MIN_KEYBOARD_PX) return { open: true, height: Math.max(0, Math.round(inner - visual - offset)) };
   return CLOSED;
 }
 
@@ -56,7 +58,7 @@ export function createKeyboardWatch(native: () => KeyboardState, onNative: (list
       base = inner;
     }
     base = Math.max(base, inner);
-    const next = keyboardState({ native: native(), typing: isTyping(document.activeElement), base, inner, visual: window.visualViewport?.height ?? inner });
+    const next = keyboardState({ native: native(), typing: isTyping(document.activeElement), base, inner, visual: window.visualViewport?.height ?? inner, offset: window.visualViewport?.offsetTop });
     if (next.open === state.open && next.height === state.height) return;
     const opened = next.open && !state.open;
     state = next;
@@ -76,6 +78,7 @@ export function createKeyboardWatch(native: () => KeyboardState, onNative: (list
     const viewport = window.visualViewport;
     window.addEventListener('resize', read, { passive: true });
     viewport?.addEventListener('resize', read, { passive: true });
+    viewport?.addEventListener('scroll', read, { passive: true });
     document.addEventListener('focusin', read);
     document.addEventListener('focusout', read);
     const offNative = onNative(read);
@@ -83,6 +86,7 @@ export function createKeyboardWatch(native: () => KeyboardState, onNative: (list
     return () => {
       window.removeEventListener('resize', read);
       viewport?.removeEventListener('resize', read);
+      viewport?.removeEventListener('scroll', read);
       document.removeEventListener('focusin', read);
       document.removeEventListener('focusout', read);
       offNative();

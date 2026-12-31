@@ -34,8 +34,8 @@ const loaded = async (page: Page) => {
 test('every page lights the tab it belongs to', async ({ page, api }) => {
   const lit = page.getByTestId('bottom-dock').getByRole('navigation').locator('[aria-current]')
   for (const [path, tab] of [
-    ['/', 'Katalog'], ['/stores', 'Katalog'], ['/stores/ranking', 'Katalog'], [`/store/${api.store.uuid}`, 'Katalog'], ['/category/1', 'Katalog'],
-    ['/cart', 'Savat'], ['/orders', 'Buyurtmalarim'], ['/profile', 'Profil'], ['/notifications', 'Profil'], ['/complaints', 'Profil'],
+    ['/', 'Bosh sahifa'], ['/stores', 'Bosh sahifa'], ['/stores/ranking', 'Bosh sahifa'], [`/store/${api.store.uuid}`, 'Bosh sahifa'], ['/category/1', 'Bosh sahifa'],
+    ['/cart', 'Savat'], ['/orders', 'Buyurtmalar'], ['/profile', 'Profil'], ['/notifications', 'Profil'], ['/complaints', 'Profil'],
   ]) {
     await page.goto(path)
     await expect.soft(lit, path).toHaveText(tab)

@@ -21,6 +21,7 @@ import { lazyWithRetry } from './lib/lazyWithRetry';
 import { loadCategoryDetail, loadOrders, loadStoreDetail, loadStores } from './lib/customerPages';
 import { useLaunchNavigation } from './lib/launchStart';
 import './lib/cartTabs';
+import { useAppliedLook, useLook } from './lib/look';
 import { getRoleHomePath, isCustomerRole } from './lib/roles';
 import { useTelegramBackButton } from './hooks/useTelegramBackButton';
 import { BottomNav } from './components/navigation/BottomNav';
@@ -187,11 +188,11 @@ function AppContent() {
   const waitsForDeletion = useDeletion((state) => state.waiting !== null);
   const reloads = useReloads(); // the installed app's "try again"; always 0 in Telegram
 
-  useEffect(() => {
-    initTelegramApp();
-    // Theme (data-theme + Telegram header/background colours), swipes; follows Telegram's theme changes
-    return startTelegramChrome();
-  }, []);
+  useEffect(() => initTelegramApp(), []);
+  // Theme (data-theme + Telegram header/background colours), swipes; follows Telegram's theme changes. Again when the
+  // look changes: the page behind Telegram's header has another colour then
+  const look = useLook();
+  useEffect(() => startTelegramChrome(), [look]);
 
   if (isAuthenticating) return <FullScreenLoader message={t('connecting')} />;
   
@@ -274,6 +275,7 @@ function OfflineScreen() {
 }
 
 function App() {
+  useAppliedLook();
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
   // Opened without a connection: there is nothing to show yet, whichever build it is
   const [startedOffline, setStartedOffline] = useState(isOffline);

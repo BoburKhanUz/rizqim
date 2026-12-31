@@ -4,6 +4,8 @@ import { nativeMainButton, resolveCssColor, useThemeStore } from '../lib/twa';
 
 export interface MainButtonOptions {
   text: string;
+  // A sum beside the words ("82 000 so'm"): at the other end of the in-page button, after a dot in Telegram's
+  amount?: string;
   // May return a promise: further presses are ignored until it settles
   onClick: () => void | Promise<unknown>;
   enabled?: boolean; // false: shown, but cannot be pressed (e.g. the form is not complete)
@@ -15,6 +17,7 @@ export interface MainButtonOptions {
 interface Owner {
   id: string;
   text: string;
+  amount?: string;
   enabled: boolean;
   waiting: boolean;
   progress: boolean;
@@ -27,6 +30,7 @@ interface Owner {
 interface FallbackState {
   owner: string | null;
   text: string;
+  amount?: string;
   enabled: boolean;
   waiting: boolean;
   progress: boolean;
@@ -60,15 +64,16 @@ function render(): void {
     } else {
       // One handler for the button's whole life: it always presses whoever is on top at that moment
       if (!nativeOff) nativeOff = native.onClick(() => activeOwner()?.press());
+      const onCustomerScreen = document.documentElement.dataset.look === 'shop';
       const off = !active.enabled && !active.waiting && !active.progress;
       native.update({
-        text: active.text,
+        text: active.amount ? `${active.text} · ${active.amount}` : active.text,
         enabled: active.enabled,
         progress: active.progress,
         visible: true,
         // Telegram draws a button that cannot be pressed like any other: it looks off only in other colours
-        color: resolveCssColor(off ? 'var(--rz-surface)' : 'var(--rz-brand)'),
-        textColor: resolveCssColor(off ? 'var(--rz-fg-muted)' : 'var(--rz-on-brand)'),
+        color: resolveCssColor(off ? 'var(--rz-surface)' : onCustomerScreen ? 'var(--rz-action-deep)' : 'var(--rz-brand)'),
+        textColor: resolveCssColor(off ? 'var(--rz-fg-muted)' : onCustomerScreen ? 'var(--rz-on-action)' : 'var(--rz-on-brand)'),
       });
     }
     if (useMainButtonFallback.getState().owner !== null) useMainButtonFallback.setState(NO_FALLBACK);
@@ -76,7 +81,7 @@ function render(): void {
   }
   useMainButtonFallback.setState(
     active
-      ? { owner: active.id, text: active.text, enabled: active.enabled, waiting: active.waiting, progress: active.progress, visible: true, onClick: active.press }
+      ? { owner: active.id, text: active.text, amount: active.amount, enabled: active.enabled, waiting: active.waiting, progress: active.progress, visible: true, onClick: active.press }
       : NO_FALLBACK,
   );
 }
@@ -98,7 +103,7 @@ const REPEAT_GUARD_MS = 700;
 // Inside Telegram it is Telegram's MainButton (painted in the brand colour); elsewhere an in-page button in the
 // bottom dock. Returns whether Telegram's button is used. A sheet that asks for it while its page has it takes it
 // over, and the page gets it back when the sheet closes.
-export function useMainButton({ text, onClick, enabled = true, waiting = false, progress = false, visible = true }: MainButtonOptions): { native: boolean } {
+export function useMainButton({ text, amount, onClick, enabled = true, waiting = false, progress = false, visible = true }: MainButtonOptions): { native: boolean } {
   const id = useId();
   const isNative = nativeMainButton() !== null;
   const themeRevision = useThemeStore((state) => state.revision);
@@ -136,9 +141,9 @@ export function useMainButton({ text, onClick, enabled = true, waiting = false, 
 
   // themeRevision: the brand colour differs per theme, read it again when the theme changes
   useEffect(() => {
-    owners = owners.map((owner) => (owner.id === id ? { ...owner, text, enabled, waiting, progress, visible } : owner));
+    owners = owners.map((owner) => (owner.id === id ? { ...owner, text, amount, enabled, waiting, progress, visible } : owner));
     render();
-  }, [id, text, enabled, waiting, progress, visible, isNative, themeRevision]);
+  }, [id, text, amount, enabled, waiting, progress, visible, isNative, themeRevision]);
 
   return { native: isNative };
 }

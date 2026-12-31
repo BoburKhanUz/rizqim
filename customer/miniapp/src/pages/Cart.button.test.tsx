@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MainButtonHost } from '../components/ui/MainButtonHost';
@@ -92,11 +92,11 @@ async function show({ type = 'delivery', quote = 'ready', preview = 'ready', bel
     act(() => screen.getByRole('button', { name: /^Olib ketish/ }).click());
     await settle();
   }
-  const button = [...document.querySelectorAll<HTMLButtonElement>('.dock-ground button')][0];
+  const button = within(screen.getByTestId('main-button')).getByRole<HTMLButtonElement>('button');
   return {
     text: button.textContent!.replace(/\s/g, ' '),
     // orange: the action itself, grey: the reason it cannot be done
-    colour: button.classList.contains('bg-brand') ? 'orange' : 'grey',
+    colour: button.classList.contains('bg-action') ? 'orange' : 'grey',
     enabled: !button.disabled,
   };
 }

@@ -1,5 +1,5 @@
 import { Minus, Plus, Trash2 } from 'lucide-react';
-import { cx } from '../ui';
+import { cx } from '@rizqim/ui';
 
 interface QuantityStepperProps {
   quantity: number;
@@ -17,14 +17,22 @@ interface QuantityStepperProps {
   decrementDimmed?: boolean;
   // What is shown between the buttons instead of the number: "0,5 kg" for an item sold by weight
   valueLabel?: string;
+  // line: a pill in a row of the cart; bar: beside the main button; weight: across the page, for a dish sold by weight
+  size?: keyof typeof SIZE;
   className?: string;
 }
 
+const SIZE = {
+  line: { group: 'inline-flex rounded-full', button: '', value: 'text-body font-bold', icon: 'size-5' },
+  bar: { group: 'inline-flex min-h-14 rounded-button', button: '', value: 'text-headline font-bold', icon: 'size-[22px]' },
+  weight: { group: 'flex justify-between rounded-photo px-4 py-5', button: 'bg-surface dark:bg-outline', value: 'text-hero font-extrabold', icon: 'size-[22px]' },
+} as const;
+
 const BUTTON =
-  'flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-brand-soft-fg transition-transform motion-safe:active:scale-90 ' +
+  'flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-fg transition-transform motion-safe:active:scale-90 ' +
   'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand';
 
-// - 2 +: a pill with two 44x44 buttons. Used on the store page and in the cart.
+// - 2 +: two 44x44 buttons on the soft ground. Used on the store page, in a dish's sheet and in the cart.
 export function QuantityStepper({
   quantity,
   onDecrement,
@@ -36,22 +44,24 @@ export function QuantityStepper({
   incrementDimmed = false,
   decrementDimmed = false,
   valueLabel,
+  size = 'line',
   className,
 }: QuantityStepperProps) {
+  const look = SIZE[size];
   const DecrementIcon = removeAtOne && quantity <= removeAt ? Trash2 : Minus;
   return (
-    <div role="group" className={cx('inline-flex shrink-0 items-center rounded-full bg-brand-soft', className)}>
+    <div role="group" className={cx('shrink-0 items-center bg-soft', look.group, className)}>
       <button
         type="button"
         aria-label={decrementLabel}
         title={decrementLabel}
         aria-disabled={decrementDimmed || undefined}
         onClick={onDecrement}
-        className={cx(BUTTON, decrementDimmed && 'opacity-40')}
+        className={cx(BUTTON, look.button, decrementDimmed && 'opacity-40')}
       >
-        <DecrementIcon aria-hidden="true" className="size-[18px]" />
+        <DecrementIcon aria-hidden="true" className={look.icon} />
       </button>
-      <span aria-live="polite" className={cx('text-center text-body font-bold text-brand-soft-fg', valueLabel ? 'min-w-14 whitespace-nowrap' : 'min-w-6 max-[379px]:min-w-5')}>
+      <span aria-live="polite" className={cx('text-center text-fg', look.value, valueLabel ? 'min-w-14 whitespace-nowrap' : 'min-w-6 max-[379px]:min-w-5')}>
         {valueLabel ?? quantity}
       </span>
       <button
@@ -60,9 +70,9 @@ export function QuantityStepper({
         title={incrementLabel}
         aria-disabled={incrementDimmed || undefined}
         onClick={onIncrement}
-        className={cx(BUTTON, incrementDimmed && 'opacity-40')}
+        className={cx(BUTTON, look.button, incrementDimmed && 'opacity-40')}
       >
-        <Plus aria-hidden="true" className="size-[18px]" />
+        <Plus aria-hidden="true" className={look.icon} />
       </button>
     </div>
   );
