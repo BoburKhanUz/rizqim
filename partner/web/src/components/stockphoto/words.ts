@@ -3,7 +3,7 @@ import { inZone, todayIn } from '@/lib/storeTime';
 import type { Translate } from '@/i18n';
 import type { StockImport } from './api';
 import { baseOf, chosenOption, difference, isYellow, movedPrice, priceOf, saysMore, type EachAsk, type Row, type Tally } from './check';
-import { decimalText, isMore, over, same } from './decimal';
+import { decimalText, isMore, over, same, short } from './decimal';
 
 // The sentences of the list, made from what a line is.
 
@@ -51,7 +51,7 @@ export function reasonsOf(row: Row, words: Words, wide = false): string[] {
         : t('sph_mark_corrected', { now: decimalText(now?.quantity ?? row.quantity ?? '', language) }),
     );
   }
-  if (marks.includes('pack_from_price') && line.pack && row.each) {
+  if (marks.includes('pack_from_price') && line.pack && row.each && !row.whole && baseOf(row.unit.unit) === baseOf(line.unit)) {
     const pack = t(ONE[line.pack.unit]);
     const each = amountOf(row.each, baseOf(row.unit.unit), words);
     // Another choice than the likely one is not what the price says
@@ -78,6 +78,7 @@ export function reasonsOf(row: Row, words: Words, wide = false): string[] {
   else if (row.out) list.push(outText(row.out, t));
   // A row is not yellow without a word
   if (list.length === 0 && isYellow(row)) list.push(t('sph_mark_unsure'));
+  if (row.stock !== null && row.target.id !== null && baseOf(row.unit.unit) !== row.target.base) list.push(t('sph_in_stock', { quantity: amountOf(short(row.stock), row.target.base, words) }));
   if (row.target.id === null) list.push(t('sph_new_note'));
   else if (price && !jumped && !told && !row.asksQuantity) list.push(price);
   return list;

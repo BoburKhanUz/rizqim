@@ -10,7 +10,7 @@ import { describeError } from '../menu/serverError';
 import { DEFAULT_TIMEZONE } from '../reports/period';
 import { DiscardDialog } from '../photo/DiscardDialog';
 import { Frame } from '../photo/Frame';
-import { useDiscard, usePhotoUrls, useWide } from '../photo/hooks';
+import { useDiscard, useKeepFocus, usePhotoUrls, useWide } from '../photo/hooks';
 import type { CheckProps } from '../photo/PhotoFlow';
 import { PhotoViewer } from '../photo/PhotoViewer';
 import { Problems } from '../photo/Problems';
@@ -38,10 +38,12 @@ export function Checking({ kind, current, arrived, onRequest, onDone, onDiscarde
   const { t, language } = useI18n();
   const words = { t, language };
   const wide = useWide();
-  const timezone = useAccess()?.timezone ?? DEFAULT_TIMEZONE;
+  const access = useAccess();
+  const timezone = access?.timezone ?? DEFAULT_TIMEZONE;
+  const userId = access?.userId ?? null;
   const branches = useMenuBranches().data ?? [];
   const { lines, photos } = current;
-  const draft = useMemo(() => stockDraft(current.branch_id), [current.branch_id]);
+  const draft = useMemo(() => stockDraft(userId, current.branch_id), [userId, current.branch_id]);
   const [edits, setEdits] = useState<Edits>(() => draft.read(current.id));
   useEffect(() => draft.keep(current.id, edits), [draft, current.id, edits]);
 
@@ -74,6 +76,8 @@ export function Checking({ kind, current, arrived, onRequest, onDone, onDiscarde
     onDone,
   });
   const discard = useDiscard(kind, current.id, onDiscarded);
+
+  useKeepFocus(main, sending || discard.isPending);
 
   // Gone to once, when it arrives and the list may be used again
   const read = useRef<typeof refusal>(null);

@@ -7,7 +7,7 @@ import { useI18n } from '../I18nProvider';
 import { describeError } from '../menu/serverError';
 import { photoKeys, type PhotoKind } from '../photo/kind';
 import type { CheckProps } from '../photo/PhotoFlow';
-import { priceJumps, samePaper, type ApplyBody, type ApplyResult, type SameAs, type StockImport } from './api';
+import { OTHER_QUANTITY, priceJumps, samePaper, type ApplyBody, type ApplyResult, type SameAs, type StockImport } from './api';
 import { applyBody, isKept, placeErrors, withJumps, type Edits, type Tally } from './check';
 import { applyImport } from './kind';
 import { sameAsText } from './words';
@@ -90,6 +90,12 @@ export function useApply({ kind, current, tally, timezone, setEdits, onRefused, 
       const { byKey, rest } = placeErrors(view.fields, body);
       // A photo was taken again while this was on its way: its lines have other names now
       if (Object.values(byKey).some((fields) => 'key' in fields)) return refuse([await ask().then(() => t('ph_list_changed'), (failure: unknown) => describeError(failure, t).message)]);
+      // What the store room knows of it changed since the list came: the row shows the new number, and is looked at again
+      const [other] = Object.keys(byKey).filter((line) => byKey[line]?.quantity === OTHER_QUANTITY);
+      if (other !== undefined) {
+        const name = tally.rows.find((row) => row.line.key === other)?.target.name ?? '';
+        return refuse([await ask().then(() => t('sph_other_quantity', { name }), (failure: unknown) => describeError(failure, t).message)], {}, other);
+      }
       refuse([view.message, ...rest], byKey);
     }
     // No answer, or somebody else closed the import or takes a photo of it again: what became

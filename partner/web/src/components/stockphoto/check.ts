@@ -84,15 +84,22 @@ export interface Row {
   unit: UnitChoice;
   units: UnitChoice[];
   quantity: string | null;
+  // The same in the unit the ingredient is kept in: what goes into the stock; null while something is open
+  stock: string | null;
   amount: string | null;
   // The questions that stand in the row, and what is typed there
   asksQuantity: boolean;
   asksEach: EachAsk | null;
+  quantityTyped: string | null;
   eachTyped: string | null;
-  // How much of the ingredient's own unit one sack, box or bunch is, where that is known or said
+  // How much one sack or box holds; of a unit that is not the ingredient's own, what one of it weighs. Where it is known or said
   each: string | null;
+  // The person said a whole of several sacks: of what one of them holds that says nothing
+  whole: boolean;
   open: Array<'quantity' | 'each'>;
   marks: Mark[];
+  // Saved in the sheet
+  answered: boolean;
   jump: PriceJump | null;
   // The paper has it as no goods received (went back, never came, cost nothing); the person takes it in all the same
   out: StockLine['leave_out'];
@@ -110,61 +117,81 @@ const weightOf = (one: PackUnit, unit: RowUnit, target: Target): EachAsk =>
 // The answer in kilograms, or in the unit it was asked in
 const eachFrom = (typed: string | null, ask: EachAsk): string | null => (!isMore(typed) ? null : ask.in === 'gram' ? over(typed, '1000') : show(parse(typed) as bigint));
 
+// How much that is in the ingredient's own unit, as the server counts it
+const inOwn = (target: Target, unit: RowUnit, quantity: string | null, each: string | null): string | null => {
+  if (target.id === null || baseOf(unit) === target.base) return quantity;
+  return target.base === 'piece' ? over(quantity, each) : times(quantity, each);
+};
+
 export function rowOf(line: StockLine, edits: Edits): Row {
   const edit = editOf(line, edits);
   const target = edit?.target ?? readTarget(line);
   const units = unitsOf(line, target);
   const unit = (units.find((choice) => choice.unit === (edit?.unit ?? line.unit)) ?? units[0]) as UnitChoice;
   const typed = edit?.each ?? null;
-  const { pack } = line;
-  const said = edit?.quantity !== undefined;
-  let quantity = said ? (edit?.quantity ?? null) : line.quantity;
-  // What the paper itself says of it, and whether it follows from what one sack holds
-  let read = line.quantity;
-  let counted = false;
+  // An emptied field and a nought are no answer
+  const said = isMore(edit?.quantity);
+  const own = target.id === null || baseOf(unit.unit) === target.base;
+  const asRead = baseOf(unit.unit) === baseOf(line.unit);
+  // What the paper itself says of it: how many sacks there are is how many pieces only where the pieces are counted
+  const read = line.pack?.unit === unit.unit && (line.quantity === null || !asRead) ? line.pack.count : line.quantity;
+  // What the server has under `pack` are sacks and boxes only of a line that is counted in the ingredient's own unit, and what one
+  // of them holds is in that unit
+  const pack = own && asRead && same(line.units.find((choice) => choice.unit === line.unit)?.each ?? '1', '1') ? line.pack : null;
+  const packed = pack !== null && line.ask === 'pack' && isMore(pack.count);
+  const asksQuantity = !packed && (line.ask === 'quantity' || !isMore(read));
+
+  let quantity = said ? (edit?.quantity ?? null) : asksQuantity && edit?.quantity !== undefined ? null : read;
   let asksEach: EachAsk | null = null;
   let each: string | null = null;
-  if (unit.each === null) {
-    // The chosen unit is not one of the ingredient: greens kept in kilos that came by the bunch
-    asksEach = weightOf(units.some((choice) => choice.unit === 'bunch') ? 'bunch' : 'piece', unit.unit, target);
-    each = eachFrom(typed, asksEach);
-    if (read === null && pack && pack.unit === unit.unit) read = pack.count;
-    if (!said) quantity = read;
-  } else if (line.ask === 'pack' && pack && !said) {
+  let whole = false;
+  if (!own) {
+    // Greens kept in kilos that came by the bunch: what one weighs is known, or asked. A sack has no part in it
+    each = unit.each;
+    if (each === null) {
+      asksEach = weightOf(units.some((choice) => choice.unit === 'bunch') ? 'bunch' : 'piece', unit.unit, target);
+      each = eachFrom(typed, asksEach);
+    }
+  } else if (packed && !said) {
     asksEach = pack.unit === 'bunch' ? { one: 'bunch', in: 'gram' } : { one: pack.unit, in: baseOf(unit.unit) };
     each = eachFrom(typed, asksEach);
     quantity = each === null ? null : times(pack.count, each);
-    counted = true;
   } else if (pack) {
     // What was worked out may have been corrected: then one of them holds what is left for it
     const guessed = line.ask === 'pack' || line.marks.includes('pack_from_price') || line.marks.includes('pack_differs');
     if (guessed) each = over(quantity, pack.count);
     else if (pack.each !== null && same(times(pack.count, pack.each), quantity)) each = pack.each;
-  } else if (!same(unit.each, '1')) {
-    each = unit.each;
+    whole = guessed && said && !same(pack.count, '1') && !line.options.some((option) => same(option.quantity, quantity));
   }
   const amount = edit?.amount !== undefined ? edit.amount : line.amount;
+  const answered = edit?.answered === true;
   const row: Row = {
     line,
     target,
     unit,
     units,
     quantity,
+    stock: null,
     amount,
-    // Whatever the server asks: without a number there is a field for it. Not while it is typed, or the field would go away under it
-    asksQuantity: line.ask === 'quantity' || (!isMore(read) && !counted && !(line.ask === 'pack' && pack && said)),
+    asksQuantity,
     asksEach,
+    quantityTyped: edit?.quantity !== undefined ? edit.quantity : read,
     eachTyped: typed,
     each,
+    whole,
     open: [],
-    marks: edit?.answered ? [] : line.marks,
+    marks: [],
+    answered,
     jump: null,
-    out: edit?.answered ? null : line.leave_out,
+    out: answered ? null : line.leave_out,
     free: line.leave_out === 'free' && !isMore(amount),
-    confirmed: line.marks.includes('pack_from_price') && said,
+    confirmed: line.marks.includes('pack_from_price') && pack !== null && said && !whole,
   };
-  if (asksEach && each === null) row.open.push('each');
-  if (!isMore(quantity) && !counted) row.open.unshift('quantity');
+  if (asksQuantity && !isMore(quantity)) row.open.push('quantity');
+  // Also when what it makes is nothing at all
+  if (asksEach && (each === null || (packed && !isMore(quantity)))) row.open.push('each');
+  if (row.open.length === 0) row.stock = inOwn(target, unit.unit, quantity, each);
+  if (!answered) row.marks = line.marks.filter((mark) => mark !== 'price' || edit === undefined || stateOf(row) === stateOf(rowOf(line, NO_EDITS)));
   const jump = edits.jumps[line.key];
   if (jump && jump.as === stateOf(row)) row.jump = jump;
   return row;
@@ -177,7 +204,7 @@ export const stateOf = ({ target, unit, quantity, amount, each }: Row): string =
 export const isYellow = (row: Row): boolean => row.marks.length > 0 || row.out !== null || row.jump !== null || row.asksQuantity || row.asksEach !== null;
 
 // Which of the two likely ones stands in the row; -1: neither
-export const chosenOption = ({ line, quantity, amount }: Row): number => line.options.findIndex((option) => same(option.quantity, quantity) && same(option.amount, amount));
+export const chosenOption = ({ line, unit, quantity, amount }: Row): number => (unit.unit === line.unit ? line.options.findIndex((option) => same(option.quantity, quantity) && same(option.amount, amount)) : -1);
 
 // --- Prices ------------------------------------------------------------------------------------------------------------
 
@@ -257,14 +284,16 @@ export function difference({ rows, skipped, total }: Tally, paper: string | null
 // --- What is sent, and what comes back about it --------------------------------------------------------------------------
 
 const lineOf = (row: Row): ApplyLine => {
-  const { target, unit, quantity, amount, each, line, free, confirmed } = row;
+  const { target, unit, quantity, stock, amount, each, line, free, confirmed } = row;
   return {
     key: line.key,
     ...(target.id === null ? { new: { name: target.name.trim(), base_unit: baseOf(unit.unit), unit: unit.unit } } : { ingredient_id: target.id }),
     quantity: show(parse(quantity) ?? 0n),
     unit: unit.unit,
     amount: isMore(amount) ? show(parse(amount) as bigint) : null,
-    ...(each !== null && { pack_each: each, ...(confirmed && { pack_confirmed: true }) }),
+    ...(each !== null && !row.whole && { pack_each: each, ...(confirmed && { pack_confirmed: true }) }),
+    // What the person saw would go into the stock: the server refuses the line when it comes to something else
+    stock_quantity: stock,
     ...(free && { free }),
   };
 };
@@ -290,11 +319,6 @@ export interface KeptLine {
   amount?: string | null;
 }
 
-const inBase = ({ target, unit, quantity, each }: Row): string | null => {
-  if (target.id === null || baseOf(unit.unit) === target.base) return quantity;
-  return target.base === 'piece' ? over(quantity, each) : times(quantity, each);
-};
-
 // Whether a written receipt is these very lines: as much of every ingredient for as much money, and nothing besides
 export function isKept(rows: readonly Row[], kept: readonly KeptLine[]): boolean {
   const byName = new Map(kept.map((line) => [plain(line.name ?? ''), line.ingredient_id]));
@@ -305,7 +329,7 @@ export function isKept(rows: readonly Row[], kept: readonly KeptLine[]): boolean
   };
   const money = kept.some((line) => line.amount !== undefined);
   for (const line of kept) add(line.ingredient_id, line.quantity, line.amount, 1n);
-  for (const row of rows) add(row.target.id ?? byName.get(plain(row.target.name)) ?? 0, inBase(row), money ? row.amount : null, -1n);
+  for (const row of rows) add(row.target.id ?? byName.get(plain(row.target.name)) ?? 0, row.stock, money ? row.amount : null, -1n);
   return rows.length === kept.length && [...left.values()].every(({ quantity, amount }) => quantity === 0n && amount === 0n);
 }
 
@@ -330,3 +354,10 @@ export const withJumps = (edits: Edits, rows: readonly Row[], jumps: readonly Pr
 // "Go'sht" beside "Go'sht (mol, suyaksiz)" says nothing new; "Говядина б/к" does
 export const plain = (text: string) => text.toLowerCase().replace(/['’‘ʻ`]/g, '').trim();
 export const saysMore = ({ line, target }: Row): boolean => line.printed_pack !== null || !plain(target.name).startsWith(plain(line.printed));
+
+// The ingredients that have what is typed in their name: that very name first, then those that begin with it
+export function matching<One extends { name: string }>(all: readonly One[], text: string): One[] {
+  const wanted = plain(text);
+  const rank = (name: string) => (name === wanted ? 0 : name.startsWith(wanted) ? 1 : name.includes(wanted) ? 2 : 3);
+  return all.map((one) => ({ one, at: rank(plain(one.name)) })).filter(({ at }) => at < 3).sort((a, b) => a.at - b.at).map(({ one }) => one);
+}

@@ -41,20 +41,22 @@ export function LineSheet({ line, edit: before, branchId, photo, url, wide, erro
   const [checked, setChecked] = useState(false);
   const set = (part: Partial<LineEdit>) => setChange((old) => ({ ...old, ...part }));
 
+  // While its field is empty the number of the paper is no answer: it is typed again, or the sheet is left another way
+  const emptied = change.quantity !== undefined && !isMore(change.quantity);
   const isNew = row.target.id === null;
   // Typed, but nothing of the list chosen: it is not known which ingredient is meant
   const unclear = text.trim() === '' || (!isNew && plain(text) !== plain(row.target.name));
 
   const save = () => {
     setChecked(true);
-    if (unclear || row.open.length > 0) return;
+    if (unclear || emptied || row.open.length > 0) return;
     actions.edit(line, { ...change, answered: true });
     onClose();
   };
+  // An emptied field is no answer: what was there stays
+  const { quantity, ...rest } = change;
+  const kept = isMore(quantity) ? change : rest;
   const leave = () => {
-    // An emptied field is no answer: what was there stays
-    const { quantity, ...rest } = change;
-    const kept = isMore(quantity) ? change : rest;
     if (Object.keys(kept).length > 0) actions.edit(line, kept);
     onClose();
   };
@@ -91,8 +93,8 @@ export function LineSheet({ line, edit: before, branchId, photo, url, wide, erro
           }}
         />
         <div className="flex flex-wrap items-end gap-2">
-          <Field label={t('sph_quantity')} error={checked && row.open.includes('quantity') ? t('sph_quantity_needed') : errors.quantity} className="min-w-32 flex-1">
-            {(props) => <DecimalInput {...props} value={row.quantity} enterKeyHint="done" onChange={(quantity) => set({ quantity })} className={cx(fieldClass, 'min-h-12 font-bold tabular-nums')} />}
+          <Field label={t('sph_quantity')} error={checked && (emptied || row.open.includes('quantity')) ? t('sph_quantity_needed') : errors.quantity} className="min-w-32 flex-1">
+            {(props) => <DecimalInput {...props} value={emptied ? (change.quantity ?? null) : row.quantity} enterKeyHint="done" onChange={(quantity) => set({ quantity })} className={cx(fieldClass, 'min-h-12 font-bold tabular-nums')} />}
           </Field>
           {row.units.length > 1 ? (
             <UnitChoice units={row.units} value={row.unit.unit} name={row.target.name} onChoose={(unit) => set({ unit, each: null })} />
@@ -102,7 +104,7 @@ export function LineSheet({ line, edit: before, branchId, photo, url, wide, erro
         </div>
         {row.asksEach && (
           <Field label={eachQuestion(row.asksEach, t)} error={checked && row.open.includes('each') ? t('sph_quantity_needed') : errors.pack_each}>
-            {(props) => <DecimalInput {...props} value={row.eachTyped} enterKeyHint="done" onChange={(each) => set({ each })} className={cx(fieldClass, 'min-h-12 font-bold tabular-nums')} />}
+            {(props) => <DecimalInput {...props} value={row.eachTyped} enterKeyHint="done" onChange={(each) => set({ each, ...(emptied && { quantity: undefined }) })} className={cx(fieldClass, 'min-h-12 font-bold tabular-nums')} />}
           </Field>
         )}
         <Field label={t('sph_amount')} error={errors.amount}>
@@ -116,7 +118,7 @@ export function LineSheet({ line, edit: before, branchId, photo, url, wide, erro
             variant="ghost"
             className="text-fg-muted! [html[data-keyboard]_&]:hidden"
             onClick={() => {
-              actions.edit(line, { ...change, skip: true });
+              actions.edit(line, { ...kept, skip: true });
               onClose();
             }}
           >
