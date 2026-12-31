@@ -50,7 +50,7 @@ final readonly class PrintedQuantity
         $said = $read->unit;
         $agree = $said === null || $beside === null || $said->isSame($beside);
         if ($said === null || ($beside !== null && $beside->pack !== null && $said->isPiece())) {
-            [$agree, $said] = [$agree || $beside?->pack !== null, $beside ?? $said];
+            [$agree, $said] = [true, $beside ?? $said];
         } elseif ($beside !== null && !$agree) {
             $agree = ($said->pack !== null && $beside->isPiece()) || ($read->compound && $said->base === $beside->base && $beside->factor->isLessThan($said->factor));
         }

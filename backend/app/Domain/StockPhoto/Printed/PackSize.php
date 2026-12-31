@@ -53,7 +53,7 @@ final readonly class PackSize
         }
         $last = self::found($found[$count - 1][1], $found[$count - 1][2], 1, $found[$count - 1][0]);
         $first = $count === 1 || $last === null ? null : self::found($found[$count - 2][1], $found[$count - 2][2], 1, $found[$count - 2][0]);
-        if ($first === null || $last === null || ($first->base === $last->base && $first->each->isEqualTo($last->each))) {
+        if ($first === null || ($first->base === $last->base && $first->each->isEqualTo($last->each))) {
             return $last;
         }
         // "1,5 л 12 шт": the bottle, or the box of them

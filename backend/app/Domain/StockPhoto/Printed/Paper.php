@@ -8,12 +8,13 @@ use App\Enums\StockRowUnit;
 
 /**
  * What a reader answered about one photo of a paper, checked and cut to what we store: texts as they are printed, never a
- * number made of them. A line without a name is left out. The numbers are made when the import is shown (Sheet).
+ * number made of them. A line without a name is left out. The numbers are made when the import is shown (Sheet). `cut`: how
+ * many lines more the photo has than we take.
  *
  * @phpstan-type Box array{x: float, y: float, w: float, h: float}
  * @phpstan-type Field array{state: string, seen: list<string>}
  * @phpstan-type Row array{name: string, box: Box|null, count: Field, unit: string, pack: string, price: Field, sum: Field, ingredient_id: int|null, new_name: string, kept: string, sure: bool}
- * @phpstan-type Page array{number: string, date: string, supplier: string, total: string, lines: list<Row>, cut?: int}  cut: how many lines more the photo has than we take
+ * @phpstan-type Page array{number: string, date: string, supplier: string, total: string, lines: list<Row>, cut?: int}
  */
 final class Paper
 {
