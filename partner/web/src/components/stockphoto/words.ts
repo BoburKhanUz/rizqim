@@ -62,6 +62,8 @@ export function reasonsOf(row: Row, words: Words, wide = false): string[] {
   if (jumped) list.push(price ? t('sph_mark_price', { moved: price }) : t('sph_mark_price_plain'));
   if (marks.includes('first_price')) list.push(t('sph_mark_first_price'));
   if (marks.includes('unsure')) list.push(t('sph_mark_unsure'));
+  // A row is not yellow without a word
+  if (list.length === 0 && isYellow(row)) list.push(t('sph_mark_unsure'));
   if (row.target.id === null) list.push(t('sph_new_note'));
   else if (price && !jumped && !row.asksQuantity) list.push(price);
   return list;

@@ -260,3 +260,40 @@ describe('a receipt that is written', () => {
     expect(isKept(rows, kept.slice(1))).toBe(false);
   });
 });
+
+describe('whatever the server marks, asks and offers together', () => {
+  const MARKS = ['corrected', 'pack_from_price', 'sum', 'price', 'first_price', 'unsure'] as const;
+  const two = [{ quantity: '50', amount: '300000.00' }, { quantity: '25', amount: '300000.00' }];
+  const sack = { count: '1', unit: 'sack', label: 'qop', each: null } as const;
+
+  it('every place that is open has its field in the row, and every yellow row says why', () => {
+    for (const ask of [null, 'quantity', 'pack'] as const)
+      for (const quantity of ['10', '0', null])
+        for (const pack of [null, sack, { ...sack, unit: 'bunch', label: "bog'lam" } as const])
+          for (const unit of ['kg', 'bunch'] as const)
+            for (const options of [[], two, [{ quantity: null, amount: '1000.00' }, two[0]!]])
+              for (const marks of [[], ...MARKS.map((mark) => [mark]), [...MARKS]]) {
+                const one = line('photo7/3-a', 'Un', { ask, quantity, pack, unit, units: [{ unit: 'bunch', label: "bog'lam", each: null }, KG], options, marks });
+                const row = rowOf(one, NO_EDITS);
+                const about = JSON.stringify({ ask, quantity, pack: pack?.unit, unit, options: options.length, marks });
+                if (row.open.includes('quantity')) expect(row.asksQuantity, about).toBe(true);
+                if (row.open.includes('each')) expect(row.asksEach, about).not.toBeNull();
+                if (row.open.length === 0) expect(Number(row.quantity), about).toBeGreaterThan(0);
+                if (isYellow(row)) expect(reasonsOf(row, uz), about).not.toHaveLength(0);
+              }
+  });
+
+  it('two readings of what a sack weighs answer the question with one press', () => {
+    const one = line('1-7', 'Un (oliy nav)', { ask: 'pack', quantity: null, amount: '300000.00', pack: sack, options: two, marks: ['unsure'] });
+    expect(rowOf(one, NO_EDITS).open).toEqual(['each']);
+    const chosen = edited(one, { quantity: '25', amount: '300000.00', unit: 'kg' });
+    expect(rowOf(one, chosen)).toMatchObject({ open: [], asksQuantity: false, quantity: '25', each: '25' });
+    expect(chosenOption(rowOf(one, chosen))).toBe(1);
+    expect(sentOf(one, chosen)).toMatchObject({ quantity: '25', pack_each: '25' });
+  });
+
+  it('a mark this panel does not know is still a reason to look', () => {
+    const row = rowOf(line('1-1', 'Un', { marks: ['something_new' as 'unsure'] }), NO_EDITS);
+    expect(reasonsOf(row, uz)).toEqual([uz.t('sph_mark_unsure')]);
+  });
+});

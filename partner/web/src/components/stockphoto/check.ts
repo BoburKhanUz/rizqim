@@ -115,17 +115,22 @@ export function rowOf(line: StockLine, edits: Edits): Row {
   const { pack } = line;
   const said = edit?.quantity !== undefined;
   let quantity = said ? (edit?.quantity ?? null) : line.quantity;
+  // What the paper itself says of it, and whether it follows from what one sack holds
+  let read = line.quantity;
+  let counted = false;
   let asksEach: EachAsk | null = null;
   let each: string | null = null;
   if (unit.each === null) {
     // The chosen unit is not one of the ingredient: greens kept in kilos that came by the bunch
     asksEach = weightOf(units.some((choice) => choice.unit === 'bunch') ? 'bunch' : 'piece', unit.unit, target);
     each = eachFrom(typed, asksEach);
-    if (!said && quantity === null && pack && pack.unit === unit.unit) quantity = pack.count;
+    if (read === null && pack && pack.unit === unit.unit) read = pack.count;
+    if (!said) quantity = read;
   } else if (line.ask === 'pack' && pack && !said) {
     asksEach = pack.unit === 'bunch' ? { one: 'bunch', in: 'gram' } : { one: pack.unit, in: baseOf(unit.unit) };
     each = eachFrom(typed, asksEach);
     quantity = each === null ? null : times(pack.count, each);
+    counted = true;
   } else if (pack) {
     // What was worked out may have been corrected: then one of them holds what is left for it
     const guessed = line.ask === 'pack' || line.marks.includes('pack_from_price');
@@ -141,7 +146,8 @@ export function rowOf(line: StockLine, edits: Edits): Row {
     units,
     quantity,
     amount: edit?.amount !== undefined ? edit.amount : line.amount,
-    asksQuantity: line.ask === 'quantity' || (line.ask === null && line.quantity === null),
+    // Whatever the server asks: without a number there is a field for it. Not while it is typed, or the field would go away under it
+    asksQuantity: line.ask === 'quantity' || (!isMore(read) && !counted && !(line.ask === 'pack' && pack && said)),
     asksEach,
     eachTyped: typed,
     each,
@@ -150,7 +156,7 @@ export function rowOf(line: StockLine, edits: Edits): Row {
     jump: null,
   };
   if (asksEach && each === null) row.open.push('each');
-  if (!isMore(quantity) && !(line.ask === 'pack' && asksEach)) row.open.unshift('quantity');
+  if (!isMore(quantity) && !counted) row.open.unshift('quantity');
   const jump = edits.jumps[line.key];
   if (jump && jump.as === stateOf(row)) row.jump = jump;
   return row;

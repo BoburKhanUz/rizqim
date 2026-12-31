@@ -158,6 +158,25 @@ test('a sack nobody knows the weight of', async ({ page, api, signIn }) => {
   expect((applied(api)[0].body as unknown as Body).lines).toContainEqual({ key: '1-7', ingredient_id: 16, quantity: '50', unit: 'kg', amount: '300000', pack_each: '50' })
 })
 
+test('two readings of what a sack weighs: one press answers the question', async ({ page, api, signIn }) => {
+  await page.setViewportSize(PHONE)
+  const flour = { quantity: null, amount: '300000.00', ask: 'pack', marks: ['unsure'], pack: { count: '1', unit: 'sack', label: 'qop', each: null } } as const
+  Object.assign(api.stockPhoto.paper.lines[6], flour, { options: [{ quantity: '50', amount: '300000.00' }, { quantity: '25', amount: '300000.00' }] })
+  api.stockPhoto.ready()
+  await openSignedIn(page, signIn, '/stock/receipts/photo', STOREKEEPER)
+  const sack = row(page, 'Un (oliy nav)')
+  await expect(sack.getByRole('textbox')).toBeVisible()
+  await shot(page, 'phone-two-weights')
+  expect(await unreadable(page)).toEqual([])
+  await page.setViewportSize(COMPUTER)
+  await shot(page, 'computer-two-weights')
+  await page.setViewportSize(PHONE)
+  await sack.getByRole('button', { name: '25 kg' }).click()
+  await enter(page).click()
+  await expect(page.getByText('7 ta masalliq omborga kirdi')).toBeVisible()
+  expect((applied(api)[0].body as unknown as Body).lines).toContainEqual({ key: '1-7', ingredient_id: 16, quantity: '25', unit: 'kg', amount: '300000', pack_each: '25' })
+})
+
 test('a yellow row opens its two choices in place; any other row its sheet', async ({ page, api, signIn }) => {
   await page.setViewportSize(PHONE)
   api.stockPhoto.ready()

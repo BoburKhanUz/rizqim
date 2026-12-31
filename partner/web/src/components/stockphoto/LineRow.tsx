@@ -38,14 +38,16 @@ export function LineRow({ row, wide, errors, actions }: LineRowProps) {
   const yellow = isYellow(row);
   const second = secondLine(row, words);
   const quantity = quantityText(row, words);
-  const options = yellow && !asks && line.options.length > 1 ? line.options : [];
+  // Beside a question they are answers to it, in sight at once
+  const options = (yellow || line.ask !== null) && line.options.length > 1 ? line.options : [];
+  const inPlace = expanded || asks;
   const chosen = chosenOption(row);
   const reasons = reasonsOf(row, words, wide);
 
   const press = () => {
     actions.look(line);
     // The two choices are in sight already where the row is wide
-    const inSight = !expanded && choice.current !== null && choice.current.offsetParent !== null;
+    const inSight = (asks || !expanded) && choice.current !== null && choice.current.offsetParent !== null;
     if (options.length === 0 || inSight) actions.open(line);
     else setExpanded((old) => !old);
   };
@@ -95,7 +97,7 @@ export function LineRow({ row, wide, errors, actions }: LineRowProps) {
       <button
         type="button"
         aria-label={t('sph_edit_name', { name })}
-        aria-expanded={options.length > 0 && !wide ? expanded : undefined}
+        aria-expanded={options.length > 0 && !wide && !asks ? expanded : undefined}
         onClick={press}
         className="absolute inset-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
       />
@@ -121,16 +123,15 @@ export function LineRow({ row, wide, errors, actions }: LineRowProps) {
         </div>
       )}
       {reasons.length === 0 && <span aria-hidden="true" className="hidden @xl:order-2 @xl:block" />}
-      {fields}
       {options.length > 0 && (
-        <div ref={choice} role="group" aria-label={name} className={cx('relative z-1 col-span-full basis-full grid-cols-2 gap-2 pt-2.5 @xl:order-3 @xl:col-span-1 @xl:flex @xl:pt-0', expanded ? 'grid' : 'hidden')}>
+        <div ref={choice} role="group" aria-label={name} className={cx('relative z-1 col-span-full basis-full grid-cols-2 gap-2 pt-2.5 @xl:flex', asks ? '@xl:order-6 @xl:justify-end' : '@xl:order-3 @xl:col-span-1 @xl:pt-0', inPlace ? 'grid' : 'hidden')}>
           {options.map((option, index) => (
             <button
               key={`${option.quantity}|${option.amount}`}
               type="button"
               aria-pressed={index === chosen}
               onClick={() => {
-                actions.edit(line, { quantity: option.quantity, amount: option.amount, unit: line.unit });
+                actions.edit(line, { ...(option.quantity !== null && { quantity: option.quantity }), amount: option.amount, unit: line.unit });
                 setExpanded(false);
               }}
               className={cx(
@@ -141,11 +142,14 @@ export function LineRow({ row, wide, errors, actions }: LineRowProps) {
               {optionText(row, index, words)}
             </button>
           ))}
-          <button type="button" onClick={() => actions.open(line)} className="col-span-2 min-h-11 rounded-control text-body font-bold text-brand focus-visible:outline-2 focus-visible:outline-brand @xl:hidden">
-            {t('sph_other')}
-          </button>
+          {!asks && (
+            <button type="button" onClick={() => actions.open(line)} className="col-span-2 min-h-11 rounded-control text-body font-bold text-brand focus-visible:outline-2 focus-visible:outline-brand @xl:hidden">
+              {t('sph_other')}
+            </button>
+          )}
         </div>
       )}
+      {fields}
       {errors && Object.keys(errors).length > 0 && (
         <p role="alert" className="col-span-full basis-full pt-1 text-footnote font-bold text-danger-soft-fg @xl:order-6">
           {[...new Set(Object.values(errors))].join(' ')}

@@ -80,9 +80,10 @@ export function useApply({ kind, current, tally, setEdits, onRefused, onRequest,
       const { byKey, rest } = placeErrors(view.fields, body);
       refuse([view.message, ...rest], byKey);
     }
-    // No answer, or somebody else closed the import or takes a photo of it again: what became of it is the server's to say, and the
-    // step follows from it
-    if (!answered || error.status === 409 || error.status === 404) void queryClient.refetchQueries({ queryKey: key, exact: true });
+    // No answer, a line the paper does not have any more, or somebody else closed the import or takes a photo of it again: what became
+    // of it is the server's to say, and the list or the step follows from it
+    const old = Object.values(placeErrors(describeError(error, t).fields, body).byKey).some((fields) => 'key' in fields);
+    if (!answered || error.status === 409 || error.status === 404 || old) void queryClient.refetchQueries({ queryKey: key, exact: true });
   }
 
   const ask = () => queryClient.fetchQuery({ queryKey: key, queryFn: () => kind.fetchOne(api, current.id), staleTime: 0 });
