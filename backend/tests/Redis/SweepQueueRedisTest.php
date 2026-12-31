@@ -3,6 +3,7 @@
 namespace Tests\Redis;
 
 use App\Jobs\CostSoldLines;
+use App\Jobs\ReadMenuPhoto;
 use App\Models\Alert;
 use App\Services\Admin\Monitoring\AlertEvaluator;
 use App\Services\Admin\Monitoring\AlertKind;
@@ -59,6 +60,19 @@ class SweepQueueRedisTest extends RedisTestCase
         // Reserved jobs count in the size; a running one has no age
         $this->assertSame(1, Queue::size('sweep'));
         $this->assertNull($this->inspector()->oldestAgeSeconds('sweep'));
+    }
+
+    /** The queue of photos is built the same way: whoever reads one keeps it longer than reading may take. */
+    public function test_a_photo_being_read_is_nobody_elses_for_360_seconds(): void
+    {
+        ReadMenuPhoto::dispatch(1, 1);
+        $this->assertSame([1, 0, 0], $this->keys('photos'));
+        $this->assertSame(1, Queue::size('photos'));
+
+        $this->freezeSecond();
+        $job = $this->redisQueue('photos')->pop('photos');
+        $this->assertNotNull($job);
+        $this->assertSame(now()->getTimestamp() + 360, (int) Redis::connection('default')->zscore('queues:photos:reserved', $job->getReservedJob()));
     }
 
     public function test_a_sweep_still_within_its_300_seconds_is_not_lost_although_the_default_reservation_is_over(): void
