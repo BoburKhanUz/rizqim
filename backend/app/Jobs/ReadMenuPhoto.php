@@ -24,7 +24,8 @@ use Throwable;
 /**
  * Reads one photo of a menu import (docs/MENU_PHOTO.md) and stores its dishes, or why there are none. On the queue
  * of photos (config/queue.php): a reading takes up to four minutes, and nothing else may wait for it. Tried once: the reader
- * tries again itself, and the person can take the photo again.
+ * tries again itself, and the person can take the photo again. Switched off meanwhile, for the restaurant or for everybody:
+ * the photo goes nowhere.
  *
  * The photo is claimed with one UPDATE, so it is read once however often the job comes; a photo replaced, left out or whose
  * import is closed meanwhile is neither read nor written. Queued jobs run without a bound store: every query names it.
@@ -51,18 +52,20 @@ class ReadMenuPhoto implements ShouldQueue
 
     public function handle(): void
     {
-        // Past its time in the queue the person has been told that nobody could read it (MenuImportPhoto::state())
-        $fresh = now()->subMinutes((int) config('menu.photo.queued_minutes'));
-        if ($this->wanted()->whereNull('started_at')->where('created_at', '>=', $fresh)->update(['started_at' => now()]) !== 1) {
+        if (!MenuPhoto::onFor($this->storeId)) {
+            if ($this->waiting()->exists()) {
+                $this->finish(null, MenuImportPhotoFailure::UNAVAILABLE);
+            }
+
+            return;
+        }
+        if ($this->waiting()->update(['started_at' => now()]) !== 1) {
             return;
         }
         $photo = MenuImportPhoto::query()->where('store_id', $this->storeId)->findOrFail($this->photoId);
         $began = microtime(true);
 
         try {
-            if (!MenuPhoto::onFor($this->storeId)) {
-                throw new PictureUnanswered('Switched off since the photo was sent');
-            }
             $jpeg = $photo->path === null ? null : MenuImports::disk()->get($photo->path);
             if ($jpeg === null) {
                 throw new PictureUnanswered('The picture is not on the disk');
@@ -93,6 +96,17 @@ class ReadMenuPhoto implements ShouldQueue
     {
         return Category::query()->where('is_active', true)->whereDoesntHave('children')->orderBy('sort_order')->pluck('name', 'id')
             ->mapWithKeys(fn (mixed $name, int|string $id) => [(int) $id => (string) $name])->all();
+    }
+
+    /**
+     * The photo while nobody has begun to read it. Past its time in the queue the person has been told that nobody could
+     * (MenuImportPhoto::state()): then it is left alone.
+     *
+     * @return Builder<MenuImportPhoto>
+     */
+    private function waiting(): Builder
+    {
+        return $this->wanted()->whereNull('started_at')->where('created_at', '>=', now()->subMinutes((int) config('menu.photo.queued_minutes')));
     }
 
     /**

@@ -445,7 +445,7 @@ class MenuImportTest extends TestCase
             config(['menu.photo.enabled' => true]);
             $this->get_($id)->assertJsonPath('data.photos.0.status', 'failed')->assertJsonPath('data.photos.0.reason', 'unavailable');
         }
-        $this->assertSame(0, $asked);
+        $this->assertSame([0, 0], [$asked, MenuImportPhoto::whereNotNull('started_at')->count()], 'the count of answers that never came is not misled');
     }
 
     /** The person was told that nobody could read it: a worker that comes after that neither asks nor writes. */

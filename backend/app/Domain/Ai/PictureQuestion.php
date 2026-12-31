@@ -7,7 +7,10 @@ use Anthropic\Beta\Messages\BetaTextBlock;
 use Anthropic\Client;
 use Anthropic\Core\Exceptions\AnthropicException;
 use Anthropic\Core\Exceptions\APIStatusException;
+use Anthropic\Lib\Streaming\MessageAccumulator;
 use GuzzleHttp\Client as HttpClient;
+use JsonException;
+use LogicException;
 use Psr\Http\Client\ClientExceptionInterface;
 
 /**
@@ -17,6 +20,9 @@ use Psr\Http\Client\ClientExceptionInterface;
  *
  * Only a whole answer counts: refused, cut short, not in the shape, late or an error is PictureUnanswered. When the model
  * declines a picture for its own policy reasons, the service tries the substitute it names itself (`fallbacks`).
+ *
+ * The answer is asked for in pieces: a dense page takes minutes, and a connection silent for that long may be cut on its way.
+ * What an answer that broke off has cost is known in part: the pieces begin with what was read, and end with what was written.
  */
 final class PictureQuestion
 {
@@ -74,8 +80,9 @@ final class PictureQuestion
             openTelemetry: false,
         );
 
+        $answer = MessageAccumulator::forBetaMessages();
         try {
-            $message = $client->beta->messages->create(
+            $pieces = $client->beta->messages->createStream(
                 maxTokens: $this->maxTokens,
                 messages: [['role' => 'user', 'content' => [
                     [
@@ -91,10 +98,19 @@ final class PictureQuestion
                 outputConfig: ['effort' => $this->effort, 'format' => ['type' => 'json_schema', 'schema' => $schema]],
                 betas: [self::FALLBACK_BETA],
             );
+            foreach ($pieces as $piece) {
+                $answer->accumulate($piece);
+            }
         } catch (APIStatusException $e) {
-            throw new PictureUnanswered('The Claude API answered ' . ($e->status ?? 'an error') . ' (' . class_basename($e) . '): ' . mb_substr($e->getMessage(), 0, 300), previous: $e);
+            throw new PictureUnanswered('The Claude API answered ' . ($e->status ?? 'an error') . ' (' . class_basename($e) . '): ' . mb_substr($e->getMessage(), 0, 300), self::begun($answer), $e);
+        } catch (JsonException|LogicException $e) {
+            throw new PictureUnanswered('The answer broke off', self::begun($answer), $e);
         } catch (AnthropicException|ClientExceptionInterface $e) {
-            throw new PictureUnanswered('The Claude API could not be asked: ' . class_basename($e), previous: $e);
+            throw new PictureUnanswered('The Claude API could not be asked: ' . class_basename($e), self::begun($answer), $e);
+        }
+        $message = $answer->isComplete() ? $answer->message() : null;
+        if (!$message instanceof BetaMessage) {
+            throw new PictureUnanswered('The answer broke off', self::begun($answer));
         }
 
         return new PictureAnswer(self::answer($message), $sent->width, $sent->height, self::usage($message));
@@ -119,6 +135,18 @@ final class PictureQuestion
         }
 
         return $answer;
+    }
+
+    /**
+     * What an answer that never came to its end has cost, without the part nobody knows: how much was written.
+     *
+     * @return array<string, int>
+     */
+    private static function begun(MessageAccumulator $answer): array
+    {
+        $message = $answer->wireMessage() === [] ? null : $answer->message();
+
+        return $message instanceof BetaMessage ? array_diff_key(self::usage($message), ['output_tokens' => 0]) : [];
     }
 
     /**
