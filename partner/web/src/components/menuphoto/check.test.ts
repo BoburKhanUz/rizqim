@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { ImportItem, ItemVariant } from './api';
 import { applyBody, byName, categoryOf, editOf, isAllOnMenu, isPrice, likelyPrices, NO_EDITS, onMenu, openPricesOf, placeErrors, pricesBeside, repriceOf, sortOut, withEdit, withPrice, withReprice, withTyped, withTypedPrice } from './check';
 import { menuDraft } from './draft';
-import { nameKey } from './nameKey';
 
 const variant = (price: number | null, more: Partial<ItemVariant> = {}): ItemVariant => ({ name: null, unit: 'piece', price, reason: price === null ? 'unreadable' : null, options: [], ...more });
 const dish = (key: string, more: Partial<ImportItem> = {}): ImportItem => ({ key, photo: 1, box: null, name: `Taom ${key}`, heading: 'TAOMLAR', category_id: 2, variants: [variant(20_000)], existing: null, ...more });
@@ -150,23 +149,6 @@ describe('the corrections in this browser', () => {
     menuDraft.forget();
     expect(menuDraft.id()).toBeNull();
   });
-});
-
-// The same as tests/Unit/MenuPhoto of the server: what is one dish there is one here
-describe('one name in two spellings', () => {
-  it.each([
-    ['Лағмон', "Lag'mon"],
-    ['Manti (5 dona)', 'manti 5 dona'],
-    ['Ёғли еда', "yog'li yeda"],
-    ['Osh 1 / 2', 'osh 1/2'],
-    ['Cola 1,5 l', 'cola 1.5l'],
-  ])('%s = %s', (one, other) => expect(nameKey(one)).toBe(nameKey(other)));
-  it.each([
-    ['Osh 1/2', 'Osh 12'],
-    ['Cola 1.5', 'Cola 15'],
-    ['Osh', 'Osh palov'],
-  ])('%s is not %s', (one, other) => expect(nameKey(one)).not.toBe(nameKey(other)));
-  it('of a name without letters there is nothing', () => expect(nameKey(' — ')).toBe(''));
 });
 
 describe('what the menu has by now', () => {
