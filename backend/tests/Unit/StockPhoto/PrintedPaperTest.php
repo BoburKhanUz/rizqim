@@ -90,6 +90,10 @@ class PrintedPaperTest extends TestCase
             'шт.' => ['шт.', MenuUnit::PIECE], 'dona' => ['dona', MenuUnit::PIECE], 'ta' => ['ta', MenuUnit::PIECE], 'десяток' => ['десяток', MenuUnit::PIECE, '10'],
             'мешок' => ['мешок', StockPackUnit::SACK], 'меш.' => ['меш.', StockPackUnit::SACK], 'qop' => ['qop', StockPackUnit::SACK], 'қоп' => ['қоп', StockPackUnit::SACK],
             'коробка' => ['коробка', StockPackUnit::BOX], 'quti' => ['quti', StockPackUnit::BOX], 'ящик' => ['ящик', StockPackUnit::BOX],
+            // A small one is not the big one, whose weight the store has said
+            'мешочек' => ['мешочек', StockPackUnit::PACK], 'мешочков' => ['мешочков', StockPackUnit::PACK], 'qopcha' => ['qopcha', StockPackUnit::PACK], 'қопча' => ['қопча', StockPackUnit::PACK],
+            'коробочка' => ['коробочка', StockPackUnit::PACK], 'quticha' => ['quticha', StockPackUnit::PACK],
+            'мешков' => ['мешков', StockPackUnit::SACK], 'qopda' => ['qopda', StockPackUnit::SACK],
             'упак' => ['упак', StockPackUnit::PACK], 'пачка' => ['пачка', StockPackUnit::PACK], 'бутылка' => ['бутылка', StockPackUnit::BOTTLE],
             'пучок' => ['пучок', StockPackUnit::BUNCH], "bog'" => ["bog'", StockPackUnit::BUNCH], "bog'lam" => ["bog'lam", StockPackUnit::BUNCH], 'боғлам' => ['боғлам', StockPackUnit::BUNCH],
             'nothing' => ['', null], 'something else' => ['порция', null],
@@ -366,6 +370,14 @@ class PrintedPaperTest extends TestCase
         $this->assertTrue($paper('760', '50 ming'));
         $this->assertFalse($paper('760', '850,00'), 'whoever prints tiyin leaves no thousands out');
         $this->assertFalse($paper());
+        // Whoever prints the tiyin of a round sum writes it in full
+        foreach (['85,00', '850.0', '85.0', '85,00 сум'] as $alone) {
+            $this->assertFalse($paper($alone), $alone);
+            $line = $this->line('кг', '1', '', $alone, thousands: $paper($alone));
+            $this->assertYellow(['unsure'], $line);
+            $this->assertCount(2, $line['options']);
+        }
+        $this->assertTrue($paper('12,5', '760'));
     }
 
     public function test_one_and_a_half_kilos_or_fifteen_hundred_eggs(): void
@@ -382,6 +394,109 @@ class PrintedPaperTest extends TestCase
         // Kilograms with a space: the arithmetic of the line tells, or the row says so
         $this->assertSame('2.5', $this->line('кг', '2 500', '10 000', '25 000')['quantity']);
         $this->assertYellow([], $this->line('кг', '2 500', '10 000', '25 000 000'));
+    }
+
+    /** @param  list<string|null>  $quantities  the one taken, and the other */
+    private function assertBoth(array $quantities, array $line, string $message = ''): void
+    {
+        $this->assertYellow(['unsure'], $line, $message);
+        $this->assertSame([$quantities[0], $quantities], [$line['quantity'], array_column($line['options'], 'quantity')], $message);
+    }
+
+    /** Bottles by the bottle, or boxes of twelve by the box: the unit "шт" says neither. */
+    public function test_a_box_in_the_name_beside_a_count_of_bottles(): void
+    {
+        foreach (['Кола 0,5л х12', 'Кола 12 x 0,5 л', 'Кола 0,5 л 12 шт'] as $name) {
+            foreach (['шт', 'бут', ''] as $unit) {
+                $this->assertBoth(['24', '288'], $this->line($unit, '24', '5 000', '120 000', name: $name, base: MenuUnit::PIECE, likely: 'piece'), "{$name}, {$unit}");
+                $line = $this->line($unit, '24', '5 000', '120 000', name: $name, base: MenuUnit::LITRE);
+                $this->assertBoth(['12', '144'], $line, "{$name}, {$unit}");
+                $this->assertSame('24 × 0,5 л', str_replace('0,5л', '0,5 л', $line['printed_pack']));
+            }
+        }
+        $this->assertBoth(['24', '288'], $this->line('шт', '24', '', '', name: 'Кола', pack: '12 x 0,5 л', base: MenuUnit::PIECE));
+        // Boxes are boxes
+        $line = $this->line('кор', '2', '', '', name: 'Кола 0,5л х12', base: MenuUnit::PIECE);
+        $this->assertSame('24', $line['quantity']);
+        $this->assertYellow([], $line);
+        $this->assertYellow([], $this->line('кор', '2', '', '', name: 'Кола 0,5л х12', base: MenuUnit::LITRE));
+    }
+
+    /** No unit on the paper, and this store has had it by the sack: two kilograms, or two sacks. */
+    public function test_no_unit_beside_a_remembered_sack(): void
+    {
+        $sack = $this->kept(pack: '25');
+        $this->assertBoth(['2', '50'], $this->line('', '2', '', '', kept: $sack));
+        $this->assertBoth(['2', '50'], $this->line('', '2', '', '30 000', kept: $sack));
+        $this->assertBoth(['2', '60'], $this->line('', '2', '', '', base: MenuUnit::PIECE, likely: 'piece', kept: $this->kept(StockRowUnit::PIECE, pack: '30', of: StockPackUnit::BOX)));
+        // The price of a sack: both, and the price looks odd too
+        $line = $this->line('', '2', '', '300 000', kept: $sack, known: '6000');
+        $this->assertSame([['2', '50'], ['unsure', 'price']], [array_column($line['options'], 'quantity'), array_column($line['marks'], 'value')]);
+        // No doubt: it cost what two kilograms cost, there are more than a sack holds, or no whole number of them
+        $this->assertYellow([], $this->line('', '2', '', '12 000', kept: $sack, known: '6000'));
+        $this->assertYellow([], $this->line('', '40', '', '', kept: $sack));
+        $this->assertYellow([], $this->line('', '2,5', '', '', kept: $sack));
+        $this->assertYellow([], $this->line('кг', '2', '', '', kept: $sack));
+        $this->assertYellow([], $this->line('', '2', '', '', kept: $this->kept()));
+    }
+
+    /** "кг" in one column and "мешок" in another. */
+    public function test_kilograms_beside_a_word_for_a_pack(): void
+    {
+        $this->assertYellow(['unsure'], $this->line('кг', '2', '', '', pack: 'мешок'));
+        $this->assertYellow(['unsure'], $this->line('', '2 кг', '', '', pack: 'мешок'));
+        $this->assertBoth(['2', '50'], $this->line('кг', '2', '', '', pack: 'мешок', kept: $this->kept(pack: '25')));
+        $this->assertYellow([], $this->line('кг', '50', '', '300 000', pack: 'мешок', known: '6100'), 'what a kilogram costs says so');
+        $this->assertYellow([], $this->line('кг', '50', '', '', pack: 'мешок', kept: $this->kept(pack: '25')));
+        $this->assertYellow([], $this->line('кг', '50', '', '', pack: 'мешок 25 кг'));
+    }
+
+    public function test_grams_with_three_decimals(): void
+    {
+        $this->assertBoth(['1.5', '0.0015'], $this->line('гр', '1.500', '', ''));
+        $this->assertBoth(['1.5', '0.0015'], $this->line('', '1,500 гр', '', ''));
+        $this->assertBoth(['25', '0.025'], $this->line('мл', '25.000', '', '', base: MenuUnit::LITRE));
+        $this->assertBoth(['0.50025', '500.25'], $this->line('г', '500,250', '', ''), 'scales weigh so');
+        $this->assertYellow([], $this->line('гр', '1.500', '30', '45 000'), 'the arithmetic of the line says which');
+        $this->assertYellow([], $this->line('гр', '1 500', '', ''));
+        $this->assertYellow([], $this->line('кг', '1.500', '', ''));
+        // In a size too
+        $this->assertBoth(['3', '0.003'], $this->line('шт', '2', '', '', name: 'Сыр 1.500 гр'));
+        $this->assertBoth(['3', '0.003'], $this->line('', '2 x 1.500 гр', '', ''));
+    }
+
+    /** "1,4-1,6 кг" is what one weighs, more or less: how much came nobody can say from it. */
+    public function test_a_range_is_no_weight(): void
+    {
+        foreach (['Курица 1,4-1,6 кг', 'Курица 1,4 – 1,6 кг', 'Курица 1,4кг-1,6кг', 'Курица 1400-1600 г', 'Курица от 1,4 до 1,6 кг', 'Курица (1.4…1.6 кг)'] as $name) {
+            foreach ([MenuUnit::KG, null] as $base) {
+                $line = $this->line('шт', '10', '', '450 000', name: $name, base: $base);
+                $this->assertSame([null, StockLineAsk::PACK, null, 'kg'], [$line['quantity'], $line['ask'], $line['printed_pack'], $line['unit']->value], $name);
+            }
+            $this->assertYellow([], $this->line('кг', '15,2', '', '450 000', name: $name));
+        }
+        foreach ([['шт', '300-400 г'], ['шт (300-400 г)', '']] as [$unit, $pack]) {
+            $this->assertSame(StockLineAsk::PACK, $this->line($unit, '3', '', '', name: 'Филе', pack: $pack)['ask']);
+        }
+        $this->assertSame('Курица', PackSize::cut('Курица 1,4-1,6 кг'));
+        // Eggs by the packet of ten to twelve
+        $this->assertSame(StockLineAsk::PACK, $this->line('упак', '3', '', '', name: 'Яйцо 10-12 шт', base: MenuUnit::PIECE)['ask']);
+        // Not from and to
+        foreach (['Кола-2 - 1 л', 'Мука в/с-1 кг'] as $name) {
+            $this->assertSame('1', (string) PackSize::read($name)?->each, $name);
+        }
+    }
+
+    /** The name says one weight and the column another. */
+    public function test_two_weights_that_differ(): void
+    {
+        $this->assertBoth(['100', '50'], $this->line('меш', '2', '', '', name: 'Рис 25 кг', pack: '50 кг'));
+        $this->assertBoth(['100', '50'], $this->line('меш 50 кг', '2', '', '', name: 'Рис 25 кг'));
+        $this->assertBoth(['100', '50'], $this->line('', '2 x 50 кг', '', '', name: 'Рис 25 кг'));
+        $this->assertBoth(['50', '100'], $this->line('меш', '2', '', '', name: 'Мука 50 кг 25 кг'));
+        $this->assertYellow([], $this->line('меш', '2', '', '', name: 'Рис 25 кг', pack: '25 кг'));
+        $this->assertYellow([], $this->line('кор', '2', '', '', name: 'Кола 1 л', pack: '12 x 1 л', base: MenuUnit::LITRE));
+        $this->assertYellow([], $this->line('кг', '100', '', '', name: 'Рис 25 кг', pack: '50 кг'));
     }
 
     /** "2" of something whose name says how much is in one: two, or two of those. */

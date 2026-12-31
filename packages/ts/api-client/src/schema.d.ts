@@ -13783,7 +13783,9 @@ export interface paths {
          *     the one taken first. `ask`: the one thing nobody could work out, `quantity`, or `pack`: how many base units one
          *     `pack.unit` holds (`pack.each` null; `pack.count` of them came). `leave_out` not null: left out until the person says
          *     otherwise, because the goods went back (`return`), never came (`nothing`), or cost nothing (`free`). `total`: the sum of
-         *     the lines. `same_as`: a live receipt with the same number, date and total, or from the very same picture.
+         *     the lines. `same_as`: a live receipt that seems to be of this very paper: the same number and date, the very
+         *     same picture, or, for a paper without a number, one photographed in the branch within 24 hours with the same total and as
+         *     many lines, or mostly the same lines.
          */
         get: operations["stockImport.show"];
         put?: never;
@@ -13791,7 +13793,7 @@ export interface paths {
         /**
          * Throw an import away
          * @description Its pictures are deleted at once. 409 `stock_import_closed`: it is applied already. 403 `stock_import_not_yours`: a
-         *     colleague started it, and only they throw it away.
+         *     colleague started it, and only they throw it away while they work here.
          */
         delete: operations["stockImport.destroy"];
         options?: never;

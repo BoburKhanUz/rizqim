@@ -149,15 +149,26 @@ final class Sheet
     {
         $first = fn (string $field): ?string => array_values(array_filter(array_column($this->pages, $field), fn (string $text) => $text !== ''))[0] ?? null;
         $dates = array_filter(array_map(fn (string $text) => PaperDate::read($text, $today), array_column($this->pages, 'date')));
-        $totals = array_filter(array_map(fn (string $text) => PrintedMoney::read($text), array_column($this->pages, 'total')));
-        $total = end($totals);
 
         return [
             'number' => $first('number'),
             'date' => array_values($dates)[0] ?? null,
             'supplier' => $first('supplier'),
-            'total' => $total === false ? null : self::som($total->som($this->thousands)),
+            'total' => self::printedTotal($this->pages, $this->thousands),
         ];
+    }
+
+    /**
+     * What the paper says at its foot.
+     *
+     * @param  array<int, Page>  $pages
+     */
+    public static function printedTotal(array $pages, ?bool $thousands = null): ?string
+    {
+        $totals = array_filter(array_map(fn (string $text) => PrintedMoney::read($text), array_column($pages, 'total')));
+        $total = end($totals);
+
+        return $total === false ? null : self::som($total->som($thousands ?? Paper::inThousands(array_merge(...array_column($pages, 'lines')))));
     }
 
     /**

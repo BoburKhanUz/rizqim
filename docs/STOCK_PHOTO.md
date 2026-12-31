@@ -32,6 +32,8 @@ Kod: `backend/app/Domain/StockPhoto`, umumiy qismi `backend/app/Domain/PhotoImpo
 
    **Miqdor qoidasi:** son faqat yozuvning **hammasi** tushunilganda belgisiz olinadi («2 kg 500 gr», «25 кг x 2», «2 yarim»). Biror
    narsa ortib qolsa qator sariq bo'ladi yoki miqdor so'raladi. Qoida bitta joyda: `Printed\PrintedQuantity`.
+   Ikki xil o'qiladigani ham sariq: «Кола 0,5л х12» yonida 24 dona, nomida 25 kg, ustunida 50 kg, birligi yo'q son va eslab qolingan qop.
+   «1,4-1,6 кг» og'irlik emas: qancha kelgani so'raladi. Oddiy qog'oz esa oq qolishi shart (`QuietPaperTest`).
 
    Ba'zi qatorlar kirimga o'zi qo'shilmaydi (`leave_out`): `return` — qaytarilgan (minus yoki «Возврат»), `nothing` — soni 0, kelmagan,
    `free` — narxi 0. Bepul kelgan narsa faqat odam shuni belgilaganda (`free: true`) kiritiladi.
@@ -44,8 +46,9 @@ Kod: `backend/app/Domain/StockPhoto`, umumiy qismi `backend/app/Domain/PhotoImpo
    `StockReceipts::create` orqali yoziladi, bosma nomlar eslab qolinadi (`stock_paper_names`). Bittasi yozilmasa hech biri yozilmaydi.
    Ikki odam birga bossa ham kirim bitta: ikkinchisi birinchisining natijasini `already: true` bilan oladi.
    Bitta qog'ozni ikki kishi alohida rasmga olgan bo'lsa, keyin bosgani bir marta to'xtatiladi: 409 `same_paper`, qaysi kirim ekani
-   `data.same_as` da. Uning `uuid` sini `seen_same_as` da yuborsa, yozilaveradi. Qog'oz raqami, sanasi va summasi yoki aynan bir
-   rasm bo'yicha taniladi; raqamsiz bozor ro'yxatining ikki xil rasmi bir-biriga bog'lanmaydi.
+   `data.same_as` da. Uning `uuid` sini `seen_same_as` da yuborsa, yozilaveradi. Qog'oz raqami va sanasi yoki aynan bir rasm
+   bo'yicha taniladi (sanalardan biri o'qilmagan bo'lsa, summasi ham teng bo'lishi kerak). Raqamsiz bozor ro'yxati shu filialda oxirgi
+   24 soatda rasmdan qilingan kirim bilan solishtiriladi: summasi va qatorlar soni teng yoki qatorlarning yarmidan ko'pi bir xil.
 
 Claude API'ga faqat **rasm va masalliq nomlari** ketadi (1500 tagacha; tayyorlanadiganlari va arxivdagilari ketmaydi). Narx va
 miqdorlar yuborilmaydi (qog'ozning o'zida yozilgani bundan mustasno).
@@ -76,7 +79,8 @@ qoladi, navbatda turgan rasm hech qayerga yuborilmaydi.
 
 - `stock.manage` ruxsati bor odam, kirimdagi filial qoidalari bilan. Filialga biriktirilgan odamga boshqa filialning ro'yxati 404.
 - Tannarx huquqi yo'q odam faqat **o'zi boshlagan** ro'yxatni ko'radi (omborga kiritilgandan keyin ham), boshqanikiga 404. Huquqi
-  bor odam hamkasbinikini ham ochib kirim qila oladi, lekin bekor qila olmaydi: 403 `stock_import_not_yours`.
+  bor odam hamkasbinikini ham ochib kirim qila oladi, lekin bekor qila olmaydi: 403 `stock_import_not_yours`
+  (uni boshlagan odam endi bu yerda ishlamasa, bekor qila oladi).
 - **Qog'ozning o'zidagi** narx va summani rasmga olgan odam ko'radi. Oldingi narx (`last_price`) faqat tannarx huquqi borga. Huquqi
   yo'q odamga qop og'irligi va narx farqi faqat **o'zlari** kiritgan kirimlardan hisoblanadi: egasi qo'ygan narx taxminning o'zidan
   ham bilinmasin.
