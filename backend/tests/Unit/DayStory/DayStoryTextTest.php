@@ -48,13 +48,14 @@ class DayStoryTextTest extends TestCase
         foreach (StoryReasonKind::cases() as $kind) {
             foreach (['-20000.00', '20000.00'] as $amount) {
                 foreach (in_array($kind, [StoryReasonKind::CHANNEL_ORDERS, StoryReasonKind::AVERAGE_BILL], true) ? StoryChannel::cases() : [null] as $channel) {
-                    $said[] = $line(['kind' => $kind->value, 'amount' => $amount, 'name' => 'Manti', 'channel' => $channel?->value, 'at' => '14:10', 'price' => '80000.00', 'base_price' => '40000.00']);
+                    $said[] = $line(['kind' => $kind->value, 'amount' => $amount, 'name' => 'Manti', 'channel' => $channel?->value, 'at' => '14:10', 'quantity' => '5', 'base_quantity' => '20', 'unit' => 'piece', 'price' => '80000.00', 'base_price' => '40000.00']);
                 }
             }
         }
         $this->assertSame([
             "Filialda sotuv bo'lmadi (Manti): −20 000", "Filialda sotuv bo'lmadi (Manti): +20 000",
             "Filial sotuvi qo'shildi (Manti): −20 000", "Filial sotuvi qo'shildi (Manti): +20 000",
+            "Manti tannarxidan arzon sotilgan (20 ta → 5 ta, har biridan 80 000 so'm zarar): −20 000", "Manti tannarxidan arzon sotilgan (20 ta → 5 ta, har biridan 80 000 so'm zarar): +20 000",
             'Manti 14:10 da tugadi: −20 000', 'Manti 14:10 da tugadi: +20 000',
             'Manti 14:10 da sotuvdan olindi: −20 000', 'Manti 14:10 da sotuvdan olindi: +20 000',
             "Manti kun bo'yi sotuvda bo'lmadi: −20 000", "Manti kun bo'yi sotuvda bo'lmadi: +20 000",
@@ -73,6 +74,8 @@ class DayStoryTextTest extends TestCase
         ], $said);
         $this->assertSame("Qo'shimchalar tushumi ko'paydi: +20 000", $line(['kind' => 'additions', 'amount' => '20000.00'], 'revenue'));
         $this->assertSame('Manti (Chilonzor) 14:10 da tugadi: −20 000', $line(['kind' => 'sold_out', 'amount' => '-20000.00', 'name' => 'Manti', 'at' => '14:10', 'branch' => 'Chilonzor']));
+        $this->assertSame("Osh (Olib ketishda, Chilonzor) tannarxidan arzon sotilgan (1,5 kg → 0 kg, har kilogrammidan 9 000 so'm zarar): +13 500",
+            $line(['kind' => 'sold_at_loss', 'amount' => '13500.00', 'name' => 'Osh', 'channel' => 'takeaway', 'branch' => 'Chilonzor', 'quantity' => '0', 'base_quantity' => '1.5', 'unit' => 'kg', 'price' => '9000.00']));
     }
 
     public function test_the_rest_a_day_without_a_reason_and_one_almost_the_same(): void
@@ -90,7 +93,7 @@ class DayStoryTextTest extends TestCase
         $this->assertSame("O'tgan chorshanba bilan deyarli bir xil", DayStoryText::comparison($same));
         $this->assertSame("taomlar tushumi o'tgan chorshanba bilan deyarli bir xil", DayStoryText::comparison($same, 'taomlar tushumi '));
         $this->assertSame("16-dekabr, chorshanbadan 1 000 so'm ko'p", DayStoryText::comparison($this->story('1000.00', [], '0', '2026-12-16')));
-        $this->assertSame("O'tgan chorshanbadan 1 000 so'm ko'p (ikkala kuni ham tannarxi ma'lum taomlar bo'yicha)", DayStoryText::comparison(['compared_value' => '5000.00'] + $this->story('1000.00')));
+        $this->assertSame("O'tgan chorshanbadan 1 000 so'm ko'p (tannarxi ikkala kunda bir xil hisoblangan taomlar bo'yicha)", DayStoryText::comparison(['compared_value' => '5000.00'] + $this->story('1000.00')));
         $this->assertSame("Bayram kunida o'tgan chorshanbadan 1 000 so'm ko'p", DayStoryText::comparison(['holiday' => true] + $this->story('1000.00')));
         $this->assertSame("taomlar tushumi bayram kunida o'tgan chorshanbadan 1 000 so'm kam", DayStoryText::comparison(['holiday' => true] + $this->story('-1000.00'), 'taomlar tushumi '));
         $this->assertNull(DayStoryText::comparison(null));

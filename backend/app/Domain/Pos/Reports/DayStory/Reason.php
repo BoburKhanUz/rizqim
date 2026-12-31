@@ -12,9 +12,9 @@ final readonly class Reason
 {
     /**
      * @param  string|null  $name  the dish as sold, or the branch (an ingredient has its id)
-     * @param  int|null  $branch  the branch the dish went off sale in
+     * @param  int|null  $branch  the branch the dish went off sale in, or is sold below its cost in
      * @param  int|null  $at  unix time the dish went off sale
-     * @param  string|null  $price  money that was $basePrice on the other day: a menu price, an ingredient's, an average order, all discounts, all additions
+     * @param  string|null  $price  money that was $basePrice on the other day: a menu price, an ingredient's, an average order, all discounts, all additions; alone: what one sold below its cost loses
      * @param  array<int, BigRational>  $parts  by cell: the money of its changed quantity that is in this reason (no so'm of it is in another)
      */
     public function __construct(

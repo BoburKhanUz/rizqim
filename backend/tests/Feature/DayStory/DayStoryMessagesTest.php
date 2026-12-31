@@ -80,6 +80,25 @@ class DayStoryMessagesTest extends TestCase
         }
     }
 
+    public function test_the_profit_message_says_what_was_given_back(): void
+    {
+        $this->refund(self::DAY, '50000');
+        $this->send(['include_profit' => true]);
+
+        $this->assertStringContainsString("Foyda: 330 000 so'm\nQaytarilgan pul ayirilmagan: 50 000 so'm\nO'tgan chorshanbadan", $this->sent[(string) $this->owner->telegram_id][0]);
+    }
+
+    public function test_when_dishes_without_a_recipe_moved_the_day_the_report_says_why_and_the_profit_message_does_not(): void
+    {
+        foreach ([self::BASE => 40, self::DAY => 10] as $date => $teas) {
+            $this->bill(PosShift::where('business_date', $date)->firstOrFail(), [['Choy', (string) $teas, (string) ($teas * 5000)]], $this->utc($date, '13:00'));
+        }
+        $this->send(['include_profit' => true]);
+
+        $this->assertStringNotContainsString('Nega', $this->sent[(string) $this->owner->telegram_id][0]);
+        $this->assertStringContainsString("Nega kamaydi\nCheeseburger kamroq sotildi: −500 000\nChoy kamroq sotildi: −150 000\n", $this->sent[self::GROUP][0]);
+    }
+
     public function test_without_a_profit_message_the_report_says_why_the_takings_changed(): void
     {
         $this->send();
@@ -147,8 +166,8 @@ class DayStoryMessagesTest extends TestCase
 
     public function test_a_profit_of_a_part_of_the_sales_is_an_estimate_and_says_of_which_part(): void
     {
-        foreach ([self::BASE => '2', self::DAY => '5'] as $date => $teas) {
-            $this->bill(PosShift::where('business_date', $date)->firstOrFail(), [['Choy', $teas, (string) (20000 * (int) $teas)]], $this->utc($date, '13:00'));
+        foreach ([self::BASE, self::DAY] as $date) {
+            $this->bill(PosShift::where('business_date', $date)->firstOrFail(), [['Choy', '5', '100000']], $this->utc($date, '13:00'));
         }
         $this->send(['include_profit' => true]);
 

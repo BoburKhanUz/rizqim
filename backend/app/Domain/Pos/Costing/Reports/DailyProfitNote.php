@@ -57,7 +57,7 @@ final class DailyProfitNote
      * branch too), or null when the store has no recipe.
      *
      * @param  list<Branch>  $branches
-     * @return array{revenue: string, costed_revenue: string, uncosted_revenue: string, cost: string, profit: string, food_cost_percent: string|null, margin_percent: string|null, coverage_percent: string|null, profit_after_discount: string}|null
+     * @return array{revenue: string, costed_revenue: string, uncosted_revenue: string, cost: string, profit: string, food_cost_percent: string|null, margin_percent: string|null, coverage_percent: string|null, profit_after_discount: string, refunded: string}|null `refunded`: given back on the day, and not taken off the profit
      */
     public function figures(Store $store, array $branches, bool $wholeStore, string $businessDate): ?array
     {
@@ -66,16 +66,17 @@ final class DailyProfitNote
         }
 
         $sums = ['revenue' => Money::zero(), 'costed_revenue' => Money::zero(), 'cost' => Money::zero()];
-        $left = Money::zero();
+        $left = $refunded = Money::zero();
         foreach ($wholeStore ? [null] : $branches as $branch) {
-            $totals = $this->profit->build($store, $branch, $businessDate, $businessDate, ProfitGroupBy::DAY)['totals'];
+            $report = $this->profit->build($store, $branch, $businessDate, $businessDate, ProfitGroupBy::DAY);
             foreach ($sums as $key => $sum) {
-                $sums[$key] = $sum->plus($totals[$key]);
+                $sums[$key] = $sum->plus($report['totals'][$key]);
             }
-            $left = $left->plus($totals['profit_after_discount']);
+            $left = $left->plus($report['totals']['profit_after_discount']);
+            $refunded = $refunded->plus($report['refunds']['amount']);
         }
 
-        return ProfitReport::figures($sums) + ['profit_after_discount' => $left->toString()];
+        return ProfitReport::figures($sums) + ['profit_after_discount' => $left->toString(), 'refunded' => $refunded->toString()];
     }
 
     /**
@@ -109,6 +110,9 @@ final class DailyProfitNote
         $lines[] = ($part !== null ? 'Taxminiy foyda: ' : 'Foyda: ') . DayReportText::som($figures['profit_after_discount']);
         if ($part !== null) {
             $lines[] = "Tannarxi kiritilgan taomlar bo'yicha: sotuvning " . self::percent($part) . '. Qolgan ' . DayReportText::som($figures['uncosted_revenue']) . "lik sotuv foydaga qo'shilmagan.";
+        }
+        if (Money::of($figures['refunded'])->isPositive()) {
+            $lines[] = 'Qaytarilgan pul ayirilmagan: ' . DayReportText::som($figures['refunded']);
         }
         $explained = $story !== null && $story['mode'] === StoryMode::PROFIT->value ? $story : null;
         $compared = DayStoryText::comparison($explained);

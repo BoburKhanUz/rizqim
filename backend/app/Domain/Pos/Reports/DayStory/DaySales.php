@@ -28,7 +28,7 @@ final class DaySales
     /** The part of a line's money that is its additions': they are counted per piece, and once for a dish sold by weight */
     private const ADDITIONS = "coalesce(oi.modifiers_total * (case when oi.unit = 'piece' then oi.quantity else 1 end) / nullif(oi.total_price, 0), 0)";
 
-    /** @var list<array{branch_id: int, channel: StoryChannel, key: string, variant_id: int|null, name: string, variant_name: string, unit: string, sums: array<value-of<self::SUMS>, BigDecimal>, first_at: int, last_at: int}> */
+    /** @var list<array{branch_id: int, channel: StoryChannel, key: string, variant_id: int|null, name: string, variant_name: string, unit: string, sums: array<value-of<self::SUMS>, BigDecimal>, first_at: int, last_at: int, costed_from: int|null, costed_to: int|null}> `costed_from`, `costed_to`: the first and the last moment a line of it was costed at */
     public array $rows = [];
 
     /** @var array<int, array<string, int>> how many orders: by branch id (0: online, without a branch), then StoryChannel value */
@@ -75,7 +75,9 @@ final class DaySales
 
     public function sales(): self
     {
-        $at = fn (string $column) => "extract(epoch from min({$column}))::bigint as first_at, extract(epoch from max({$column}))::bigint as last_at";
+        $costed = "case when c.status = 'costed' then c.sold_at end";
+        $at = fn (string $column) => "extract(epoch from min({$column}))::bigint as first_at, extract(epoch from max({$column}))::bigint as last_at, "
+            . "extract(epoch from min({$costed}))::bigint as costed_from, extract(epoch from max({$costed}))::bigint as costed_to";
         $dish = 'oi.product_variant_id, oi.product_name, oi.variant_name, oi.unit';
         if ($this->shifts !== []) {
             $rows = $this->billed()->join('orders as o', 'o.id', '=', 'b.order_id')
@@ -206,6 +208,49 @@ final class DaySales
         return $used;
     }
 
+    /**
+     * What the costed lines were made of, by the cards they were costed with: the variants inside a combo or a daily set (none:
+     * the line is its own variant) and the additions.
+     *
+     * @return array<string, array{parts: array<int, BigDecimal>, additions: list<int>}> by branch id | variantKey(); `parts`: how many, by variant id
+     */
+    public function made(): array
+    {
+        $dish = 'oi.product_variant_id, oi.product_name, oi.variant_name, oi.unit';
+        $list = fn (string $column) => "jsonb_array_elements(case when jsonb_typeof(i.{$column}) = 'array' then i.{$column} else '[]'::jsonb end)";
+        // i: the line itself and, of a combo, its kitchen lines
+        $columns = 'id, product_variant_id, quantity, modifiers, set_parts, combo_parent_id';
+        $items = "(select {$columns} from order_items where id = oi.id union all select {$columns} from order_items where combo_parent_id = oi.id and deleted_at is null and voided_at is null) as i";
+        $made = "(select 'part' as what, (part->>'variant_id')::bigint as made_id, coalesce((part->>'quantity')::numeric, 1) * i.quantity as taken from {$list('set_parts')} as part where part->>'variant_id' is not null "
+            . "union all select 'part', i.product_variant_id, i.quantity where i.combo_parent_id is not null and i.product_variant_id is not null and coalesce(jsonb_typeof(i.set_parts), 'null') <> 'array' "
+            . "union all select 'addition', (addition->>'id')::bigint, 0 from {$list('modifiers')} as addition where addition->>'id' is not null) as made";
+        $read = fn (Builder $lines, string $place, string $by, string $quantity) => $lines->where('c.status', 'costed')->crossJoin(DB::raw("lateral {$items}"))->crossJoin(DB::raw("lateral {$made}"))
+           
+            ->groupByRaw("{$by}{$dish}, made.what, made.made_id")
+            ->selectRaw("{$place}, {$dish}, made.what, made.made_id, sum(made.taken * {$quantity} / nullif(oi.quantity, 0)) as taken")->get();
+
+        $found = [];
+        $add = function (object $row, int $branchId) use (&$found) {
+            $key = $branchId . '|' . self::variantKey($row);
+            $found[$key] ??= ['parts' => [], 'additions' => []];
+            if ($row->what === 'part') {
+                $found[$key]['parts'][(int) $row->made_id] = ($found[$key]['parts'][(int) $row->made_id] ?? BigDecimal::zero())->plus((string) ($row->taken ?? 0));
+            } elseif (!in_array((int) $row->made_id, $found[$key]['additions'], true)) {
+                $found[$key]['additions'][] = (int) $row->made_id;
+            }
+        };
+        foreach ($this->shifts === [] ? [] : $read($this->billed(), 'b.shift_id', 'b.shift_id, ', SoldOnce::QUANTITY) as $row) {
+            $add($row, $this->shifts[(int) $row->shift_id]);
+        }
+        foreach ($this->online() as $branchId => $lines) {
+            foreach ($read($lines(), '0 as shift_id', '', 'oi.quantity') as $row) {
+                $add($row, $branchId);
+            }
+        }
+
+        return $found;
+    }
+
     public static function key(int $branchId, StoryChannel $channel, string $variant): string
     {
         return $branchId . '|' . $channel->value . '|' . $variant;
@@ -269,6 +314,8 @@ final class DaySales
             'sums' => $sums,
             'first_at' => (int) $row->first_at,
             'last_at' => (int) $row->last_at,
+            'costed_from' => $row->costed_from !== null ? (int) $row->costed_from : null,
+            'costed_to' => $row->costed_to !== null ? (int) $row->costed_to : null,
         ];
     }
 

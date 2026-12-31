@@ -6,6 +6,7 @@ use App\Domain\Pos\Shifts\ShiftStatus;
 use App\Enums\Permission;
 use App\Enums\RecipeTarget;
 use App\Enums\UserRole;
+use App\Models\ModifierGroup;
 use App\Models\PosShift;
 use App\Models\Product;
 use App\Models\StopListPeriod;
@@ -41,7 +42,7 @@ class DayStoryTest extends TestCase
         $story = $this->story();
 
         $this->assertSame([
-            'date' => self::DAY, 'state' => 'compared', 'holiday' => false, 'mode' => 'profit', 'value' => '330000.00', 'coverage_percent' => null, 'compared_value' => null,
+            'date' => self::DAY, 'state' => 'compared', 'holiday' => false, 'mode' => 'profit', 'value' => '330000.00', 'coverage_percent' => null, 'compared_value' => null, 'refunded' => null,
             'base_date' => self::BASE, 'base_value' => '660000.00', 'difference' => '-330000.00', 'direction' => 'down',
             'reasons' => [[
                 'kind' => 'dish_quantity', 'amount' => '-330000.00', 'name' => 'Cheeseburger', 'branch' => null, 'channel' => null, 'at' => null, 'quantity' => '10', 'base_quantity' => '20',
@@ -302,19 +303,21 @@ class DayStoryTest extends TestCase
         $this->assertExact($story);
     }
 
-    public function test_a_dish_that_costs_more_by_its_recipe_names_no_ingredient(): void
+    public function test_dishes_that_cost_more_and_nobody_can_say_by_which_ingredient_name_none(): void
     {
-        $this->burgers(self::BASE, ['12:00' => 100]);
-        $this->at('2026-12-24 07:00:00');
-        $this->sweep();
-        // 180 g of meat instead of 150, at the same price
-        $this->recipe(RecipeTarget::VARIANT, $this->variant->id, [[$this->meat, 180, 'g'], [$this->bun, 1, 'piece']]);
-        $this->burgers(self::DAY, ['12:00' => 100]);
-        $this->at('2026-12-31 07:00:00');
-        $this->sweep();
+        // 10 g of meat on each as cheese is: the store room does not tell the addition's meat from the dish's
+        $cheese = ModifierGroup::create(['store_id' => $this->store->id, 'name' => "Qo'shimcha"])->modifiers()->create(['name' => 'Pishloq', 'price_delta' => '2000', 'sort_order' => 0]);
+        $this->at('2026-12-15 07:00:00');
+        $this->recipe(RecipeTarget::MODIFIER, $cheese->id, [[$this->meat, 10, 'g']]);
+        foreach ([self::BASE => '2026-12-24 07:00:00', self::DAY => '2026-12-31 07:00:00'] as $date => $morning) {
+            $this->bill($this->shiftOn($date), [['Cheeseburger', '100', '5200000', $this->variant->id, ['modifiers' => [['id' => $cheese->id, 'quantity' => 1]], 'modifiers_total' => '2000']]], $this->utc($date, '12:00'));
+            $this->at($morning);
+            $this->sweep();
+            $this->price($this->meat, '120000');
+        }
 
         $story = $this->story();
-        $this->assertSame([['kind' => 'dish_cost', 'amount' => '-300000.00']], array_map($this->facts(...), $story['reasons']));
+        $this->assertSame([['kind' => 'dish_cost', 'amount' => '-300000.00'], ['kind' => 'additions', 'amount' => '-20000.00', 'price' => '80000.00', 'base_price' => '100000.00']], array_map($this->facts(...), $story['reasons']));
         $this->assertExact($story);
     }
 

@@ -23,8 +23,9 @@ use Brick\Math\RoundingMode;
  * day sold after that hour, more orders for an average order each, a menu price for its step on what was sold since. What is
  * left of the money goes to the next true reason, and at last to `other`: never into the reason that happened to be there.
  *
- * The order: a branch that sold on one of the days only (all its money, first and whatever its size); the dishes that went off
- * sale; then, again and again, the largest of "one dish in all channels", "more or fewer orders in one channel" and "larger or
+ * The order: a branch that sold on one of the days only (all its money, first and whatever its size); the dishes sold below
+ * their cost (told before the larger ones, and never a part of the orders or the average order: more of them is worse); the
+ * dishes that went off sale; then, again and again, the largest of "one dish in all channels", "more or fewer orders in one channel" and "larger or
  * smaller orders in one channel". The same figures always give the same answer.
  */
 final class Difference
@@ -52,6 +53,9 @@ final class Difference
 
     /** @var array<int, BigRational> by cell: what of its changed quantity is in no reason yet */
     private array $count = [];
+
+    /** @var array<int, true> by cell: each one sold brings a loss */
+    private array $losing = [];
 
     /** @var array<string, true> the groups that are a reason already */
     private array $told = [];
@@ -160,9 +164,67 @@ final class Difference
             }
         }
 
-        $reasons = $this->stops();
+        $reasons = [...$this->losses(), ...$this->stops()];
         while (($found = $this->largest()) !== null) {
             array_push($reasons, ...$this->take($found));
+        }
+
+        return $reasons;
+    }
+
+    /**
+     * The dishes sold below what they cost, whose number changed: that many more or fewer, each of them a loss. One row for a
+     * variant that loses wherever it is sold, else one for the channel and branch it loses in.
+     *
+     * @return list<Reason>
+     */
+    private function losses(): array
+    {
+        $loss = [];
+        $gaining = [];
+        foreach ($this->cells as $i => $cell) {
+            // What the quantity is worth by: the base day's money, of a dish new since the day's
+            $from = $cell->base->sold() ? $cell->base : $cell->now;
+            if (!$cell->now->regular() || !$cell->base->regular() || !$from->sold()) {
+                continue;
+            }
+            if ($from->margin()->isNegative()) {
+                $loss[$i] = $from->margin()->negated()->dividedBy($from->quantity)->simplified();
+                $this->losing[$i] = true;
+            } else {
+                $gaining[$cell->variant] = true;
+            }
+        }
+        $groups = [];
+        foreach (array_keys($loss) as $i) {
+            $cell = $this->cells[$i];
+            $groups[$cell->variant . (isset($gaining[$cell->variant]) ? "|{$cell->channel->value}|{$cell->branch}" : '')][] = $i;
+        }
+        ksort($groups, SORT_STRING);
+
+        $reasons = [];
+        foreach ($groups as $group) {
+            $money = array_intersect_key($this->money, array_flip($group));
+            $this->money = array_diff_key($this->money, $money);
+            [$now, $base] = [self::sum(array_map(fn (int $i) => $this->cells[$i]->now->quantity, $group)), self::sum(array_map(fn (int $i) => $this->cells[$i]->base->quantity, $group))];
+            [$more, $amount] = [$now->minus($base), self::sum($money)];
+            // Sold here instead of there, where one loses less: no number beside it would explain that
+            if ($amount->isZero() || $more->getSign() !== -$amount->getSign()) {
+                continue;
+            }
+            $each = $amount->abs()->dividedBy($more->abs())->simplified();
+            $losses = array_intersect_key($loss, array_flip($group));
+            $most = array_reduce($losses, fn (BigRational $most, BigRational $of) => $of->isGreaterThan($most) ? $of : $most, BigRational::zero());
+            $least = array_reduce($losses, fn (BigRational $least, BigRational $of) => $of->isLessThan($least) ? $of : $least, $most);
+            if ($each->isLessThan($least)) {
+                continue;
+            }
+            $share = $each->isGreaterThan($most) ? $most->dividedBy($each) : BigRational::one();
+            $parts = array_map(fn (BigRational $of) => $of->multipliedBy($share)->simplified(), $money);
+            $first = $this->cells[$group[0]];
+            $here = isset($gaining[$first->variant]);
+            $reasons[] = new Reason(StoryReasonKind::SOLD_AT_LOSS, self::money(self::sum($parts)), name: $this->nameOf($group), branch: $here ? $first->branch : null, channel: $here ? $first->channel : null,
+                quantity: self::amount($now), baseQuantity: self::amount($base), unit: $first->unit, price: self::money($each->multipliedBy($share))->toString(), parts: $parts);
         }
 
         return $reasons;
@@ -437,11 +499,13 @@ final class Difference
     }
 
     /**
+     * The channel's dishes that bring something: more orders do not explain a loss.
+     *
      * @return list<int>
      */
     private function cellsOf(string $channel): array
     {
-        return array_keys(array_filter($this->cells, fn (Cell $cell) => $cell->channel->value === $channel));
+        return array_keys(array_filter(array_diff_key($this->cells, $this->losing), fn (Cell $cell) => $cell->channel->value === $channel));
     }
 
     /**
@@ -574,7 +638,7 @@ final class Difference
     }
 
     /**
-     * The reasons worth a row, the largest first.
+     * The reasons worth a row, the largest first; a dish sold below its cost before them.
      *
      * @param  list<Reason>  $reasons
      * @return list<Reason>
@@ -583,7 +647,8 @@ final class Difference
     {
         $reasons = array_values(array_filter($reasons, fn (Reason $reason) => $this->large($reason->amount)));
         // usort is stable and the reasons come in a fixed order, so equal amounts keep it
-        usort($reasons, fn (Reason $a, Reason $b) => $b->amount->abs()->compareTo($a->amount->abs()));
+        $loss = fn (Reason $reason) => $reason->kind === StoryReasonKind::SOLD_AT_LOSS ? 0 : 1;
+        usort($reasons, fn (Reason $a, Reason $b) => $loss($a) <=> $loss($b) ?: $b->amount->abs()->compareTo($a->amount->abs()));
 
         return $reasons;
     }
