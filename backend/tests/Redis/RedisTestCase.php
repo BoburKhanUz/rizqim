@@ -87,7 +87,7 @@ abstract class RedisTestCase extends TestCase
     }
 
     /**
-     * Points the queue (connections `redis` and `sweep`), the cache and its locks at the suite's two databases.
+     * Points the queue (connections `redis`, `sweep` and `photos`), the cache and its locks at the suite's two databases.
      * phpunit.xml starts the application with QUEUE_CONNECTION=sync and CACHE_STORE=array, so config/queue.php built
      * the `sweep` connection from `sync`: it is rebuilt here the way that file builds it on a Redis deployment (the
      * default connection with the sweep's own, longer retry_after).
@@ -113,6 +113,7 @@ abstract class RedisTestCase extends TestCase
             'cache.default' => 'redis',
             'queue.default' => 'redis',
             'queue.connections.sweep' => ['retry_after' => (int) config('queue.connections.sweep.retry_after')] + config('queue.connections.redis'),
+            'queue.connections.photos' => ['retry_after' => (int) config('queue.connections.photos.retry_after')] + config('queue.connections.redis'),
         ]);
         // The Redis manager copies its configuration when it is first resolved: none may survive from before the switch
         foreach (['redis', 'queue', 'cache'] as $service) {
