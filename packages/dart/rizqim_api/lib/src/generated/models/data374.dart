@@ -4,55 +4,30 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'by_status2.dart';
-import 'alarm.dart';
+import 'subscription.dart';
+import 'terminals.dart';
+import 'next_invoice.dart';
 
 part 'data374.g.dart';
 
 @JsonSerializable()
 class Data374 {
   const Data374({
-    required this.date,
-    required this.branchId,
-    required this.ordersCount,
-    required this.deliveredCount,
-    required this.canceledCount,
-    required this.refundedCount,
-    required this.activeCount,
-    required this.revenue,
-    required this.averageCheck,
-    required this.byStatus,
-    required this.alarm,
-    required this.computedAt,
-    required this.serverTime,
+    required this.subscription,
+    required this.commissionRate,
+    required this.terminals,
+    required this.nextInvoice,
   });
 
   factory Data374.fromJson(Map<String, Object?> json) =>
       _$Data374FromJson(json);
 
-  final String date;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  @JsonKey(name: 'orders_count')
-  final int ordersCount;
-  @JsonKey(name: 'delivered_count')
-  final int deliveredCount;
-  @JsonKey(name: 'canceled_count')
-  final int canceledCount;
-  @JsonKey(name: 'refunded_count')
-  final int refundedCount;
-  @JsonKey(name: 'active_count')
-  final int activeCount;
-  final String revenue;
-  @JsonKey(name: 'average_check')
-  final String averageCheck;
-  @JsonKey(name: 'by_status')
-  final List<ByStatus2> byStatus;
-  final Alarm alarm;
-  @JsonKey(name: 'computed_at')
-  final String computedAt;
-  @JsonKey(name: 'server_time')
-  final String serverTime;
+  final Subscription? subscription;
+  @JsonKey(name: 'commission_rate')
+  final num commissionRate;
+  final Terminals terminals;
+  @JsonKey(name: 'next_invoice')
+  final NextInvoice? nextInvoice;
 
   Map<String, Object?> toJson() => _$Data374ToJson(this);
 }

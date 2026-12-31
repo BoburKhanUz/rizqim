@@ -2,6 +2,7 @@
 
 namespace App\Domain\MenuPhoto\Printed;
 
+use App\Domain\PhotoImport\NameKey;
 use App\Enums\MenuPriceDoubt;
 
 /**

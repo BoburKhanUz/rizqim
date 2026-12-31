@@ -2,13 +2,13 @@
 
 namespace App\Console\Commands;
 
+use App\Domain\Ai\PhotoFile;
+use App\Domain\Ai\PhotoRefused;
+use App\Domain\Ai\PictureUnanswered;
 use App\Domain\MenuPhoto\MenuPhoto;
-use App\Domain\MenuPhoto\PhotoFile;
-use App\Domain\MenuPhoto\PhotoRefused;
 use App\Domain\MenuPhoto\Printed\DishList;
 use App\Domain\MenuPhoto\Printed\ImportItems;
 use App\Domain\MenuPhoto\Reader\MenuReader;
-use App\Domain\MenuPhoto\Reader\MenuReadingFailed;
 use App\Jobs\ReadMenuPhoto;
 use Illuminate\Console\Command;
 
@@ -44,9 +44,9 @@ class CheckMenuPhotoCommand extends Command
         try {
             $categories = ReadMenuPhoto::categories();
             $reading = app(MenuReader::class)->read(PhotoFile::clean($bytes), $categories);
-        } catch (PhotoRefused|MenuReadingFailed $e) {
+        } catch (PhotoRefused|PictureUnanswered $e) {
             $this->error($e->getMessage());
-            if ($e instanceof MenuReadingFailed && $e->usage !== []) {
+            if ($e instanceof PictureUnanswered && $e->usage !== []) {
                 $this->line('Tokens: ' . json_encode($e->usage));
             }
 

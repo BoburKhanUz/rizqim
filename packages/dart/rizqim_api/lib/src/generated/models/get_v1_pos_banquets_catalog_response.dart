@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data379.dart';
+import 'data386.dart';
 
 part 'get_v1_pos_banquets_catalog_response.g.dart';
 
@@ -21,7 +21,7 @@ class GetV1PosBanquetsCatalogResponse {
 
   final bool success;
   final String message;
-  final Data379 data;
+  final Data386 data;
 
   Map<String, Object?> toJson() =>
       _$GetV1PosBanquetsCatalogResponseToJson(this);

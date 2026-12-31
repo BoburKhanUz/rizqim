@@ -2,13 +2,13 @@
 
 namespace Tests\Feature\MenuPhoto;
 
+use App\Domain\Ai\Picture;
+use App\Domain\Ai\PictureAnswer;
+use App\Domain\Ai\PictureUnanswered;
 use App\Domain\MenuPhoto\MenuImports;
 use App\Domain\MenuPhoto\MenuPhoto;
 use App\Domain\MenuPhoto\Reader\FakeMenuReader;
-use App\Domain\MenuPhoto\Reader\MenuPicture;
 use App\Domain\MenuPhoto\Reader\MenuReader;
-use App\Domain\MenuPhoto\Reader\MenuReading;
-use App\Domain\MenuPhoto\Reader\MenuReadingFailed;
 use App\Domain\Realtime\ChangeRevision;
 use App\Features\Features;
 use App\Jobs\ReadMenuPhoto;
@@ -99,7 +99,7 @@ class MenuImportTest extends TestCase
         {
             public function __construct(private readonly \Closure $read) {}
 
-            public function read(MenuPicture $picture, array $categories): MenuReading
+            public function read(Picture $picture, array $categories): PictureAnswer
             {
                 return ($this->read)($picture, $categories);
             }
@@ -121,9 +121,9 @@ class MenuImportTest extends TestCase
         };
         config(['menu.photo.enabled' => false]);
         $off('the server\'s switch');
-        config(['menu.photo.enabled' => true, 'menu.photo.reader' => MenuPhoto::READER_CLAUDE, 'menu.photo.api_key' => 'x', 'menu.photo.model' => null]);
+        config(['menu.photo.enabled' => true, 'menu.photo.reader' => MenuPhoto::READER_CLAUDE, 'ai.api_key' => 'x', 'ai.model' => null]);
         $off('no model');
-        config(['menu.photo.model' => 'x', 'menu.photo.api_key' => '']);
+        config(['ai.model' => 'x', 'ai.api_key' => '']);
         $off('no key');
         config(['menu.photo.reader' => MenuPhoto::READER_FAKE]);
         $this->app['env'] = 'production';
@@ -137,8 +137,8 @@ class MenuImportTest extends TestCase
 
     public function test_it_is_off_out_of_the_box(): void
     {
-        $photo = (require config_path('menu.php'))['photo'];
-        $this->assertSame([false, null, null], [$photo['enabled'], $photo['api_key'], $photo['model']]);
+        $ai = require config_path('ai.php');
+        $this->assertSame([false, null, null], [(require config_path('menu.php'))['photo']['enabled'], $ai['api_key'], $ai['model']]);
         $this->assertFalse(Feature::for($this->makeStore('Yangi'))->active(Features::MENU_PHOTO));
     }
 
@@ -208,10 +208,10 @@ class MenuImportTest extends TestCase
     public function test_what_the_reader_gets(): void
     {
         $asked = [];
-        $this->reader(function (MenuPicture $picture, array $categories) use (&$asked) {
+        $this->reader(function (Picture $picture, array $categories) use (&$asked) {
             $asked[] = [$picture->width, $picture->height, substr($picture->jpeg, 0, 2), $categories];
 
-            return new MenuReading(['readable' => false, 'dishes' => []], 1, 1);
+            return new PictureAnswer(['readable' => false, 'dishes' => []], 1, 1);
         });
         $parent = Category::create(['name' => 'Osma', 'slug' => 'osma', 'is_active' => true]);
         $leaf = Category::create(['name' => 'Kaboblar', 'slug' => 'kaboblar', 'is_active' => true, 'parent_id' => $parent->id]);
@@ -256,7 +256,7 @@ class MenuImportTest extends TestCase
         Log::listen(function ($message) use (&$logged) {
             $logged[] = [$message->level, $message->message, $message->context];
         });
-        $this->reader(fn () => throw new MenuReadingFailed('Stopped: refusal', ['input_tokens' => 9, 'output_tokens' => 1]));
+        $this->reader(fn () => throw new PictureUnanswered('Stopped: refusal', ['input_tokens' => 9, 'output_tokens' => 1]));
         $id = $this->import();
         $this->get_($id)->assertJsonPath('data.status', 'failed')->assertJsonPath('data.photos.0.reason', 'unavailable');
         $this->assertSame(['input_tokens' => 9, 'output_tokens' => 1], MenuImport::findOrFail($id)->photos->first()?->usage);
@@ -361,7 +361,7 @@ class MenuImportTest extends TestCase
             $asked++;
             $during?->__invoke();
 
-            return (new FakeMenuReader)->read(new MenuPicture('', 900, 1200), []);
+            return (new FakeMenuReader)->read(new Picture('', 900, 1200), []);
         });
 
         (new ReadMenuPhoto($done->id, $this->store->id))->handle();
@@ -589,7 +589,7 @@ class MenuImportTest extends TestCase
         $file = (string) $photo->getRealPath();
         $this->artisan('menu-photo:check', ['file' => $file])->expectsOutputToContain('zeros 5 000 / 50 000')->expectsOutputToContain('9 dishes')->assertSuccessful();
         $this->artisan('menu-photo:check', ['file' => $file . 'x'])->expectsOutputToContain('No such file')->assertFailed();
-        config(['menu.photo.reader' => MenuPhoto::READER_CLAUDE]);
+        config(['menu.photo.reader' => MenuPhoto::READER_CLAUDE, 'ai.api_key' => null]);
         $this->artisan('menu-photo:check', ['file' => $file])->expectsOutputToContain('not configured')->assertFailed();
         $this->assertSame(0, MenuImport::count());
     }
@@ -602,7 +602,7 @@ class MenuImportTest extends TestCase
             return str_contains(\Illuminate\Support\Facades\Artisan::output(), 'MENU_PHOTO_ENABLED=1');
         };
         $this->assertFalse($said());
-        config(['menu.photo.reader' => MenuPhoto::READER_CLAUDE, 'menu.photo.model' => 'x', 'menu.photo.api_key' => null]);
+        config(['menu.photo.reader' => MenuPhoto::READER_CLAUDE, 'ai.model' => 'x', 'ai.api_key' => null]);
         $this->assertTrue($said());
         config(['menu.photo.enabled' => false]);
         $this->assertFalse($said());

@@ -38,8 +38,9 @@ class StockReceiptController extends StockController
      * Newest first, cursor pages (`cursor` from `next_cursor`, `per_page` 1–200, default 50); `from` / `to`: days of
      * the store's time zone, at most 93 apart; `voided`: 1 only voided, 0 only live. Each: `uuid`, `branch_id`,
      * `received_at`, `note`, `created_by_name`, `cash_movement_uuid` and `cash_movement_category` (the bozorlik expense
-     * it was entered from), `voided_at`, `voided_by_name`, `void_reason`, `lines[]` (`ingredient_id`, `name`,
-     * `base_unit`, `quantity` in the base unit). With a cost permission also `total_amount` and per line `amount`,
+     * it was entered from), `voided_at`, `voided_by_name`, `void_reason`, `document_number`, `document_date`, `supplier`
+     * (of the paper, when it was entered from a photo; else null), `lines[]` (`ingredient_id`, `name`, `base_unit`,
+     * `quantity` in the base unit). With a cost permission also `total_amount` and per line `amount`,
      * `unit_cost`. `next_cursor` is also repeated at the top level as `meta.next_cursor`.
      */
     #[QueryParameter('branch_id', description: 'The branch (a branch-bound caller: their own).', type: 'int', required: false)]

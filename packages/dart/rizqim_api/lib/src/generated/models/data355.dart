@@ -4,30 +4,49 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'purchases.dart';
+import 'menu_import_status.dart';
+import 'photos9.dart';
+import 'paper3.dart';
+import 'same_as3.dart';
+import 'lines33.dart';
+import 'result9.dart';
 
 part 'data355.g.dart';
 
 @JsonSerializable()
 class Data355 {
   const Data355({
+    required this.id,
+    required this.status,
     required this.branchId,
+    required this.createdAt,
     required this.seesMoney,
-    required this.from,
-    required this.to,
-    required this.purchases,
+    required this.photos,
+    required this.paper,
+    required this.total,
+    required this.sameAs,
+    required this.lines,
+    required this.result,
   });
 
   factory Data355.fromJson(Map<String, Object?> json) =>
       _$Data355FromJson(json);
 
+  final int id;
+  final MenuImportStatus status;
   @JsonKey(name: 'branch_id')
   final int branchId;
+  @JsonKey(name: 'created_at')
+  final String createdAt;
   @JsonKey(name: 'sees_money')
   final bool seesMoney;
-  final String from;
-  final String to;
-  final List<Purchases> purchases;
+  final List<Photos9> photos;
+  final Paper3 paper;
+  final String total;
+  @JsonKey(name: 'same_as')
+  final SameAs3? sameAs;
+  final List<Lines33> lines;
+  final Result9? result;
 
   Map<String, Object?> toJson() => _$Data355ToJson(this);
 }

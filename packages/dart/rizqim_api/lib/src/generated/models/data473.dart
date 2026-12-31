@@ -4,26 +4,42 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'order14.dart';
-import 'bills2.dart';
-import 'refunds5.dart';
+import 'order_alert_state.dart';
+import 'acked_by.dart';
+import 'order_alert_ack_via.dart';
+import 'order_alert_ack_reason.dart';
 
 part 'data473.g.dart';
 
 @JsonSerializable()
 class Data473 {
   const Data473({
-    required this.order,
-    required this.bills,
-    required this.refunds,
+    required this.id,
+    required this.orderUuid,
+    required this.state,
+    required this.ackedAt,
+    required this.ackedBy,
+    required this.ackVia,
+    required this.ackReason,
+    required this.version,
   });
 
   factory Data473.fromJson(Map<String, Object?> json) =>
       _$Data473FromJson(json);
 
-  final Order14 order;
-  final List<Bills2> bills;
-  final List<Refunds5> refunds;
+  final int id;
+  @JsonKey(name: 'order_uuid')
+  final String orderUuid;
+  final OrderAlertState state;
+  @JsonKey(name: 'acked_at')
+  final String? ackedAt;
+  @JsonKey(name: 'acked_by')
+  final AckedBy? ackedBy;
+  @JsonKey(name: 'ack_via')
+  final OrderAlertAckVia? ackVia;
+  @JsonKey(name: 'ack_reason')
+  final OrderAlertAckReason? ackReason;
+  final int version;
 
   Map<String, Object?> toJson() => _$Data473ToJson(this);
 }

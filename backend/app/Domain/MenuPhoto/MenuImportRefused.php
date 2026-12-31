@@ -2,31 +2,11 @@
 
 namespace App\Domain\MenuPhoto;
 
-use Illuminate\Http\JsonResponse;
-use RuntimeException;
+use App\Domain\PhotoImport\ImportRefused;
 
-/** What cannot be done with an import now. Answers for itself: the status, a sentence for the person and `data.reason`. */
-final class MenuImportRefused extends RuntimeException
+/** What cannot be done with an import of a menu now. */
+final class MenuImportRefused extends ImportRefused
 {
-    /**
-     * @param  array<string, mixed>  $data
-     */
-    private function __construct(public readonly string $reason, string $message, public readonly int $status, public readonly array $data = [])
-    {
-        parent::__construct($message);
-    }
-
-    public function render(): JsonResponse
-    {
-        return response()->json(['success' => false, 'message' => $this->getMessage(), 'data' => ['reason' => $this->reason] + $this->data], $this->status);
-    }
-
-    /** Nothing broke: not for the error log */
-    public function report(): bool
-    {
-        return true;
-    }
-
     public static function closed(): self
     {
         return new self('menu_import_closed', "Bu ro'yxat yopilgan: menyuga qo'shilgan yoki bekor qilingan.", 409);

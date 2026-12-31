@@ -2,6 +2,7 @@
 
 namespace App\Domain\MenuPhoto;
 
+use App\Domain\Ai\PictureQuestion;
 use App\Features\Features;
 use App\Models\Store;
 
@@ -31,9 +32,8 @@ final class MenuPhoto
         if ($reader !== self::READER_CLAUDE) {
             return 'MENU_PHOTO_READER is neither claude nor fake';
         }
-        $missing = array_keys(array_filter(['MENU_PHOTO_API_KEY' => blank(config('menu.photo.api_key')), 'MENU_PHOTO_MODEL' => blank(config('menu.photo.model'))]));
 
-        return $missing === [] ? null : implode(' and ', $missing) . ' not set';
+        return PictureQuestion::problem();
     }
 
     public static function onFor(Store|int|null $store): bool

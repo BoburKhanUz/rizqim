@@ -7,13 +7,17 @@ part of 'data527.dart';
 // **************************************************************************
 
 Data527 _$Data527FromJson(Map<String, dynamic> json) => Data527(
-  payment: Payment14.fromJson(json['payment'] as Map<String, dynamic>),
-  refund: Refund.fromJson(json['refund'] as String?),
-  order: Order20.fromJson(json['order'] as Map<String, dynamic>),
+  received: json['received'] as String,
+  paidOut: json['paid_out'] as String,
+  prepaidUndelivered: json['prepaid_undelivered'] as String,
+  outstanding: (json['outstanding'] as List<dynamic>)
+      .map((e) => Outstanding2.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data527ToJson(Data527 instance) => <String, dynamic>{
-  'payment': instance.payment,
-  'refund': instance.refund,
-  'order': instance.order,
+  'received': instance.received,
+  'paid_out': instance.paidOut,
+  'prepaid_undelivered': instance.prepaidUndelivered,
+  'outstanding': instance.outstanding,
 };

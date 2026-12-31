@@ -6,9 +6,18 @@ part of 'data463.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data463 _$Data463FromJson(Map<String, dynamic> json) =>
-    Data463(requestId: json['request_id'] as String);
+Data463 _$Data463FromJson(Map<String, dynamic> json) => Data463(
+  businessDate: json['business_date'] as String,
+  preparing: (json['preparing'] as List<dynamic>)
+      .map((e) => Preparing.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  ready: (json['ready'] as List<dynamic>)
+      .map((e) => Ready.fromJson(e as Map<String, dynamic>))
+      .toList(),
+);
 
 Map<String, dynamic> _$Data463ToJson(Data463 instance) => <String, dynamic>{
-  'request_id': instance.requestId,
+  'business_date': instance.businessDate,
+  'preparing': instance.preparing,
+  'ready': instance.ready,
 };

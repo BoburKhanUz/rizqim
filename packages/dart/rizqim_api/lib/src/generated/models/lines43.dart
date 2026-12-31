@@ -9,42 +9,23 @@ part 'lines43.g.dart';
 @JsonSerializable()
 class Lines43 {
   const Lines43({
-    required this.uuid,
-    required this.kind,
-    required this.kindLabel,
+    required this.ingredientId,
     required this.name,
-    required this.extraId,
-    required this.hallId,
+    required this.baseUnit,
     required this.quantity,
-    required this.persons,
-    required this.perPerson,
-    required this.unitPrice,
-    required this.amount,
-    required this.frozen,
-    required this.note,
+    this.amount,
   });
 
   factory Lines43.fromJson(Map<String, Object?> json) =>
       _$Lines43FromJson(json);
 
-  final String uuid;
-  final String kind;
-  @JsonKey(name: 'kind_label')
-  final String kindLabel;
-  final String name;
-  @JsonKey(name: 'extra_id')
-  final int? extraId;
-  @JsonKey(name: 'hall_id')
-  final int? hallId;
+  @JsonKey(name: 'ingredient_id')
+  final int ingredientId;
+  final String? name;
+  @JsonKey(name: 'base_unit')
+  final String? baseUnit;
   final String quantity;
-  final int? persons;
-  @JsonKey(name: 'per_person')
-  final bool perPerson;
-  @JsonKey(name: 'unit_price')
-  final String unitPrice;
-  final String amount;
-  final bool frozen;
-  final String? note;
+  final String? amount;
 
   Map<String, Object?> toJson() => _$Lines43ToJson(this);
 }

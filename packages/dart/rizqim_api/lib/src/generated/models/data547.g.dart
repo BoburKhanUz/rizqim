@@ -7,31 +7,19 @@ part of 'data547.dart';
 // **************************************************************************
 
 Data547 _$Data547FromJson(Map<String, dynamic> json) => Data547(
-  user: User37.fromJson(json['user'] as Map<String, dynamic>),
-  store: Store10.fromJson(json['store'] as Map<String, dynamic>),
-  branches: (json['branches'] as List<dynamic>)
-      .map((e) => Branches10.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  linkedStores: (json['linked_stores'] as List<dynamic>)
-      .map((e) => LinkedStores.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  permissions: (json['permissions'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-  features: Features.fromJson(json['features'] as Map<String, dynamic>),
-  alert: Alert.fromJson(json['alert'] as Map<String, dynamic>),
-  app: App.fromJson(json['app'] as Map<String, dynamic>),
-  serverTime: json['server_time'] as String,
+  id: (json['id'] as num).toInt(),
+  code: json['code'] as String,
+  type: Type10.fromJson(json['type'] as String),
+  amount: json['amount'] as num,
+  discountAmount: json['discount_amount'] as num?,
+  description: json['description'] as String,
 );
 
 Map<String, dynamic> _$Data547ToJson(Data547 instance) => <String, dynamic>{
-  'user': instance.user,
-  'store': instance.store,
-  'branches': instance.branches,
-  'linked_stores': instance.linkedStores,
-  'permissions': instance.permissions,
-  'features': instance.features,
-  'alert': instance.alert,
-  'app': instance.app,
-  'server_time': instance.serverTime,
+  'id': instance.id,
+  'code': instance.code,
+  'type': instance.type,
+  'amount': instance.amount,
+  'discount_amount': instance.discountAmount,
+  'description': instance.description,
 };

@@ -307,6 +307,10 @@ final class StockView
                 'voided_at' => self::time($receipt->voided_at),
                 'voided_by_name' => $receipt->voided_by === null ? null : ($names[(int) $receipt->voided_by] ?? null),
                 'void_reason' => $receipt->void_reason,
+                // The head of the paper it was entered from (docs/STOCK_PHOTO.md); null: typed by hand
+                'document_number' => $receipt->document_number,
+                'document_date' => $receipt->document_date?->toDateString(),
+                'supplier' => $receipt->supplier,
                 'lines' => [],
             ];
             if ($money) {

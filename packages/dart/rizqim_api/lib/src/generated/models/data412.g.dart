@@ -6,9 +6,12 @@ part of 'data412.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data412 _$Data412FromJson(Map<String, dynamic> json) =>
-    Data412(qr: Qr.fromJson(json['qr'] as Map<String, dynamic>));
+Data412 _$Data412FromJson(Map<String, dynamic> json) => Data412(
+  requestId: json['request_id'] as String,
+  claimed: json['claimed'] as bool,
+);
 
 Map<String, dynamic> _$Data412ToJson(Data412 instance) => <String, dynamic>{
-  'qr': instance.qr,
+  'request_id': instance.requestId,
+  'claimed': instance.claimed,
 };

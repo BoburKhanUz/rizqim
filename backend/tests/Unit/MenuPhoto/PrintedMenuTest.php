@@ -2,12 +2,12 @@
 
 namespace Tests\Unit\MenuPhoto;
 
+use App\Domain\Ai\PictureAnswer;
 use App\Domain\MenuPhoto\Printed\DishList;
 use App\Domain\MenuPhoto\Printed\ImportItems;
-use App\Domain\MenuPhoto\Printed\NameKey;
+use App\Domain\PhotoImport\NameKey;
 use App\Domain\MenuPhoto\Printed\PriceZeros;
 use App\Domain\MenuPhoto\Printed\PrintedPrice;
-use App\Domain\MenuPhoto\Reader\MenuReading;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -104,7 +104,7 @@ class PrintedMenuTest extends TestCase
      */
     private function dishes(array $dishes, bool $readable = true): ?array
     {
-        return DishList::of(new MenuReading(['readable' => $readable, 'dishes' => $dishes], 1000, 2000), [5 => 'Kaboblar']);
+        return DishList::of(new PictureAnswer(['readable' => $readable, 'dishes' => $dishes], 1000, 2000), [5 => 'Kaboblar']);
     }
 
     /**
@@ -175,7 +175,7 @@ class PrintedMenuTest extends TestCase
         $this->assertCount(150, (array) $this->dishes(array_map(fn (int $i) => $this->dish("Taom {$i}", '10 000'), range(1, 200))));
         $this->assertNull($this->dishes([$this->dish('Osh', '10 000')], false), 'the reader says it could not read');
         $this->assertNull($this->dishes([]), 'no dish is no menu');
-        $this->assertNull(DishList::of(new MenuReading(['osh'], 10, 10), []));
+        $this->assertNull(DishList::of(new PictureAnswer(['osh'], 10, 10), []));
     }
 
     /**

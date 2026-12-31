@@ -7,29 +7,21 @@ part of 'data466.dart';
 // **************************************************************************
 
 Data466 _$Data466FromJson(Map<String, dynamic> json) => Data466(
-  id: (json['id'] as num).toInt(),
-  orderUuid: json['order_uuid'] as String,
-  state: OrderAlertState.fromJson(json['state'] as String),
-  ackedAt: json['acked_at'] as String?,
-  ackedBy: json['acked_by'] == null
-      ? null
-      : AckedBy.fromJson(json['acked_by'] as Map<String, dynamic>),
-  ackVia: json['ack_via'] == null
-      ? null
-      : OrderAlertAckVia.fromJson(json['ack_via'] as String),
-  ackReason: json['ack_reason'] == null
-      ? null
-      : OrderAlertAckReason.fromJson(json['ack_reason'] as String),
-  version: (json['version'] as num).toInt(),
+  branchId: (json['branch_id'] as num).toInt(),
+  generatedAt: json['generated_at'] as String,
+  overdueAfterHours: (json['overdue_after_hours'] as num).toInt(),
+  halls: (json['halls'] as List<dynamic>)
+      .map((e) => Halls12.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  untabledOrders: (json['untabled_orders'] as List<dynamic>)
+      .map((e) => UntabledOrders.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data466ToJson(Data466 instance) => <String, dynamic>{
-  'id': instance.id,
-  'order_uuid': instance.orderUuid,
-  'state': instance.state,
-  'acked_at': instance.ackedAt,
-  'acked_by': instance.ackedBy,
-  'ack_via': instance.ackVia,
-  'ack_reason': instance.ackReason,
-  'version': instance.version,
+  'branch_id': instance.branchId,
+  'generated_at': instance.generatedAt,
+  'overdue_after_hours': instance.overdueAfterHours,
+  'halls': instance.halls,
+  'untabled_orders': instance.untabledOrders,
 };
