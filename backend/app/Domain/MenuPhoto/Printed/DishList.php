@@ -2,9 +2,9 @@
 
 namespace App\Domain\MenuPhoto\Printed;
 
-use App\Domain\MenuPhoto\Reader\MenuReading;
-use App\Enums\MenuPriceDoubt;
+use App\Domain\Ai\PictureAnswer;
 use App\Enums\MenuImportUnit;
+use App\Enums\MenuPriceDoubt;
 
 /**
  * What a reader answered, checked and cut to what we store: nothing in it is taken on trust, whoever wrote on the paper.
@@ -28,7 +28,7 @@ final class DishList
      * @param  array<int, string>  $categories  the ones the reader was given
      * @return list<Dish>|null  null: the reader says that no menu can be read on the photo
      */
-    public static function of(MenuReading $reading, array $categories): ?array
+    public static function of(PictureAnswer $reading, array $categories): ?array
     {
         if (($reading->answer['readable'] ?? false) !== true) {
             return null;

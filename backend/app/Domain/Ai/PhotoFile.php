@@ -1,12 +1,11 @@
 <?php
 
-namespace App\Domain\MenuPhoto;
+namespace App\Domain\Ai;
 
-use App\Domain\MenuPhoto\Reader\MenuPicture;
 use GdImage;
 
 /**
- * An uploaded photo of a menu, drawn again as our own JPEG: whatever the file carried besides the picture (where and with
+ * An uploaded photo, drawn again as our own JPEG: whatever the file carried besides the picture (where and with
  * what it was taken, a preview, anything hidden in it) stays behind. Its size is read before a pixel is unpacked, so a small
  * file that unpacks to gigabytes is refused unopened.
  */
@@ -24,7 +23,7 @@ final class PhotoFile
     /**
      * @throws PhotoRefused
      */
-    public static function clean(string $bytes): MenuPicture
+    public static function clean(string $bytes): Picture
     {
         $size = @getimagesizefromstring($bytes);
         $decoder = is_array($size) ? (self::DECODERS[$size[2]] ?? null) : null;
@@ -55,7 +54,7 @@ final class PhotoFile
         ob_start();
         imagejpeg($page, null, self::QUALITY);
 
-        return new MenuPicture((string) ob_get_clean(), $width, $height);
+        return new Picture((string) ob_get_clean(), $width, $height);
     }
 
     /** The picture as the phone's screen showed it: a camera often stores it lying and says so in the file's notes. */

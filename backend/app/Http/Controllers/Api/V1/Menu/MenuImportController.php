@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers\Api\V1\Menu;
 
+use App\Domain\Ai\PhotoFile;
+use App\Domain\Ai\PhotoRefused;
+use App\Domain\Ai\Picture;
 use App\Domain\MenuPhoto\MenuImports;
-use App\Domain\MenuPhoto\PhotoFile;
-use App\Domain\MenuPhoto\PhotoRefused;
 use App\Domain\MenuPhoto\Printed\PrintedPrice;
-use App\Domain\MenuPhoto\Reader\MenuPicture;
 use App\Enums\MenuImportPhotoFailure;
 use App\Enums\MenuImportPhotoStatus;
 use App\Enums\MenuImportStatus;
@@ -267,7 +267,7 @@ class MenuImportController extends MenuStaffController
         return $response;
     }
 
-    private static function picture(mixed $file, string $field): MenuPicture
+    private static function picture(mixed $file, string $field): Picture
     {
         try {
             return PhotoFile::clean($file instanceof UploadedFile ? $file->getContent() : '');

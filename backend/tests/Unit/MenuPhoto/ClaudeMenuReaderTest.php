@@ -2,12 +2,13 @@
 
 namespace Tests\Unit\MenuPhoto;
 
+use App\Domain\Ai\Picture;
+use App\Domain\Ai\PictureAnswer;
+use App\Domain\Ai\PictureQuestion;
+use App\Domain\Ai\PictureUnanswered;
 use App\Domain\MenuPhoto\Printed\DishList;
 use App\Domain\MenuPhoto\Reader\ClaudeMenuReader;
 use App\Domain\MenuPhoto\Reader\FakeMenuReader;
-use App\Domain\MenuPhoto\Reader\MenuPicture;
-use App\Domain\MenuPhoto\Reader\MenuReading;
-use App\Domain\MenuPhoto\Reader\MenuReadingFailed;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Handler\MockHandler;
@@ -28,15 +29,15 @@ class ClaudeMenuReaderTest extends TestCase
      * @param  list<Response|\Throwable>  $answers
      * @param  array<int, string>  $categories
      */
-    private function read(array $answers, array $categories = [5 => 'Kaboblar', 9 => 'Ichimliklar'], float $seconds = 120, int $width = 60, int $height = 40): MenuReading
+    private function read(array $answers, array $categories = [5 => 'Kaboblar', 9 => 'Ichimliklar'], float $seconds = 120, int $width = 60, int $height = 40): PictureAnswer
     {
         $stack = HandlerStack::create(new MockHandler($answers));
         $stack->push(Middleware::history($this->sent));
         ob_start();
         imagejpeg(imagecreatetruecolor($width, $height));
-        $picture = new MenuPicture((string) ob_get_clean(), $width, $height);
+        $picture = new Picture((string) ob_get_clean(), $width, $height);
 
-        return (new ClaudeMenuReader('test-key', 'test-model', 'medium', 'https://reader.test', $seconds, 32000, fn () => new Client(['handler' => $stack])))->read($picture, $categories);
+        return (new ClaudeMenuReader(new PictureQuestion('test-key', 'test-model', 'medium', 'https://reader.test', $seconds, 32000, fn () => new Client(['handler' => $stack]))))->read($picture, $categories);
     }
 
     /**
@@ -106,7 +107,7 @@ class ClaudeMenuReaderTest extends TestCase
     public function test_the_fake_reader_keeps_the_schema(): void
     {
         foreach ([[900, 1200], [1200, 900], [200, 300]] as [$width, $height]) {
-            $answer = (new FakeMenuReader)->read(new MenuPicture('', $width, $height), [5 => 'Kaboblar'])->answer;
+            $answer = (new FakeMenuReader)->read(new Picture('', $width, $height), [5 => 'Kaboblar'])->answer;
             $this->assertFits($answer, ClaudeMenuReader::schema(), 'answer');
         }
     }
@@ -175,7 +176,7 @@ class ClaudeMenuReaderTest extends TestCase
         try {
             $this->read([$this->answer($text, $stop)]);
             $this->fail('taken for an answer');
-        } catch (MenuReadingFailed $e) {
+        } catch (PictureUnanswered $e) {
             $this->assertSame(['input_tokens' => 5600, 'output_tokens' => 1500], $e->usage, 'the tokens were spent all the same');
             $this->assertStringNotContainsString('Here is', $e->getMessage());
             $this->assertStringNotContainsString('Os', $e->getMessage());
@@ -208,7 +209,7 @@ class ClaudeMenuReaderTest extends TestCase
         try {
             $this->read(array_map(fn (\Closure $answer) => $answer($this), $answers));
             $this->fail('no failure');
-        } catch (MenuReadingFailed $e) {
+        } catch (PictureUnanswered $e) {
             $this->assertSame([], $e->usage);
             $this->assertStringNotContainsString('test-key', $e->getMessage());
         }
@@ -225,7 +226,7 @@ class ClaudeMenuReaderTest extends TestCase
     public function test_no_second_try_without_time_for_it(): void
     {
         // 15.2 s in all: a try needs 15, and the pause before the second takes the rest
-        $this->expectException(MenuReadingFailed::class);
+        $this->expectException(PictureUnanswered::class);
         try {
             $this->read([$this->error(529, 'overloaded_error'), $this->answer('{"readable":true,"dishes":[]}')], seconds: 15.2);
         } finally {

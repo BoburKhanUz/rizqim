@@ -2,6 +2,8 @@
 
 namespace App\Domain\MenuPhoto\Reader;
 
+use App\Domain\Ai\Picture;
+use App\Domain\Ai\PictureAnswer;
 /**
  * A reader that asks nobody: tests, e2e and a local demo (MENU_PHOTO_READER=fake, refused in production). An upright
  * photo is the first page of a made-up menu, a wide one the second; one narrower than 300 px shows nothing that can be
@@ -56,10 +58,10 @@ final class FakeMenuReader implements MenuReader
         ],
     ];
 
-    public function read(MenuPicture $picture, array $categories): MenuReading
+    public function read(Picture $picture, array $categories): PictureAnswer
     {
         if ($picture->width < self::LEAST_WIDTH) {
-            return new MenuReading(['readable' => false, 'dishes' => []], $picture->width, $picture->height, ['input_tokens' => 2000, 'output_tokens' => 20]);
+            return new PictureAnswer(['readable' => false, 'dishes' => []], $picture->width, $picture->height, ['input_tokens' => 2000, 'output_tokens' => 20]);
         }
 
         $dishes = [];
@@ -76,7 +78,7 @@ final class FakeMenuReader implements MenuReader
             }
         }
 
-        return new MenuReading(['readable' => true, 'dishes' => $dishes], $picture->width, $picture->height, ['input_tokens' => 5600, 'output_tokens' => 1500]);
+        return new PictureAnswer(['readable' => true, 'dishes' => $dishes], $picture->width, $picture->height, ['input_tokens' => 5600, 'output_tokens' => 1500]);
     }
 
     /**

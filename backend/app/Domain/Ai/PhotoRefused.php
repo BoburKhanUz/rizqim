@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Domain\MenuPhoto;
+namespace App\Domain\Ai;
 
 use RuntimeException;
 

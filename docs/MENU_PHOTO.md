@@ -3,7 +3,8 @@
 Restoran qog'oz menyusini rasmga oladi, tizim undan taomlar ro'yxatini tuzadi, odam ro'yxatni tekshiradi va bir bosishda menyuga
 qo'shadi. Rasmni Claude API o'qiydi. **Menyuga nima tushishini har doim odam tasdiqlaydi.** Sukut bo'yicha hammasi o'chiq.
 
-Kod: `backend/app/Domain/MenuPhoto`, `App\Jobs\ReadMenuPhoto`, `MenuImportController`; sozlamalar `backend/config/menu.php` → `photo`.
+Kod: `backend/app/Domain/MenuPhoto`, `App\Jobs\ReadMenuPhoto`, `MenuImportController`; sozlamalar `backend/config/menu.php` → `photo`,
+xizmat kaliti va modeli `backend/config/ai.php`.
 Yo'llar: [API.md](API.md), "Menyuni rasmdan kiritish".
 
 ## 1. Qanday ishlaydi
@@ -43,12 +44,12 @@ Uchta kalit bor, uchalasi ham yoqilgan bo'lsa ishlaydi. Bittasi yo'q bo'lsa pane
    | O'zgaruvchi | Standart | Ma'nosi |
    |---|---|---|
    | `MENU_PHOTO_ENABLED` | `0` | umumiy kalit |
-   | `MENU_PHOTO_API_KEY` | yo'q | Claude API kaliti. Shu ish uchun **alohida** kalit oching va provayder kabinetida unga oylik chegara qo'ying |
-   | `MENU_PHOTO_MODEL` | yo'q | aniq model. Katta rasmni (uzun tomoni 2576 px) qabul qiladigan bo'lsin, aks holda har o'qish xato bilan tugaydi: 2-qadam buni ko'rsatadi |
+   | `AI_API_KEY` | yo'q | Claude API kaliti: hamma AI imkoniyatlar uchun **bitta**, bir marta yoziladi. RIZQIM uchun alohida kalit oching va provayder kabinetida unga oylik chegara qo'ying |
+   | `AI_MODEL` | yo'q | aniq model. Katta rasmni (uzun tomoni 2576 px) qabul qiladigan bo'lsin, aks holda har o'qish xato bilan tugaydi: 2-qadam buni ko'rsatadi |
+   | `AI_BASE_URL` | rasmiy manzil | faqat proksi orqali ulanilsa |
    | `MENU_PHOTO_EFFORT` | `medium` | o'qish chuqurligi; kattasi sekinroq va qimmatroq |
    | `MENU_PHOTO_STORE_PER_DAY` | 5 | bitta restoran bir kunda necha marta boshlay oladi |
    | `MENU_PHOTO_PLATFORM_PER_DAY` | 50 | hamma restoran birga |
-   | `MENU_PHOTO_BASE_URL` | rasmiy manzil | faqat proksi orqali ulanilsa |
 
    So'ng `docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler`. Server tashqariga
    (`api.anthropic.com`, 443) chiqa olishi kerak.
@@ -104,7 +105,7 @@ oldin to'xtatish uchun.
 | Rasm `unreadable` | rasmda menyu o'qilmadi: xira, qorong'i yoki menyu emas | yorug'roq joyda tik turib qayta olish |
 | Rasm `unavailable` | xizmat javob bermadi, rad etdi, javob chala qoldi yoki vaqt tugadi | jurnalda `Menu photo not read` qatoridagi `error`. Bir marta bo'lsa qayta olish yetadi; hammasida bo'lsa `menu-photo:check` |
 | `error` da 401 yoki 403 | kalit noto'g'ri yoki o'chirilgan | yangi kalit yozib, xizmatlarni qayta yarating |
-| `error` da 400 | model nomi yoki rasm o'lchami to'g'ri kelmaydi | `MENU_PHOTO_MODEL` ni tekshiring |
+| `error` da 400 | model nomi yoki rasm o'lchami to'g'ri kelmaydi | `AI_MODEL` ni tekshiring |
 | `error` da 429 | provayderdagi chegara tugagan | kabinetdagi limitni ko'ring |
 | Uzoq vaqt `reading` | `queue-reports` to'xtagan yoki band | `docker compose ps queue-reports`; 30 daqiqada (boshlangan bo'lsa 10 daqiqada) rasm o'zi `unavailable` bo'ladi |
 
@@ -116,6 +117,8 @@ Xizmat butunlay ishlamasa ham restoran hech narsa yo'qotmaydi: taom avvalgidek b
   `ClaudeMenuReader::schema()` da, uni `Printed\DishList` tekshiradi: boshqa hamma joy faqat tekshirilgan ro'yxatni ko'radi.
 - Mahalliy sinov va e2e: `MENU_PHOTO_ENABLED=1`, `MENU_PHOTO_READER=fake`. Soxta o'quvchi hech qayerga so'rov yubormaydi: tik rasm — menyuning
   1-beti (12 taom), yotiq rasm — 2-beti (9 taom), eni 300 px dan tor rasm — o'qilmaydi. `APP_ENV=production` da ishlamaydi.
+- Xizmatning o'zi bilan gaplashish `App\Domain\Ai\PictureQuestion` da: bitta rasm, bitta savol, javob shakli. Rasmdan o'qiydigan yangi imkoniyat ham
+  shundan foydalanadi (`Picture`, `PhotoFile` ham o'sha yerda); kalit va model qayta so'ralmaydi.
 - Haqiqiy xizmatga so'rovning shakli `tests/Unit/MenuPhoto/ClaudeMenuReaderTest.php` da soxta HTTP qatlami bilan qotirilgan; testlar tarmoqqa
   chiqmaydi.
 - Faqat to'liq tugagan javob olinadi. Rad etish, uzilib qolgan yoki shaklga tushmagan javob `unavailable` bo'ladi, tokenlari baribir yoziladi.

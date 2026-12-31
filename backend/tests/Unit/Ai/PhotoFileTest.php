@@ -1,10 +1,10 @@
 <?php
 
-namespace Tests\Unit\MenuPhoto;
+namespace Tests\Unit\Ai;
 
-use App\Domain\MenuPhoto\PhotoFile;
-use App\Domain\MenuPhoto\PhotoRefused;
-use App\Domain\MenuPhoto\Reader\MenuPicture;
+use App\Domain\Ai\PhotoFile;
+use App\Domain\Ai\PhotoRefused;
+use App\Domain\Ai\Picture;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -40,7 +40,7 @@ class PhotoFileTest extends TestCase
     /**
      * The corner the red quarter is in: "top left"...
      */
-    private function redCorner(MenuPicture $picture): string
+    private function redCorner(Picture $picture): string
     {
         $image = imagecreatefromstring($picture->jpeg);
         $this->assertNotFalse($image);
@@ -140,14 +140,14 @@ class PhotoFileTest extends TestCase
     /** The Claude API's own rule for a picture too large for it (its guide "vision coordinates"). */
     public function test_the_size_the_reader_sees(): void
     {
-        $this->assertSame([900, 1200], MenuPicture::fit(900, 1200), 'small enough as it is');
+        $this->assertSame([900, 1200], Picture::fit(900, 1200), 'small enough as it is');
         foreach ([[1950, 2576], [2576, 1950], [2576, 1288], [2576, 2576], [2576, 300]] as [$width, $height]) {
-            [$w, $h] = MenuPicture::fit($width, $height);
+            [$w, $h] = Picture::fit($width, $height);
             $this->assertLessThanOrEqual(2576, max((int) ceil($w / 28), (int) ceil($h / 28)) * 28);
             $this->assertLessThanOrEqual(4784, ceil($w / 28) * ceil($h / 28));
             $this->assertEqualsWithDelta($width / $height, $w / $h, 0.01);
         }
-        [$w, $h] = MenuPicture::fit(1950, 2576);
+        [$w, $h] = Picture::fit(1950, 2576);
         $this->assertGreaterThan(4500, ceil($w / 28) * ceil($h / 28), 'no smaller than it must be');
 
         $fitted = PhotoFile::clean($this->file(1950, 2576))->fitted();

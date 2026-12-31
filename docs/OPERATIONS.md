@@ -4302,11 +4302,11 @@ SELECT provider_reason, count(*) FROM deliveries WHERE current_provider = 'store
 
 Kuryer taklif olmasa: u tasdiqlangan, smenada va `fleet_couriers.zone_id` si restoran hududiga teng bo'lishi kerak (bo'sh hududga taklif bormaydi).
 
-## 57. Menyuni rasmdan kiritish (`MENU_PHOTO_*`)
+## 57. Menyuni rasmdan kiritish (`AI_*`, `MENU_PHOTO_*`)
 
 Sukut bo'yicha o'chiq. To'liq qo'llanma (yoqish, chegaralar, sarf, nosozliklar): [MENU_PHOTO.md](MENU_PHOTO.md). Qisqasi:
 
-- **Yoqish:** ildizdagi `.env` da `MENU_PHOTO_ENABLED=1`, `MENU_PHOTO_API_KEY`, `MENU_PHOTO_MODEL`; `docker compose up -d --force-recreate backend queue
+- **Yoqish:** ildizdagi `.env` da `AI_API_KEY`, `AI_MODEL` (hamma AI imkoniyatlar uchun bir marta) va `MENU_PHOTO_ENABLED=1`; `docker compose up -d --force-recreate backend queue
   queue-reports queue-sweep scheduler`; `menu-photo:check` bilan bitta rasmni sinash; keyin restoranga **Funksiyalar** da `menu_photo`.
 - **O'chirish:** `MENU_PHOTO_ENABLED=0` va o'sha buyruq. Menyudagi taomlarga tegmaydi.
 - **Navbat:** `queue-reports`. U to'xtasa rasmlar o'qilmaydi, savdoga ta'siri yo'q.
