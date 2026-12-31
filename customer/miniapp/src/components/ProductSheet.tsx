@@ -2,9 +2,7 @@ import { useId, useMemo, useState } from 'react';
 import { useTrackOnce } from '../hooks/useAnalytics';
 import { track } from '../lib/analytics';
 import { hapticFeedback } from '../lib/telegram';
-import { nativeMainButton } from '../lib/twa';
 import { showAlert } from '../lib/dialogs';
-import { useMainButton } from '../hooks/useMainButton';
 import { formatMoney } from '../lib/format';
 import { formatUnitPrice } from '../lib/catalog';
 import { toAmount } from '../lib/money';
@@ -158,15 +156,11 @@ function Sheet({ product, availability, storeName, onClose, onAdd }: SheetProps)
       ? t('pickVariantButton')
       : selectionIssue ?? t('confirm', { price: formatMoney(total) });
 
-  // The confirm action is Telegram's MainButton; outside Telegram the button sits on the page itself (the dock is behind it)
-  const hasNativeButton = nativeMainButton() !== null;
-  useMainButton({ text: confirmText, onClick: handleConfirm, enabled: canConfirm, visible: hasNativeButton });
-
   const single = variants.length === 1 ? variants[0] : null;
   const wordsFirst = groups.length > 0 || combo !== null;
   const stepper = selectedVariant && (
     <QuantityStepper
-      size={measured ? 'weight' : hasNativeButton ? 'line' : 'bar'}
+      size={measured ? 'weight' : 'bar'}
       quantity={quantity}
       valueLabel={measured ? formatQuantity(quantity, selectedVariant.unit) : undefined}
       decrementLabel={t('decrease', { name: product.name })}
@@ -187,15 +181,15 @@ function Sheet({ product, availability, storeName, onClose, onAdd }: SheetProps)
       description={ownText(product.description) ?? undefined}
       photoSize={!product.image_url || wordsFirst ? 'short' : measured ? 'medium' : 'tall'}
       photo={<ProductImage src={product.image_url} thumbs={product.image_thumb_urls} sizes="100vw" className={cx(productUnavailable && 'grayscale')} />}
-      // Outside Telegram the confirm button is the page's own
-      bar={!hasNativeButton && (
+      // On the page itself: the dock with the main button of the page below is behind it
+      bar={
         <>
           {!measured && stepper}
           <ShopButton kind={canConfirm ? 'main' : 'soft'} disabled={!canConfirm} onClick={handleConfirm} className="min-h-14 min-w-0 flex-1 px-2!">
             {confirmText}
           </ShopButton>
         </>
-      )}
+      }
     >
       {/* A combo's price moves with what is picked: the button alone says it */}
       {single && (!combo || productUnavailable) && (
@@ -262,13 +256,6 @@ function Sheet({ product, availability, storeName, onClose, onAdd }: SheetProps)
             {t(minimum > step ? 'byStepFrom' : 'byStep', { step: formatQuantity(step, selectedVariant?.unit), min: formatQuantity(minimum, selectedVariant?.unit) })}
           </p>
         </section>
-      )}
-      {/* Beside Telegram's own button there is no place for it */}
-      {!measured && hasNativeButton && stepper && (
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="text-headline font-bold">{t('quantity')}</h3>
-          {stepper}
-        </div>
       )}
       {/* What is still missing is on the button; a screen reader hears it change */}
       <p role="status" className="sr-only">

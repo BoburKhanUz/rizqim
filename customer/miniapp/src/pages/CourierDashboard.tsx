@@ -259,6 +259,7 @@ export default function CourierDashboard() {
   const currentWaiting = current?.status === 'courier_assigned';
   const mainText = actionLabel(currentWaiting ? 'pick_up' : 'confirm_delivery', language, 'courier');
   useMainButton({
+    hostButton: true,
     text: mainText,
     onClick: () => {
       if (!current) return;

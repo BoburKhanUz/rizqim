@@ -21,6 +21,9 @@ export interface MainButtonOptions {
   target?: string;
   // false: it works without the server, so it can be pressed without a connection too
   needsNetwork?: boolean;
+  // The staff's screens: Telegram's own button, where there is one. The customer's is always the page's own: Telegram draws
+  // its button under everything, the tabs too, with its own letters
+  hostButton?: boolean;
 }
 
 interface Owner {
@@ -33,11 +36,12 @@ interface Owner {
   progress: boolean;
   visible: boolean;
   needsNetwork: boolean;
+  hostButton: boolean;
   press: () => void;
 }
 
-// The fallback button, when Telegram's MainButton is not there (a browser, the e2e tests). MainButtonHost (in the
-// bottom dock) draws it.
+// The button of the page: the customer's screens, and the staff's where Telegram's MainButton is not there (a browser, the
+// e2e tests). MainButtonHost (in the bottom dock) draws it.
 interface FallbackState {
   owner: string | null;
   text: string;
@@ -70,29 +74,25 @@ function render(): void {
   // Waiting for an answer it looks like the action, and with a spinner it is still that action: a finger may be on its way to it
   noteAction(active && (active.enabled || active.waiting || active.progress) ? `${active.id}|${active.text}|${active.target ?? ''}` : null);
   const native = nativeMainButton();
-  if (native) {
-    if (!active) {
-      nativeOff?.();
-      nativeOff = null;
-      native.hide();
-    } else {
-      // One handler for the button's whole life: it always presses whoever is on top at that moment
-      if (!nativeOff) nativeOff = native.onClick(() => activeOwner()?.press());
-      const onCustomerScreen = document.documentElement.dataset.look === 'shop';
-      const off = !active.enabled && !active.waiting && !active.progress;
-      native.update({
-        text: active.amount ? `${active.text} · ${active.amount}` : active.text,
-        enabled: active.enabled,
-        progress: active.progress,
-        visible: true,
-        // Telegram draws a button that cannot be pressed like any other: it looks off only in other colours
-        color: resolveCssColor(off ? 'var(--rz-surface)' : onCustomerScreen ? 'var(--rz-action-deep)' : 'var(--rz-brand)'),
-        textColor: resolveCssColor(off ? 'var(--rz-fg-muted)' : onCustomerScreen ? 'var(--rz-on-action)' : 'var(--rz-on-brand)'),
-      });
-    }
+  if (native && active?.hostButton) {
+    // One handler for the button's whole life: it always presses whoever is on top at that moment
+    if (!nativeOff) nativeOff = native.onClick(() => activeOwner()?.press());
+    const off = !active.enabled && !active.waiting && !active.progress;
+    native.update({
+      text: active.amount ? `${active.text} · ${active.amount}` : active.text,
+      enabled: active.enabled,
+      progress: active.progress,
+      visible: true,
+      // Telegram draws a button that cannot be pressed like any other: it looks off only in other colours
+      color: resolveCssColor(off ? 'var(--rz-surface)' : 'var(--rz-brand)'),
+      textColor: resolveCssColor(off ? 'var(--rz-fg-muted)' : 'var(--rz-on-brand)'),
+    });
     if (useMainButtonFallback.getState().owner !== null) useMainButtonFallback.setState(NO_FALLBACK);
     return;
   }
+  nativeOff?.();
+  nativeOff = null;
+  native?.hide();
   useMainButtonFallback.setState(
     active
       ? { owner: active.id, text: active.text, amount: active.amount, enabled: active.enabled, waiting: active.waiting, progress: active.progress, visible: true, needsNetwork: active.needsNetwork, onClick: active.press }
@@ -114,12 +114,11 @@ export function resetMainButtonForTests(): void {
 const REPEAT_GUARD_MS = 700;
 
 // The one main action of a screen ("Buyurtma berish", "Saqlash"), at the bottom, always in reach.
-// Inside Telegram it is Telegram's MainButton (painted in the brand colour); elsewhere an in-page button in the
-// bottom dock. Returns whether Telegram's button is used. A sheet that asks for it while its page has it takes it
-// over, and the page gets it back when the sheet closes.
-export function useMainButton({ text, amount, onClick, enabled = true, waiting = false, progress = false, visible = true, settle = false, target, needsNetwork = true }: MainButtonOptions): { native: boolean } {
+// An in-page button in the bottom dock, above the tabs; with `hostButton`, inside Telegram, Telegram's MainButton (painted in
+// the brand colour). A sheet that asks for it while its page has it takes it over, and the page gets it back when the sheet
+// closes.
+export function useMainButton({ text, amount, onClick, enabled = true, waiting = false, progress = false, visible = true, settle = false, target, needsNetwork = true, hostButton = false }: MainButtonOptions): void {
   const id = useId();
-  const isNative = nativeMainButton() !== null;
   const themeRevision = useThemeStore((state) => state.revision);
 
   const latest = useRef({ text, onClick, enabled, progress, settle });
@@ -148,7 +147,7 @@ export function useMainButton({ text, amount, onClick, enabled = true, waiting =
         });
       }
     };
-    owners = [...owners, { id, text: '', enabled: false, waiting: false, progress: false, visible: false, needsNetwork: true, press }];
+    owners = [...owners, { id, text: '', enabled: false, waiting: false, progress: false, visible: false, needsNetwork: true, hostButton: false, press }];
     return () => {
       owners = owners.filter((owner) => owner.id !== id);
       render();
@@ -157,9 +156,7 @@ export function useMainButton({ text, amount, onClick, enabled = true, waiting =
 
   // themeRevision: the brand colour differs per theme, read it again when the theme changes
   useEffect(() => {
-    owners = owners.map((owner) => (owner.id === id ? { ...owner, text, target, amount, enabled, waiting, progress, visible, needsNetwork } : owner));
+    owners = owners.map((owner) => (owner.id === id ? { ...owner, text, target, amount, enabled, waiting, progress, visible, needsNetwork, hostButton } : owner));
     render();
-  }, [id, text, target, amount, enabled, waiting, progress, visible, needsNetwork, isNative, themeRevision]);
-
-  return { native: isNative };
+  }, [id, text, target, amount, enabled, waiting, progress, visible, needsNetwork, hostButton, themeRevision]);
 }

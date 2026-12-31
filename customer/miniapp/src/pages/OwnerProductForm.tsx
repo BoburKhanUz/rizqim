@@ -147,6 +147,7 @@ export default function OwnerProductForm() {
 
   // The one action of the screen, always at the bottom. requestSubmit runs the form's own validation first.
   useMainButton({
+    hostButton: true,
     text: isEditing ? t('ownerProduct_save') : t('ownerProduct_create'),
     onClick: () => formRef.current?.requestSubmit(),
     progress: saving,

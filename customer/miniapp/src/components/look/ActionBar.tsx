@@ -17,7 +17,8 @@ export function ActionBar({ children, line = false, className }: { children: Rea
     const publish = () => root.style.setProperty('--rz-bar-height', `${element.offsetHeight}px`);
     publish();
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publish);
-    observer?.observe(element);
+    // With its padding: that is what changes when the keyboard covers the home indicator
+    observer?.observe(element, { box: 'border-box' });
     return () => {
       observer?.disconnect();
       root.style.removeProperty('--rz-bar-height');

@@ -18,9 +18,9 @@ faqat haqiqiy Telegram ko'rsatadi. Shu yettitasi yetarli; pastdagi to'liq jadval
 | A | Onlayn to'lov bilan buyurtma bering; ega hisobida balansni to'ldiring | To'lov sahifasi Telegram orqali ochiladi; qaytganda holat yangilanadi | ☐ | ☐ | ☐ | ☐ |
 | B | Manzil qo'shing: "Mening joylashuvim" | Telegram joylashuv ruxsatini so'raydi; nuqta xaritada chiqadi | ☐ | ☐ | ☐ | ☐ |
 | C | Savatni tozalang; saqlangan manzilni o'chiring | Telegram'ning o'z tasdiq oynasi chiqadi, ikkala tugma ishlaydi | ☐ | ☐ | ☐ | ☐ |
-| D | Savatda Telegram'ning katta tugmasini bosing (naqd to'lov) | Aynan bitta buyurtma paydo bo'ladi | ☐ | ☐ | ☐ | ☐ |
+| D | Savatda "Buyurtma berish" tugmasini bosing (naqd to'lov) | Aynan bitta buyurtma paydo bo'ladi | ☐ | ☐ | ☐ | ☐ |
 | E | To'liq ekranga o'tkazing, telefonni yonboshlating; yorliqlarni bosing | Kontent soat, kesik va Telegram tugmalari ostiga kirmaydi; yengil tebranish bor | — | ☐ | — | — |
-| F | web.telegram.org da botdan ilovani oching, restoranga kiring, savatni oching | Ilova ochiladi; "orqaga" va katta tugma chiqadi va ishlaydi | — | — | — | ☐ |
+| F | web.telegram.org da botdan ilovani oching, restoranga kiring, savatni oching | Ilova ochiladi; "orqaga" chiqadi, savatning o'z katta tugmasi bor va ishlaydi | — | — | — | ☐ |
 | G | Ega: xodim taklif havolasini ulashing; mijoz: profilda "Do'stni taklif qilish" | Telegram'ning ulashish oynasi ochiladi, havola va matn bor | ☐ | ☐ | ☐ | ☐ |
 
 ## To'liq jadval (ixtiyoriy)
@@ -35,7 +35,7 @@ Vaqt bo'lsa, har qatorni Android, iPhone va Desktop'da belgilang.
 | 4 | Bosh sahifadan restoranga kiring | Telegram'ning "orqaga" tugmasi chiqadi; sahifada ikkinchi "orqaga" o'qi yo'q | ☐ | ☐ | ☐ |
 | 5 | "Orqaga" ni bosing | Oldingi sahifaga qaytadi; bosh sahifada "orqaga" tugmasi yo'qoladi | ☐ | ☐ | ☐ |
 | 6 | Pastki paneldagi to'rt yorliqni bosib chiqing | Har biri ochiladi, yengil tebranish bor (telefonda) | ☐ | ☐ | — |
-| 7 | Savatga taom qo'shing, savatni oching | Telegram'ning pastki katta tugmasi ("Buyurtma berish") chiqadi; sahifa ichida ikkinchi tugma yo'q | ☐ | ☐ | ☐ |
+| 7 | Savatga taom qo'shing, savatni oching | Sahifaning o'z to'q sariq tugmasi ("Buyurtma berish") chiqadi; Telegram'ning pastki tugmasi chiqmaydi. Izoh yozganda tugma klaviatura ustida turadi. Xodim ekranlarida Telegram'ning tugmasi chiqadi | ☐ | ☐ | ☐ |
 | 8 | Savatdan chiqing | Katta tugma yo'qoladi | ☐ | ☐ | ☐ |
 | 9 | Savatni tozalang; profilda saqlangan manzilni o'chiring (ikkalasi tasdiq so'raydi) | Telegram'ning o'z oynasi chiqadi, ikkala tugma ishlaydi | ☐ | ☐ | ☐ |
 | 10 | Uzun ro'yxatni pastga va yuqoriga torting | Ilova pastga tortilib yopilib qolmaydi | ☐ | ☐ | — |

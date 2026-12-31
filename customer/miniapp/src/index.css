@@ -50,6 +50,10 @@
   --rz-inset-left: calc(var(--rz-safe-left) + var(--rz-content-left));
   --rz-inset-right: calc(var(--rz-safe-right) + var(--rz-content-right));
 }
+/* An open keyboard (features/appshell/keyboard.ts) covers the home indicator: nothing keeps clear of it above the keyboard */
+:root[data-keyboard] {
+  --rz-inset-bottom: 0px;
+}
 
 /*
  * The customer's own look (docs/DESIGN.md, "Mijoz ilovasining ko'rinishi"): the names below, for the customer's screens
@@ -59,8 +63,6 @@
 :root {
   --rz-action: #f4590b;
   --rz-on-action: #ffffff;
-  /* The orange under smaller white words: Telegram's own main button, whose letters are Telegram's */
-  --rz-action-deep: #c2410c;
   --rz-ink: #0f172a;
   --rz-on-ink: #ffffff;
   --rz-soft: #f4f5f7;

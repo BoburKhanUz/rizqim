@@ -6,8 +6,8 @@ import { cx } from '@rizqim/ui';
 // and `bottom-dock` use, so content and floating elements are never hidden under it, whatever it holds and however
 // tall the safe area (iPhone home indicator, Telegram's content inset) makes it.
 //
-// --rz-keyboard: how much of the page an on-screen keyboard covers (the installed app only, features/appshell/keyboard.ts;
-// 0 where the page is made smaller for it).
+// --rz-keyboard: how much of the page an on-screen keyboard covers (features/appshell/keyboard.ts; 0 where the page is made
+// smaller for it).
 //
 // `withNav`: the last child is a navigation bar that pads itself by the safe area; without one the dock does.
 export function BottomDock({ children, withNav }: { children: ReactNode; withNav: boolean }) {
@@ -20,7 +20,8 @@ export function BottomDock({ children, withNav }: { children: ReactNode; withNav
     const publish = () => root.style.setProperty('--rz-dock-height', `${element.offsetHeight}px`);
     publish();
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publish);
-    observer?.observe(element);
+    // With its padding: that is what changes when the keyboard covers the home indicator
+    observer?.observe(element, { box: 'border-box' });
     return () => {
       observer?.disconnect();
       root.style.setProperty('--rz-dock-height', '0px');

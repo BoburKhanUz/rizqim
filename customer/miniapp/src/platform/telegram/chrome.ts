@@ -163,6 +163,22 @@ export function startTelegramChrome(): () => void {
   };
 }
 
+/* ----------------------------------------------------------------- viewport */
+
+// The height that is seen, as Telegram tells it (less while a keyboard is open); undefined: it says none, or the panel is
+// only half open, where it is less without a keyboard too
+export function viewportHeight(): number | undefined {
+  const app = webApp();
+  return isTelegramHost() && app?.isExpanded && typeof app.viewportHeight === 'number' && app.viewportHeight > 0 ? app.viewportHeight : undefined;
+}
+
+export function onViewportChanged(listener: () => void): () => void {
+  const app = webApp();
+  if (typeof app?.onEvent !== 'function') return () => {};
+  safely(() => app.onEvent!('viewportChanged', listener));
+  return () => safely(() => app.offEvent?.('viewportChanged', listener));
+}
+
 /* -------------------------------------------------------------- back button */
 
 // Shows Telegram's BackButton and calls `onBack` when it is pressed; returns the cleanup. False: not available

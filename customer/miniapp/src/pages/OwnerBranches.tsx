@@ -179,7 +179,7 @@ function BranchEditor({ branch, onDone, onUnchanged }: { branch: MenuBranch; onD
   };
 
   // The one action of the screen while a branch is being edited
-  useMainButton({ text: tx('save'), onClick: save, progress: update.isPending, enabled: draft.allDay || (draft.open === '') === (draft.close === '') });
+  useMainButton({ hostButton: true, text: tx('save'), onClick: save, progress: update.isPending, enabled: draft.allDay || (draft.open === '') === (draft.close === '') });
 
   const statusError = errors.status && (
     <p role="alert" className="text-footnote font-bold text-danger-soft-fg">

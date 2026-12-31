@@ -12,6 +12,8 @@ export interface KeyboardInput {
   visual: number;
   /** How far the visible part was moved down over the page (iOS moves it to show the field). */
   offset?: number;
+  /** The visible height as the host tells it (Telegram's viewportHeight), where it does. */
+  reported?: number;
 }
 
 const CLOSED: KeyboardState = { open: false, height: 0 };
@@ -22,7 +24,9 @@ const MIN_KEYBOARD_PX = 120;
  * Open or closed, and how much of the page the keyboard COVERS (0 where the shell made the page smaller for it: the
  * bottom of the page is then right above the keyboard already).
  */
-export function keyboardState({ native, typing, base, inner, visual, offset = 0 }: KeyboardInput): KeyboardState {
+export function keyboardState({ native, typing, base, inner, visual: visible, offset = 0, reported }: KeyboardInput): KeyboardState {
+  // The page's own measure and the host's say the same thing: the smaller one, never both
+  const visual = Math.min(visible, reported ?? visible);
   if (native.open) return { open: true, height: Math.max(0, Math.round(native.height - Math.max(0, base - inner))) };
   if (typing && base - Math.min(inner, visual) >= MIN_KEYBOARD_PX) return { open: true, height: Math.max(0, Math.round(inner - visual - offset)) };
   return CLOSED;
@@ -43,9 +47,10 @@ export interface KeyboardWatch {
 
 /**
  * Follows the keyboard for the whole app: one set of listeners however many components ask. `onNative` subscribes to
- * the shell's own keyboard events where it has them; the page's size and the focus tell the rest.
+ * the shell's own keyboard events where it has them; the page's size and the focus tell the rest, with `reported`, the
+ * visible height the host tells.
  */
-export function createKeyboardWatch(native: () => KeyboardState, onNative: (listener: () => void) => () => void): KeyboardWatch {
+export function createKeyboardWatch(native: () => KeyboardState, onNative: (listener: () => void) => () => void, reported: () => number | undefined = () => undefined): KeyboardWatch {
   let state = CLOSED;
   let base = 0;
   let width = 0;
@@ -58,11 +63,12 @@ export function createKeyboardWatch(native: () => KeyboardState, onNative: (list
       base = inner;
     }
     base = Math.max(base, inner);
-    const next = keyboardState({ native: native(), typing: isTyping(document.activeElement), base, inner, visual: window.visualViewport?.height ?? inner, offset: window.visualViewport?.offsetTop });
+    const next = keyboardState({ native: native(), typing: isTyping(document.activeElement), base, inner, visual: window.visualViewport?.height ?? inner, offset: window.visualViewport?.offsetTop, reported: reported() });
     if (next.open === state.open && next.height === state.height) return;
     const opened = next.open && !state.open;
     state = next;
     document.documentElement.style.setProperty('--rz-keyboard', `${state.height}px`);
+    document.documentElement.toggleAttribute('data-keyboard', state.open);
     listeners.forEach((listener) => listener());
     // The field being typed in stays in sight: above the keyboard and the main button (scroll-padding, index.css)
     if (opened) {
@@ -92,6 +98,7 @@ export function createKeyboardWatch(native: () => KeyboardState, onNative: (list
       offNative();
       state = CLOSED;
       document.documentElement.style.removeProperty('--rz-keyboard');
+      document.documentElement.removeAttribute('data-keyboard');
     };
   };
 

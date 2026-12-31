@@ -174,8 +174,8 @@ describe('showAlert / showConfirm outside Telegram', () => {
 
 describe('useMainButton outside Telegram', () => {
   function Screen({ onClick, enabled = true }: { onClick: () => void; enabled?: boolean }) {
-    const { native } = useMainButton({ text: 'Buyurtma berish', onClick, enabled });
-    return <p>{native ? 'native' : 'fallback'}</p>;
+    useMainButton({ text: 'Buyurtma berish', onClick, enabled, hostButton: true });
+    return null;
   }
 
   it('draws the button in the page and calls the screen back', () => {
@@ -186,7 +186,6 @@ describe('useMainButton outside Telegram', () => {
         <MainButtonHost />
       </MemoryRouter>,
     );
-    expect(screen.getByText('fallback')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Buyurtma berish' }));
     expect(onClick).toHaveBeenCalledTimes(1);
     unmount();

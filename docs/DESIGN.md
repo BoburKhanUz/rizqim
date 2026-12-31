@@ -112,14 +112,14 @@ Hamkor paneli, 1024px va undan keng ekran: kompyuterga uzoqroqdan qaraladi, shun
 | `Skeleton`, `CardSkeletons` | Ro'yxat/kartochka yuklanayotganda o'rnidagi kulrang bloklar |
 | `Field`, `fieldClass` | Yorliqli forma maydoni; har bir input/select/textarea ko'rinishi (17px, 44px) |
 | `ProductImage` | Taom rasmi yoki neytral o'rinbosar (rasm yo'q, generatsiya qilingan avatar, yuklanmagan rasm) |
-| `useMainButton` | Ekranning bitta asosiy amali ("Buyurtma berish", "Saqlash"): Telegram MainButton yoki dock'dagi o'rinbosar. Stek: oxirgi ochilgan egasi (masalan, sahifa ustidagi sheet) ko'rsatiladi, u yopilsa yoki `visible: false` bo'lsa oldingisi qaytadi. `onClick` Promise qaytarsa, tugaguncha qayta bosish e'tiborsiz. `settle` — pul sarflaydigan yoki qaytarib bo'lmaydigan amal: tugma oxirgi marta bosilgandan yoki boshqa amaldan (aylanib turgan bo'lsa ham) almashgandan keyin 700 ms bosilmaydi, e'tiborsiz qolgan bosish bu vaqtni qayta boshlamaydi. `target` — amal nimaga tegishli: so'zi bir xil, lekin boshqa buyurtma ham boshqa amal. `needsNetwork: false` — serversiz ishlaydi, internet yo'q paytda ham bosiladi |
+| `useMainButton` | Ekranning bitta asosiy amali ("Buyurtma berish", "Saqlash"): sahifaning o'z tugmasi, pastki dock'da, bo'limlar ustida. Xodim ekranlari `hostButton: true` beradi: Telegram ichida ularda Telegram'ning o'z MainButton'i chiqadi. Mijoz ekranida u hech qachon chiqmaydi (u bo'limlardan ham pastda turadi, harfi va rangi bizniki emas). Stek: oxirgi ochilgan egasi (masalan, sahifa ustidagi sheet) ko'rsatiladi, u yopilsa yoki `visible: false` bo'lsa oldingisi qaytadi. `onClick` Promise qaytarsa, tugaguncha qayta bosish e'tiborsiz. `settle` — pul sarflaydigan yoki qaytarib bo'lmaydigan amal: tugma oxirgi marta bosilgandan yoki boshqa amaldan (aylanib turgan bo'lsa ham) almashgandan keyin 700 ms bosilmaydi, e'tiborsiz qolgan bosish bu vaqtni qayta boshlamaydi. `target` — amal nimaga tegishli: so'zi bir xil, lekin boshqa buyurtma ham boshqa amal. `needsNetwork: false` — serversiz ishlaydi, internet yo'q paytda ham bosiladi |
 | `showAlert` / `showConfirm` / `showPopup` | `lib/dialogs.ts`: Telegram popup yoki ilova ichidagi dialog. Promise qaytaradi |
 | `selectionChanged()`, `notificationOccurred()` | `lib/twa.ts`: tab/nav/stepper uchun; amal natijasi uchun |
 
 `ErrorFallback` — faqat kirish (auth) xatosi uchun. Sahifa ichida `FullScreenLoader` emas, skeleton yoki
 `RouteFallback`.
 
-Pastki dock (`components/ui/BottomDock.tsx`): MainButton o'rinbosari → savat paneli → nav. Balandligi
+Pastki dock (`components/ui/BottomDock.tsx`): asosiy tugma → savat paneli → nav. Balandligi
 `--rz-dock-height` ga yoziladi; sahifa `pb-dock` bilan, pastki suzuvchi elementlar `bottom-dock` bilan joylanadi.
 Safe area (`env(safe-area-inset-bottom)`, `--tg-safe-area-inset-bottom`, `--tg-content-safe-area-inset-bottom`)
 hisobga olinadi. Sahifalarda `fixed bottom-[NNpx]` yozmang.
@@ -161,11 +161,10 @@ O'lchamlar: matn `note` 14/20, `item` 16/22, `main` 19/24, `heading` 21/27, `scr
 | `fg-muted` / `soft` | 4.97 | 5.3 |
 | `on-sun` / `sun` | 14.27 | 8.8 |
 | `night-muted` / `night` | 12.02 | 7.79 |
-| `on-action` / `action-deep` (Telegram'ning o'z tugmasi) | 5.18 | 5.18 |
 
 **Egasining qarori (31.12.2026):** `#f4590b` ustidagi oq yozuv (3.34:1) 4.5:1 dan past, lekin ikki joyda ruxsat etilgan: 19px/800 va
 undan katta tugma yozuvi hamda ochiq bo'limning 13px yozuvi (u ikonka va qalinlik bilan ham ajraladi). Kichikroq oq yozuv kerak
-bo'lsa, tugma `ink` bo'ladi. Telegram'ning o'z tugmasida harf o'lchami bizniki emas, shuning uchun u `action-deep` (`#c2410c`).
+bo'lsa, tugma `ink` bo'ladi.
 `sun` ustida `fg-muted` yozilmaydi (4.34).
 
 ### Qismlar (`src/components/look`)
@@ -188,7 +187,11 @@ bo'lsa, tugma `ink` bo'ladi. Telegram'ning o'z tugmasida harf o'lchami bizniki e
 - Rasmlar: `src/pictures/index.ts` — turkum va bo'sh holatlar uchun yagona joy. Rasmi yo'q nom ikonkasi bilan qoladi. Server bergan rasm har doim birinchi.
 
 **Klaviatura.** Maydoni bor har bir ekranda klaviatura ochiq paytda maydon, asosiy tugma va chiqish yo'li ko'rinib turadi; pastki menyu
-va rozilik satri yashirinadi, katta rasm kichrayadi. `--rz-keyboard` — klaviatura sahifani qancha yopgani.
+va rozilik satri yashirinadi, katta rasm kichrayadi. `--rz-keyboard` — klaviatura sahifani qancha yopgani:
+sahifa klaviatura uchun kichraygan bo'lsa 0, aks holda balandligi. Telegram ikkalasini ham qilishi mumkin; balandlik `visualViewport`
+va Telegram'ning `viewportChanged` xabaridan (qaysi biri kichik bo'lsa) olinadi, ikki marta sanalmaydi. Klaviatura ochiqligida
+`<html data-keyboard>` turadi va pastki safe area 0 bo'ladi: uni klaviatura yopgan.
+Brauzer testida Telegram'ning o'z tugmasi, klaviaturasi va ranglari: `e2e/telegramHost.ts`.
 Bitta tekshiruv ikkala ilova uchun: `e2e/keyboardFlow.ts` (`aboveKeyboard`).
 
 **Pastki menyusiz sahifa.** `useFullScreenPage()` — sahifa ochiq turganda menyu yo'q (to'lov kutilmoqda, baholash, ma'lumotlar, manzil, raqam,

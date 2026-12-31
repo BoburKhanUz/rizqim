@@ -158,6 +158,7 @@ export default function Profile() {
 
   // While editing, saving is the one action of the screen
   useMainButton({
+    hostButton: true,
     text: uz ? 'Saqlash' : 'Сохранить',
     onClick: handleSave,
     progress: isSaving,

@@ -121,6 +121,7 @@ function OrderDetailBody({ order, updatedAt }: { order: StaffOrderDetailData; up
   const [cancel] = deliveryFailed ? [] : courierCancelActions(order, permissions, courierApp);
   // The one next step of the order on Telegram's main button (the fallback button elsewhere)
   useMainButton({
+    hostButton: true,
     text: action ? actionLabel(action.id, language) : '',
     onClick: () => {
       if (action) board.mutate({ uuid: order.uuid, action });
