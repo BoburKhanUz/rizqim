@@ -42,10 +42,12 @@ trait PartnerFixtures
     protected function alert(array $over = [], ?Order $order = null): OrderAlert
     {
         $order ??= $this->makeOrder(OrderStatus::NEW);
+        // acked() may have read the clock a second before this: an alert never starts after it closed (order_alerts_times_check)
+        $started = min(now(), $over['closed_at'] ?? now());
 
         return OrderAlert::create($over + [
             'store_id' => $order->store_id, 'branch_id' => $order->branch_id, 'order_id' => $order->id, 'kind' => OrderAlertKind::ACCEPT,
-            'state' => OrderAlertState::RINGING, 'started_at' => now(), 'phone_ring_at' => now(), 'ring_until' => now()->addMinutes(10), 'next_ring_at' => now(),
+            'state' => OrderAlertState::RINGING, 'started_at' => $started, 'phone_ring_at' => now(), 'ring_until' => now()->addMinutes(10), 'next_ring_at' => now(),
         ])->refresh();
     }
 
