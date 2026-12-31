@@ -37,7 +37,7 @@ const LABELS: Record<Language, Record<OrderStatus, string>> = {
   uz: {
     new: 'Kutilmoqda',
     accepted: 'Qabul qilindi',
-    preparing: 'Tayyorlanmoqda',
+    preparing: 'Oshxonada', // on the steps; the status itself is "Tayyorlanmoqda"
     ready: 'Tayyor',
     courier_assigned: 'Kuryer biriktirildi',
     on_the_way: "Yo'lda",

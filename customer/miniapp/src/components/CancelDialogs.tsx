@@ -27,9 +27,10 @@ interface ActionsProps {
 function Actions({ isPending, canConfirm, confirmLabel, onClose, onConfirm }: ActionsProps) {
   const language = useLanguageStore((state) => state.language);
   const { offline } = useOffline();
+  const shop = useLook() === 'shop';
   return (
     <>
-      <Button variant="secondary" onClick={onClose} disabled={isPending}>
+      <Button variant="secondary" className={shop ? 'border-transparent! bg-soft!' : undefined} onClick={onClose} disabled={isPending}>
         {pick(language, { uz: 'Yopish', ru: 'Закрыть', en: 'Close' })}
       </Button>
       <Button variant="danger" onClick={onConfirm} loading={isPending} disabled={!canConfirm || offline}>

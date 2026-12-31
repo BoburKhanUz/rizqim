@@ -109,7 +109,6 @@ function Unpaid({ order }: { order: Order }) {
   const rows: [string, ReactNode][] = [[t('orderId'), formatOrderCode(order)]];
   const storeName = storeNameOf(order);
   if (storeName) rows.push([tx('store'), <span key="store" data-testid="order-store">{storeName}</span>]);
-  rows.push([t('total'), formatMoney(order.total_price, language)]);
   return (
     <div className="flex flex-col items-center gap-3 pt-6 text-center">
       <span aria-hidden="true" className="flex size-[116px] items-center justify-center rounded-full bg-sun text-on-sun">
@@ -133,9 +132,13 @@ function Unpaid({ order }: { order: Order }) {
         {rows.map(([label, value]) => (
           <div key={label} className="flex flex-wrap items-baseline justify-between gap-x-3">
             <dt className="text-fg-muted">{label}</dt>
-            <dd className="min-w-0 font-bold break-words">{value}</dd>
+            <dd className="min-w-0 font-semibold break-words">{value}</dd>
           </div>
         ))}
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-headline font-extrabold">
+          <dt>{t('total')}</dt>
+          <dd className="whitespace-nowrap">{formatMoney(order.total_price, language)}</dd>
+        </div>
       </dl>
     </div>
   );

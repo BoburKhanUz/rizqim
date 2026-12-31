@@ -1,14 +1,16 @@
 // What stands before the app for a signed-in person, and the two windows over it. The layout is the sign-in's
 // (features/signin/parts.tsx).
 import { useRef, useState, type FormEvent } from 'react';
-import { formatDate, formatDateTime } from '@rizqim/ui';
+import { formatDateTime } from '@rizqim/ui';
+import { ShopButton } from '../../../components/look';
+import { DeletionWaits } from '../../../features/account-deletion/DeletionWaits';
 import type { Failure } from '../../../features/signin/answers';
 import { CodeForm } from '../../../features/signin/CodeForm';
 import { Help, Screen } from '../../../features/signin/parts';
 import { Button, Dialog, Field, fieldClass, FormError, Spinner } from '../../../features/signin/ui';
 import { failureText, maskedPhone } from '../../../features/signin/words';
 import { RESEND_AFTER_MS } from '../../../features/signin/useSignInFlow';
-import { signinTexts, type SigninText } from '../../../i18n/extra/signin';
+import { signinTexts } from '../../../i18n/extra/signin';
 import { getUzPhoneDigits } from '../../../lib/phone';
 import { useAuthStore } from '../../../store/authStore';
 import { useLanguageStore } from '../../../store/languageStore';
@@ -94,30 +96,17 @@ export function UpdateScreen({ onOrders }: { onOrders?: () => void }) {
   );
 }
 
-const HELD: Record<string, SigninText> = {
-  refund_due: 'deletionHeldRefund',
-  open_order: 'deletionHeldOrder',
-  open_complaint: 'deletionHeldComplaint',
-  new_date_pending: 'deletionHeldDate',
-  // K2: a former courier's account with a store; only a debt may come with the day the deletion goes ahead anyway
-  courier_credit: 'deletionHeldCourierCredit',
-  courier_debt: 'deletionHeldCourierDebt',
-};
-
 export function DeletionScreen({ deletion }: { deletion: PendingDeletion }) {
   const t = signinTexts.use();
-  const { language } = useLanguageStore();
   const { busy, error, ask } = useAsk();
-  const held = deletion.heldReason ? HELD[deletion.heldReason] : undefined;
-  const debtUntil = deletion.heldReason === 'courier_debt' ? deletion.executeAfter : null;
   return (
-    <Screen
-      title={t('deletionTitle')}
-      text={
-        <>
-          <p>{debtUntil ? t('deletionHeldCourierDebtOn', { date: formatDate(debtUntil, language) }) : held ? t(held) : deletion.executeAfter ? t('deletionOn', { date: formatDate(deletion.executeAfter, language) }) : t('deletionNoDate')}</p>
-          <p className="mt-2">{t('deletionLocked')}</p>
-        </>
+    <DeletionWaits
+      deletion={deletion}
+      error={error}
+      action={
+        <ShopButton kind="main" fullWidth loading={busy} onClick={() => void ask(cancelDeletion)}>
+          {t('deletionCancel')}
+        </ShopButton>
       }
       footer={
         <>
@@ -125,13 +114,7 @@ export function DeletionScreen({ deletion }: { deletion: PendingDeletion }) {
           <SignOutButton disabled={busy} />
         </>
       }
-      focusTitle
-    >
-      <FormError message={error} />
-      <Button size="lg" fullWidth className="py-2" loading={busy} onClick={() => void ask(cancelDeletion)}>
-        {t('deletionCancel')}
-      </Button>
-    </Screen>
+    />
   );
 }
 

@@ -139,9 +139,9 @@ describe('Complaints: what RIZQIM answered', () => {
     listed = [complaint({ status: 'closed', resolution_comment: 'Pul qaytarildi', replies: [{ id: 1, body: 'Tekshiryapmiz', created_at: '2026-12-20T11:00:00Z' }] })];
     await renderScreen();
 
-    expect(screen.getByText('RIZQIM javobi')).toBeInTheDocument();
+    expect(screen.getByText('RIZQIM javobi:')).toBeInTheDocument();
     expect(screen.getByText('Tekshiryapmiz')).toBeInTheDocument();
-    expect(screen.getByText('RIZQIM qarori')).toBeInTheDocument();
+    expect(screen.getByText('RIZQIM qarori:')).toBeInTheDocument();
     expect(screen.getByText('Pul qaytarildi')).toBeInTheDocument();
     expect(screen.queryByText('Javob kutilmoqda...')).toBeNull();
   });

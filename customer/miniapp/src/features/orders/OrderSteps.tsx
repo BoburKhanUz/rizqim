@@ -6,7 +6,7 @@ import { useLanguageStore } from '../../store/languageStore';
 import type { Order } from '../../types';
 import { stepsOf, type StepKey } from './orderView';
 
-// How far an open order is: done in ink, the step it is at in orange with the status itself as its name, the rest grey
+// How far an open order is: done in ink, the step it is at in orange with the status as its name, the rest grey
 export function OrderSteps({ order }: { order: Order }) {
   const { t } = useLanguageStore();
   const tx = orderViewTexts.use();
@@ -26,7 +26,8 @@ export function OrderSteps({ order }: { order: Order }) {
     onTheWay: t('status_on_the_way'),
     handed: t(order.type === 'delivery' ? 'status_delivered' : 'status_handedOver'),
   };
-  const now = getOrderStatusLook(order.status).labelKey;
+  const labelKey = getOrderStatusLook(order.status).labelKey;
+  const now = order.status === 'preparing' ? tx('cooking') : labelKey && t(labelKey);
 
   return (
     <ol aria-label={tx('steps')} className="-mx-3.5 flex">
@@ -44,7 +45,7 @@ export function OrderSteps({ order }: { order: Order }) {
               <Icon className="size-[22px]" />
             </span>
             <span className={cx('w-full text-center text-footnote leading-[17px] break-words hyphens-auto text-fg', isNow ? 'font-extrabold' : 'font-semibold')}>
-              {isNow && now ? t(now) : names[step]}
+              {(isNow && now) || names[step]}
             </span>
             {done && <span className="sr-only">{tx('stepDone')}</span>}
           </li>

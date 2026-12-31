@@ -6,6 +6,8 @@ import api from '../services/api';
 import { useAuthStore } from '../store/authStore';
 import { useLanguageStore } from '../store/languageStore';
 import { openExternalLink } from '../lib/openMap';
+import { useMainButtonFallback } from '../hooks/useMainButton';
+import { platform } from '../platform';
 import { makeStore, makeUser } from '../test/factories';
 import CustomerProfile from './CustomerProfile';
 
@@ -17,6 +19,14 @@ vi.mock('../services/api', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
 
 const get = vi.mocked(api.get);
 
+const renderAt = (path: string) =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={[path]}>
+        <CustomerProfile />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
 const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 
 beforeEach(() => {
@@ -33,13 +43,7 @@ beforeEach(() => {
 
 describe('CustomerProfile: refreshing the user', () => {
   it('keeps the balance a number, not the decimal string the API sent', async () => {
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter>
-          <CustomerProfile />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
+    renderAt('/profile');
     await flush();
 
     const { user } = useAuthStore.getState();
@@ -60,13 +64,7 @@ describe('CustomerProfile: a negative keshbek balance', () => {
       }
       return Promise.resolve({ data: { success: true, data: url === '/locations' ? { regions: [], districts: [] } : [] } });
     });
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter>
-          <CustomerProfile />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
+    renderAt('/profile');
     await flush();
 
     expect(useAuthStore.getState().user?.balance).toBe(-5000);
@@ -74,48 +72,88 @@ describe('CustomerProfile: a negative keshbek balance', () => {
     expect(amount.textContent).toMatch(/^−\s?5\s?000/);
     expect(amount.className).toContain('text-danger');
     expect(screen.getByText(/keyingi bonusdan yopiladi/)).toBeTruthy();
-    // Review 6: the invite names the minimum order
-    expect(document.body.textContent).toMatch(/kamida 50\s000/);
   });
 });
 
-// The legal documents stay one tap away on the profile (the first-launch notice is shown only once)
-describe('CustomerProfile: documents', () => {
-  const renderProfile = () =>
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter>
-          <CustomerProfile />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
+describe('CustomerProfile: the list', () => {
+  const pages = (delivered: number, more = false) =>
+    get.mockImplementation((url) => {
+      if (url === '/user') return Promise.resolve({ data: { success: false } });
+      if (url === '/orders') {
+        const items = Array.from({ length: delivered }, (_, id) => ({ id, uuid: `u${id}`, status: 'delivered' }));
+        return Promise.resolve({ data: { success: true, data: items, meta: { next_cursor: more ? 'next' : null } } });
+      }
+      return Promise.resolve({ data: { success: true, data: url === '/notifications' ? { items: [{ id: 1, is_read: false }, { id: 2, is_read: true }], unread_count: 1 } : [] } });
+    });
 
-  it('links the Terms of Use and the Privacy Policy, opened through Telegram', async () => {
-    useLanguageStore.setState({ language: 'uz' });
-    renderProfile();
+  it('leads to every page of the person, and says what is new', async () => {
+    pages(0);
+    renderAt('/profile');
     await flush();
-
-    const documents = screen.getByRole('region', { name: 'Hujjatlar' });
-    const terms = within(documents).getByRole('link', { name: 'Foydalanish shartlari' });
-    const privacy = within(documents).getByRole('link', { name: 'Maxfiylik siyosati' });
-    expect(terms).toHaveAttribute('href', 'https://rizqim.uz/shartlar');
-    expect(privacy).toHaveAttribute('href', 'https://rizqim.uz/maxfiylik');
-
-    fireEvent.click(privacy);
-    expect(openExternalLink).toHaveBeenCalledWith('https://rizqim.uz/maxfiylik');
+    const to = Object.fromEntries(screen.getAllByRole('link').map((link) => [link.getAttribute('href'), link.textContent]));
+    expect(Object.keys(to)).toEqual(['/profile/info', '/orders', '/profile/addresses', '/profile/invite', '/notifications', '/complaints', '/profile/settings']);
+    expect(to['/notifications']).toContain('1 ta yangi');
+    expect(screen.queryByText('Doimiy mijoz')).not.toBeInTheDocument();
   });
 
+  it.each([[2, false, '2 ta buyurtma yetkazildi', false], [3, false, '3 ta buyurtma yetkazildi', true], [50, true, '50+ ta buyurtma yetkazildi', true]])(
+    'counts the delivered orders: %i of them, more %s', async (delivered, more, said, regular) => {
+      pages(delivered, more);
+      renderAt('/profile');
+      await flush();
+      expect(screen.getByText(said)).toBeInTheDocument();
+      expect(screen.queryByText('Doimiy mijoz') !== null).toBe(regular);
+    });
+});
+
+// Owner decision 3 (and review 6): the bonus is given after the friend's first order of at least 50 000 so'm, paid
+// online through RIZQIM, is delivered: the page names the minimum and the online payment, and promises no more
+describe('CustomerProfile: the invitation', () => {
   it.each([
-    ['ru', 'Документы', 'Условия использования', 'Политика конфиденциальности'],
-    ['en', 'Documents', 'Terms of Use', 'Privacy Policy'],
-  ] as const)('names them in %s', async (language, title, terms, privacy) => {
+    ['uz', /RIZQIM'da onlayn to'laydi, taomlar kamida 50\s000/, /Yetkazish puli 50\s000/],
+    ['ru', /онлайн в RIZQIM, блюда от 50\s000/, /Доставка в 50\s000.* не входит/],
+    ['en', /first RIZQIM order online, dishes from.*50[\s,]000/, /Delivery does not count towards.*50[\s,]000/],
+  ] as const)('says its conditions (%s)', async (language, order, delivery) => {
     useLanguageStore.setState({ language });
-    renderProfile();
+    renderAt('/profile/invite');
+    await flush();
+    const said = document.body.textContent ?? '';
+    expect(said).toMatch(order);
+    expect(said).toMatch(delivery);
+    expect(said).toMatch(/5[\s,]000/);
+    expect(said).toMatch(/10/);
+    expect(said).not.toMatch(/muvaffaqiyatli|успешного|successful|har bir|кажд|every|each/);
+    useLanguageStore.setState({ language: 'uz' });
+  });
+
+  it('shares the link of this very person', async () => {
+    const share = vi.spyOn(platform, 'share').mockImplementation(() => {});
+    renderAt('/profile/invite');
+    await flush();
+    const { id } = useAuthStore.getState().user ?? {};
+    expect(screen.getByText(`rizqim_${id}`)).toBeInTheDocument();
+    act(() => useMainButtonFallback.getState().onClick());
+    expect(share).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`^https://t\\.me/.+\\?start=rizqim_${id}$`)), expect.any(String));
+  });
+});
+
+// The legal documents stay one tap away in the settings (the first-launch notice is shown only once)
+describe('CustomerProfile: documents', () => {
+  it.each([
+    ['uz', "Ma'lumot", 'Foydalanish shartlari', 'Maxfiylik siyosati'],
+    ['ru', 'Информация', 'Условия использования', 'Политика конфиденциальности'],
+    ['en', 'Information', 'Terms of Use', 'Privacy Policy'],
+  ] as const)('links the Terms of Use and the Privacy Policy, opened through Telegram (%s)', async (language, title, terms, privacy) => {
+    useLanguageStore.setState({ language });
+    renderAt('/profile/settings');
     await flush();
 
     const documents = screen.getByRole('region', { name: title });
     expect(within(documents).getByRole('link', { name: terms })).toHaveAttribute('href', 'https://rizqim.uz/shartlar');
-    expect(within(documents).getByRole('link', { name: privacy })).toHaveAttribute('href', 'https://rizqim.uz/maxfiylik');
+    const link = within(documents).getByRole('link', { name: privacy });
+    expect(link).toHaveAttribute('href', 'https://rizqim.uz/maxfiylik');
+    fireEvent.click(link);
+    expect(openExternalLink).toHaveBeenCalledWith('https://rizqim.uz/maxfiylik');
     useLanguageStore.setState({ language: 'uz' });
   });
 });

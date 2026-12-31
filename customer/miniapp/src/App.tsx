@@ -240,7 +240,7 @@ function AppContent() {
             {shell.routes()}
             <Route path="/cart" element={<Cart />} />
             <Route path="/orders/:uuid?/rate?" element={<Orders />} />
-            <Route path="/profile" element={isCustomer ? <CustomerProfile /> : shell.staffProfile() ?? <CustomerProfile />} />
+            <Route path="/profile/:page?/:item?" element={isCustomer ? <CustomerProfile /> : shell.staffProfile() ?? <CustomerProfile />} />
             <Route path="/complaints" element={<Complaints />} />
             <Route path="/success" element={<Success />} />
             <Route path="/notifications" element={<Notifications />} />

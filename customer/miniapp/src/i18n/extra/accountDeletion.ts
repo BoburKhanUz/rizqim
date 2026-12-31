@@ -7,7 +7,8 @@ export const deletionTexts = defineTexts({
   uz: {
     row: "Hisobni o'chirish",
     title: "Hisobni o'chirish",
-    wait: "Hisob 14 kundan keyin butunlay o'chadi. Shu vaqt ichida fikringizdan qaytishingiz mumkin, lekin buyurtma berib bo'lmaydi. Hamma qurilmalarda hisobdan chiqasiz.",
+    wait: "Hisob {{when}} butunlay o'chadi. Shu vaqt ichida fikringizdan qaytishingiz mumkin, lekin buyurtma berib bo'lmaydi. Hamma qurilmalarda hisobdan chiqasiz.",
+    waitWhen: '14 kundan keyin',
     lostTitle: "Nima o'chadi",
     lostPerson: "Ismingiz, telefon raqamingiz, Telegram ma'lumotingiz va rasmingiz",
     lostAddresses: "Saqlangan manzillaringiz: ular faqat shu qurilmada turadi va hisob o'chgach, mini ilovani ochganingizda o'chadi",
@@ -42,7 +43,8 @@ export const deletionTexts = defineTexts({
   ru: {
     row: 'Удалить аккаунт',
     title: 'Удалить аккаунт',
-    wait: 'Аккаунт удалится полностью через 14 дней. До этого можно передумать, но заказывать нельзя. На всех устройствах вы выйдете из аккаунта.',
+    wait: 'Аккаунт удалится полностью {{when}}. До этого можно передумать, но заказывать нельзя. На всех устройствах вы выйдете из аккаунта.',
+    waitWhen: 'через 14 дней',
     lostTitle: 'Что удалится',
     lostPerson: 'Имя, номер телефона, данные и фото из Telegram',
     lostAddresses: 'Сохранённые адреса: они хранятся только на этом устройстве и удалятся, когда вы откроете мини-приложение после удаления аккаунта',
@@ -77,7 +79,8 @@ export const deletionTexts = defineTexts({
   en: {
     row: 'Delete account',
     title: 'Delete account',
-    wait: 'The account is deleted for good after 14 days. You can change your mind until then, but you cannot order. You will be signed out on every device.',
+    wait: 'The account is deleted for good {{when}}. You can change your mind until then, but you cannot order. You will be signed out on every device.',
+    waitWhen: 'after 14 days',
     lostTitle: 'What is deleted',
     lostPerson: 'Your name, phone number, Telegram details and photo',
     lostAddresses: 'Your saved addresses: they are kept on this device only and go when you open the mini app after the account is deleted',

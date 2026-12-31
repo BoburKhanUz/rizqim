@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Star, UtensilsCrossed, X } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
 import { ActionBar, RoundButton, ShopButton, softFieldClass } from '../../components/look';
 import { FOCUS } from '../../components/look/classes';
 import { useFullScreenPage } from '../../components/navigation/fullScreen';
+import { useLeave } from '../../components/navigation/useLeave';
 import { cx, Field } from '../../components/ui';
 import { orderViewTexts } from '../../i18n/extra/orderView';
 import { getApiErrorMessage, logApiError } from '../../lib/apiError';
@@ -22,15 +22,13 @@ import { storeNameOf } from './orderView';
 export function RatePage({ order }: { order: Order }) {
   const { t, language } = useLanguageStore();
   const tx = orderViewTexts.use();
-  const navigate = useNavigate();
+  const leave = useLeave(`/orders/${order.uuid}`);
   const { offline } = useOffline();
   const keyboard = useKeyboard();
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
   const [isSending, setIsSending] = useState(false);
   useFullScreenPage();
-
-  const leave = () => ((window.history.state?.idx ?? 0) > 0 ? navigate(-1) : navigate(`/orders/${order.uuid}`, { replace: true }));
 
   const send = async () => {
     hapticFeedback('medium');

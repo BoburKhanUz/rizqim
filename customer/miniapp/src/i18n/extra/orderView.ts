@@ -21,6 +21,8 @@ export const orderViewTexts = defineTexts({
     // The steps
     steps: 'Buyurtma bosqichlari',
     stepDone: 'bajarildi',
+    // The status is one word too long to stand under its circle on a narrow phone
+    cooking: 'Oshxonada',
     prepared: 'Tayyorlandi',
     // Under the sum
     dishes: '{{n}} ta taom',
@@ -65,7 +67,8 @@ export const orderViewTexts = defineTexts({
     onTheWayHint: 'Еду забрали из ресторана и везут вам.',
     steps: 'Этапы заказа',
     stepDone: 'готово',
-    prepared: 'Приготовлен',
+    cooking: 'Готовится',
+    prepared: 'Готов',
     dishes: 'Блюд: {{n}}',
     withDelivery: 'с доставкой',
     withPickup: 'самовывоз',
@@ -105,6 +108,7 @@ export const orderViewTexts = defineTexts({
     onTheWayHint: 'The food has left the restaurant and is coming to you.',
     steps: 'Steps of the order',
     stepDone: 'done',
+    cooking: 'Preparing',
     prepared: 'Cooked',
     dishes: 'Dishes: {{n}}',
     withDelivery: 'with delivery',
