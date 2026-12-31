@@ -191,27 +191,40 @@ A separate message after the nightly owner report ([H_DESIGN.md](H_DESIGN.md)), 
   report's branches (`branch_ids`) leave their branch out or the branch had no sales.
 - The store is swept first, then the recorded profit of the business day is read for the report's branches.
 - It gives the profit **after discount** (`profit_after_discount`, the number of the profit report and of the "Kechagi kun"
-  page), food cost % and coverage. When the day is finished and there is a day to compare it with, also how much more or
-  less that is than on the same weekday before, and why (section 6a). With **coverage under 50 %**
-  (`reports.daily.profit_min_coverage_percent`) it gives **no profit figure**, only says that coverage is low.
+  page) and food cost %. When not every dish sold has a cost it is called "Taxminiy foyda", with one line on the share of the
+  sales it is of. When the day is finished and there is a day to compare it with, also how much more or less that is than on
+  the same weekday before, and why (section 6a). With **coverage under 50 %** (`reports.daily.profit_min_coverage_percent`)
+  it gives **no profit figure**, only says that coverage is low.
+- The reasons and the sweep get `reports.daily.reasons_seconds` (20) in all (`App\Support\TimeBudget`): the messages go out
+  without what is not ready by then.
 - No message for a store without recipes or a day without sales. A failure never holds up the report.
 
 ## 6a. "Kechagi kun": why a day earned more or less
 
 `GET /owner/reports/day-story`, the panel's `/reports/yesterday` and the nightly messages. Code: `Pos\Reports\DayStory`.
 
+- **The rule:** a reason is said only for the part of the money that the numbers beside it explain. The rest goes to another
+  reason that is true, or to `other`. `DifferenceTest` checks it on random days, for every kind.
 - **The figure** is `profit_after_discount` of the day; for who may not see costs, or when one of the two days is under the
   coverage minimum, the dishes' takings after discount (mode `revenue`, no trace of costs).
-- **The sales** are `ProfitReport`'s own lines (`billedLines`, `onlineLines`), grouped by channel and dish variant (`DaySales`).
-- **The sum** (`Difference`, pure, exact fractions, property-tested). For each channel × variant, with `q` the quantity of the
-  day (A) and of the compared day (B): quantity `(qA − qB) × B's profit per unit`, price `qA × (price A − price B)`, cost
-  `−qA × (cost A − cost B)`, discount `−(A − B)`. They add up to the whole difference. Each quantity effect goes to one reason:
-  dishes that ran out first, then the largest group among "one dish" and "one channel" whose count moved the same way.
-- **What proves a reason:** ran out — `stop_list_history` (when a dish was on the stop-list; kept 400 days) or the last pot's end,
-  confirmed by the sales; menu price — `menu_price_history` (till channels only); ingredient price — the ledger's `sale`
-  rows, when they add up to the recorded cost of the dish on both days. Anything else is in `other`.
-- Known limit: when every dish was sold a little less in the same number of orders, no single reason is large enough and the
-  whole difference stays in `other`.
+- **The same dishes on both days.** A dish that got its recipe in between would show a profit nobody earned. When such dishes
+  would move the difference, only the dishes whose cost is known on both days are compared (`compared_value`), if they are at
+  least the coverage minimum of both days' sales; else mode `revenue`.
+- **The day compared with:** the same weekday 1 to 4 weeks before; not a holiday (`BusinessCalendar::holidays`), not one with an
+  open shift, not one under 30 % of the median of these days.
+- **The sales** are `ProfitReport`'s own lines (`billedLines`, `onlineLines`), grouped by branch, channel and dish variant (`DaySales`).
+- **The sum** (`Difference`, pure, exact fractions, property-tested). For each cell, with `q` the quantity of the day (A) and of
+  the compared day (B): quantity `(qA − qB) × B's profit per unit`, price `qA × (price A − price B)`, cost
+  `−qA × (cost A − cost B)`, all without the additions; additions (less their own cost) and discounts as a whole. They add up
+  to the whole difference.
+- **Which reason gets a quantity effect:** a branch that sold on one of the days only, with all its money; dishes that went off
+  sale, up to what the other day sold after that hour; then the largest of "one dish" (up to its count × its dearest unit),
+  "more orders in one channel" (orders × an order of day B) and "a larger average bill" (orders × the change of the average).
+- **What proves a reason:** off sale — `stop_list_history` (kept 400 days) or the last pot's end, at least an hour before the
+  branch's last sale; it "ran out" when the stop has no reason (the buttons say "Tugadi") or one that says so, else it was
+  "taken off sale"; menu price — `menu_price_history` (till channels only), the step × what was sold since; ingredient price —
+  the ledger's `sale` rows, when they add up to the recorded cost of the dish on both days. Anything else is in `other`.
+- Known limit: when every dish was sold a little less in the same number of orders, "a smaller average bill" is all that is said.
 
 ## 7. Permissions
 
