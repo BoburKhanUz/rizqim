@@ -76,10 +76,14 @@ final class StockReceipts
      * 422 (ValidationException): `lines`, `lines.N.ingredient_id | quantity | unit | amount`, `cash_movement_uuid`.
      * 422 `price_jump` (PosActionException) until `confirm` is true. 409 `idempotency_key_reused`, 409 `stock_busy`.
      *
+     * $document: the head of the paper the receipt was entered from (docs/STOCK_PHOTO.md); $maxLines: such a paper may be
+     * longer than the form, up to VOID_SEQ.
+     *
      * @param  array<string, mixed>  $data
+     * @param  array{document_number?: string|null, document_date?: string|null, supplier?: string|null}  $document
      * @return array{receipt: StockReceipt, replayed: bool}
      */
-    public function create(Branch $branch, array $data, string $idempotencyKey, User $actor, bool $seesMoney): array
+    public function create(Branch $branch, array $data, string $idempotencyKey, User $actor, bool $seesMoney, array $document = [], int $maxLines = self::MAX_LINES): array
     {
         $storeId = (int) $branch->store_id;
         $idempotencyKey = strtolower($idempotencyKey);
@@ -88,7 +92,7 @@ final class StockReceipts
             return ['receipt' => $replay, 'replayed' => true];
         }
 
-        $lines = $this->lines($storeId, array_values((array) ($data['lines'] ?? [])));
+        $lines = $this->lines($storeId, array_values((array) ($data['lines'] ?? [])), min($maxLines, self::VOID_SEQ));
         $expense = $this->expense($branch, $data['cash_movement_uuid'] ?? null);
         if (($data['confirm'] ?? false) !== true) {
             $this->refuseJumps($branch, $lines, $actor, $seesMoney);
@@ -96,7 +100,7 @@ final class StockReceipts
         $note = self::text($data['note'] ?? null);
 
         try {
-            return $this->ledger->locked($storeId, function () use ($storeId, $branch, $lines, $expense, $note, $idempotencyKey, $actor, $seesMoney) {
+            return $this->ledger->locked($storeId, function () use ($storeId, $branch, $lines, $expense, $note, $idempotencyKey, $actor, $seesMoney, $document) {
                 // The same key sent twice at once: the second request waited for the lock and finds the first one's receipt
                 if (($replay = $this->replay($storeId, (int) $branch->id, $idempotencyKey)) !== null) {
                     return ['receipt' => $replay, 'replayed' => true];
@@ -116,7 +120,7 @@ final class StockReceipts
                     'idempotency_key' => $idempotencyKey,
                     'received_at' => $now,
                     'created_by' => $actor->id,
-                ]);
+                ] + $document);
 
                 $postings = [];
                 foreach ($lines as $seq => $line) {
@@ -258,13 +262,13 @@ final class StockReceipts
      * @param  list<mixed>  $rows
      * @return list<array{ingredient: Ingredient, quantity: string, amount: string|null, unit_price: string|null}>
      */
-    private function lines(int $storeId, array $rows): array
+    private function lines(int $storeId, array $rows, int $maxLines): array
     {
         if ($rows === []) {
             throw ValidationException::withMessages(['lines' => 'Kamida bitta masalliq kiriting.']);
         }
-        if (count($rows) > self::MAX_LINES) {
-            throw ValidationException::withMessages(['lines' => 'Bitta kirimda ko\'pi bilan ' . self::MAX_LINES . ' ta qator bo\'ladi.']);
+        if (count($rows) > $maxLines) {
+            throw ValidationException::withMessages(['lines' => 'Bitta kirimda ko\'pi bilan ' . $maxLines . ' ta qator bo\'ladi.']);
         }
         $ids = [];
         foreach ($rows as $row) {
@@ -372,32 +376,7 @@ final class StockReceipts
         if ($priced === []) {
             return;
         }
-        $ids = array_values(array_unique(array_map(fn (array $line) => (int) $line['ingredient']->id, $priced)));
-
-        $known = [];
-        if ($seesMoney) {
-            foreach ($priced as $line) {
-                $known[(int) $line['ingredient']->id] ??= $this->journalPrice($line['ingredient']);
-            }
-        } else {
-            $own = StockMovement::query()
-                ->where('store_id', $branch->store_id)
-                ->where('branch_id', $branch->id)
-                ->whereIn('ingredient_id', $ids)
-                ->where('kind', StockMovementKind::IN->value)
-                ->where('created_by', $actor->id)
-                ->where('quantity', '>', 0)
-                ->whereNotNull('amount')
-                ->whereNotNull('unit_cost')
-                ->where('source_type', StockMovement::SOURCE_RECEIPT)
-                ->whereIn('source_id', StockReceipt::query()->select('id')->where('store_id', $branch->store_id)->where('branch_id', $branch->id)->whereNull('voided_at'))
-                ->orderByDesc('id')
-                ->limit(500)
-                ->get(['ingredient_id', 'unit_cost']);
-            foreach ($own as $row) {
-                $known[(int) $row->ingredient_id] ??= (string) $row->unit_cost;
-            }
-        }
+        $known = $this->knownPrices($branch, array_values(array_map(fn (array $line) => $line['ingredient'], $priced)), $actor, $seesMoney);
 
         $jumps = [];
         foreach ($lines as $index => $line) {
@@ -420,11 +399,47 @@ final class StockReceipts
     }
 
     /** Whether $price is more than JUMP times, or less than 1/JUMP of, $known. */
-    private static function jumps(string $price, string $known): bool
+    public static function jumps(string $price, string $known): bool
     {
         $price = BigDecimal::of($price);
 
         return $price->isGreaterThan(BigDecimal::of($known)->multipliedBy(self::JUMP)) || $price->multipliedBy(self::JUMP)->isLessThan($known);
+    }
+
+    /**
+     * What a base unit of each ingredient was last bought for, as far as this person may compare with it (refuseJumps()): the
+     * journal for somebody who sees costs, else what they typed themselves in this branch.
+     *
+     * @param  list<Ingredient>  $ingredients
+     * @return array<int, string> ingredient id => price; not there: none
+     */
+    public function knownPrices(Branch $branch, array $ingredients, User $actor, bool $seesMoney): array
+    {
+        $known = [];
+        $ids = array_values(array_unique(array_map(fn (Ingredient $ingredient) => (int) $ingredient->id, $ingredients)));
+        if ($seesMoney) {
+            $known = $this->prices->currentMany((int) $branch->store_id, $ids);
+        } else {
+            $own = StockMovement::query()
+                ->where('store_id', $branch->store_id)
+                ->where('branch_id', $branch->id)
+                ->whereIn('ingredient_id', $ids)
+                ->where('kind', StockMovementKind::IN->value)
+                ->where('created_by', $actor->id)
+                ->where('quantity', '>', 0)
+                ->whereNotNull('amount')
+                ->whereNotNull('unit_cost')
+                ->where('source_type', StockMovement::SOURCE_RECEIPT)
+                ->whereIn('source_id', StockReceipt::query()->select('id')->where('store_id', $branch->store_id)->where('branch_id', $branch->id)->whereNull('voided_at'))
+                ->orderByDesc('id')
+                ->limit(500)
+                ->get(['ingredient_id', 'unit_cost']);
+            foreach ($own as $row) {
+                $known[(int) $row->ingredient_id] ??= (string) $row->unit_cost;
+            }
+        }
+
+        return $known;
     }
 
     /**
