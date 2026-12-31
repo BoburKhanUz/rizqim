@@ -61,6 +61,8 @@ test('the installed app against the real server: sign-in, order, its progress, a
       .filter({ has: page.getByRole('heading', { name: 'Lavash', exact: true }) })
       .filter({ has: page.getByRole('button', { name: /^Qo'shish/ }) })
     await dish.getByRole('button', { name: /^Qo'shish/ }).click()
+    // What has just come up at the bottom takes no press within 0.7 s of another (customer/miniapp/src/hooks/pressGuard.ts)
+    await page.waitForTimeout(750)
     await page.getByRole('link', { name: /^Savat, 1 ta taom/ }).click()
     await page.getByRole('button', { name: /Olib ketish/ }).click()
     // The total the server counted is on the button
@@ -78,6 +80,7 @@ test('the installed app against the real server: sign-in, order, its progress, a
   })
 
   await test.step('the store accepts it and the app says so', async () => {
+    await page.waitForTimeout(750)
     await page.getByRole('link', { name: 'Buyurtmani kuzatish' }).click() // the page after the order has no tabs
     const progress = page.getByTestId('order-card').getByRole('heading', { level: 2 })
     await expect(progress).toHaveText('Restoran javobini kutyapmiz')

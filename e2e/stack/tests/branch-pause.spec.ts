@@ -105,6 +105,7 @@ test('before the pause: the manager is in the partner web, the customer has a ca
 
   await customer.goto(`/store/${seed.store.uuid}`)
   await add().click()
+  await settled()
   await customer.getByRole('link', { name: /^Savat, 1 ta taom/ }).click()
   await customerSees(true)
 })
