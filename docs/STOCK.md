@@ -19,7 +19,7 @@ with 2.
 |---|---|
 | `stock_movements` | the ledger, **append-only**, one row per ingredient and event: `kind`, signed `quantity`, `unit_cost`, `amount` (`in` only), `quantity_after`, `avg_cost_after`, source (`source_type`, `source_id`, `seq`, `source_quantity`), `occurred_at`, `posted_at`, `created_by`, `note` |
 | `ingredient_stocks` | balance and moving average per branch and ingredient (`quantity` **may be negative**, `avg_cost`, `last_in_at`, `last_movement_id`); rebuildable from the ledger |
-| `stock_receipts` | header of one stock-in: `uuid`, branch, `cash_movement_id`, `total_amount`, `note`, `idempotency_key`, `received_at`, who, and the void columns. Its lines are its `in` movements |
+| `stock_receipts` | header of one stock-in: `uuid`, branch, `cash_movement_id`, `total_amount`, `note`, `document_number` / `document_date` / `supplier` (of the paper; null when typed by hand), `idempotency_key`, `received_at`, who, and the void columns. Its lines are its `in` movements |
 | `stock_thresholds` | the "low" quantity per branch and ingredient (`min_quantity` > 0, base unit); no row: no threshold |
 | `stock_counts`, `stock_count_lines` | a count and its typed quantities; at approval each line freezes `expected_quantity`, `difference`, `unit_cost`, `counted_at`, `previous_line_id`, `movement_id` |
 | `stock_writeoffs` | header of one manual write-off (`reason`, `note`, `written_at`, who, void columns). Its lines are its `waste` movements |
@@ -269,6 +269,11 @@ piece, optional `amount`), optional `note`, `cash_movement_uuid`, `confirm`.
   void is typed. The average, `stock:rebuild`, cost history and the Harakatlar list go by posting order (`id`,
   `posted_at`) and are not affected. The same holds for a voided write-off (§9).
 - Audit: `stock.received`, `stock.receipt_voided` (and `ingredient.price_changed`).
+
+**From a photo of the paper** (`/owner/stock/imports`, [STOCK_PHOTO.md](STOCK_PHOTO.md)): the checked list goes through the same
+`StockReceipts::create`, so its average, prices, held prices, audit, void and idempotency are those above. What differs: up to 100
+lines instead of 50, the document's number, date and supplier on the receipt, and new ingredients (name and unit alone) made in the
+same transaction, under the store's ledger lock, by whoever holds `stock.manage`.
 
 ## 7. Stock counts (sanoq)
 

@@ -583,10 +583,10 @@ jobs:
           echo "$got"
           [ "$got" = "rizqim_app|f|0|rizqim_owner" ] || { echo "::error::migrations must run as rizqim_owner and the app must connect as rizqim_app (not a superuser)"; exit 1; }
           # M4 stage 3: the app bypasses row-level security and may take the tenant role, which is bound by the
-          # policies (no login, no BYPASSRLS, not a member of the owner); the migrations put the policy on 60 tables
+          # policies (no login, no BYPASSRLS, not a member of the owner); the migrations put the policy on 63 tables
           got=$(psql -X -h 127.0.0.1 -U rizqim_app -d testing -Atc "select (select rolbypassrls from pg_roles where rolname = current_user), pg_has_role(current_user, 'rizqim_tenant', 'SET'), (select rolcanlogin or rolbypassrls or rolsuper from pg_roles where rolname = 'rizqim_tenant'), pg_has_role('rizqim_tenant', 'rizqim_owner', 'MEMBER'), (select count(*) from pg_class c join pg_policy p on p.polrelid = c.oid and p.polname = 'tenant' where c.relrowsecurity and not c.relforcerowsecurity)")
           echo "$got"
-          [ "$got" = "t|t|f|f|60" ] || { echo "::error::rizqim_app must have BYPASSRLS and SET ROLE to rizqim_tenant (NOLOGIN, NOBYPASSRLS, not a member of the owner), and 60 tables must carry the policy"; exit 1; }
+          [ "$got" = "t|t|f|f|63" ] || { echo "::error::rizqim_app must have BYPASSRLS and SET ROLE to rizqim_tenant (NOLOGIN, NOBYPASSRLS, not a member of the owner), and 63 tables must carry the policy"; exit 1; }
 
       - name: This part's test files
         run: php tests/ci-shard.php ${{ matrix.part }}/3

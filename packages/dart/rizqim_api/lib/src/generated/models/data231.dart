@@ -8,13 +8,18 @@ part 'data231.g.dart';
 
 @JsonSerializable()
 class Data231 {
-  const Data231({required this.created, required this.repriced});
+  const Data231({
+    required this.created,
+    required this.repriced,
+    required this.already,
+  });
 
   factory Data231.fromJson(Map<String, Object?> json) =>
       _$Data231FromJson(json);
 
   final int created;
   final int repriced;
+  final bool already;
 
   Map<String, Object?> toJson() => _$Data231ToJson(this);
 }

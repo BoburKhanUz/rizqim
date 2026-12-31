@@ -41,13 +41,14 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->gr
     Route::put('/owner/products/{id}/modifier-groups', [ModifierGroupController::class, 'syncProduct'])->where('id', RowId::ROUTE_PATTERN)->middleware('permission:menu.manage');
 
     // Entering the menu from photos (docs/MENU_PHOTO.md): off (403 menu_photo_off) until the server's switch, the reader
-    // and the store's flag are all on
+    // and the store's flag are all on. Uploads have a small limit of their own, one for both routes: each makes the server open
+    // pictures
     Route::middleware(['permission:menu.manage', EnsureMenuPhoto::class])->prefix('/owner/menu-imports')->where(['id' => RowId::ROUTE_PATTERN, 'n' => '[1-8]'])->group(function () {
-        Route::post('/', [MenuImportController::class, 'store'])->middleware(['billing.unlocked', EnsureIdempotency::class . ':owner.menu_imports.store,optional']);
+        Route::post('/', [MenuImportController::class, 'store'])->middleware(['throttle:10,1,menu-photos', 'billing.unlocked', EnsureIdempotency::class . ':owner.menu_imports.store,optional']);
         Route::get('/open', [MenuImportController::class, 'open']);
         Route::get('/{id}', [MenuImportController::class, 'show']);
         Route::get('/{id}/photos/{n}', [MenuImportController::class, 'photo']);
-        Route::post('/{id}/photos/{n}', [MenuImportController::class, 'replacePhoto'])->middleware('billing.unlocked');
+        Route::post('/{id}/photos/{n}', [MenuImportController::class, 'replacePhoto'])->middleware(['throttle:10,1,menu-photos', 'billing.unlocked']);
         Route::delete('/{id}/photos/{n}', [MenuImportController::class, 'removePhoto'])->middleware('billing.unlocked');
         Route::post('/{id}/apply', [MenuImportController::class, 'apply'])->middleware('billing.unlocked');
         Route::delete('/{id}', [MenuImportController::class, 'destroy'])->middleware('billing.unlocked');

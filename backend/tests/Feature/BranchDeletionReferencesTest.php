@@ -262,7 +262,9 @@ class BranchDeletionReferencesTest extends TestCase
         // Phase 8, H0: an alert has its order's branch, so `orders` refuses first (Partner\ContractSchemaTest: a row cannot
         // name another branch's store); the alarm settings of the branch are deleted with it (BranchService::delete)
         // H2: so are its SMS settings, its pauses and its delivery prices by the kilometre
-        $notAsked = ['order_alerts', 'order_alert_subscriptions', 'partner_alert_settings', 'branch_pauses', 'branch_delivery_tariffs'];
+        $notAsked = ['order_alerts', 'order_alert_subscriptions', 'partner_alert_settings', 'branch_pauses', 'branch_delivery_tariffs',
+            // Goes with the branch while nothing came of it; an applied one has its receipt, which refuses first
+            'stock_imports'];
         $asked = ['orders', ...BranchService::HISTORY_TABLES, ...BranchService::COURIER_TABLES, ...$notAsked];
         sort($refusing);
         sort($asked);

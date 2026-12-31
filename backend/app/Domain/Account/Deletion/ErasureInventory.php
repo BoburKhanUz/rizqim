@@ -327,6 +327,7 @@ final class ErasureInventory
         'pos_tip_distributions.computed_by', 'pos_tip_settings.updated_by', 'pos_tips.approved_by',
         'pos_tips.recorded_by', 'pos_tips.staff_id', 'pos_waitlist_entries.created_by',
         'pos_waitlist_entries.updated_by', 'recipes.created_by', 'role_permission_overrides.updated_by',
+        'stock_imports.created_by',
         'staff_pay_rules.created_by', 'staff_pay_rules.updated_by', 'staff_pay_rules.user_id',
         'staff_departures.user_id', 'staff_pay_settings.updated_by', 'staff_pay_statement_lines.paid_by', 'staff_pay_statement_lines.user_id',
         'staff_pay_statements.closed_by', 'staff_pay_statements.created_by', 'staff_work_sessions.edited_by',

@@ -173,6 +173,11 @@ ga aylantiradi; boshqa klientlar (Dart) ham shunday qilishi kerak.
 | `menu_import_reading` | 409 | `.../apply` | rasmlardan biri hali o'qilmoqda: kuting yoki uni olib tashlang |
 | `menu_import_last_photo` | 409 | `DELETE .../photos/{n}` | oxirgi rasm: almashtiring yoki ro'yxatni bekor qiling |
 | `price_changed` | 409 | `/owner/menu-imports/{id}/apply` | narx odam ko'rganidan (`was`) keyin o'zgargan: hozirgisi `data.prices[]` da (`variant_id`, `price`), hech narsa saqlanmadi |
+| `stock_photo_off` | 403 | `/owner/stock/imports*` | kirimni rasmdan kiritish serverda yoki shu restoranda o'chiq ([STOCK_PHOTO.md](STOCK_PHOTO.md)) |
+| `stock_photo_limit` | 429 | `POST /owner/stock/imports`, `.../photos/{n}` | kunlik chegara (restoran yoki hammasi) yoki bitta kiritishdagi 12 ta o'qish tugagan |
+| `stock_import_closed` | 409 | `/owner/stock/imports/{id}*` | ro'yxat omborga kiritilgan yoki bekor qilingan |
+| `stock_import_reading` | 409 | `.../apply` | rasmlardan biri hali o'qilmoqda: kuting yoki uni olib tashlang |
+| `stock_import_last_photo` | 409 | `DELETE .../photos/{n}` | oxirgi rasm: almashtiring yoki ro'yxatni bekor qiling |
 | `validation` | 422 | `/api/*` dagi har qanday so'rov | P3-26: maydon xatosi; `data.errors` (va yuqoridagi `errors`) — maydon → xabarlar |
 
 `outside_zone` va boshqa hudud sabablari `POST /orders` da ham qaytadi (P1-32), narx taklifi bilan bir xil.
@@ -7528,6 +7533,7 @@ shakllari OpenAPI spetsifikatsiyasida ("Owner: stock").
 | `GET /owner/stock/receipts`, `GET /owner/stock/receipts/{uuid}` | shu | kirimlar (`from`, `to`, `voided`, kursor) |
 | `POST /owner/stock/receipts` | `stock.manage` | kirim qilish |
 | `POST /owner/stock/receipts/{uuid}/void` | `stock.manage` | kirimni bekor qilish (`reason` majburiy) |
+| `POST /owner/stock/imports`, `GET .../open`, `GET/DELETE .../{id}`, `GET/POST/DELETE .../{id}/photos/{n}`, `POST .../{id}/apply` | `stock.manage` | kirimni qog'oz rasmidan kiritish: rasmlar, ro'yxat, omborga kiritish. 409 `price_jump`: ko'rilmagan narx farqi (`data.lines[].key`), keyingi so'rovda `seen_jumps` ga yoziladi ([STOCK_PHOTO.md](STOCK_PHOTO.md)) |
 | `GET /owner/stock/purchases` | `stock.manage` | smenalardagi bozorlik chiqimlari (standart: oxirgi 7 kun) |
 
 - Faqat veb panel yoki Mini App tokeni; kassaning PIN sessiyasi va terminal tokeni rad etiladi. Tarif va modul

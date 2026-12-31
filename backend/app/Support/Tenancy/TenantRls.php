@@ -102,6 +102,9 @@ final class TenantRls
         // them. Written by the panel (a tenant request, its own store), by the job that reads a photo and the daily sweep
         // (the login role)
         'menu_imports', 'menu_import_photos',
+        // Entering a stock receipt from a photo (migration 2027_01_21_100100): the imports, their photos with what stands on
+        // them, and what the names on suppliers' papers mean to the store. Written the same way
+        'stock_imports', 'stock_import_photos', 'stock_paper_names',
     ];
 
     /**

@@ -6,6 +6,7 @@ use App\Enums\MenuImportPhotoFailure;
 use App\Enums\MenuImportPhotoStatus;
 use App\Models\Concerns\BelongsToStore;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 /**
  * One photo of an import, and one reading of it. A photo taken again or left out keeps its row (`left_at`): the rows count
@@ -66,6 +67,12 @@ abstract class ImportedPhoto extends Model
     {
         return $this->status === MenuImportPhotoStatus::READING && ($this->started_at !== null
             ? $this->started_at->lt(now()->subMinutes((int) config(static::settings() . '.stuck_minutes')))
-            : $this->created_at->lt(now()->subMinutes((int) config(static::settings() . '.queued_minutes'))));
+            : $this->created_at->lt(static::queuedSince()));
+    }
+
+    /** A photo from before that which nobody has begun to read is a failed one. */
+    public static function queuedSince(): Carbon
+    {
+        return now()->subMinutes((int) config(static::settings() . '.queued_minutes'));
     }
 }

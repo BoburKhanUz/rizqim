@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Management\Stock;
 use App\Domain\Pos\Stock\PurchaseExpenses;
 use App\Domain\Pos\Stock\StockView;
 use App\Domain\StockPhoto\StockImports;
+use App\Domain\StockPhoto\Viewer;
 use App\Enums\MenuImportPhotoFailure;
 use App\Enums\MenuImportPhotoStatus;
 use App\Enums\MenuImportStatus;
@@ -63,7 +64,7 @@ class StockImportController extends StockController
     /** KB; what the browser sends is far below it. Public as the rest: the API description reads the rules */
     public const PHOTO_KB = 2048;
 
-    public const LINES_MAX = 100;
+    public const LINES_MAX = StockImports::LINES_MAX;
 
     private const DECIMAL = 'regex:/^\d{1,9}(\.\d{1,6})?$/';
 
@@ -79,7 +80,8 @@ class StockImportController extends StockController
      * 2 MB and 2600 px on the long side), `branch_id` (a branch-bound caller: their own), `cash_movement_uuid` (optional: the
      * branch's bozorlik expense the goods were bought with). Each photo is read on its own; ask GET /owner/stock/imports/{id}
      * every 2–3 seconds until `status` is not `reading`. The branch's open import, if any, is discarded. Send an
-     * Idempotency-Key. 429 `stock_photo_limit`: the day's limit is used up.
+     * Idempotency-Key. 429 `stock_photo_limit`: the day's limit is used up; 429 without a reason: ten uploads a
+     * minute.
      */
     #[ApiDocResponse(201, type: self::ONE)]
     #[ApiDocResponse(429, type: self::REFUSED, description: 'stock_photo_limit')]
@@ -92,8 +94,6 @@ class StockImportController extends StockController
             'cash_movement_uuid' => 'nullable|uuid',
         ], self::photoMessages('photos.*', self::PHOTO_KB) + UzValidation::messages(['photos.required' => 'Qog\'oz rasmini tanlang.', 'photos.max' => 'Ko\'pi bilan :max ta rasm yuklash mumkin.']), ['photos' => 'Rasmlar', 'photos.*' => 'Rasm']);
         $branch = $this->branch($request, Permission::STOCK_MANAGE);
-        $user = $this->actor($request);
-
         $expense = null;
         if (isset($data['cash_movement_uuid'])) {
             $expense = app(PurchaseExpenses::class)->find((int) $branch->store_id, (int) $branch->id, (string) $data['cash_movement_uuid']);
@@ -101,10 +101,10 @@ class StockImportController extends StockController
                 throw ValidationException::withMessages(['cash_movement_uuid' => 'Bozorlik chiqimi bu filialda topilmadi.']);
             }
         }
-        $this->imports->checkDay((int) $branch->store_id); // before a picture is decoded
+        $this->imports->mayStart((int) $branch->store_id);
         $pictures = self::pictures($request, 'Qog\'oz rasmini tanlang.');
 
-        return $this->shown($request, $this->imports->start($branch, $pictures, $expense, $user, $request), 201);
+        return $this->shown($request, $this->imports->start($branch, $pictures, $expense, $this->actor($request), $request), 201);
     }
 
     /**
@@ -168,7 +168,8 @@ class StockImportController extends StockController
      * Take a photo again
      *
      * multipart/form-data: `photo`, as in POST /owner/stock/imports. Takes the place of photo `n` with its lines, and is read
-     * anew. 409 `stock_import_closed`: applied or discarded. 429 `stock_photo_limit`: the import has asked for 12 readings.
+     * anew. 409 `stock_import_closed`: applied or discarded. 429 `stock_photo_limit`: the import has asked for 12 readings;
+     * 429 without a reason: ten uploads a minute.
      */
     #[ApiDocResponse(200, type: self::ONE)]
     #[ApiDocResponse(409, type: self::REFUSED, description: 'stock_import_closed')]
@@ -177,7 +178,7 @@ class StockImportController extends StockController
     {
         $import = $this->import($request, $id);
         $request->validate(['photo' => 'required|file|max:' . self::PHOTO_KB], self::photoMessages('photo', self::PHOTO_KB) + UzValidation::messages(['photo.required' => 'Qog\'oz rasmini tanlang.']), ['photo' => 'Rasm']);
-        $this->imports->checkReadings($import); // before the picture is decoded
+        $this->imports->mayReplace($import, $n);
         $picture = self::picture($request->file('photo'), 'photo');
 
         return $this->shown($request, $this->imports->replacePhoto($import, $n, $picture));
@@ -257,7 +258,6 @@ class StockImportController extends StockController
             'lines.*.quantity' => 'Miqdor', 'lines.*.unit' => "O'lchov birligi", 'lines.*.amount' => 'Summa', 'lines.*.pack_each' => 'Bittasida qancha',
         ]);
 
-        $user = $this->actor($request);
         $lines = array_map(fn (array $line) => [
             'key' => (string) $line['key'],
             'ingredient_id' => isset($line['ingredient_id']) ? (int) $line['ingredient_id'] : null,
@@ -270,7 +270,7 @@ class StockImportController extends StockController
         $paper = fn (string $field): ?string => filled($data['paper'][$field] ?? null) ? trim((string) $data['paper'][$field]) : null;
 
         $result = $this->imports->apply($import, ['number' => $paper('number'), 'date' => $paper('date'), 'supplier' => $paper('supplier')],
-            $lines, array_values(array_map(strval(...), $data['seen_jumps'] ?? [])), $user, $this->view->seesMoney($user));
+            $lines, array_values(array_map(strval(...), $data['seen_jumps'] ?? [])), $this->viewer($request));
 
         return $this->success($result, $result['already'] ? 'Bu kirim avval saqlangan.' : 'Omborga kirim qilindi.');
     }
@@ -302,8 +302,13 @@ class StockImportController extends StockController
 
     private function shown(Request $request, StockImport $import, int $status = 200): JsonResponse
     {
+        return self::fresh($this->success($this->imports->present($import, $this->viewer($request)), '', $status));
+    }
+
+    private function viewer(Request $request): Viewer
+    {
         $user = $this->actor($request);
 
-        return self::fresh($this->success($this->imports->present($import, $user, $this->view->seesMoney($user)), '', $status));
+        return new Viewer($user, $this->view->seesMoney($user), $this->permissions->actingBranchId($user));
     }
 }

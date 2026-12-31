@@ -99792,7 +99792,7 @@
         "/v1/owner/menu-imports": {
             "post": {
                 "operationId": "menuImport.store",
-                "description": "multipart/form-data: `photos[]`, 1 to 8 photos of a menu in its order (JPG, PNG or WebP, each at most 2 MB and\n2600 px on the long side). Each is read on its own; ask GET /owner/menu-imports/{id} every 2–3 seconds until `status`\nis not `reading`. The store's open import, if any, is discarded. Send an Idempotency-Key. 429 `menu_photo_limit`: the\nday's limit is used up.",
+                "description": "multipart/form-data: `photos[]`, 1 to 8 photos of a menu in its order (JPG, PNG or WebP, each at most 2 MB and\n2600 px on the long side). Each is read on its own; ask GET /owner/menu-imports/{id} every 2–3 seconds until `status`\nis not `reading`. The store's open import, if any, is discarded. Send an Idempotency-Key. 429 `menu_photo_limit`: the\nday's limit is used up; 429 without a reason: ten uploads a minute.",
                 "summary": "Start an import",
                 "tags": [
                     "Owner: menu from photos"
@@ -100354,7 +100354,7 @@
         "/v1/owner/menu-imports/{id}": {
             "get": {
                 "operationId": "menuImport.show",
-                "description": "`items`: the dishes of the photos read so far (`photos[].status` = `done`), in the order of the paper; empty once the\nimport is applied or discarded. `box`: where the dish's line is on its photo, as parts of its width and height\n(approximate; null: not known). `price` null with a `reason` waits for a person: `unreadable`; `corrected` by hand or\ntwo prices for one thing (`options`: what was seen, the newest first); `zeros` (`options`: the likely one, the one\nread). `existing`: the menu has a dish of this name; `variant_id` and `price` only when one variant stands against\none. `photos[].reason`: `unreadable` (no menu can be read on it) or `unavailable` (nobody could read it).",
+                "description": "`items`: the dishes of the photos read so far (`photos[].status` = `done`), in the order of the paper; empty once the\nimport is applied or discarded. `box`: where the dish's line is on its photo, as parts of its width and height\n(approximate; null: not known). `price` null with a `reason` waits for a person: `unreadable`; `corrected` by hand or\ntwo prices for one thing (`options`: what was seen, the newest first); `zeros`, too many or too few of them (`options`: the likely\none, the one read). `existing`: the menu has a dish of this name; `variant_id` and `price` only when one variant stands against\none. `photos[].reason`: `unreadable` (no menu can be read on it) or `unavailable` (nobody could read it).",
                 "summary": "An import",
                 "tags": [
                     "Owner: menu from photos"
@@ -100892,7 +100892,7 @@
         "/v1/owner/menu-imports/{id}/apply": {
             "post": {
                 "operationId": "menuImport.apply",
-                "description": "`items`: the dishes to add (at most 300, each `key` once), as the person left them; they become active products\nwithout a picture and without a stock count. A variant's `name` may be null when it is the only one. `prices`: new\nprices of variants the menu has; `was`: the price the person saw. One of the two lists may be empty. All or nothing.\nAsked again, answers the first result and changes nothing. 409 `price_changed`: a price is no longer `was`\n(`data.prices`: what they are now); `menu_import_reading`: a photo is still being read; `menu_import_closed`: the\nimport was discarded.",
+                "description": "`items`: the dishes to add (at most 300, each `key` once), as the person left them; they become active products\nwithout a picture and without a stock count. A variant's `name` may be null when it is the only one. `prices`: new\nprices of variants the menu has; `was`: the price the person saw. One of the two lists may be empty. All or nothing.\nAsked again, answers the first result and changes nothing; `already`: the import had been applied before this request\ncame, by an earlier one of this person or by somebody else. 409 `price_changed`: a price is no longer `was`\n(`data.prices`: what they are now); `menu_import_reading`: a photo is still being read; `menu_import_closed`: the\nimport was discarded.",
                 "summary": "Put the checked list into the menu",
                 "tags": [
                     "Owner: menu from photos"
@@ -101037,11 +101037,15 @@
                                                 },
                                                 "repriced": {
                                                     "type": "integer"
+                                                },
+                                                "already": {
+                                                    "type": "boolean"
                                                 }
                                             },
                                             "required": [
                                                 "created",
-                                                "repriced"
+                                                "repriced",
+                                                "already"
                                             ]
                                         }
                                     },
@@ -101142,7 +101146,7 @@
             },
             "post": {
                 "operationId": "menuImport.replacePhoto",
-                "description": "multipart/form-data: `photo`, as in POST /owner/menu-imports. Takes the place of photo `n` with its dishes, and is\nread anew. 409 `menu_import_closed`: applied or discarded. 429 `menu_photo_limit`: the import has asked for 16\nreadings.",
+                "description": "multipart/form-data: `photo`, as in POST /owner/menu-imports. Takes the place of photo `n` with its dishes, and is\nread anew. 409 `menu_import_closed`: applied or discarded. 429 `menu_photo_limit`: the import has asked for 16\nreadings; 429 without a reason: ten uploads a minute.",
                 "summary": "Take a photo again",
                 "tags": [
                     "Owner: menu from photos"
@@ -247988,7 +247992,7 @@
             },
             "MenuPriceDoubt": {
                 "type": "string",
-                "description": "Why a price read from a photo is left empty for a person to type.\n| |\n|---|\n| `unreadable` <br/> Not legible |\n| `corrected` <br/> Corrected by hand, or two prices for one thing |\n| `zeros` <br/> A zero too many or too few against its neighbours (App\\Domain\\MenuPhoto\\Printed\\PriceZeros) |",
+                "description": "Why a price read from a photo is left empty for a person to type.\n| |\n|---|\n| `unreadable` <br/> Not legible |\n| `corrected` <br/> Corrected by hand, or two prices for one thing |\n| `zeros` <br/> Zeros too many or too few against its neighbours, or \"25\" on a photo that also writes prices in full |",
                 "enum": [
                     "unreadable",
                     "corrected",

@@ -951,6 +951,27 @@ $owner = [
     'GET api/v1/owner/stock/balances' => ['body' => $branch, 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/stock/movements' => ['body' => fn (array $s) => ['branch_id' => $s['branch']->id, 'ingredient_id' => $s['ingredient']->id], 'filter' => true, 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/stock/purchases' => ['body' => $period, 'ok' => $o(200, 200, 403)],
+    // A receipt from a photo of its paper (the world's reader is the fake one): stock.manage, as a receipt by hand
+    'POST api/v1/owner/stock/imports' => ['ok' => $o(422, 422, 403)],
+    'GET api/v1/owner/stock/imports/open' => ['body' => $branch, 'filter' => true, 'ok' => $o(200, 200, 403)],
+    'GET api/v1/owner/stock/imports/{id}' => ['params' => $id('stock_import'), 'ok' => $o(200, 200, 403)],
+    'DELETE api/v1/owner/stock/imports/{id}' => ['params' => $id('stock_import'), 'ok' => $o(200, 200, 403)],
+    'POST api/v1/owner/stock/imports/{id}/apply' => [
+        'params' => $id('stock_import'),
+        'body' => fn (array $s) => ['lines' => [['key' => '1-1', 'new' => ['name' => 'Shakar', 'base_unit' => 'kg', 'unit' => 'kg'], 'quantity' => '7', 'unit' => 'kg', 'amount' => '63000']]],
+        'ok' => $o(200, 200, 403),
+    ],
+    'GET api/v1/owner/stock/imports/{id}/photos/{n}' => [
+        // The file again: as the menu's above
+        'params' => function (array $s) {
+            \App\Domain\StockPhoto\StockImports::disk()->put("stock-imports/{$s['store']->id}/world-1.jpg", 'rasm');
+
+            return ['id' => $s['stock_import']->id, 'n' => 1];
+        },
+        'ok' => $o(200, 200, 403),
+    ],
+    'POST api/v1/owner/stock/imports/{id}/photos/{n}' => ['params' => fn (array $s) => ['id' => $s['stock_import']->id, 'n' => 1], 'ok' => $o(422, 422, 403)],
+    'DELETE api/v1/owner/stock/imports/{id}/photos/{n}' => ['params' => fn (array $s) => ['id' => $s['stock_import']->id, 'n' => 2], 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/stock/receipts' => ['body' => $period, 'ok' => $o(200, 200, 403)],
     'POST api/v1/owner/stock/receipts' => [
         'body' => fn (array $s) => [

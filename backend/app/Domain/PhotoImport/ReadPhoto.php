@@ -43,6 +43,9 @@ abstract class ReadPhoto implements ShouldQueue
         $this->onConnection((string) config('queue.photos.connection'))->onQueue((string) config('queue.photos.queue'));
     }
 
+    /** Whether the store may still use this: what was switched off while the photo waited is not sent anywhere */
+    abstract protected function isOn(): bool;
+
     /**
      * Asks the reader.
      *
@@ -85,7 +88,14 @@ abstract class ReadPhoto implements ShouldQueue
 
     public function handle(): void
     {
-        if ($this->wanted()->whereNull('started_at')->update(['started_at' => now()]) !== 1) {
+        if (!$this->isOn()) {
+            if ($this->waiting()->exists()) {
+                $this->finish(null, MenuImportPhotoFailure::UNAVAILABLE);
+            }
+
+            return;
+        }
+        if ($this->waiting()->update(['started_at' => now()]) !== 1) {
             return;
         }
         $photo = static::photos()->where('store_id', $this->storeId)->findOrFail($this->photoId);
@@ -110,6 +120,17 @@ abstract class ReadPhoto implements ShouldQueue
     public function failed(?Throwable $e): void
     {
         $this->finish(null, MenuImportPhotoFailure::UNAVAILABLE);
+    }
+
+    /**
+     * The photo while nobody has begun to read it. Past its time in the queue the person has been told that nobody could
+     * (ImportedPhoto::state()): then it is left alone.
+     *
+     * @return Builder<covariant ImportedPhoto>
+     */
+    private function waiting(): Builder
+    {
+        return $this->wanted()->whereNull('started_at')->where('created_at', '>=', static::photos()->getModel()::queuedSince());
     }
 
     /**

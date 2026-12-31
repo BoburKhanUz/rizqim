@@ -2,6 +2,7 @@
 
 namespace App\Domain\MenuPhoto\Printed;
 
+use App\Domain\MenuPhoto\MenuImports;
 use App\Domain\PhotoImport\NameKey;
 use App\Enums\MenuPriceDoubt;
 
@@ -13,7 +14,7 @@ use App\Enums\MenuPriceDoubt;
  * @phpstan-import-type Box from DishList
  * @phpstan-import-type Variant from DishList
  * @phpstan-type Existing array{product_id: int, variant_id: int|null, price: int|null}
- * @phpstan-type OnMenu array{product_id: int, variants: list<array{id: int, unit: string, price: int}>}
+ * @phpstan-type OnMenu array{product_id: int, variants: list<array{id: int, name: string|null, unit: string, price: int}>}
  * @phpstan-type Item array{key: string, photo: int, box: Box|null, name: string, heading: string, category_id: int|null, variants: list<Variant>, existing: Existing|null}
  */
 final class ImportItems
@@ -37,7 +38,7 @@ final class ImportItems
             foreach ($dishes as $index => $dish) {
                 $name = NameKey::of($dish['name']);
                 $same = $name . '|' . json_encode(array_map(fn (array $variant) => ['name' => NameKey::of((string) $variant['name'])] + $variant, $dish['variants']));
-                if (isset($seen[$same])) {
+                if ($name !== '' && isset($seen[$same])) {
                     continue;
                 }
                 $seen[$same] = true;
@@ -49,7 +50,7 @@ final class ImportItems
                     'heading' => $dish['heading'],
                     'category_id' => $dish['category_id'],
                     'variants' => $dish['variants'],
-                    'existing' => isset($menu[$name]) ? self::existing($menu[$name], $dish['variants']) : null,
+                    'existing' => $name !== '' && isset($menu[$name]) ? self::existing($menu[$name], $dish['variants']) : null,
                 ];
             }
         }
@@ -64,10 +65,22 @@ final class ImportItems
      */
     private static function existing(array $dish, array $variants): array
     {
-        // Two sizes against one, or a portion against a kilo: which price stands for which is a person's to say
-        $one = count($variants) === 1 && count($dish['variants']) === 1 && $variants[0]['unit'] === $dish['variants'][0]['unit'] ? $dish['variants'][0] : null;
+        // Two sizes against one, half a portion against a whole one, or a portion against a kilo: which price stands for which is
+        // a person's to say
+        $one = count($variants) === 1 && count($dish['variants']) === 1 && $variants[0]['unit'] === $dish['variants'][0]['unit']
+            && self::sameSize($variants[0]['name'], $dish['variants'][0]['name']) ? $dish['variants'][0] : null;
 
         return ['product_id' => $dish['product_id'], 'variant_id' => $one['id'] ?? null, 'price' => $one['price'] ?? null];
+    }
+
+    /** Whether two sizes may be one: the same name, or one has none of its own. */
+    private static function sameSize(?string $one, ?string $other): bool
+    {
+        $nameless = ['', NameKey::of(MenuImports::ONLY_VARIANT)];
+        $one = NameKey::of((string) $one);
+        $other = NameKey::of((string) $other);
+
+        return $one === $other || in_array($one, $nameless, true) || in_array($other, $nameless, true);
     }
 
     /**

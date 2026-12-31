@@ -1,0 +1,93 @@
+# Omborga kirimni qog'oz rasmidan kiritish
+
+Odam nakladnoyni yoki bozordan yozib kelingan ro'yxatni rasmga oladi, tizim undan masalliqlar ro'yxatini tuzadi, odam uni ko'rib
+chiqib «Omborga kirim qilish»ni bosadi. Rasmni Claude API o'qiydi. **Oxirgi bosishgacha omborga hech narsa tushmaydi.** Sukut
+bo'yicha o'chiq.
+
+Rasmning hayoti (yuborish, navbat, qayta olish, almashtirish, 30 kunda o'chish, maxfiylik), AI kaliti va nosozliklar jadvali menyudagi
+bilan **bir xil**: [MENU_PHOTO.md](MENU_PHOTO.md). Bu yerda faqat farqi. Kirimning o'zi: [STOCK.md](STOCK.md), 6-bo'lim.
+
+Kod: `backend/app/Domain/StockPhoto`, umumiy qismi `backend/app/Domain/PhotoImport`; `App\Jobs\ReadStockPhoto`,
+`StockImportController`; sozlamalar `backend/config/stock.php` → `photo`.
+
+## 1. Qanday ishlaydi
+
+1. `POST /owner/stock/imports`: **bitta** qog'ozning 1–4 ta rasmi, bitta filialga. Filialda bir vaqtda bitta ochiq ro'yxat.
+2. O'quvchi qog'ozda **yozilganini ko'chiradi, hech narsa hisoblamaydi**: nom, soni, birligi, o'rami, narxi, summasi, qo'lda
+   tuzatilgani. Bazada faqat shu turadi (`stock_import_photos.paper`).
+3. Qatorlar har so'rovda yangidan hisoblanadi (`Printed\Sheet`, `LineNumbers`): o'sha paytdagi masalliqlar, narxlar va **qarayotgan
+   odamning huquqi** bo'yicha. Nimadir taxmin qilingan bo'lsa qator sariq (`marks`), tizim topa olmagan bitta narsa so'raladi (`ask`).
+
+   | `marks` | Ma'nosi |
+   |---|---|
+   | `corrected` | son qo'lda o'zgartirilgan: yangisi olingan, ikkalasi `options` da |
+   | `pack_from_price` | qop yoki quti og'irligi oxirgi narxdan topilgan |
+   | `sum` | soni × narxi qog'ozdagi summaga teng emas: qog'ozdagi summa olingan |
+   | `price` | narxi oldingisidan 3 baravardan ko'p farq qiladi |
+   | `first_price` | bu masalliqning birinchi narxi, miqdorini esa tizim topgan |
+   | `unsure` | masalliq, raqam, birlik yoki uchta nol aniq emas |
+
+4. Masalliq qaysi: shu restoran o'tgan safar aytgani → nomi bir xil (arxivdagisi qaytadi) → o'quvchi ro'yxatimizdan tanlagani → yangi.
+   Qop og'irligi: qog'ozda yozilgani → eslab qolingani → oxirgi narx bo'yicha odatdagi o'lchov (12% ichida) → so'raladi.
+5. `POST …/apply`: bitta tranzaksiya, ombor daftarining qulfi ostida. Yangi masalliqlar qo'shiladi (faqat nom va birlik), kirim
+   `StockReceipts::create` orqali yoziladi, bosma nomlar eslab qolinadi (`stock_paper_names`). Bittasi yozilmasa hech biri yozilmaydi.
+   Ikki odam birga bossa ham kirim bitta: ikkinchisi birinchisining natijasini `already: true` bilan oladi.
+
+Claude API'ga faqat **rasm va masalliq nomlari** ketadi (1500 tagacha; tayyorlanadiganlari va arxivdagilari ketmaydi). Narx va
+miqdorlar yuborilmaydi (qog'ozning o'zida yozilgani bundan mustasno).
+
+## 2. Yoqish va o'chirish
+
+AI kaliti va modeli bitta, menyudagi bilan umumiy (`AI_API_KEY`, `AI_MODEL`). Ustiga:
+
+| O'zgaruvchi | Standart | Ma'nosi |
+|---|---|---|
+| `STOCK_PHOTO_ENABLED` | `0` | umumiy kalit |
+| `STOCK_PHOTO_EFFORT` | `medium` | o'qish chuqurligi; kattasi sekinroq va qimmatroq |
+| `STOCK_PHOTO_STORE_PER_DAY` | 10 | bitta restoran bir kunda necha marta boshlay oladi |
+| `STOCK_PHOTO_PLATFORM_PER_DAY` | 100 | hamma restoran birga |
+
+So'ng `docker compose up -d --force-recreate backend queue queue-reports queue-sweep queue-photos scheduler`. Bitta haqiqiy qog'oz bilan
+sinash (bitta o'qish puli ketadi, hech narsa saqlanmaydi):
+
+```bash
+docker compose cp qogoz.jpg queue-photos:/tmp/qogoz.jpg
+docker compose exec -u www-data queue-photos php artisan stock-photo:check /tmp/qogoz.jpg
+```
+
+Keyin restoranga **Funksiyalar** da `stock_photo`. O'chirish: `STOCK_PHOTO_ENABLED=0` yoki restoranning bayrog'i; yozilgan kirimlar
+qoladi, navbatda turgan rasm hech qayerga yuborilmaydi.
+
+## 3. Kim ishlata oladi va nimani ko'radi
+
+- `stock.manage` ruxsati bor odam, kirimdagi filial qoidalari bilan. Filialga biriktirilgan odamga boshqa filialning ro'yxati 404.
+- **Qog'ozning o'zidagi** narx va summani rasmga olgan hamma ko'radi. Oldingi narx (`last_price`) faqat tannarx huquqi borga. Huquqi
+  yo'q odamga qop og'irligi va narx farqi faqat **o'zlari** kiritgan kirimlardan hisoblanadi: egasi qo'ygan narx taxminning o'zidan
+  ham bilinmasin.
+- **Yangi masalliq qo'shish** odatda alohida ruxsat. Bu yerda `stock.manage` yetadi, faqat nom va birlik bilan; kim nima
+  qo'shgani jurnalda (`stock_import.applied`, `meta.new_ingredients`).
+- Obunasi cheklangan restoran yangi rasm yubora olmaydi (403 `subscription_locked`: har rasm RIZQIM'ga pul turadi). Tayyor ro'yxatni
+  omborga kiritish va qo'lda kirim ochiq qoladi.
+
+## 4. Chegaralar
+
+- Bitta kiritishda 4 tagacha rasm, qayta olinganlari bilan 12 ta o'qish. Kunlik chegaradan oshsa 429 `stock_photo_limit`. Bir odam bir
+  daqiqada 10 martagacha rasm yuboradi (oddiy 429).
+- Bitta rasmdan 100 tagacha qator, bitta kirimda ham 100 tagacha (qo'lda kiritish oynasida avvalgidek 50).
+- Rasmlar 30 kunda o'chadi: `stock-photo:sweep`, har kuni 03:55 (Toshkent). Filial o'chirilsa kirim bo'lmagan ro'yxatlari ham ketadi.
+- **Navbat menyu bilan bitta** (`photos`, ishchisi `queue-photos`), rasmlar birin-ketin o'qiladi. Kirim esa kuniga bir necha marta va
+  odam kutib turganda kiritiladi: sakkiz rasmli menyu undan oldin tursa, kirim bir necha daqiqa kutadi. Ko'p restoranga
+  yoqishdan oldin ikkinchi ishchini qo'shing: `docker compose up -d --scale queue-photos=2`.
+
+## 5. Sarf
+
+`stock_import_photos.usage` va jurnaldagi `Stock photo read` / `Stock photo not read`. Hisoblash so'rovi menyudagi bilan bir xil, jadval
+nomi `stock_import_photos`.
+
+## 6. Dasturchilar uchun
+
+- Hamma son `Printed\` dagi toza sinflarda, har qoidaning sinovi `tests/Unit/StockPhoto/PrintedPaperTest.php` da. Yangi yozilish turi
+  chiqsa avval o'sha yerga qator qo'shiladi.
+- Boshqa xizmatga o'tish: `Reader\StockReader` ning yangi sinfi; javob shakli `ClaudeStockReader::schema()`, uni `Printed\Paper` tekshiradi.
+- Mahalliy sinov va e2e: `STOCK_PHOTO_ENABLED=1`, `STOCK_PHOTO_READER=fake` (production'da ishlamaydi): tik rasm — № 418 nakladnoy (7 qator),
+  yotiq rasm — bozor ro'yxati (5 qator, ko'katning miqdori yozilmagan), eni 300 px dan tor rasm — o'qilmaydi.

@@ -91,11 +91,11 @@ abstract class PhotoImports
     // --- Photos -------------------------------------------------------------------------------------------------------
 
     /**
-     * The day's limits, asked before anything is done with the pictures.
+     * Whether the store may start an import today. Asked before its pictures are unpacked, and again by begin() under its lock.
      *
      * @throws ImportRefused
      */
-    public function checkDay(int $storeId): void
+    public function mayStart(int $storeId): void
     {
         $today = now('Asia/Tashkent')->startOfDay()->utc();
         $limit = (int) config(static::settings() . '.store_per_day');
@@ -110,18 +110,25 @@ abstract class PhotoImports
     }
 
     /**
-     * Whether the import may ask for one reading more.
+     * Whether the photo in this place may be taken again; the photo. Asked before the new picture is unpacked, and again by
+     * replacePhoto() under its lock.
      *
      * @param  TImport  $import
      *
      * @throws ImportRefused
      */
-    public function checkReadings(PhotoImport $import): void
+    public function mayReplace(PhotoImport $import, int $n): ImportedPhoto
     {
+        if ($import->closed !== null) {
+            throw (static::refused())::closed();
+        }
+        $photo = $this->photo($import, $n);
         $limit = (int) config(static::settings() . '.readings_per_import');
         if ($import->readings()->count() >= $limit) {
             throw (static::refused())::readingLimit($limit);
         }
+
+        return $photo;
     }
 
     /**
@@ -136,12 +143,10 @@ abstract class PhotoImports
      */
     protected function begin(int $storeId, array $row, Builder $place, array $pictures, Request $request): PhotoImport
     {
-        $this->checkDay($storeId); // before the files are written; asked again under the lock
-
         return $this->withFiles($storeId, $pictures, fn (array $paths) => DB::transaction(function () use ($storeId, $row, $place, $pictures, $paths, $request) {
             // One at a time on the whole platform: its day's limit is counted here, and a place has one open import
             DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [self::table()]);
-            $this->checkDay($storeId);
+            $this->mayStart($storeId);
             $open = $place->open()->lockForUpdate()->first();
             if ($open !== null) {
                 $this->close($open, MenuImportStatus::DISCARDED);
@@ -167,10 +172,8 @@ abstract class PhotoImports
     public function replacePhoto(PhotoImport $import, int $n, Picture $picture): PhotoImport
     {
         return $this->withFiles($import->store_id, [$picture], fn (array $paths) => DB::transaction(function () use ($import, $n, $picture, $paths) {
-            $import = $this->lockOpen($import);
-            $old = $this->photo($import, $n);
-            $this->checkReadings($import);
-            $this->leaveOut($old);
+            $import = $this->lock($import);
+            $this->leaveOut($this->mayReplace($import, $n));
             $this->addPhoto($import, $n, $picture, $paths[0]);
 
             return $import->load('photos');

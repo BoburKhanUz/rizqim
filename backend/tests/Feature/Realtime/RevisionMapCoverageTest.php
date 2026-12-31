@@ -160,6 +160,9 @@ class RevisionMapCoverageTest extends TestCase
             // A menu being entered from photos: its page asks GET /owner/menu-imports/{id} (no ETag) while photos are read; what
             // is applied touches `products` and `product_variants` (STORE)
             'menu_imports', 'menu_import_photos',
+            // A stock receipt being entered from a photo: the same; what is applied writes the stock ledger. The remembered
+            // names are read only while an import is shown
+            'stock_imports', 'stock_import_photos', 'stock_paper_names',
         ];
         foreach (RevisionMap::TABLES as $table => $rules) {
             if ($rules[0][0] !== RevisionMap::NONE) {

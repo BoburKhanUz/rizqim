@@ -1,0 +1,574 @@
+<?php
+
+namespace Tests\Unit\StockPhoto;
+
+use App\Domain\Ai\Picture;
+use App\Domain\Ai\PictureAnswer;
+use App\Domain\PhotoImport\NameKey;
+use App\Domain\StockPhoto\Printed\Goods;
+use App\Domain\StockPhoto\Printed\LineNumbers;
+use App\Domain\StockPhoto\Printed\PackSize;
+use App\Domain\StockPhoto\Printed\Paper;
+use App\Domain\StockPhoto\Printed\PaperDate;
+use App\Domain\StockPhoto\Printed\PrintedCount;
+use App\Domain\StockPhoto\Printed\PrintedMoney;
+use App\Domain\StockPhoto\Printed\PrintedUnit;
+use App\Domain\StockPhoto\Printed\Sheet;
+use App\Domain\StockPhoto\Printed\UsualPack;
+use App\Domain\StockPhoto\Reader\FakeStockReader;
+use App\Enums\MenuUnit;
+use App\Enums\StockLineAsk;
+use App\Enums\StockPackUnit;
+use App\Enums\StockRowUnit;
+use Brick\Math\BigDecimal;
+use Carbon\CarbonImmutable;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/** What becomes of a reader's answer about a supplier's paper (docs/STOCK_PHOTO.md): every number is made here, none by the reader. */
+class PrintedPaperTest extends TestCase
+{
+    /** @return array<string, array{string, string|null, 2?: bool, 3?: bool}> as written, in so'm, whether it may leave its thousands out */
+    public static function money(): array
+    {
+        return [
+            'spaced' => ['1 530 000', '1530000'],
+            'dotted' => ['1.530.000', '1530000'],
+            'commas and tiyin' => ['1,530,000.00', '1530000.00'],
+            'tiyin behind a comma' => ['25 000,00', '25000.00'],
+            'tiyin that count' => ['102 000,50', '102000.50'],
+            'one point is thousands' => ['25.000', '25000'],
+            'no-break spaces' => ["112\u{A0}000", '112000'],
+            'plain' => ['25000', '25000'],
+            'ming' => ['760 ming', '760000'],
+            'минг' => ['760 минг', '760000'],
+            'т' => ['760 т', '760000'],
+            'т.с.' => ['760 т.с.', '760000'],
+            'к' => ['25к', '25000'],
+            'тысяч' => ['25 тысяч', '25000'],
+            'тыс.' => ['25 тыс.', '25000'],
+            'half a thousand' => ['12,5 ming', '12500.0'],
+            'many thousands' => ['1 200 ming', '1200000'],
+            'million' => ['1,5 mln', '1500000.0'],
+            'sum' => ['25 000 sum', '25000'],
+            "so'm" => ["25 000 so'm", '25000'],
+            'сўм' => ['25 000 сўм', '25000'],
+            'сум/кг' => ['25 000 сум/кг', '25000'],
+            'UZS' => ['UZS 25 000', '25000'],
+            'an equals sign' => ['25000=', '25000'],
+            'a slash and a dash' => ['25 000/-', '25000'],
+            'a comma and a dash' => ['25 000,-', '25000'],
+            'bare' => ['760', '760', true],
+            'two amounts' => ['25 000 / 38 000', null],
+            'a range' => ['25-30 ming', null],
+            'words' => ['qarzga', null],
+            'nothing' => ['', null],
+            'zero' => ['0', null],
+            'more than a receipt holds' => ['999 999 999 999 999', null],
+        ];
+    }
+
+    #[DataProvider('money')]
+    public function test_money(string $text, ?string $som, bool $short = false): void
+    {
+        $money = PrintedMoney::read($text);
+        $this->assertSame($som, $money === null ? null : (string) $money->number);
+        $this->assertSame($short, $money->short ?? false);
+    }
+
+    /** @return array<string, array{string, string|null, 2?: string}> */
+    public static function counts(): array
+    {
+        return [
+            'whole' => ['15', '15'],
+            'half' => ['20,5', '20.5'],
+            'a comma and three digits' => ['1,500', '1.500'],
+            'spaced thousands' => ['1 000', '1000'],
+            'one half' => ['1/2', '0.500000'],
+            'one and a half' => ['1 1/2', '1.500000'],
+            'a sign for a half' => ['½', '0.5'],
+            'two and a half' => ['2½', '2.5'],
+            'with its unit' => ['8 kg', '8', 'kg'],
+            'times' => ['2 x 25 кг', '2', 'x 25 кг'],
+            'none' => ['', null],
+            'zero' => ['0', null],
+            'words' => ['ikki', null],
+        ];
+    }
+
+    #[DataProvider('counts')]
+    public function test_counts(string $text, ?string $number, string $rest = ''): void
+    {
+        $count = PrintedCount::read($text);
+        $this->assertSame($number, $count === null ? null : (string) $count->number);
+        $this->assertSame($rest, $count->rest ?? '');
+    }
+
+    /** @return array<string, array{string, MenuUnit|StockPackUnit|null, 2?: string}> */
+    public static function writtenUnits(): array
+    {
+        return [
+            'кг' => ['кг', MenuUnit::KG], 'kg.' => ['kg.', MenuUnit::KG], 'кило' => ['кило', MenuUnit::KG],
+            'гр' => ['гр', MenuUnit::KG, '0.001'], 'gramm' => ['gramm', MenuUnit::KG, '0.001'], 'тонна' => ['тонна', MenuUnit::KG, '1000'],
+            'л' => ['л', MenuUnit::LITRE], 'мл' => ['мл', MenuUnit::LITRE, '0.001'], 'litr' => ['litr', MenuUnit::LITRE],
+            'шт.' => ['шт.', MenuUnit::PIECE], 'dona' => ['dona', MenuUnit::PIECE], 'ta' => ['ta', MenuUnit::PIECE], 'десяток' => ['десяток', MenuUnit::PIECE, '10'],
+            'мешок' => ['мешок', StockPackUnit::SACK], 'меш.' => ['меш.', StockPackUnit::SACK], 'qop' => ['qop', StockPackUnit::SACK], 'қоп' => ['қоп', StockPackUnit::SACK],
+            'коробка' => ['коробка', StockPackUnit::BOX], 'quti' => ['quti', StockPackUnit::BOX], 'ящик' => ['ящик', StockPackUnit::BOX],
+            'упак' => ['упак', StockPackUnit::PACK], 'пачка' => ['пачка', StockPackUnit::PACK], 'бутылка' => ['бутылка', StockPackUnit::BOTTLE],
+            'пучок' => ['пучок', StockPackUnit::BUNCH], "bog'" => ["bog'", StockPackUnit::BUNCH], "bog'lam" => ["bog'lam", StockPackUnit::BUNCH], 'боғлам' => ['боғлам', StockPackUnit::BUNCH],
+            'nothing' => ['', null], 'something else' => ['порция', null],
+        ];
+    }
+
+    #[DataProvider('writtenUnits')]
+    public function test_units(string $text, MenuUnit|StockPackUnit|null $is, string $factor = '1'): void
+    {
+        $unit = PrintedUnit::read($text);
+        $this->assertSame($is, $unit?->base ?? $unit?->pack);
+        $this->assertSame($is === null ? null : $factor, $unit === null ? null : (string) $unit->factor);
+    }
+
+    /** @return array<string, array{string, string|null, 2?: MenuUnit, 3?: string}> */
+    public static function sizes(): array
+    {
+        return [
+            'behind a comma' => ['Рис лазер, 25 кг', '25', MenuUnit::KG, 'Рис лазер'],
+            'less than one' => ['Томатная паста, 0,8 кг', '0.8', MenuUnit::KG, 'Томатная паста'],
+            'grams' => ['Сметана 20% 400 гр', '0.400', MenuUnit::KG, 'Сметана 20%'],
+            'litres' => ['Масло подсолн., 5 л', '5', MenuUnit::LITRE, 'Масло подсолн'],
+            'a box of bottles' => ['Кола 12 x 1,5 л', '18.0', MenuUnit::LITRE, 'Кола'],
+            'bottles in a box' => ['Кола 1,5 л x 12', '18.0', MenuUnit::LITRE, 'Кола'],
+            'pieces' => ['Яйцо С1 (360 шт)', '360', MenuUnit::PIECE, 'Яйцо С1'],
+            'no size' => ['Говядина б/к', null],
+            'a sort' => ['Мука 1 сорт', null],
+        ];
+    }
+
+    #[DataProvider('sizes')]
+    public function test_the_size_in_a_name(string $name, ?string $each, ?MenuUnit $base = null, ?string $rest = null): void
+    {
+        $size = PackSize::read($name);
+        $this->assertSame([$each, $base], [$size === null ? null : (string) $size->each, $size?->base]);
+        $this->assertSame($rest ?? $name, PackSize::cut($name));
+    }
+
+    /** @return array<string, array{string, string|null}> today is 31.12.2026 */
+    public static function dates(): array
+    {
+        return [
+            'points' => ['30.12.2026', '2026-12-30'], 'a short year' => ['30/12/26', '2026-12-30'], 'the other way round' => ['2026-12-30', '2026-12-30'],
+            'Russian' => ['от 30 декабря 2026 г.', '2026-12-30'], 'Uzbek' => ['30-dekabr, bozor', '2026-12-30'], 'Uzbek with a year' => ['2026 yil 30 dekabr', '2026-12-30'],
+            'Cyrillic Uzbek' => ['5 январь 2026', '2026-01-05'], 'no year' => ['30.12', '2026-12-30'],
+            'tomorrow' => ['01.01.2027', '2027-01-01'], 'to come' => ['05.03.2027', null], 'long past' => ['30.12.2016', null],
+            'no such day' => ['31.02.2026', null], 'none' => ['', null], 'words' => ['bozor', null],
+        ];
+    }
+
+    #[DataProvider('dates')]
+    public function test_the_date(string $text, ?string $date): void
+    {
+        $this->assertSame($date, PaperDate::read($text, CarbonImmutable::parse('2026-12-31 14:00', 'Asia/Tashkent')));
+    }
+
+    public function test_a_day_without_a_year_is_the_last_such_day(): void
+    {
+        $this->assertSame('2026-12-30', PaperDate::read('30-dekabr', CarbonImmutable::parse('2027-01-04', 'Asia/Tashkent')));
+    }
+
+    public function test_a_sack_is_worked_out_only_near_a_usual_size(): void
+    {
+        $of = fn (string $paid, string $price, MenuUnit $base = MenuUnit::KG) => UsualPack::of(BigDecimal::of($paid), BigDecimal::of($price), $base);
+        $this->assertSame([50, 25], $of('300000', '6100'));
+        $this->assertSame([25, 50], $of('150000', '6000'));
+        $this->assertSame([5, 10], $of('85000', '17000'));
+        $this->assertSame([50, 25], $of('336000', '6000'), '56 kg, 12 % away');
+        $this->assertNull($of('337000', '6000'), 'a little more than 12 % away');
+        $this->assertNull($of('90000', '6000'), '15 kg is no usual size');
+        $this->assertSame([5, 10], $of('90000', '18000', MenuUnit::LITRE));
+        $this->assertSame([360, 30], $of('540000', '1500', MenuUnit::PIECE));
+        $this->assertNull($of('300000', '0'));
+    }
+
+    // --- One line -----------------------------------------------------------------------------------------------------
+
+    public function test_a_plain_line(): void
+    {
+        $line = $this->line('кг', '15', '102 000', '1 530 000', known: '95000');
+        $this->assertSame(['15', StockRowUnit::KG, 'kg', '1530000.00', '102000', '95000'],
+            [$line['quantity'], $line['unit'], $line['unit_label'], $line['amount'], $line['unit_price'], $line['last_price']]);
+        $this->assertYellow([], $line);
+        $this->assertNull($line['pack']);
+        $this->assertNull($line['printed_pack']);
+    }
+
+    public function test_the_last_price_is_only_for_somebody_who_sees_money(): void
+    {
+        $this->assertNull($this->line('кг', '15', '102 000', '1 530 000', known: '95000', seesMoney: false)['last_price']);
+    }
+
+    public function test_grams_and_tons(): void
+    {
+        $this->assertSame('0.5', $this->line('гр', '500', '', '20 000')['quantity']);
+        $this->assertSame('1500', $this->line('т', '1,5', '', '20 000 000')['quantity']);
+    }
+
+    public function test_two_sacks_of_25_are_50(): void
+    {
+        foreach ([['мешок', '2', '', 'Рис лазер, 25 кг'], ['меш', '2', '25 кг', 'Рис'], ['мешок 25 кг', '2', '', 'Рис'], ['', '2 x 25 кг', '', 'Рис'], ['кг', '2 x 25', '', 'Рис'], ['', '2', '', 'Рис 25 кг']] as [$unit, $count, $pack, $name]) {
+            $line = $this->line($unit, $count, '450 000', '900 000', name: $name, pack: $pack, known: '18000');
+            $this->assertSame(['50', '2 × 25 кг', '900000.00', '18000'], [$line['quantity'], $line['printed_pack'], $line['amount'], $line['unit_price']], "{$unit} {$count}");
+            $this->assertYellow([], $line, "{$unit} {$count}");
+            $this->assertSame(['2', '25'], [$line['pack']['count'] ?? null, $line['pack']['each'] ?? null]);
+        }
+    }
+
+    public function test_the_weight_of_a_sack_printed_then_remembered_then_from_the_price_then_asked(): void
+    {
+        $kept = $this->kept(pack: '40');
+        // Printed
+        $line = $this->line('мешок', '1', '300 000', '300 000', name: 'Мука 50 кг', kept: $kept, known: '6100');
+        $this->assertSame(['50', '1 × 50 кг'], [$line['quantity'], $line['printed_pack']]);
+        // Remembered
+        $line = $this->line('мешок', '1', '300 000', '300 000', kept: $kept, known: '6100');
+        $this->assertSame(['40', null, '40'], [$line['quantity'], $line['printed_pack'], $line['pack']['each'] ?? null]);
+        $this->assertYellow([], $line);
+        // From the last price
+        $line = $this->line('мешок', '1', '300 000', '300 000', known: '6100');
+        $this->assertSame(['50', '50'], [$line['quantity'], $line['pack']['each'] ?? null]);
+        $this->assertYellow(['pack_from_price'], $line);
+        $this->assertSame([['quantity' => '50', 'amount' => '300000.00'], ['quantity' => '25', 'amount' => '300000.00']], $line['options']);
+        // Asked: no price to go by, or none that says anything
+        foreach ([null, '20000'] as $known) {
+            $line = $this->line('мешок', '3', '300 000', '900 000', known: $known);
+            $this->assertSame([null, StockLineAsk::PACK, '900000.00', null], [$line['quantity'], $line['ask'], $line['amount'], $line['unit_price']]);
+            $this->assertSame(['count' => '3', 'unit' => StockPackUnit::SACK, 'label' => 'qop', 'each' => null], $line['pack']);
+        }
+    }
+
+    public function test_bottles_and_packets_with_their_size(): void
+    {
+        $line = $this->line('шт', '4', '85 000', '340 000', name: 'Масло подсолн., 5 л', base: MenuUnit::LITRE);
+        $this->assertSame(['20', 'l', '4 × 5 л'], [$line['quantity'], $line['unit_label'], $line['printed_pack']]);
+        $line = $this->line('шт', '6', '24 000', '144 000', name: 'Томатная паста, 0,8 кг', base: null);
+        $this->assertSame(['4.8', StockRowUnit::KG, '30000'], [$line['quantity'], $line['unit'], $line['unit_price']]);
+        // Kept by the piece: a bottle is one, a box of twelve is twelve
+        $this->assertSame('12', $this->line('бут', '12', '', '', name: 'Кола 1,5 л', base: MenuUnit::PIECE)['quantity']);
+        $this->assertSame('24', $this->line('кор', '2', '', '', name: 'Кола 12 x 1,5 л', base: MenuUnit::PIECE)['quantity']);
+        $this->assertSame('720', $this->line('кор', '2', '', '', name: 'Яйцо, 360 шт', base: MenuUnit::PIECE)['quantity']);
+        $this->assertSame('30', $this->line('десяток', '3', '', '', base: MenuUnit::PIECE)['quantity']);
+    }
+
+    public function test_a_number_changed_by_hand(): void
+    {
+        $line = $this->line('кг', ['28', '30'], '4 000', '120 000', known: '3900');
+        $this->assertSame(['28', '112000.00', '4000'], [$line['quantity'], $line['amount'], $line['unit_price']]);
+        $this->assertYellow(['corrected'], $line);
+        $this->assertSame([['quantity' => '28', 'amount' => '112000.00'], ['quantity' => '30', 'amount' => '120000.00']], $line['options']);
+
+        // Without a price the paper's sum belongs to the printed count
+        $this->assertSame('112000.00', $this->line('кг', ['28', '30'], '', '120 000')['amount']);
+        // The price was changed
+        $line = $this->line('кг', '10', ['5 000', '4 000'], '40 000');
+        $this->assertSame(['50000.00', [['quantity' => '10', 'amount' => '50000.00'], ['quantity' => '10', 'amount' => '40000.00']]], [$line['amount'], $line['options']]);
+        // The sum was changed too: that is what was paid
+        $this->assertSame('110000.00', $this->line('кг', ['28', '30'], '4 000', ['110 000', '120 000'])['amount']);
+    }
+
+    public function test_a_sum_that_is_not_the_count_times_the_price(): void
+    {
+        $line = $this->line('кг', '10', '5 000', '60 000');
+        $this->assertSame('60000.00', $line['amount']);
+        $this->assertYellow(['sum'], $line);
+        $this->assertSame([['quantity' => '10', 'amount' => '60000.00'], ['quantity' => '10', 'amount' => '50000.00']], $line['options']);
+        // Rounded, with VAT in the sum, or the price of a kilogram beside sacks: no mistake
+        $this->assertYellow([], $this->line('кг', '3,333', '30 000', '100 000'));
+        $this->assertYellow([], $this->line('кг', '10', '50 000', '560 000'));
+        $this->assertYellow([], $this->line('мешок', '2', '18 000', '900 000', name: 'Рис 25 кг'));
+        $this->assertYellow(['sum'], $this->line('кг', '1', '5 000', '5 200'));
+    }
+
+    public function test_a_line_without_a_sum(): void
+    {
+        $line = $this->line('кг', '10', '5 000', '');
+        $this->assertSame('50000.00', $line['amount']);
+        $this->assertYellow([], $line);
+        $this->assertYellow(['unsure'], $this->line('кг', '10', '5 000', null));
+        // No money at all is no doubt: a list of what came
+        $line = $this->line('кг', '10', '', '');
+        $this->assertNull($line['amount']);
+        $this->assertYellow([], $line);
+        // Money nobody can read is
+        foreach ([null, 'qarzga'] as $sum) {
+            $line = $this->line('кг', '10', '', $sum);
+            $this->assertNull($line['amount']);
+            $this->assertYellow(['unsure'], $line);
+        }
+        // The price of a kilogram beside a count of sacks, by what a kilogram cost last time
+        $this->assertSame('900000.00', $this->line('мешок', '2', '18 000', '', name: 'Рис 25 кг', known: '17500')['amount']);
+        $this->assertSame('900000.00', $this->line('мешок', '2', '450 000', '', name: 'Рис 25 кг', known: '17500')['amount']);
+    }
+
+    public function test_a_quantity_nobody_can_read_is_asked_or_worked_out_with_a_mark(): void
+    {
+        $line = $this->line('кг', null, '', '60 000');
+        $this->assertSame([null, StockLineAsk::QUANTITY], [$line['quantity'], $line['ask']]);
+        $line = $this->line('кг', null, '5 000', '60 000');
+        $this->assertSame(['12', null], [$line['quantity'], $line['ask']]);
+        $this->assertYellow(['unsure'], $line);
+        $this->assertSame(StockLineAsk::QUANTITY, $this->line('кг', null, '7 000', '60 000')['ask'], 'no number goods are weighed in');
+        $this->assertSame(StockLineAsk::QUANTITY, $this->line('шт', null, '40 000', '60 000', base: MenuUnit::PIECE)['ask'], 'nobody brings one and a half');
+    }
+
+    public function test_a_factor_of_a_thousand_never_passes_unmarked(): void
+    {
+        // The whole paper writes 760 for 760 000
+        $this->assertSame('760000.00', $this->line('kg', '8', '', '760', thousands: true)['amount']);
+        $line = $this->line('kg', '8', '', '1 200', thousands: true);
+        $this->assertSame('1200000.00', $line['amount']);
+        $this->assertYellow(['unsure'], $line);
+        // One short number among full ones
+        $line = $this->line('kg', '8', '', '760');
+        $this->assertSame(['760000.00', [['quantity' => '8', 'amount' => '760000.00'], ['quantity' => '8', 'amount' => '760.00']]], [$line['amount'], $line['options']]);
+        $this->assertYellow(['unsure'], $line);
+        $line = $this->line('kg', '8', '95', '');
+        $this->assertSame('760000.00', $line['amount']);
+        $this->assertYellow(['unsure'], $line);
+        $this->assertYellow(['unsure'], $this->line('kg', '30', '4', '120'));
+        // The line's own arithmetic proves it
+        foreach ([['102', '1 530 000'], ['102 000', '1530']] as [$price, $sum]) {
+            $this->assertSame('1530000.00', $this->line('kg', '15', $price, $sum === '1530' ? '1 530 000' : $sum)['amount']);
+        }
+        $this->assertYellow([], $this->line('kg', '15', '102', '1 530 000'));
+        $this->assertSame('510000.00', $this->line('kg', '5', '102 000', '510')['amount']);
+        $this->assertYellow([], $this->line('kg', '5', '102 000', '510'));
+        // A cheap thing is cheap
+        $line = $this->line('шт', '100', '500', '50 000', base: MenuUnit::PIECE);
+        $this->assertSame('50000.00', $line['amount']);
+        $this->assertYellow([], $line);
+    }
+
+    public function test_whether_a_whole_paper_leaves_its_thousands_out(): void
+    {
+        $paper = fn (string ...$sums) => Paper::inThousands(array_map(fn (string $sum) => $this->row('kg', '1', '', $sum), $sums));
+        $this->assertTrue($paper('760', '50', '80', '15'));
+        $this->assertTrue($paper('760', '1 200'));
+        $this->assertFalse($paper('760', '50 000'));
+        $this->assertFalse($paper('760', '5 000'));
+        $this->assertFalse($paper('760 ming', '50 ming'));
+        $this->assertTrue($paper('760', '50 ming'));
+        $this->assertFalse($paper());
+    }
+
+    public function test_one_and_a_half_kilos_or_fifteen_hundred_eggs(): void
+    {
+        $this->assertSame('1.5', $this->line('кг', '1,500', '', '')['quantity']);
+        $this->assertSame('1500', $this->line('кг', '1.500', '6 000', '9 000 000')['quantity']);
+        $this->assertSame('1500', $this->line('шт', '1.500', '', '', base: MenuUnit::PIECE)['quantity']);
+        $this->assertSame('2', $this->line('шт', '2,000', '', '', base: MenuUnit::PIECE)['quantity']);
+    }
+
+    public function test_the_price_beside_the_last_one(): void
+    {
+        $this->assertYellow([], $this->line('кг', '1', '', '15 000', known: '5000'));
+        $this->assertYellow(['price'], $this->line('кг', '1', '', '15 100', known: '5000'));
+        $this->assertYellow(['price'], $this->line('кг', '1', '', '1 600', known: '5000'));
+        $this->assertYellow([], $this->line('кг', '1', '', '15 100', known: null));
+    }
+
+    public function test_the_first_price_of_an_ingredient(): void
+    {
+        $packed = ['мешок', '2', '450 000', '900 000'];
+        $this->assertYellow(['first_price'], $this->line(...$packed, name: 'Рис 25 кг', priced: false));
+        $this->assertYellow([], $this->line(...$packed, name: 'Рис 25 кг', base: null, priced: false), 'a new one says "yangi" itself');
+        $this->assertYellow([], $this->line('кг', '2', '', '900 000', priced: false), 'the quantity stands on the paper');
+    }
+
+    public function test_the_readers_own_doubt(): void
+    {
+        $this->assertYellow(['unsure'], $this->line('кг', '1', '', '5 000', sure: false));
+    }
+
+    // --- Bunches, and the choice of the unit --------------------------------------------------------------------------
+
+    public function test_bunches_of_something_kept_by_the_piece(): void
+    {
+        $line = $this->line('пучок', '20', '1 500', '30 000', base: MenuUnit::PIECE, likely: 'bunch');
+        $this->assertSame(['20', StockRowUnit::BUNCH, "bog'lam", '1500'], [$line['quantity'], $line['unit'], $line['unit_label'], $line['unit_price']]);
+        $this->assertSame([['bunch', '1'], ['kg', null]], $this->choices($line));
+        $this->assertYellow([], $line);
+    }
+
+    public function test_bunches_of_something_kept_in_kilograms(): void
+    {
+        $line = $this->line("bog'", '20', '', '30 000', likely: 'bunch', known: '15000');
+        $this->assertSame(['20', StockRowUnit::BUNCH, StockLineAsk::PACK], [$line['quantity'], $line['unit'], $line['ask']]);
+        $this->assertSame(['count' => '20', 'unit' => StockPackUnit::BUNCH, 'label' => "bog'lam", 'each' => null], $line['pack']);
+        $this->assertSame([['bunch', null], ['kg', '1']], $this->choices($line));
+        // Told once
+        $line = $this->line("bog'", '20', '', '30 000', kept: $this->kept(StockRowUnit::BUNCH, piece: '0.1'), known: '15000');
+        $this->assertSame([null, '0.1', '1500', '1500'], [$line['ask'], $line['pack']['each'] ?? null, $line['unit_price'], $line['last_price']]);
+        $this->assertYellow([], $line);
+        // The paper says it
+        $this->assertSame('0.1', $this->line('пучок', '20', '', '', pack: '100 гр')['pack']['each'] ?? null);
+    }
+
+    public function test_kilograms_of_something_kept_by_the_bunch(): void
+    {
+        $line = $this->line('кг', '2', '', '30 000', base: MenuUnit::PIECE, likely: 'bunch', kept: $this->kept(StockRowUnit::BUNCH, piece: '0.1'), known: '1500');
+        $this->assertSame(['2', StockRowUnit::KG, null, '15000', '15000'], [$line['quantity'], $line['unit'], $line['ask'], $line['unit_price'], $line['last_price']]);
+        $this->assertSame([['kg', '0.1'], ['bunch', '1']], $this->choices($line));
+        $this->assertSame(StockLineAsk::PACK, $this->line('кг', '2', '', '', base: MenuUnit::PIECE)['ask']);
+    }
+
+    public function test_the_unit_a_paper_does_not_say(): void
+    {
+        // What the store chose last time, else what the ingredient is kept in, else the likelier one
+        $greens = fn (?MenuUnit $base, ?array $kept = null) => $this->line('', '', '', '15 ming', base: $base, kept: $kept, likely: 'bunch');
+        $this->assertSame([['bunch', null], ['kg', '1']], $this->choices($greens(MenuUnit::KG, $this->kept(StockRowUnit::BUNCH))));
+        $this->assertSame([['kg', '1'], ['bunch', null]], $this->choices($greens(MenuUnit::KG)));
+        $this->assertSame([['bunch', '1'], ['kg', null]], $this->choices($greens(MenuUnit::PIECE)));
+        $line = $greens(null);
+        $this->assertSame([['bunch', '1'], ['kg', '1']], $this->choices($line), 'a new one is kept in what is chosen');
+        $this->assertSame([StockLineAsk::QUANTITY, null, '15000.00', []], [$line['ask'], $line['quantity'], $line['amount'], $line['marks']]);
+
+        // A quantity without a unit is taken for the ingredient's own, and marked; not when the store said it before
+        $this->assertYellow(['unsure'], $this->line('', '5', '', '15 ming'));
+        $this->assertYellow([], $this->line('', '5', '', '15 ming', kept: $this->kept()));
+        $this->assertSame([['kg', '1'], ['piece', null]], $this->choices($this->line('кг', '5', '', '')));
+        $this->assertSame([['l', '1'], ['kg', '1'], ['piece', '1']], $this->choices($this->line('л', '5', '', '', base: null)));
+    }
+
+    // --- Which ingredient ---------------------------------------------------------------------------------------------
+
+    public function test_which_ingredient_a_line_is(): void
+    {
+        $known = fn (int $id, string $name, ?MenuUnit $base = MenuUnit::KG, bool $prepared = false, bool $archived = false) => compact('id', 'name', 'base', 'prepared', 'archived');
+        $goods = new Goods([
+            $known(1, 'Piyoz'), $known(2, 'Sabzi'), $known(3, 'Oq piyoz'), $known(4, 'Zira', archived: true), $known(5, 'Qiyma', prepared: true),
+            $known(6, "Ko'kat", base: null), $known(7, 'Tuz'), $known(8, 'Xamir', prepared: true), $known(9, 'Xamir (sotib olingan)'),
+        ], [
+            NameKey::of('Лук репчатый') => $this->kept(id: 3),
+            NameKey::of('Соль') => ['ingredient_id' => 77] + $this->kept(),
+        ]);
+        $is = fn (string $printed, ?int $picked = null, string $new = 'Yangi') => ($found = $goods->find($printed, $picked, $new)) ? [$found['ingredient']['id'] ?? null, $found['new'], $found['read']] : null;
+
+        $this->assertSame([3, null, false], $is('Лук репчатый', 1), 'what this store said last time comes first');
+        $this->assertSame([1, null, false], $is('ПИЁЗ', 2), 'the same name in other letters');
+        $this->assertSame([2, null, false], $is('Sabzi, 25 kg', null), 'the size is no part of the name');
+        $this->assertSame([4, null, false], $is('Zira'), 'an archived one comes back');
+        $this->assertSame([2, null, true], $is('Морковь', 2), "the reader's pick");
+        $this->assertSame([7, null, true], $is('Соль', 7), 'one that was deleted since is forgotten');
+        $this->assertSame([null, 'Tomat pastasi', true], $is('Томатная паста, 0,8 кг', null, 'tomat pastasi'));
+        $this->assertSame([1, null, true], $is('Лук', null, 'piyoz'), 'a new name that is ours is ours');
+        $this->assertSame([null, 'Томатная паста', true], $is('Томатная паста, 0,8 кг', null, ''));
+        $this->assertSame([null, 'Томатная паста', true], $is('Томатная паста, 0,8 кг', 999, ''));
+        $this->assertSame([null, 'Qiyma (sotib olingan)', false], $is('Qiyma'), 'the kitchen makes it: what was bought is another one');
+        $this->assertSame([9, null, false], $is('Xamir'));
+        $this->assertSame([null, "Ko'kat", false], $is("Ko'kat"), 'no unit yet: gets it here');
+    }
+
+    // --- The reader's answer ------------------------------------------------------------------------------------------
+
+    public function test_a_readers_answer_is_checked_and_cut(): void
+    {
+        $of = fn (array $answer) => Paper::of(new PictureAnswer($answer, 900, 1000), [5 => 'Piyoz']);
+        $this->assertNull($of([]));
+        $this->assertNull($of(['readable' => false, 'lines' => [['name' => 'Лук']]]));
+        $this->assertNull($of(['readable' => true, 'lines' => [['name' => ' '], 'junk', 7]]));
+
+        $page = $of(['readable' => true, 'number' => '№ 418', 'supplier' => str_repeat('a', 400), 'lines' => [
+            ['name' => "Лук\n репчатый", 'ingredient_id' => 5, 'count' => ['state' => 'corrected', 'seen' => ['28', '30', '31']], 'kept' => 'bunch', 'sure' => true],
+            ['name' => 'Морковь', 'ingredient_id' => 6, 'count' => ['state' => 'clear', 'printed' => '20'], 'sum' => 'junk', 'kept' => 'mile', 'box' => ['left' => 90, 'top' => 100, 'right' => 450, 'bottom' => 200]],
+            ...array_fill(0, 200, ['name' => 'x']),
+        ]]);
+        $this->assertNotNull($page);
+        $this->assertSame(['418', 255, 100], [$page['number'], mb_strlen($page['supplier']), count($page['lines'])]);
+        [$onion, $carrot] = $page['lines'];
+        $this->assertSame(['Лук репчатый', 5, ['state' => 'corrected', 'seen' => ['28', '30']], 'bunch', true], [$onion['name'], $onion['ingredient_id'], $onion['count'], $onion['kept'], $onion['sure']]);
+        $this->assertSame([null, ['state' => 'clear', 'seen' => ['20']], ['state' => 'unreadable', 'seen' => []], 'kg', false], [$carrot['ingredient_id'], $carrot['count'], $carrot['sum'], $carrot['kept'], $carrot['sure']]);
+        $this->assertSame(['x' => 0.1, 'y' => 0.1, 'w' => 0.4, 'h' => 0.1], $carrot['box']);
+    }
+
+    public function test_the_approved_invoice(): void
+    {
+        $names = [1 => ["Go'sht (mol, suyaksiz)", MenuUnit::KG, '95000'], 2 => ['Guruch (lazer)', MenuUnit::KG, '17500'], 3 => ["O'simlik yog'i", MenuUnit::LITRE, '16800'],
+            4 => ['Piyoz', MenuUnit::KG, '3900'], 5 => ['Sabzi', MenuUnit::KG, '5000'], 6 => ['Un (oliy nav)', MenuUnit::KG, '6100']];
+        $sheet = $this->sheet(new Picture('', 900, 1000), $names);
+        $lines = $sheet->lines(array_map(fn (array $one) => $one[2], $names), array_fill_keys(array_keys($names), true), true);
+        $this->assertSame([
+            ['1-1', 1, null, '15', 'kg', '1530000.00', []],
+            ['1-2', 2, null, '50', 'kg', '900000.00', []],
+            ['1-3', 3, null, '20', 'l', '340000.00', []],
+            ['1-4', 4, null, '28', 'kg', '112000.00', ['corrected']],
+            ['1-5', 5, null, '20', 'kg', '100000.00', []],
+            ['1-6', null, 'Tomat pastasi', '4.8', 'kg', '144000.00', []],
+            ['1-7', 6, null, '50', 'kg', '300000.00', ['pack_from_price']],
+        ], array_map(fn (array $line) => [$line['key'], $line['ingredient']['id'] ?? null, $line['new']['name'] ?? null, $line['quantity'], $line['unit_label'], $line['amount'], array_column($line['marks'], 'value')], $lines));
+        $this->assertSame('3426000.00', Sheet::total($lines));
+        $this->assertSame(['number' => '418', 'date' => '2026-12-30', 'supplier' => 'ООО «Namuna Savdo»', 'total' => '3434000.00'], $sheet->head(CarbonImmutable::parse('2026-12-31')));
+    }
+
+    public function test_the_approved_list_from_the_market(): void
+    {
+        $sheet = $this->sheet(new Picture('', 900, 760), [1 => ["Go'sht (mol, suyaksiz)", MenuUnit::KG, null], 2 => ['Sabzi', MenuUnit::KG, null]]);
+        $lines = $sheet->lines([], [], true);
+        $this->assertSame([[1, null, '8', '760000.00', null], [2, null, '10', '50000.00', null], [null, 'Pomidor', '5', '80000.00', null], [null, "Ko'kat", null, '15000.00', 'quantity'], [null, 'Tuz', '2', '6000.00', null]],
+            array_map(fn (array $line) => [$line['ingredient']['id'] ?? null, $line['new']['name'] ?? null, $line['quantity'], $line['amount'], $line['ask']?->value], $lines));
+        $this->assertSame([], array_merge(...array_column($lines, 'marks')));
+        $this->assertSame(['911000.00', '911000.00'], [Sheet::total($lines), $sheet->head(CarbonImmutable::parse('2026-12-31'))['total']]);
+        $this->assertSame(["Go'sht", 'Sabzi', 'Pomidor', "Ko'kat", 'Tuz'], array_values($sheet->printed()));
+    }
+
+    // --- Shared -------------------------------------------------------------------------------------------------------
+
+    /**
+     * @param  array<int, array{string, MenuUnit, string|null}>  $names
+     */
+    private function sheet(Picture $picture, array $names): Sheet
+    {
+        $offered = array_map(fn (array $one) => $one[0], $names);
+        $page = Paper::of((new FakeStockReader)->read($picture, $offered), $offered);
+        $this->assertNotNull($page);
+
+        return new Sheet([1 => $page], new Goods(array_map(fn (int $id, array $one) => ['id' => $id, 'name' => $one[0], 'base' => $one[1], 'prepared' => false, 'archived' => false], array_keys($names), array_values($names)), []));
+    }
+
+    /** null: unreadable; two: changed by hand, the newest first */
+    private function row(string $unit, string|array|null $count, string|array|null $price, string|array|null $sum, string $name = 'Мука', string $pack = '', string $likely = 'kg', bool $sure = true): array
+    {
+        $number = fn (string|array|null $seen) => match (true) {
+            $seen === null => ['state' => 'unreadable'],
+            is_array($seen) => ['state' => 'corrected', 'seen' => $seen],
+            default => ['state' => 'clear', 'printed' => $seen],
+        };
+        $page = Paper::of(new PictureAnswer(['readable' => true, 'lines' => [[
+            'name' => $name, 'unit' => $unit, 'pack' => $pack, 'count' => $number($count), 'price' => $number($price), 'sum' => $number($sum), 'kept' => $likely, 'sure' => $sure,
+        ]]], 900, 1000), []);
+        $this->assertNotNull($page);
+
+        return $page['lines'][0];
+    }
+
+    private function line(string $unit, string|array|null $count, string|array|null $price, string|array|null $sum, string $name = 'Мука', string $pack = '', ?MenuUnit $base = MenuUnit::KG,
+        string $likely = 'kg', ?array $kept = null, ?string $known = null, bool $priced = true, bool $seesMoney = true, bool $thousands = false, bool $sure = true): array
+    {
+        return LineNumbers::of($this->row($unit, $count, $price, $sum, $name, $pack, $likely, $sure), $base, $kept, $thousands, $known, $priced, $seesMoney);
+    }
+
+    private function kept(StockRowUnit $unit = StockRowUnit::KG, ?string $pack = null, ?string $piece = null, int $id = 1): array
+    {
+        return ['ingredient_id' => $id, 'unit' => $unit, 'pack_each' => $pack, 'piece_each' => $piece];
+    }
+
+    /** @return list<array{string, string|null}> */
+    private function choices(array $line): array
+    {
+        return array_map(fn (array $unit) => [$unit['unit']->value, $unit['each']], $line['units']);
+    }
+
+    /** @param  list<string>  $marks */
+    private function assertYellow(array $marks, array $line, string $message = ''): void
+    {
+        $this->assertSame($marks, array_column($line['marks'], 'value'), $message);
+    }
+}
