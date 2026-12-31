@@ -65,6 +65,7 @@ export const audit = defineSection({
     audit_a_menu_batch_planned: "Keyingi qozon vaqti belgilandi",
     audit_a_menu_batch_plan_canceled: "Keyingi qozon vaqti bekor qilindi",
     audit_a_menu_batch_written_off: "Qozondagi ovqat hisobdan chiqarildi",
+    audit_a_menu_import_applied: 'Menyu rasmdan kiritildi',
     audit_a_settings_service_fees_changed: "Xizmat haqi sozlamalari o'zgardi",
     audit_a_settings_service_charge_rules_changed: "Xizmat haqi qoidalari o'zgardi", // P6-22
     audit_a_settings_tips_changed: "Choy puli sozlamasi o'zgardi",
@@ -152,6 +153,7 @@ export const audit = defineSection({
     audit_a_menu_batch_planned: "Указано время следующего казана",
     audit_a_menu_batch_plan_canceled: "Время следующего казана отменено",
     audit_a_menu_batch_written_off: "Списание из казана",
+    audit_a_menu_import_applied: 'Меню введено по фото',
     audit_a_settings_service_fees_changed: 'Настройки сервисного сбора изменены',
     audit_a_settings_service_charge_rules_changed: 'Правила сервисного сбора изменены', // P6-22
     audit_a_settings_tips_changed: 'Настройка чаевых изменена',
@@ -239,6 +241,7 @@ export const audit = defineSection({
     audit_a_menu_batch_planned: "Next batch planned",
     audit_a_menu_batch_plan_canceled: "Next batch plan canceled",
     audit_a_menu_batch_written_off: "Written off from a batch",
+    audit_a_menu_import_applied: 'Menu entered from photos',
     audit_a_settings_service_fees_changed: 'Service fees changed',
     audit_a_settings_service_charge_rules_changed: 'Service charge rules changed', // P6-22
     audit_a_settings_tips_changed: 'Tip settings changed',

@@ -2,9 +2,12 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Plus } from 'lucide-react';
-import { buttonClasses, PageHeader, Tabs } from '@rizqim/ui';
+import { Camera, Plus } from 'lucide-react';
+import { buttonClasses, cx, PageHeader, Tabs } from '@rizqim/ui';
+import { useOwnerProducts } from '@rizqim/staff';
 import { useI18n } from '../I18nProvider';
+import { MenuPhotoOffer, MenuPhotoOpen, useMenuPhotoDone } from '../menuphoto/MenuPhotoNotice';
+import { useMenuPhotoOn } from '../menuphoto/hooks';
 import { useMenuAccess } from './access';
 import { ModifierGroupList } from './ModifierGroupList';
 import { ProductList } from './ProductList';
@@ -17,21 +20,41 @@ export function MenuView() {
   const access = useMenuAccess();
   const [tab, setTab] = useState<MenuTab>('products');
   const canManage = access.can('menu.manage');
+  const photos = useMenuPhotoOn(canManage).data === true;
+  const products = useOwnerProducts();
+  // Nothing on the menu yet: the offer below has both ways to begin
+  const offer = photos && products.data?.length === 0;
+  const byPhoto = photos && tab === 'products';
+  const done = useMenuPhotoDone();
 
   return (
     <>
-      <PageHeader
-        title={t('nav_menu')}
-        subtitle={t('menu_subtitle')}
-        action={
-          canManage && (
-            <Link href={tab === 'products' ? '/menu/new' : '/menu/groups/new'} className={buttonClasses({ variant: 'primary' })}>
-              <Plus aria-hidden="true" className="size-[18px]" />
-              {tab === 'products' ? t('menu_add_product') : t('menu_add_group')}
-            </Link>
-          )
-        }
-      />
+      {/* A phone has the title and the buttons; what the page is for is seen below */}
+      <div className="max-sm:[&_header_p]:hidden">
+        <PageHeader
+          title={t('nav_menu')}
+          subtitle={t('menu_subtitle')}
+          action={
+            canManage &&
+            !(offer && tab === 'products') && (
+              <div className={cx('flex flex-wrap gap-2', byPhoto && 'max-sm:w-full')}>
+                {byPhoto && (
+                  <Link href="/menu/photo" className={buttonClasses({ variant: 'secondary', className: 'flex-auto bg-surface! px-3 max-sm:px-2' })}>
+                    <Camera aria-hidden="true" className="size-[18px] shrink-0" />
+                    {t('mph_start')}
+                  </Link>
+                )}
+                <Link href={tab === 'products' ? '/menu/new' : '/menu/groups/new'} className={buttonClasses({ variant: 'primary', className: byPhoto ? 'flex-auto max-sm:px-2' : undefined })}>
+                  <Plus aria-hidden="true" className="size-[18px] shrink-0" />
+                  {tab === 'products' ? t('menu_add_product') : t('menu_add_group')}
+                </Link>
+              </div>
+            )
+          }
+        />
+      </div>
+      {done}
+      {photos && <MenuPhotoOpen />}
       <Tabs
         idPrefix="menu"
         label={t('menu_sections')}
@@ -43,7 +66,7 @@ export function MenuView() {
         ]}
       />
       <div role="tabpanel" id={`menu-panel-${tab}`} aria-labelledby={`menu-tab-${tab}`}>
-        {tab === 'products' ? <ProductList canManage={canManage} /> : <ModifierGroupList canManage={canManage} />}
+        {tab === 'products' ? <ProductList canManage={canManage} offer={offer ? <MenuPhotoOffer /> : undefined} /> : <ModifierGroupList canManage={canManage} />}
       </div>
     </>
   );

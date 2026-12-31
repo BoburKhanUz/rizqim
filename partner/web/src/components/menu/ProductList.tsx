@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Pencil, Search, Trash2, UtensilsCrossed } from 'lucide-react';
 import { buttonClasses, Button, CardSkeletons, Card, Dialog, EmptyState, fieldClass, formatMoney, IconButton, InlineError, Switch } from '@rizqim/ui';
@@ -24,7 +24,8 @@ function priceText(product: Product, language: Language): string {
   return lowest === highest ? `${formatMoney(lowest, language)}${suffix}` : `${formatMoney(lowest, language)} – ${formatMoney(highest, language)}${suffix}`;
 }
 
-export function ProductList({ canManage }: { canManage: boolean }) {
+// `offer`: what an empty menu shows instead of its plain words
+export function ProductList({ canManage, offer }: { canManage: boolean; offer?: ReactNode }) {
   const { t, language } = useI18n();
   const query = useOwnerProducts();
   const [search, setSearch] = useState('');
@@ -65,6 +66,7 @@ export function ProductList({ canManage }: { canManage: boolean }) {
     return <InlineError title={t('loadErrorTitle')} message={view.message} retryLabel={t('retry')} retrying={query.isFetching} onRetry={() => void query.refetch()} />;
   }
   if (products.length === 0) {
+    if (offer) return offer;
     return (
       <EmptyState
         icon={UtensilsCrossed}

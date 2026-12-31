@@ -1,0 +1,153 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import type { ImportItem, ItemVariant, MenuImport } from './api';
+import { applyBody, categoryOf, cutLine, editOf, frameOf, isPrice, NO_EDITS, placeErrors, pricesBeside, repriceOf, sortOut, stepOf, withEdit, withPrice, withReprice, withTyped } from './check';
+import { forgetEdits, keepEdits, keptImportId, readEdits } from './draft';
+
+const variant = (price: number | null, more: Partial<ItemVariant> = {}): ItemVariant => ({ name: null, unit: 'piece', price, reason: price === null ? 'unreadable' : null, options: [], ...more });
+const dish = (key: string, more: Partial<ImportItem> = {}): ImportItem => ({ key, photo: 1, box: null, name: `Taom ${key}`, heading: 'TAOMLAR', category_id: 2, variants: [variant(20_000)], existing: null, ...more });
+const known = new Set([2, 3]);
+
+const plain = dish('1-1');
+const unread = dish('1-2', { variants: [variant(null)] });
+const two = dish('1-3', { variants: [variant(null, { name: 'Yarim' }), variant(null, { name: "To'liq" })] });
+const garnish = dish('1-4', { heading: 'GARNIRLAR', category_id: null });
+const onMenu = dish('1-5', { variants: [variant(35_000)], existing: { product_id: 7, variant_id: 9, price: 38_000 } });
+
+describe('what is open and where a dish stands', () => {
+  it('asks the prices the paper does not tell and the categories that are missing', () => {
+    const sorted = sortOut([plain, unread, two, garnish, onMenu], NO_EDITS, known);
+    expect(sorted.asked).toEqual([unread, two]);
+    expect(sorted.openPrices).toBe(3);
+    expect(sorted.openGroups).toBe(1);
+    expect(sorted.groups).toEqual([{ key: 'GARNIRLAR', categoryId: null, items: [garnish] }]);
+    expect(sorted.sections).toEqual([{ categoryId: 2, items: [plain] }]);
+    expect(sorted.existing).toEqual([onMenu]);
+    expect([sorted.toAdd, sorted.toReprice]).toEqual([4, 0]);
+  });
+
+  it('a dish leaves the questions when every price of it is said, and stays in its place when one is emptied later', () => {
+    let edits = withPrice(NO_EDITS, two, 0, 24_000);
+    expect(sortOut([two], edits, known)).toMatchObject({ asked: [two], openPrices: 1 });
+    edits = withPrice(edits, two, 1, 38_000);
+    expect(sortOut([two], edits, known)).toMatchObject({ asked: [], openPrices: 0, sections: [{ categoryId: 2, items: [two] }] });
+    edits = withPrice(edits, two, 1, null);
+    expect(sortOut([two], edits, known)).toMatchObject({ asked: [], openPrices: 1, sections: [{ categoryId: 2, items: [two] }] });
+  });
+
+  it('a dish that is left out takes its open price and its heading with it', () => {
+    const edits = withEdit(withEdit(NO_EDITS, unread, { skip: true }), garnish, { skip: true });
+    expect(sortOut([unread, garnish], edits, known)).toMatchObject({ openPrices: 0, openGroups: 0, toAdd: 0, skipped: [unread, garnish] });
+  });
+
+  it('one choice gives a whole heading its category; a dish may still have its own', () => {
+    const other = dish('1-6', { heading: 'GARNIRLAR ', category_id: null });
+    const edits = withEdit({ ...NO_EDITS, groups: { GARNIRLAR: 3 } }, other, { categoryId: 2 });
+    expect(categoryOf(garnish, edits, known)).toBe(3);
+    expect(categoryOf(other, edits, known)).toBe(2);
+    expect(sortOut([garnish, other], edits, known).openGroups).toBe(0);
+    // A category that is deleted meanwhile is asked again
+    expect(sortOut([garnish], edits, new Set([2])).openGroups).toBe(1);
+  });
+
+  it('a correction does not go over to the dish another photo gave the same key', () => {
+    const edits = withPrice(NO_EDITS, unread, 0, 28_000);
+    expect(editOf(unread, edits)?.variants?.[0]?.price).toBe(28_000);
+    expect(editOf({ ...unread, name: 'Boshqa taom' }, edits)).toBeUndefined();
+  });
+
+  it('takes what is typed in full, and only that, as said', () => {
+    const typed = withEdit(withEdit(NO_EDITS, unread, { typed: { 0: 28_000 } }), two, { typed: { 0: 24 } });
+    const said = withTyped(typed, [unread, two]);
+    expect(sortOut([unread, two], said, known)).toMatchObject({ asked: [two], openPrices: 2 });
+    expect(withTyped(said, [unread, two])).toBe(said);
+  });
+
+  it('a price is whole so\'m from a hundred to a hundred million', () => {
+    expect([99, 100, 100_000_000, 100_000_001, 100.5, null].map(isPrice)).toEqual([false, true, true, false, false, false]);
+  });
+});
+
+describe('what is sent', () => {
+  it('sends the corrected dishes and only the prices that were chosen to change', () => {
+    let edits = withPrice(NO_EDITS, unread, 0, 28_000);
+    edits = withEdit(edits, plain, { name: ' Osh ', categoryId: 3 });
+    const items = [plain, unread, onMenu, dish('1-9')];
+    edits = withEdit(edits, items[3] as ImportItem, { skip: true });
+    expect(applyBody(items, edits, known)).toEqual({
+      items: [
+        { key: '1-1', name: 'Osh', category_id: 3, variants: [{ name: null, unit: 'piece', price: 20_000 }] },
+        { key: '1-2', name: 'Taom 1-2', category_id: 2, variants: [{ name: null, unit: 'piece', price: 28_000 }] },
+      ],
+      prices: [],
+    });
+    expect(applyBody([onMenu], withReprice(edits, items, onMenu, true), known)).toEqual({ items: [], prices: [{ variant_id: 9, price: 35_000, was: 38_000 }] });
+  });
+
+  it('a price that changed on the menu is what the paper is held against', () => {
+    const edits = withReprice({ ...NO_EDITS, prices: { 9: 40_000 } }, [onMenu], onMenu, true);
+    expect(repriceOf(onMenu, edits)).toEqual({ variant_id: 9, price: 35_000, was: 40_000 });
+    expect(repriceOf(onMenu, { ...edits, prices: { 9: 35_000 } })).toBeNull();
+  });
+
+  it('one variant gets one price, also when the paper has the dish twice', () => {
+    const again = { ...onMenu, key: '2-1', variants: [variant(36_000)] };
+    const edits = withReprice(withReprice(NO_EDITS, [onMenu, again], onMenu, true), [onMenu, again], again, true);
+    expect(applyBody([onMenu, again], edits, known).prices).toEqual([{ variant_id: 9, price: 36_000, was: 38_000 }]);
+  });
+
+  it('puts a message of the server at its dish', () => {
+    const body = applyBody([plain, onMenu], withReprice(NO_EDITS, [onMenu], onMenu, true), known);
+    expect(placeErrors({ 'items.0.variants.0.price': 'Narx', 'items.0.name': 'Nom', 'prices.0.price': 'Eski', items: 'Umumiy' }, body, [plain, onMenu])).toEqual({
+      byKey: { '1-1': { 'variants.0.price': 'Narx', name: 'Nom' }, '1-5': { price: 'Eski' } },
+      rest: ['Umumiy'],
+    });
+  });
+});
+
+describe('the photo', () => {
+  const page = { width: 900, height: 1200 };
+
+  it('cuts the start of the name and the end of the price out of a long line, with room around it', () => {
+    const [name, price] = cutLine({ x: 0.13, y: 0.5, w: 0.74, h: 0.03 }, page);
+    expect(name?.x).toBeCloseTo(0.115);
+    expect((price?.x ?? 0) + (price?.w ?? 0)).toBeCloseTo(0.885);
+    expect(name?.y).toBeLessThan(0.5);
+    expect((name?.y ?? 0) + (name?.h ?? 0)).toBeGreaterThan(0.53);
+  });
+
+  it('keeps a short line in one part and never leaves the photo', () => {
+    expect(cutLine({ x: 0.1, y: 0.2, w: 0.2, h: 0.03 }, page)).toHaveLength(1);
+    expect(cutLine({ x: 0.13, y: 0.5, w: 0.74, h: 0.03 }, page, true)).toHaveLength(1);
+    for (const box of [{ x: 0, y: 0, w: 1, h: 0.01 }, { x: 0.9, y: 0.99, w: 0.4, h: 0.2 }, { x: 0.5, y: 0.5, w: 0, h: 0 }]) {
+      for (const part of [...cutLine(box, page), frameOf(box)]) {
+        expect(Math.min(part.x, part.y)).toBeGreaterThanOrEqual(0);
+        expect(Math.max(part.x + part.w, part.y + part.h)).toBeLessThanOrEqual(1.000001);
+      }
+    }
+  });
+
+  it('knows the prices beside a dish under the same heading', () => {
+    expect(pricesBeside(unread, [plain, unread, dish('1-8', { variants: [variant(5_000)] }), garnish])).toEqual({ low: 5_000, high: 20_000 });
+    expect(pricesBeside(garnish, [plain, garnish])).toBeNull();
+  });
+
+  it('the step follows from the import', () => {
+    const at = (status: MenuImport['status'], ...photos: Array<'reading' | 'done' | 'failed'>) =>
+      stepOf({ id: 1, status, created_at: '', items: [], result: null, photos: photos.map((one, index) => ({ n: index + 1, status: one, reason: null, dishes: 0, width: 1, height: 1 })) });
+    expect([stepOf(null), at('reading', 'done', 'failed', 'reading'), at('ready', 'done', 'failed'), at('failed', 'failed'), at('ready', 'done'), at('applied', 'done'), at('discarded', 'done')]).toEqual(['choose', 'reading', 'failed', 'failed', 'check', 'closed', 'closed']);
+  });
+});
+
+describe('the corrections in this browser', () => {
+  afterEach(() => forgetEdits());
+
+  it('are kept for one import and gone when it is over', () => {
+    const edits = withPrice(NO_EDITS, unread, 0, 28_000);
+    keepEdits(12, edits);
+    expect(readEdits(12)).toEqual(edits);
+    expect(readEdits(13)).toEqual(NO_EDITS);
+    expect(keptImportId()).toBe(12);
+    forgetEdits();
+    expect(keptImportId()).toBeNull();
+  });
+});

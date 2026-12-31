@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { LogOut, Menu, X } from 'lucide-react';
-import { Button, IconButton, InlineError } from '@rizqim/ui';
+import { Button, cx, IconButton, InlineError } from '@rizqim/ui';
 import { useCourierApp } from '@rizqim/staff';
 import { canOpen, homePath, sectionOf, visibleNav, type NavFeature, type NavItem } from '@/lib/permissions';
 import { useAuth } from './AuthProvider';
@@ -17,6 +17,10 @@ import { LiveOrdersProvider, useLiveOrders } from './shell/LiveOrders';
 import { TopBar } from './shell/TopBar';
 
 const NO_PERMISSIONS: readonly string[] = [];
+
+// Pages that are one job from its first step to its last: they draw their own "back" bar and main button, so the bar of the panel
+// and what stands above every page stay away.
+const OWN_FRAME = ['/menu/photo'];
 
 // The frame of every signed-in page: restores the session, keeps people without a session or without access out, and
 // draws the sidebar. The sections a person sees follow the backend's permissions (GET /me/permissions).
@@ -120,18 +124,25 @@ function ShellFrame({ nav, userName, role, canPay, menuOpen, onToggleMenu, onLog
   const t = useT();
   const { newCount } = useLiveOrders();
   const complaints = useWaitingComplaints(nav.some((item) => item.key === 'complaints'));
+  const ownFrame = OWN_FRAME.includes(usePathname());
   return (
     <div className="min-h-screen md:flex">
       {/* Phones and narrow windows: a top bar with the menu in a drawer */}
-      <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-surface px-2 py-1 md:hidden print:hidden">
-        <IconButton icon={menuOpen ? X : Menu} label={menuOpen ? t('closeMenu') : t('openMenu')} aria-expanded={menuOpen} onClick={onToggleMenu} />
-        <span className="text-headline font-bold text-fg">{t('appName')}</span>
-      </header>
+      {!ownFrame && (
+        <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-surface px-2 py-1 md:hidden print:hidden">
+          <IconButton icon={menuOpen ? X : Menu} label={menuOpen ? t('closeMenu') : t('openMenu')} aria-expanded={menuOpen} onClick={onToggleMenu} />
+          <span className="text-headline font-bold text-fg">{t('appName')}</span>
+        </header>
+      )}
       {menuOpen && <div className="fixed inset-0 z-20 bg-scrim md:hidden print:hidden" data-testid="menu-scrim" onClick={onToggleMenu} />}
       <Sidebar items={nav} userName={userName} role={role} open={menuOpen} onLogout={onLogout} badges={{ orders: newCount, complaints }} />
-      <main className="min-w-0 flex-1 p-4 md:p-6 lg:p-8 print:p-0">
-        <BillingBanner canPay={canPay} />
-        <TopBar />
+      <main className={cx('min-w-0 flex-1 lg:p-8 print:p-0', !ownFrame && 'p-4 md:p-6')}>
+        {!ownFrame && (
+          <>
+            <BillingBanner canPay={canPay} />
+            <TopBar />
+          </>
+        )}
         {children}
       </main>
     </div>
