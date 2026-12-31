@@ -43,7 +43,9 @@ export function decimalText(value: string, language: Language): string {
 // To the gram, for reading
 export const short = (value: string): string => (isMore(value) ? show(half(parse(value) as bigint, 1000n) * 1000n) : value);
 
-const WHOLE_DIGITS = 9;
+// As many digits before the comma as the server takes: of a quantity, and of so'm
+const QUANTITY_DIGITS = 9;
+const MONEY_DIGITS = 12;
 
 // "25.000", "1.530.000": thousands set apart by a dot or a comma, in groups of three
 const GROUPED = /^[1-9]\d{0,2}(?:([.,])\d{3})(?:\1\d{3})*$/;
@@ -56,7 +58,7 @@ export function typed(raw: string, decimals: number): string | null {
   const tail = Math.max(text.lastIndexOf('.'), text.lastIndexOf(','));
   const groups = decimals !== 2 ? '' : GROUPED.test(text) ? text : GROUPED.test(text.slice(0, tail)) ? text.slice(0, tail) : '';
   const [first = '', ...others] = text.split(/[.,]/);
-  const whole = (groups === '' ? first : groups.replace(/\D/g, '')).slice(0, WHOLE_DIGITS).replace(/^0+(?=\d)/, '');
+  const whole = (groups === '' ? first : groups.replace(/\D/g, '')).slice(0, decimals === 2 ? MONEY_DIGITS : QUANTITY_DIGITS).replace(/^0+(?=\d)/, '');
   if (groups === text || others.length === 0) return whole === '' ? null : whole;
   return `${whole || '0'}.${(groups === '' ? others.join('') : text.slice(tail + 1)).slice(0, decimals)}`;
 }

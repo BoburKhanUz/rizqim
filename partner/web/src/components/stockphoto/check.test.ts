@@ -64,6 +64,10 @@ describe('decimal numbers', () => {
     expect(['120 000,505', '1 530 000.001', '1234,5678', '1.530.000,505'].map((raw) => typed(raw, 2))).toEqual(['120000.50', '1530000.00', '1234.56', '1530000.50']);
   });
 
+  it('hold as many digits as the server takes: a billion so\'m is no hundred million', () => {
+    expect([typed('1 530 000 000', 2), typed('999999999999,99', 2), typed('123456789', 3)]).toEqual(['1530000000', '999999999999.99', '123456789']);
+  });
+
   it('are shown in the way of the language', () => {
     expect(plain(decimalText('1234567.5', 'uz'))).toBe('1 234 567,5');
     expect(plain(decimalText('4.8', 'en'))).toBe('4.8');

@@ -96,7 +96,8 @@ export function useApply({ kind, current, tally, timezone, setEdits, onRefused, 
         const name = tally.rows.find((row) => row.line.key === other)?.target.name ?? '';
         return refuse([await ask().then(() => t('sph_other_quantity', { name }), (failure: unknown) => describeError(failure, t).message)], {}, other);
       }
-      refuse([view.message, ...rest], byKey);
+      // The message is the sentence of the first field: said once
+      refuse([view.message, ...rest.filter((one) => !view.message.startsWith(one))], byKey);
     }
     // No answer, or somebody else closed the import or takes a photo of it again: what became
     // of it is the server's to say, and the list or the step follows from it
