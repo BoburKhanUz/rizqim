@@ -9,6 +9,8 @@ import { loadAppConfig, supportUrl } from '../gate/appConfig';
 import { native } from '../native';
 import { sessionBridge } from '../session/bridge';
 import { beginSession } from '../session/session';
+import { listenForCopiedCode } from './copiedCode';
+import { keepPendingCode, pendingCode } from './pendingCode';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -35,7 +37,7 @@ export const signInPort: SignInPort = {
     if (!config.enabled) return 'off';
     return config.release === 'outdated' ? 'outdated' : 'open';
   },
-  sendCode: (phone) => answerOf(authClient.post('/auth/phone/send-code', { phone, client: 'customer_mobile' }, { timeout: 20_000 })),
+  sendCode: (phone, channel) => answerOf(authClient.post('/auth/phone/send-code', { phone, client: 'customer_mobile', channel }, { timeout: 20_000 })),
   verify: (input) => sessionBridge().verify(input),
   selectAccount: (input) => sessionBridge().selectAccount(input),
   approval: (input) => sessionBridge().approval(input),
@@ -43,10 +45,13 @@ export const signInPort: SignInPort = {
   claim: (input) => sessionBridge().claim(input),
   enter: beginSession,
   listenForCode: (onCode) => sessionBridge().listenForCode?.(onCode) ?? (() => {}),
+  listenForCopiedCode,
   onReturn: (listener) => {
     const stops = [native().onActive(listener), onPageVisible(listener)];
     return () => stops.forEach((stop) => stop());
   },
   supportUrl,
   openUrl: (url) => native().openExternal(url),
+  pendingCode,
+  keepPendingCode,
 };

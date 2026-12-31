@@ -1,9 +1,10 @@
 // ../session/SessionBridge.ts over the app's own native plugin (customer/mobile/android, uz.rizqim.app.session). The
 // plugin does the work: it sends the requests, keeps the tokens and answers without the refresh token.
+import type { ProvedChannel } from '../../../features/signin/codeChannel';
 import type { HeldSession, RefreshOutcome, SessionAnswer, SessionBridge, SessionDevice } from '../session/SessionBridge';
 
 export interface SessionPlugin {
-  verify(input: { phone: string; code: string }): Promise<SessionAnswer>;
+  verify(input: { phone: string; code: string; channel?: ProvedChannel }): Promise<SessionAnswer>;
   selectAccount(input: { selection_token: string; ref: string }): Promise<SessionAnswer>;
   approval(input: { approval_token: string }): Promise<SessionAnswer>;
   decline(input: { approval_token: string }): Promise<SessionAnswer>;
@@ -22,7 +23,7 @@ const noAnswer = () => NO_ANSWER;
 
 export function createSessionBridge(plugin: SessionPlugin): SessionBridge {
   return {
-    verify: ({ phone, code }) => plugin.verify({ phone, code }).catch(noAnswer),
+    verify: ({ phone, code, channel }) => plugin.verify({ phone, code, ...(channel && { channel }) }).catch(noAnswer),
     selectAccount: ({ selection_token, ref }) => plugin.selectAccount({ selection_token, ref }).catch(noAnswer),
     approval: ({ approval_token }) => plugin.approval({ approval_token }).catch(noAnswer),
     decline: ({ approval_token }) => plugin.decline({ approval_token }).catch(noAnswer),

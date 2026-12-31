@@ -8,7 +8,7 @@ test('a cold start shows the sign-in gate, not the "only in Telegram" notice', a
 
   const gate = page.getByTestId('app-sign-in-gate')
   await expect(gate).toBeVisible()
-  await expect(gate.getByRole('heading', { name: 'Rizqim app' })).toBeVisible()
+  await expect(gate.getByRole('heading', { name: 'Order food from restaurants near you' })).toBeVisible()
 
   // The Telegram build's notice (src/platform/telegram/OnlyTelegramBlocker.tsx) is not in this build
   await expect(page.getByText('Telegram Mini App')).toHaveCount(0)
@@ -21,8 +21,8 @@ test('a cold start shows the sign-in gate, not the "only in Telegram" notice', a
   expect(outsideRequests).toEqual([])
   // No Telegram object in the page: neither the script tag nor the bundled SDK made one
   expect(await page.evaluate(() => 'Telegram' in window)).toBe(false)
-  // The gate needs nothing from the device
-  expect(await native.calls()).toEqual([])
+  // The gate needs nothing from the device but to be told of its keyboard: the number is typed here
+  expect((await native.calls()).map(({ method }) => method)).toEqual(['onKeyboard'])
 })
 
 test('a deep path stops at the gate too', async ({ page, api }) => {
@@ -64,7 +64,7 @@ test.describe('language', () => {
   test('the gate follows the system language', async ({ page, api }) => {
     void api
     await page.goto('/')
-    await expect(page.getByTestId('app-sign-in-gate').getByRole('heading', { name: 'Приложение Rizqim' })).toBeVisible()
+    await expect(page.getByTestId('app-sign-in-gate').getByRole('heading', { name: 'Заказывайте еду из ресторанов рядом' })).toBeVisible()
   })
 })
 
@@ -74,7 +74,7 @@ test.describe('a system language the app does not have', () => {
   test('falls back to Uzbek', async ({ page, api }) => {
     void api
     await page.goto('/')
-    await expect(page.getByTestId('app-sign-in-gate').getByRole('heading', { name: 'Rizqim ilovasi' })).toBeVisible()
+    await expect(page.getByTestId('app-sign-in-gate').getByRole('heading', { name: 'Yaqin restoranlardan taom buyurtma qiling' })).toBeVisible()
   })
 })
 

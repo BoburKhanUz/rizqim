@@ -8,7 +8,7 @@ import { useKeyboard } from '../../platform/hooks';
 // useMainButton instead.
 export function ActionBar({ children, line = false, className }: { children: ReactNode; line?: boolean; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
-  useKeyboard(); // followed for --rz-keyboard, also where nothing else asks for it
+  const { open: typing } = useKeyboard(); // followed for --rz-keyboard too, also where nothing else asks for it
 
   useLayoutEffect(() => {
     const element = ref.current;
@@ -32,8 +32,8 @@ export function ActionBar({ children, line = false, className }: { children: Rea
         data-testid="action-bar"
         className={cx(
           'fixed inset-x-0 bottom-[calc(var(--rz-keyboard,0px)+var(--rz-dock-height,0px))] z-40 mx-auto flex max-w-md flex-col gap-2.5 bg-page px-5 pt-3',
-          // Above the tabs 12px; at the edge of the screen 22px, or the home indicator
-          'pb-[max(12px,calc(22px-var(--rz-dock-height,0px)),calc(var(--rz-inset-bottom)+4px-var(--rz-dock-height,0px)))]',
+          // Above the tabs or the keyboard 12px; at the edge of the screen 22px, or the home indicator
+          typing ? 'pb-3' : 'pb-[max(12px,calc(22px-var(--rz-dock-height,0px)),calc(var(--rz-inset-bottom)+4px-var(--rz-dock-height,0px)))]',
           line && 'border-t border-line',
           className,
         )}

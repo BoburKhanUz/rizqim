@@ -5,6 +5,28 @@ import type { Failure, FailureCode } from './answers';
 
 type Translate = (key: SigninText, replacements?: Record<string, string | number>) => string;
 
+/** A code of the sign-in, from the bot and from an SMS alike. */
+export const CODE_LENGTH = 6;
+
+/** The code inside a text that was copied ("482 193", or the bot's whole message); null: there is none. */
+export function codeInside(text: string): string | null {
+  const found = /(?:^|\D)(\d{3}[\s-]?\d{3})(?!\d)/.exec(text);
+  return found ? found[1].replace(/\D/g, '') : null;
+}
+
+/**
+ * The code in a text that was copied but not pasted here: only the six digits themselves or the bot's message. Any other text
+ * with a number in it (a bank's code, an order) is nobody's business here.
+ */
+export const codeInClip = (text: string): string | null => (/^\s*\d{6}\s*$/.test(text) || /rizqim/i.test(text) ? codeInside(text) : null);
+
+/** What the field holds after `typed` came into it, `had` before: a whole new code takes the place of what was there. */
+export function codeTyped(typed: string, had = ''): string {
+  const digits = typed.replace(/\D/g, '');
+  const added = had !== '' && digits.startsWith(had) ? digits.slice(had.length) : digits;
+  return (added.length >= CODE_LENGTH ? added : digits).slice(0, CODE_LENGTH);
+}
+
 const TEXT: Record<Exclude<FailureCode, 'tooMany' | 'newAccountLimit'>, SigninText> = {
   offline: 'errorOffline',
   server: 'errorServer',
@@ -26,7 +48,13 @@ const TEXT: Record<Exclude<FailureCode, 'tooMany' | 'newAccountLimit'>, SigninTe
   unavailable: 'errorUnavailable',
 };
 
-export function failureText(t: Translate, failure: Failure): string {
+// The bot's code has other ways on than "get a new one": the screen has none to press
+const BOT_TEXT: Partial<Record<FailureCode, SigninText>> = { codeWrong: 'errorBotCodeWrong', codeExpired: 'errorBotCodeExpired' };
+
+/** `from`: whose code was being typed. */
+export function failureText(t: Translate, failure: Failure, from: 'sms' | 'telegram' = 'sms'): string {
+  const bot = from === 'telegram' && BOT_TEXT[failure.code];
+  if (bot) return t(bot);
   if (failure.code === 'tooMany') {
     const seconds = failure.waitSeconds ?? 60;
     if (seconds < 60) return t('errorTooManySeconds', { count: Math.ceil(seconds) });

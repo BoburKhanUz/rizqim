@@ -6,8 +6,10 @@ import { cx } from '@rizqim/ui';
 // which read on Telegram's light and dark backgrounds alike; the wordmark is text in the theme's foreground colour,
 // so it follows the theme. 28px tall: about the height of Telegram's own full-screen buttons.
 //
+// `mark`: the mark alone, without the wordmark.
+//
 // Accessible as one image named "Rizqim" (inside the page's <h1>, the heading is named "Rizqim" too).
-export function BrandLogo({ className }: { className?: string }) {
+export function BrandLogo({ className, mark = false }: { className?: string; mark?: boolean }) {
   // Unique gradient ids: two logos on a page must not share them
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const body = `rz-logo-body-${id}`;
@@ -39,9 +41,11 @@ export function BrandLogo({ className }: { className?: string }) {
           <path d="M754 304C738 326 764 346 752 372C749 384 746 392 742 398" />
         </g>
       </svg>
-      <span aria-hidden="true" className="text-title font-extrabold tracking-tight text-fg">
-        Rizqim
-      </span>
+      {!mark && (
+        <span aria-hidden="true" className="text-title font-extrabold tracking-tight text-fg">
+          Rizqim
+        </span>
+      )}
     </span>
   );
 }

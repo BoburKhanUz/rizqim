@@ -1,9 +1,14 @@
 package uz.rizqim.app;
 
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipDescription;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.view.View;
+import android.view.ViewTreeObserver;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -33,6 +38,69 @@ public class ShellPlugin extends Plugin {
         if (!OutsideAddress.isAllowed(url)) call.reject("address");
         else if (open(Uri.parse(url))) call.resolve();
         else call.reject("nothing opens it");
+    }
+
+    /** The text copied after `after` (epoch ms) and when it was: for the code the sign-in bot sent. {}: there is none. */
+    @PluginMethod
+    public void copiedText(PluginCall call) {
+        Long after = call.getLong("after");
+        if (after == null) {
+            call.reject("after");
+            return;
+        }
+        whenInFront(() -> {
+            CopiedText copied = null;
+            try {
+                copied = CopiedText.newerThan(after, clipboard());
+            } catch (RuntimeException e) {
+                // Some makers' clipboards refuse in their own ways: the person types the code
+            }
+            JSObject answer = new JSObject();
+            if (copied != null) answer.put("text", copied.text).put("at", copied.copiedAt);
+            call.resolve(answer);
+        });
+    }
+
+    /** Android 10+ shows the clipboard only to the window with the focus, which comes a moment after onResume. */
+    void whenInFront(Runnable work) {
+        getActivity().runOnUiThread(() -> {
+            View window = getActivity().getWindow().getDecorView();
+            if (window.hasWindowFocus()) {
+                work.run();
+                return;
+            }
+            window.getViewTreeObserver().addOnWindowFocusChangeListener(new ViewTreeObserver.OnWindowFocusChangeListener() {
+                @Override
+                public void onWindowFocusChanged(boolean hasFocus) {
+                    if (!hasFocus) return;
+                    window.getViewTreeObserver().removeOnWindowFocusChangeListener(this);
+                    work.run();
+                }
+            });
+        });
+    }
+
+    CopiedText.Board clipboard() {
+        ClipboardManager manager = getContext().getSystemService(ClipboardManager.class);
+        ClipDescription about = manager.getPrimaryClipDescription();
+        return new CopiedText.Board() {
+            @Override
+            public boolean holdsText() {
+                return about != null && about.hasMimeType("text/*");
+            }
+
+            @Override
+            public long copiedAt() {
+                return about.getTimestamp();
+            }
+
+            @Override
+            public CharSequence read() {
+                ClipData clip = manager.getPrimaryClip();
+                // Not coerceToText: that would open whatever address the clip names
+                return clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).getText();
+            }
+        };
     }
 
     /**
