@@ -13,7 +13,7 @@ import type { Draft } from './draft';
 import { Frame } from './Frame';
 import { closeImport, useImport, useOpenImport } from './hooks';
 import { photoKeys, stepOf, type PhotoImport, type PhotoKind } from './kind';
-import { FailedPhoto, Reading } from './Reading';
+import { FailedPhoto, Reading, usePhotoWork } from './Reading';
 
 // Our own request to apply an import: on its way, or its answer never came
 export type OwnRequest = 'sending' | 'lost' | null;
@@ -106,8 +106,10 @@ function Flow<Import extends PhotoImport, Result>({ kind, draft, note, resultOf,
   const query = useImport(kind, id, start);
   const current = id === null ? null : query.data;
   const [own, setOwn] = useState<{ request: OwnRequest; isOurs?: (current: Import) => Promise<boolean> }>({ request: null });
+  const onRequest = useCallback<CheckProps<Import, Result>['onRequest']>((request, isOurs) => setOwn({ request, isOurs }), []);
   // Our answer was lost, and what is written is not what we asked for
   const [differs, setDiffers] = useState(false);
+  const work = usePhotoWork(kind, id ?? 0);
   const over = useRef(false);
 
   const finish = useCallback(
@@ -198,7 +200,7 @@ function Flow<Import extends PhotoImport, Result>({ kind, draft, note, resultOf,
       </Frame>
     );
   }
-  if (step === 'reading') return <Reading kind={kind} current={current} arrived={arrived} trouble={query.isRefetchError ? query.error : null} onDiscarded={finish} />;
-  if (step === 'failed') return <FailedPhoto kind={kind} current={current} arrived={arrived} onDiscarded={startOver} />;
-  return <Check kind={kind} current={current} arrived={arrived} onRequest={(request, isOurs) => setOwn({ request, isOurs })} onDone={finish} onDiscarded={(more) => (more ? startOver() : finish())} />;
+  if (step === 'reading') return <Reading kind={kind} current={current} arrived={arrived} work={work} trouble={query.isRefetchError ? query.error : null} onDiscarded={finish} />;
+  if (step === 'failed') return <FailedPhoto kind={kind} current={current} arrived={arrived} work={work} onDiscarded={startOver} />;
+  return <Check kind={kind} current={current} arrived={arrived} onRequest={onRequest} onDone={finish} onDiscarded={(more) => (more ? startOver() : finish())} />;
 }

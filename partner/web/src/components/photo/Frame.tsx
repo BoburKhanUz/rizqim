@@ -7,6 +7,7 @@ import { cx } from '@rizqim/ui';
 import { useT } from '../I18nProvider';
 import { useKeyboardRoom, useWide } from './hooks';
 import type { PhotoKind } from './kind';
+import { Problems } from './Problems';
 
 // With the keyboard open the buttons take as little of what is left as they can
 const ABOVE_KEYBOARD =
@@ -24,11 +25,13 @@ interface FrameProps {
   beside?: ReactNode;
   // The main buttons of the step: in the reach of the thumb, above the keyboard; on a computer at the top right
   actions?: ReactNode;
+  // What came of pressing them: beside them, wherever the page is scrolled to
+  trouble?: readonly string[];
   children?: ReactNode;
 }
 
 // One step of the way from photos to what they are read for: a screen of its own under a "back to the page" bar.
-export function Frame({ kind, bar, title, text, arrived = false, beside, actions, children }: FrameProps) {
+export function Frame({ kind, bar, title, text, arrived = false, beside, actions, trouble = [], children }: FrameProps) {
   const t = useT();
   const wide = useWide();
   const dock = useRef<HTMLDivElement>(null);
@@ -53,10 +56,15 @@ export function Frame({ kind, bar, title, text, arrived = false, beside, actions
   if (wide) {
     return (
       <div className="flex flex-col gap-5">
-        <header className="sticky top-0 z-20 -mx-8 -mt-8 flex min-h-20 items-center gap-1 bg-page py-3 pl-5 pr-8">
+        <header className={cx('sticky top-0 z-20 -mx-8 -mt-8 flex min-h-20 items-center gap-1 bg-page py-3 pl-5 pr-8', trouble.length > 0 && 'flex-wrap')}>
           {back}
           {h1}
           <div className="ml-auto flex shrink-0 flex-wrap justify-end gap-2 pl-4">{actions}</div>
+          {trouble.length > 0 && (
+            <div className="basis-full pl-3">
+              <Problems list={trouble} />
+            </div>
+          )}
         </header>
         {text && <p className="-mt-6 max-w-2xl pl-10 text-body text-fg-muted">{text}</p>}
         {children}
@@ -82,7 +90,13 @@ export function Frame({ kind, bar, title, text, arrived = false, beside, actions
       </div>
       {docked && (
         <div ref={dock} className={cx('sticky bottom-[var(--rz-keyboard,0px)] z-20 border-t border-line bg-surface px-4 pb-[max(12px,calc(var(--rz-safe-bottom)+4px))] pt-3', ABOVE_KEYBOARD)}>
-          <div className="mx-auto flex max-w-2xl flex-col gap-2">{actions}</div>
+          <div className="mx-auto flex max-w-2xl flex-col gap-2">
+            {/* While something is typed the keyboard leaves no room for it, and a refused line has its own words */}
+            <div className="contents [html[data-keyboard]_&]:hidden">
+              <Problems list={trouble} />
+            </div>
+            {actions}
+          </div>
         </div>
       )}
     </div>

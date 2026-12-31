@@ -43,16 +43,19 @@ export function useImport<Import extends PhotoImport>(kind: PhotoKind<Import>, i
   });
 }
 
-// Throwing an import away. true: it is gone. false: somebody applied it meanwhile; the import is asked again then, and the step
-// follows from it.
-export function useDiscard<Import extends PhotoImport>(kind: PhotoKind<Import>, id: number) {
+// Throwing an import away. `onGone`: it is gone, whatever the page shows by then (`again`: what the caller wanted next). When somebody
+// applied it meanwhile, the import is asked again, and the step follows from it.
+export function useDiscard<Import extends PhotoImport>(kind: PhotoKind<Import>, id: number, onGone: (again: boolean) => void) {
   const api = useStaffApi();
   const queryClient = useQueryClient();
-  return useMutation({
+  return useMutation<boolean, Error, boolean>({
     mutationKey: discardKey(kind, id),
+    // An answer that is on its way would be older than what is done here
+    onMutate: () => queryClient.cancelQueries({ queryKey: photoKeys.one(kind, id), exact: true }),
+    onSuccess: (gone, again) => {
+      if (gone) onGone(again);
+    },
     mutationFn: async () => {
-      // An answer that is on its way would be older than what is done here
-      await queryClient.cancelQueries({ queryKey: photoKeys.one(kind, id), exact: true });
       const gone = await kind.discard(api, id);
       if (!gone) await queryClient.fetchQuery({ queryKey: photoKeys.one(kind, id), queryFn: () => kind.fetchOne(api, id), staleTime: 0 });
       return gone;

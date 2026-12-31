@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ImportItem, ItemVariant } from './api';
-import { applyBody, categoryOf, editOf, isPrice, likelyPrice, NO_EDITS, openPricesOf, placeErrors, pricesBeside, repriceOf, sortOut, withEdit, withPrice, withReprice, withTyped, withTypedPrice } from './check';
+import { applyBody, byName, categoryOf, editOf, isAllOnMenu, isPrice, likelyPrices, NO_EDITS, onMenu, openPricesOf, placeErrors, pricesBeside, repriceOf, sortOut, withEdit, withPrice, withReprice, withTyped, withTypedPrice } from './check';
 import { menuDraft } from './draft';
+import { nameKey } from './nameKey';
 
 const variant = (price: number | null, more: Partial<ItemVariant> = {}): ItemVariant => ({ name: null, unit: 'piece', price, reason: price === null ? 'unreadable' : null, options: [], ...more });
 const dish = (key: string, more: Partial<ImportItem> = {}): ImportItem => ({ key, photo: 1, box: null, name: `Taom ${key}`, heading: 'TAOMLAR', category_id: 2, variants: [variant(20_000)], existing: null, ...more });
@@ -11,17 +12,17 @@ const plain = dish('1-1');
 const unread = dish('1-2', { variants: [variant(null)] });
 const two = dish('1-3', { variants: [variant(null, { name: 'Yarim' }), variant(null, { name: "To'liq" })] });
 const garnish = dish('1-4', { heading: 'GARNIRLAR', category_id: null });
-const onMenu = dish('1-5', { variants: [variant(35_000)], existing: { product_id: 7, variant_id: 9, price: 38_000 } });
+const onTheMenu = dish('1-5', { variants: [variant(35_000)], existing: { product_id: 7, variant_id: 9, price: 38_000 } });
 
 describe('what is open and where a dish stands', () => {
   it('asks the prices the paper does not tell and the categories that are missing', () => {
-    const sorted = sortOut([plain, unread, two, garnish, onMenu], NO_EDITS, known);
+    const sorted = sortOut([plain, unread, two, garnish, onTheMenu], NO_EDITS, known);
     expect(sorted.asked).toEqual([unread, two]);
     expect(sorted.openPrices).toBe(3);
     expect(sorted.openGroups).toBe(1);
     expect(sorted.groups).toEqual([{ key: 'GARNIRLAR', categoryId: null, items: [garnish] }]);
     expect(sorted.sections).toEqual([{ categoryId: 2, items: [plain] }]);
-    expect(sorted.existing).toEqual([onMenu]);
+    expect(sorted.existing).toEqual([onTheMenu]);
     expect([sorted.toAdd, sorted.toReprice]).toEqual([4, 0]);
   });
 
@@ -74,11 +75,11 @@ describe('what is open and where a dish stands', () => {
 
   it('a typed price far below the others that is among them with its zeros is asked about, until it is confirmed', () => {
     const items = [unread, dish('a', { variants: [variant(26_000)] }), dish('b', { photo: 2, variants: [variant(35_000)] }), dish('c', { variants: [variant(190_000, { unit: 'kg' })] })];
-    const likely = (price: number) => likelyPrice(unread, undefined, 0, price, items);
-    expect([2_800, 280, 100, 9_000, 1_000, 28_000, 300_000].map(likely)).toEqual([28_000, 28_000, null, null, null, null, null]);
+    const likely = (price: number) => likelyPrices(unread, undefined, 0, price, items);
+    expect([2_800, 280, 100, 9_000, 1_000, 28_000, 300_000].map(likely)).toEqual([[28_000], [28_000, 280_000], [100_000], [], [], [], []]);
     // The cheapest dish of its heading, and the dearest, miss their zeros like any other
-    expect([25, 250, 2_500, 4_000].map(likely)).toEqual([null, 25_000, 25_000, 40_000]);
-    expect(likelyPrice({ ...unread, variants: [variant(2_800)] }, undefined, 0, 2_800, items)).toBeNull();
+    expect([25, 250, 2_500, 4_000].map(likely)).toEqual([[], [25_000, 250_000], [25_000], [40_000]]);
+    expect(likelyPrices({ ...unread, variants: [variant(2_800)] }, undefined, 0, 2_800, items)).toEqual([]);
     const asked = withPrice(NO_EDITS, unread, 0, 2_800, { items });
     expect(sortOut(items, asked, known)).toMatchObject({ asked: [unread], openPrices: 1 });
     expect(withTyped(withTypedPrice(NO_EDITS, unread, 0, 2_800), items)).toEqual(withTypedPrice(NO_EDITS, unread, 0, 2_800));
@@ -97,7 +98,7 @@ describe('what is sent', () => {
   it('sends the corrected dishes and only the prices that were chosen to change', () => {
     let edits = withPrice(NO_EDITS, unread, 0, 28_000);
     edits = withEdit(edits, plain, { name: ' Osh ', categoryId: 3 });
-    const items = [plain, unread, onMenu, dish('1-9')];
+    const items = [plain, unread, onTheMenu, dish('1-9')];
     edits = withEdit(edits, items[3] as ImportItem, { skip: true });
     expect(applyBody(items, edits, known)).toEqual({
       items: [
@@ -106,24 +107,24 @@ describe('what is sent', () => {
       ],
       prices: [],
     });
-    expect(applyBody([onMenu], withReprice(edits, items, onMenu, true), known)).toEqual({ items: [], prices: [{ variant_id: 9, price: 35_000, was: 38_000 }] });
+    expect(applyBody([onTheMenu], withReprice(edits, items, onTheMenu, true), known)).toEqual({ items: [], prices: [{ variant_id: 9, price: 35_000, was: 38_000 }] });
   });
 
   it('a price that changed on the menu is what the paper is held against', () => {
-    const edits = withReprice({ ...NO_EDITS, prices: { 9: 40_000 } }, [onMenu], onMenu, true);
-    expect(repriceOf(onMenu, edits)).toEqual({ variant_id: 9, price: 35_000, was: 40_000 });
-    expect(repriceOf(onMenu, { ...edits, prices: { 9: 35_000 } })).toBeNull();
+    const edits = withReprice({ ...NO_EDITS, prices: { 9: 40_000 } }, [onTheMenu], onTheMenu, true);
+    expect(repriceOf(onTheMenu, edits)).toEqual({ variant_id: 9, price: 35_000, was: 40_000 });
+    expect(repriceOf(onTheMenu, { ...edits, prices: { 9: 35_000 } })).toBeNull();
   });
 
   it('one variant gets one price, also when the paper has the dish twice', () => {
-    const again = { ...onMenu, key: '2-1', variants: [variant(36_000)] };
-    const edits = withReprice(withReprice(NO_EDITS, [onMenu, again], onMenu, true), [onMenu, again], again, true);
-    expect(applyBody([onMenu, again], edits, known).prices).toEqual([{ variant_id: 9, price: 36_000, was: 38_000 }]);
+    const again = { ...onTheMenu, key: '2-1', variants: [variant(36_000)] };
+    const edits = withReprice(withReprice(NO_EDITS, [onTheMenu, again], onTheMenu, true), [onTheMenu, again], again, true);
+    expect(applyBody([onTheMenu, again], edits, known).prices).toEqual([{ variant_id: 9, price: 36_000, was: 38_000 }]);
   });
 
   it('puts a message of the server at its dish', () => {
-    const body = applyBody([plain, onMenu], withReprice(NO_EDITS, [onMenu], onMenu, true), known);
-    expect(placeErrors({ 'items.0.variants.0.price': 'Narx', 'items.0.name': 'Nom', 'prices.0.price': 'Eski', items: 'Umumiy' }, body, [plain, onMenu])).toEqual({
+    const body = applyBody([plain, onTheMenu], withReprice(NO_EDITS, [onTheMenu], onTheMenu, true), known);
+    expect(placeErrors({ 'items.0.variants.0.price': 'Narx', 'items.0.name': 'Nom', 'prices.0.price': 'Eski', items: 'Umumiy' }, body, [plain, onTheMenu])).toEqual({
       byKey: { '1-1': { 'variants.0.price': 'Narx', name: 'Nom' }, '1-5': { price: 'Eski' } },
       rest: ['Umumiy'],
     });
@@ -148,5 +149,43 @@ describe('the corrections in this browser', () => {
     expect(menuDraft.id()).toBe(12);
     menuDraft.forget();
     expect(menuDraft.id()).toBeNull();
+  });
+});
+
+// The same as tests/Unit/MenuPhoto of the server: what is one dish there is one here
+describe('one name in two spellings', () => {
+  it.each([
+    ['Лағмон', "Lag'mon"],
+    ['Manti (5 dona)', 'manti 5 dona'],
+    ['Ёғли еда', "yog'li yeda"],
+    ['Osh 1 / 2', 'osh 1/2'],
+    ['Cola 1,5 l', 'cola 1.5l'],
+  ])('%s = %s', (one, other) => expect(nameKey(one)).toBe(nameKey(other)));
+  it.each([
+    ['Osh 1/2', 'Osh 12'],
+    ['Cola 1.5', 'Cola 15'],
+    ['Osh', 'Osh palov'],
+  ])('%s is not %s', (one, other) => expect(nameKey(one)).not.toBe(nameKey(other)));
+  it('of a name without letters there is nothing', () => expect(nameKey(' — ')).toBe(''));
+});
+
+describe('what the menu has by now', () => {
+  const menu = (name: string, ...variants: Array<[string | null, number]>) => ({ id: 7, name, variants: variants.map(([size, price], id) => ({ id, name: size, unit: 'piece', price: `${price}.00` })) });
+  const half = dish('osh', { name: 'Osh', variants: [variant(24_000, { name: 'yarim' })] });
+
+  it.each([
+    ['the same size', [menu('ОШ', ['Yarim', 30_000])], 0],
+    ['a nameless one at a near price', [menu('Osh', ['Standart', 26_000])], 0],
+    ['a nameless one far from it', [menu('Osh', ['Standart', 38_000])], undefined],
+    ['another size', [menu('Osh', ["to'liq", 24_000])], undefined],
+    ['several sizes', [menu('Osh', ["to'liq", 38_000], ['katta', 50_000])], null],
+    ['another size, and this one as a dish of its own', [menu('Osh', ["to'liq", 38_000]), menu('Osh', ['yarim', 24_000])], 0],
+    ['another dish', [menu('Osh palov', ['yarim', 24_000])], undefined],
+  ])('%s', (_, dishes, variantId) => expect(onMenu(half, undefined, byName(dishes))?.variant_id).toBe(variantId));
+
+  it('has all that was asked for only with these prices', () => {
+    const asked = applyBody([half, onTheMenu], withReprice(NO_EDITS, [onTheMenu], onTheMenu, true), known);
+    const has = (osh: number, other: number) => isAllOnMenu(asked, [menu('Osh', ['yarim', osh]), { id: 8, name: 'x', variants: [{ id: 9, name: null, unit: 'piece', price: other }] }]);
+    expect([has(24_000, 35_000), has(25_000, 35_000), has(24_000, 38_000)]).toEqual([true, false, false]);
   });
 });

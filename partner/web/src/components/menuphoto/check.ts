@@ -1,4 +1,5 @@
 import type { ApplyBody, ImportItem, ItemVariant, Unit } from './api';
+import { nameKey } from './nameKey';
 
 // What the person makes of the dishes that were read: their corrections, what is still open, and what is sent in the end.
 // No screen in here.
@@ -59,7 +60,7 @@ export const variantsOf = (item: ImportItem, edit: ItemEdit | undefined): Varian
 // zero is held against
 export function pricesBeside(item: ImportItem, unit: Unit, items: readonly ImportItem[]): { low: number; high: number } | null {
   const prices = items
-    .filter((other) => other !== item && groupKey(other) === groupKey(item))
+    .filter((other) => other.key !== item.key && groupKey(other) === groupKey(item))
     .flatMap((other) => other.variants.filter((variant) => variant.unit === unit).map((variant) => variant.price))
     .filter(isPrice);
   return prices.length === 0 ? null : { low: Math.min(...prices), high: Math.max(...prices) };
@@ -68,18 +69,22 @@ export function pricesBeside(item: ImportItem, unit: Unit, items: readonly Impor
 // So many times below or above the others is far from them
 const FAR = 2.5;
 
-// A price somebody typed that is far below the others of its heading and is with or near them with the zeros it seems to miss (the
-// server asks the same of what is read): the likely price. null: it looks right, was read so, or was confirmed.
-export function likelyPrice(item: ImportItem, edit: ItemEdit | undefined, index: number, price: number | null, items: readonly ImportItem[]): number | null {
+// A price somebody typed that is far below the others of its heading: what it may have been meant to be, with the zeros it seems to
+// miss (the server asks the same of what is read). A number below a thousand is often thousands. The likeliest stands first. Empty:
+// the price looks right, was read so, or was confirmed.
+export function likelyPrices(item: ImportItem, edit: ItemEdit | undefined, index: number, price: number | null, items: readonly ImportItem[]): number[] {
   const read = item.variants[index];
-  if (!read || !isPrice(price) || price === read.price || edit?.sure?.[index] === price) return null;
+  if (!read || !isPrice(price) || price === read.price || edit?.sure?.[index] === price) return [];
   const beside = pricesBeside(item, read.unit, items);
-  if (!beside || price >= beside.low / FAR) return null;
-  const withZeros = [10, 100, 1000].map((zeros) => price * zeros);
-  return withZeros.find((likely) => likely >= beside.low && likely <= beside.high) ?? withZeros.find((likely) => likely >= beside.low / FAR && likely <= beside.high * FAR) ?? null;
+  if (!beside || price >= beside.low / FAR) return [];
+  const away = (likely: number) => Math.max(beside.low / likely, likely / beside.high, 1);
+  return [10, 100, 1000]
+    .map((zeros) => price * zeros)
+    .filter((likely) => away(likely) <= FAR || (price < 1000 && likely === price * 1000))
+    .sort((one, other) => away(one) - away(other));
 }
 
-const isSettled = (item: ImportItem, edit: ItemEdit | undefined, index: number, price: number | null, items: readonly ImportItem[]) => isPrice(price) && likelyPrice(item, edit, index, price, items) === null;
+const isSettled = (item: ImportItem, edit: ItemEdit | undefined, index: number, price: number | null, items: readonly ImportItem[]) => isPrice(price) && likelyPrices(item, edit, index, price, items).length === 0;
 
 export const openPricesOf = (item: ImportItem, edit: ItemEdit | undefined, items: readonly ImportItem[]): number =>
   variantsOf(item, edit).filter((variant, index) => !isSettled(item, edit, index, variant.price, items)).length;
@@ -184,15 +189,17 @@ export const categoryOf = (item: ImportItem, edits: Edits, known: ReadonlySet<nu
 
 // --- A dish that is on the menu already --------------------------------------------------------------------------------
 
-// The menu has a dish of this name in one size, the paper in one other ("yarim" against "to'liq"; the server sets no price
-// against the other then): it is added as a dish of its own. With more sizes on either side it may be the same dish: it is not.
-export const mayBeSeparate = (item: ImportItem): boolean => item.existing !== null && item.existing.variant_id === null && item.variants.length === 1;
+export type Existing = NonNullable<ImportItem['existing']>;
 
 export interface MenuDish {
   id: number;
   name: string;
-  variants?: ReadonlyArray<{ name?: string | null; unit?: string | null }> | null;
+  variants?: ReadonlyArray<{ id: number; name?: string | null; unit?: string | null; price?: string | number | null }> | null;
 }
+
+// The menu has a dish of this name in one size, the paper in one other ("yarim" against "to'liq"; the server sets no price
+// against the other then): it is added as a dish of its own. With more sizes on either side it may be the same dish: it is not.
+const mayBeSeparate = (item: ImportItem): boolean => item.existing !== null && item.existing.variant_id === null && item.variants.length === 1;
 
 // Those dishes, by key, with the dish the menu has
 export function separateDishes(items: readonly ImportItem[], menu: readonly MenuDish[]): Map<string, MenuDish> {
@@ -203,6 +210,63 @@ export function separateDishes(items: readonly ImportItem[], menu: readonly Menu
     if (dish?.variants?.length === 1) separate.set(item.key, dish);
   }
   return separate;
+}
+
+export const isRenamed = (item: ImportItem, edit: ItemEdit | undefined): boolean => edit?.name !== undefined && nameKey(edit.name) !== nameKey(item.name);
+
+// The items as the list shows them: what the server found on the menu by the paper's name, without the dishes of their own and those
+// that have another name by now, and with what was `found` by the name that was typed. An item that stays the same is the same object.
+export function shownItems(items: readonly ImportItem[], menu: readonly MenuDish[], renamed: ReadonlySet<string>, found: ReadonlyMap<string, Existing>): ImportItem[] {
+  return items.map((item) => {
+    // A dish the menu list here does not have yet: looked at again before anything is sent
+    const size = mayBeSeparate(item) ? (menu.find((one) => one.id === item.existing?.product_id)?.variants?.length ?? 1) : 0;
+    const existing = found.get(item.key) ?? (size === 1 || renamed.has(item.key) ? null : item.existing);
+    return existing === item.existing ? item : { ...item, existing };
+  });
+}
+
+export function byName(menu: readonly MenuDish[]): Map<string, MenuDish[]> {
+  const dishes = new Map<string, MenuDish[]>();
+  for (const dish of menu) dishes.set(nameKey(dish.name), [...(dishes.get(nameKey(dish.name)) ?? []), dish]);
+  return dishes;
+}
+
+const som = (price: string | number | null | undefined) => Math.trunc(Number(price ?? 0));
+const sizeKey = (name: string | null | undefined) => (nameKey(name ?? '') === 'standart' ? '' : nameKey(name ?? ''));
+
+// Whether two sizes may be one, as the server sees it: the same name, or the paper names none; a size against a nameless one while
+// their prices are near
+const sameSize = (paper: VariantDraft, menu: NonNullable<MenuDish['variants']>[number]): boolean => {
+  const [own, other, price] = [sizeKey(paper.name), sizeKey(menu.name), som(menu.price)];
+  if (paper.unit !== (menu.unit ?? 'piece')) return false;
+  return own === other || own === '' || (other === '' && paper.price !== null && Math.max(paper.price, price) <= 1.3 * Math.min(paper.price, price));
+};
+
+// The dish on the menu that this one, under the name and in the size the person left it, would only repeat. `item` as the server
+// gave it last.
+export function onMenu(item: ImportItem, edit: ItemEdit | undefined, dishes: ReadonlyMap<string, readonly MenuDish[]>): Existing | null {
+  const name = nameKey(nameOf(item, edit));
+  const own = variantsOf(item, edit);
+  let otherSize = false;
+  for (const dish of (name && dishes.get(name)) || []) {
+    const one = own.length === 1 && dish.variants?.length === 1 ? dish.variants[0] : undefined;
+    if (!one) return { product_id: dish.id, variant_id: null, price: null };
+    if (sameSize(own[0] as VariantDraft, one)) return { product_id: dish.id, variant_id: one.id, price: som(one.price) };
+    otherSize = true;
+  }
+  return isRenamed(item, edit) || (otherSize && mayBeSeparate(item)) ? null : item.existing;
+}
+
+// Whether the menu has all that was asked for, with these very prices
+export function isAllOnMenu(asked: ApplyBody, menu: readonly MenuDish[]): boolean {
+  const dishes = byName(menu);
+  return (
+    asked.items.every((item) =>
+      (dishes.get(nameKey(item.name)) ?? []).some(
+        ({ variants }) => variants?.length === item.variants.length && item.variants.every((own) => variants.some((one) => som(one.price) === own.price && sizeKey(one.name) === sizeKey(own.name))),
+      ),
+    ) && asked.prices.every((price) => menu.some((dish) => dish.variants?.some((one) => one.id === price.variant_id && som(one.price) === price.price)))
+  );
 }
 
 // The two prices it may have; null: they cannot be set against each other (several portions, or the paper's price is not clear)

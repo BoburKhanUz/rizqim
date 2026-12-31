@@ -72,7 +72,7 @@ export function Checking({ kind, current, arrived, onRequest, onDone, onDiscarde
     onRequest,
     onDone,
   });
-  const discard = useDiscard(kind, current.id);
+  const discard = useDiscard(kind, current.id, onDiscarded);
 
   // Gone to once, when it arrives and the list may be used again
   const read = useRef<typeof refusal>(null);
@@ -108,7 +108,7 @@ export function Checking({ kind, current, arrived, onRequest, onDone, onDiscarde
 
   const nothing = tally.rows.length === 0;
   const press = () => {
-    if (nothing) discard.mutate(undefined, { onSuccess: (gone) => gone && onDiscarded(false), onError: () => setDiscarding(true) });
+    if (nothing) discard.mutate(false, { onError: () => setDiscarding(true) });
     else if (tally.open > 0) goTo(list.current?.querySelector<HTMLElement>('input[data-open]'));
     else void apply();
   };
@@ -124,7 +124,7 @@ export function Checking({ kind, current, arrived, onRequest, onDone, onDiscarde
           title={t('sph_none_title')}
           text={t('sph_none_text')}
           action={
-            <Button loading={discard.isPending} onClick={() => discard.mutate(undefined, { onSuccess: (gone) => gone && onDiscarded(true) })}>
+            <Button loading={discard.isPending} onClick={() => discard.mutate(true)}>
               {t('ph_other_photos')}
             </Button>
           }
@@ -152,12 +152,6 @@ export function Checking({ kind, current, arrived, onRequest, onDone, onDiscarde
     >
       {mainWords(tally, t)}
     </Button>
-  );
-  // Beside the button that was pressed; while something is typed the keyboard leaves no room for it, and each line has its own words
-  const trouble = problems.length > 0 && (
-    <div className="basis-full [html[data-keyboard]_&]:hidden">
-      <Problems list={problems} />
-    </div>
   );
   const total = isMore(tally.total) && (
     <div className={cx(!wide && 'px-1')}>
@@ -202,7 +196,11 @@ export function Checking({ kind, current, arrived, onRequest, onDone, onDiscarde
         {tally.rows.length > 0 && rows}
         {wide && (
           <div className={cx('sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-4 border border-line bg-surface px-4 py-3.5', tally.rows.length > 0 ? 'rounded-b-card' : 'rounded-card')}>
-            {trouble}
+            {problems.length > 0 && (
+              <div className="basis-full">
+                <Problems list={problems} />
+              </div>
+            )}
             <div className="min-w-0 flex-1">{total}</div>
             {button}
           </div>
@@ -239,14 +237,8 @@ export function Checking({ kind, current, arrived, onRequest, onDone, onDiscarde
           </Button>
         )
       }
-      actions={
-        !wide && (
-          <>
-            {trouble}
-            {button}
-          </>
-        )
-      }
+      actions={!wide && button}
+      trouble={wide ? [] : problems}
     >
       <p role="status" className="sr-only">
         {tally.open > 0 ? mainWords(tally, t) : ''}
@@ -273,7 +265,7 @@ export function Checking({ kind, current, arrived, onRequest, onDone, onDiscarde
         />
       )}
       {viewer && <PhotoViewer kind={kind} photos={photos} urls={urls} line={viewer.line} start={viewer.n} onClose={() => setViewer(null)} />}
-      {discarding && <DiscardDialog words="sph" discard={discard} onDiscarded={() => onDiscarded(false)} onClose={() => setDiscarding(false)} />}
+      {discarding && <DiscardDialog words="sph" discard={discard} onClose={() => setDiscarding(false)} />}
     </Frame>
   );
 }

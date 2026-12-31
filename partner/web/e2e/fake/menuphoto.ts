@@ -194,6 +194,8 @@ export class FakeMenuPhoto {
       if (req.idempotencyKey) this.keys.set(req.idempotencyKey, reply)
       return reply
     }
+    // What the menu has is looked up anew with every question
+    for (const one of this.imports.values()) if (one.status === 'ready') one.items = one.items.map((item) => ({ ...item, existing: this.existing(item) }))
     if (req.path === '/v1/owner/menu-imports/open') return ok(this.current)
 
     const [, id, rest = ''] = /^\/v1\/owner\/menu-imports\/(\d+)(\/.*)?$/.exec(req.path) ?? []

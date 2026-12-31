@@ -731,7 +731,7 @@ test('a price with a zero missing is asked about where it is typed', async ({ pa
   const mastava = page.getByRole('group', { name: /^Mastava/ })
   await mastava.getByRole('textbox').fill('2800')
   await mastava.getByRole('textbox').press('Enter')
-  await expect(mastava.getByText("2 800 so'mmi yoki 28 000 so'mmi?")).toBeVisible()
+  await expect(mastava.getByText("28 000 yoki 2 800 so'mmi?")).toBeVisible()
   await shot(page, 'phone-zero')
   expect(await unreadable(page)).toEqual([])
   // The button at the bottom does not take it over either
@@ -750,7 +750,7 @@ test('a price with a zero missing is asked about where it is typed', async ({ pa
   const sheet = page.getByRole('dialog', { name: 'Taomni tuzatish' })
   await sheet.getByLabel("Narxi, so'm: ").fill('3000')
   await main(page, 'Saqlash').click()
-  await expect(sheet.getByText("3 000 so'mmi yoki 30 000 so'mmi?", { exact: true })).toBeVisible()
+  await expect(sheet.getByText("30 000 yoki 3 000 so'mmi?", { exact: true })).toBeVisible()
   await sheet.getByRole('button', { name: '3 000', exact: true }).click()
   await main(page, 'Saqlash').click()
   await expect(main(page, /^Dimlama.*3\s000/)).toBeVisible()
@@ -762,7 +762,7 @@ test('a price with a zero missing is asked about where it is typed', async ({ pa
   await row.getByRole('textbox', { name: "Moshxo'rda: Narxi, so'm" }).fill('260')
   await expect(main(page, 'Yana 3 ta narx qoldi')).toBeVisible()
   await page.keyboard.press('Enter')
-  await expect(row.getByText("260 so'mmi yoki 26 000 so'mmi?")).toBeVisible()
+  await expect(row.getByText("26 000, 260 000 yoki 260 so'mmi?")).toBeVisible()
   await shot(page, 'computer-zero')
   expect(await unreadable(page)).toEqual([])
   await row.getByRole('button', { name: '26 000', exact: true }).click()
@@ -884,4 +884,179 @@ test('numbers that were read and may be no price are shown and asked about', asy
   await shot(page, '320-numbers')
   await group('Mastava').getByRole('button').first().click()
   await expect(main(page, 'Yana 3 ta narx qoldi')).toBeVisible()
+})
+
+// --- What the second look found ------------------------------------------------------------------------------------------
+
+/** A list with every price said, on a phone. */
+async function checked(page: Page, api: FakeBackend, signIn: Parameters<typeof openSignedIn>[1]) {
+  await page.setViewportSize(PHONE)
+  choyxona(api)
+  const opened = api.menuPhoto.ready()
+  await openSignedIn(page, signIn, '/menu/photo')
+  await allSaid(page)
+  return opened
+}
+const byHand = (api: FakeBackend, name: string, size = '', price = '40000.00') => api.menu.addProduct({ name, variants: [{ name: size, price }] })
+const applied = (api: FakeBackend) => api.callsTo('POST', /\/apply$/)
+
+test('what went wrong stands beside the button, wherever the list is', async ({ page, api, signIn }) => {
+  const opened = await checked(page, api, signIn)
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  const trouble = page.getByRole('alert').filter({ hasText: /\S/ })
+  api.menuPhoto.before = (req) => (req.method === 'GET' && req.path.endsWith(`/${opened.id}`) ? broken() : null)
+  await main(page, "19 ta taomni qo'shish").click()
+  await expect(trouble).toHaveText('Xatolik yuz berdi. Qayta urinib ko\'ring.')
+  await expect(trouble).toBeInViewport({ ratio: 1 })
+  await shot(page, 'phone-trouble')
+  api.menuPhoto.before = (req) => (req.path.endsWith('/apply') ? broken() : null)
+  await main(page, "19 ta taomni qo'shish").click()
+  await expect(trouble).toHaveText("Server javob bermadi. Tugmani yana bosing: taomlar ikki marta qo'shilmaydi.")
+  await expect(trouble).toBeInViewport({ ratio: 1 })
+  await page.setViewportSize(COMPUTER)
+  await expect(trouble).toBeInViewport({ ratio: 1 })
+  await shot(page, 'computer-trouble')
+})
+
+test('dishes added by hand meanwhile leave the list by name, and nothing is sent before that is seen', async ({ page, api, signIn }) => {
+  await checked(page, api, signIn)
+  await main(page, /^Dimlama/).click()
+  await page.getByLabel('Nomi').fill('Dimlama katta')
+  await main(page, 'Saqlash').click()
+  await main(page, /^Olivye/).click()
+  await page.getByLabel('Nomi').fill('Olivye salati')
+  await main(page, 'Saqlash').click()
+  byHand(api, "Sho'rva")
+  // By the name that was typed, in any spelling; the paper's own name is another dish now
+  byHand(api, 'Димлама (катта)')
+  byHand(api, 'Olivye')
+  // Another size is another dish
+  byHand(api, 'Tovuq shashlik', '2 six')
+  byHand(api, 'Jigar shashlik', '2 six')
+  byHand(api, 'Jigar shashlik', '1 six')
+  await main(page, "19 ta taomni qo'shish").click()
+  const told = page.getByText(/ro'yxatdan olindi\.$/)
+  await expect(told).toHaveText("«Sho'rva», «Dimlama katta», «Jigar shashlik» menyuga qo'shib bo'lingan, ro'yxatdan olindi.")
+  await expect(told).toBeInViewport({ ratio: 1 })
+  expect(applied(api)).toHaveLength(0)
+  await shot(page, 'phone-taken')
+  await main(page, "16 ta taomni qo'shish").click()
+  await expect(page.getByText("16 ta taom qo'shildi")).toBeVisible()
+  const names = (applied(api)[0].body as { items: Array<{ name: string }> }).items.map((item) => item.name)
+  expect(names).toContain('Olivye salati')
+  expect(names).toContain('Tovuq shashlik')
+  expect(names).not.toContain('Dimlama katta')
+})
+
+test('a dish that shows up on the menu while the list is open is named too, and the marks of the list stay', async ({ page, api, signIn }) => {
+  await page.clock.install()
+  await checked(page, api, signIn)
+  await main(page, /^Dimlama/).click()
+  await page.getByLabel('Nomi').fill('Dimlama <katta>')
+  await main(page, 'Saqlash').click()
+  await main(page, "19 ta taomni qo'shish").click()
+  const refused = page.getByText("Taom nomida < va > belgilari bo'lmasin.")
+  await expect(refused).toBeVisible()
+  byHand(api, "Sho'rva")
+  byHand(api, 'Tovuq shashlik', '2 six')
+  // What was asked a moment ago is not asked again
+  await page.clock.fastForward(16_000)
+  await comeBack(page)
+  await expect(page.getByText("«Sho'rva» menyuga qo'shib bo'lingan, ro'yxatdan olindi.")).toBeInViewport({ ratio: 1 })
+  await expect(page.getByText("Menyuda «Tovuq shashlik» bor (2 six). Bu alohida taom bo'lib qo'shiladi.")).toBeVisible()
+  await expect(refused).toBeVisible()
+})
+
+test('after an error with nothing saved the menu is looked at again before the second try', async ({ page, api, signIn }) => {
+  await checked(page, api, signIn)
+  api.menuPhoto.before = (req) => (req.path.endsWith('/apply') ? broken() : null)
+  await main(page, "19 ta taomni qo'shish").click()
+  await expect(page.getByText('Server javob bermadi.')).toBeVisible()
+  api.menuPhoto.before = () => null
+  byHand(api, 'Dimlama')
+  await main(page, "19 ta taomni qo'shish").click()
+  await expect(page.getByText("«Dimlama» menyuga qo'shib bo'lingan, ro'yxatdan olindi.")).toBeVisible()
+  await main(page, "18 ta taomni qo'shish").click()
+  await expect(page.getByText("18 ta taom qo'shildi")).toBeVisible()
+  expect(api.menu.products.filter((product) => product.name === 'Dimlama')).toHaveLength(1)
+})
+
+for (const press of [true, false]) {
+  test(`a price changed after the lost answer is not said to be on the menu${press ? '' : ', also when the page finds out by itself'}`, async ({ page, api, signIn }) => {
+    const opened = await checked(page, api, signIn)
+    api.menuPhoto.loseAnswers = 1
+    api.menuPhoto.before = (req) => (opened.status === 'applied' && req.method === 'GET' && req.path.endsWith(`/${opened.id}`) ? broken() : null)
+    await main(page, "19 ta taomni qo'shish").click()
+    await expect(page.getByText('Server javob bermadi.')).toBeVisible()
+    await main(page, /^Dimlama/).click()
+    await page.getByLabel("Narxi, so'm: ").fill('45000')
+    await main(page, 'Saqlash').click()
+    api.menuPhoto.before = () => null
+    if (press) await main(page, "19 ta taomni qo'shish").click()
+    else await comeBack(page)
+    await expect(page.getByRole('heading', { name: "Bu taomlar menyuga qo'shib bo'lingan" })).toBeVisible()
+    await expect(page.getByText("Keyingi o'zgarishlaringiz menyuga tushmagan bo'lishi mumkin. Narxlarni Menyu sahifasida to'g'rilang.")).toBeVisible()
+    await main(page, 'Menyuga qaytish').click()
+    await expect(page).toHaveURL(/\/menu$/)
+    await expect(page.getByText(/ta taom qo'shildi/)).toBeHidden()
+  })
+}
+
+test('the reading ends while the photos are being thrown away: it is back to the menu all the same', async ({ page, api, signIn }) => {
+  await page.setViewportSize(PHONE)
+  choyxona(api)
+  const opened = api.menuPhoto.start()
+  await openSignedIn(page, signIn, '/menu/photo')
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => (answer = resolve))
+  await page.route(new RegExp(`/menu-imports/${opened.id}$`), async (route) => {
+    if (route.request().method() === 'DELETE') await held
+    await route.continue()
+  })
+  await main(page, 'Bekor qilish').click()
+  await main(page, 'Voz kechish').click()
+  api.menuPhoto.finish(1)
+  api.menuPhoto.finish(2)
+  // Longer than the page waits between two questions
+  await page.waitForTimeout(4_000)
+  await expect(page.getByRole('alertdialog')).toBeVisible()
+  answer()
+  await expect(page).toHaveURL(/\/menu$/)
+  expect(opened.status).toBe('discarded')
+})
+
+test('why a photo was not taken is said at that photo', async ({ page, api, signIn }) => {
+  await page.setViewportSize(PHONE)
+  choyxona(api)
+  api.menuPhoto.start()
+  api.menuPhoto.finish(1, 'unavailable')
+  api.menuPhoto.finish(2, 'unavailable')
+  api.menuPhoto.uploadsLeft = 1
+  await openSignedIn(page, signIn, '/menu/photo')
+  await main(page, "Qayta o'qish").click()
+  await expect(page.getByRole('heading', { name: "Menyu o'qilmoqda", level: 1 })).toBeVisible()
+  const rows = page.getByRole('main').getByRole('listitem')
+  await expect(rows.nth(1)).toContainText("So'rovlar juda ko'p.")
+  await expect(rows.nth(0)).not.toContainText("So'rovlar juda ko'p.")
+  await shot(page, 'phone-photo-refused')
+})
+
+test('with large text on a small phone a price keeps its room, and the question about its zeros is seen', async ({ page, api, signIn }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  choyxona(api)
+  api.menuPhoto.ready()
+  await openSignedIn(page, signIn, '/menu/photo')
+  await page.addStyleTag({ content: LARGE })
+  const mastava = page.getByRole('group', { name: /^Mastava/ })
+  const field = mastava.getByRole('textbox')
+  await field.fill('2800')
+  expect((await field.boundingBox())!.width).toBeGreaterThan(180)
+  await field.press('Enter')
+  const question = mastava.getByText("28 000 yoki 2 800 so'mmi?")
+  await expect.poll(async () => {
+    const [box, bar] = [(await question.boundingBox())!, (await main(page, 'Yana 3 ta narx qoldi').boundingBox())!]
+    return box.y >= 0 && box.y + box.height <= bar.y
+  }).toBe(true)
+  await noSideways(page)
+  await shot(page, '320-zero-large')
 })

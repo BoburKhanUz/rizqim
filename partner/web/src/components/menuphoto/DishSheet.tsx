@@ -7,7 +7,7 @@ import { useI18n } from '../I18nProvider';
 import type { ImportPhoto } from '../photo/kind';
 import { LineCut } from '../photo/LineCut';
 import type { ImportItem } from './api';
-import { categoryOf, editOf, isPrice, likelyPrice, nameOf, variantsOf, withEdit, type Edits } from './check';
+import { categoryOf, editOf, isPrice, likelyPrices, nameOf, variantsOf, withEdit, type Edits } from './check';
 import { PriceInput } from './PriceInput';
 import { PriceQuestion } from './PriceQuestion';
 import type { ItemActions } from './useCheck';
@@ -37,14 +37,14 @@ export function DishSheet({ item, items, edits, categories, known, photo, url, w
   const [variants, setVariants] = useState(() => variantsOf(item, edit));
   const [sure, setSure] = useState(edit?.sure ?? {});
   const [checked, setChecked] = useState(false);
-  const likelyOf = (index: number) => likelyPrice(item, { of: item.name, sure }, index, variants[index]?.price ?? null, items);
+  const likelyOf = (index: number) => likelyPrices(item, { of: item.name, sure }, index, variants[index]?.price ?? null, items);
   const nameError = name.trim() === '' ? (checked ? t('mph_name_needed') : undefined) : errors.name;
   const change = (index: number, part: Partial<(typeof variants)[number]>) => setVariants((old) => old.map((variant, i) => (i === index ? { ...variant, ...part } : variant)));
   const placed = /^(name|variants\.\d+\.(name|price))$/;
 
   const save = () => {
     setChecked(true);
-    if (name.trim() === '' || variants.some((variant, index) => !isPrice(variant.price) || likelyOf(index) !== null)) return;
+    if (name.trim() === '' || variants.some((variant, index) => !isPrice(variant.price) || likelyOf(index).length > 0)) return;
     const chosen = category === '' ? null : Number(category);
     actions.edit(item, (old) => withEdit(old, item, { name: name.trim(), variants, sure, answered: true, ...(chosen !== null && chosen !== before && { categoryId: chosen }) }));
     onClose();
@@ -91,7 +91,7 @@ export function DishSheet({ item, items, edits, categories, known, photo, url, w
           {variants.map((variant, index) => {
             const open = !isPrice(variant.price);
             const message = errors[`variants.${index}.price`] ?? errors[`variants.${index}.name`] ?? (checked && open ? priceTrouble(variant.price, t, language) : undefined);
-            const likely = checked ? likelyOf(index) : null;
+            const likely = checked ? likelyOf(index) : [];
             const nth = variants.length > 1 ? ` ${index + 1}` : '';
             return (
               <div key={index} className="contents">
@@ -121,7 +121,7 @@ export function DishSheet({ item, items, edits, categories, known, photo, url, w
                     {message}
                   </p>
                 )}
-                {likely !== null && variant.price !== null && (
+                {likely.length > 0 && variant.price !== null && (
                   <div className="col-span-2">
                     <PriceQuestion
                       price={variant.price}

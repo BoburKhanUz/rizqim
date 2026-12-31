@@ -1,14 +1,15 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { fetchOwnerProducts, isStaffApiError, newIdempotencyKey, useStaffApi, type StaffApi } from '@rizqim/staff';
 import { useT } from '../I18nProvider';
 import { describeError } from '../menu/serverError';
-import type { OwnRequest } from '../photo/PhotoFlow';
+import type { CheckProps } from '../photo/PhotoFlow';
 import { photoKeys } from '../photo/kind';
 import { applyImport, MENU_PHOTO, type ApplyBody, type ApplyResult, type ImportItem, type MenuImport } from './api';
-import { applyBody, editOf, nameOf, placeErrors, withEdit, type Edits } from './check';
+import { applyBody, byName, editOf, isAllOnMenu, nameOf, onMenu, placeErrors, withEdit, type Edits, type Existing } from './check';
+import { useMenuNow } from './useMenuNow';
 
 export const MAX_DISHES = 300;
 
@@ -27,11 +28,12 @@ async function pricesNow(api: StaffApi, error: unknown, body: ApplyBody): Promis
 }
 
 // Putting the dishes on the menu: once, however often the button is pressed, and with every refusal at the dish it is about.
-// `separate`: dishes that are added though the menu has one of their name.
-export function useApply({ current, separate, edits, setEdits, known, onRefused, onRequest, onDone }: { current: MenuImport; separate: ReadonlyMap<string, unknown>; edits: Edits; setEdits: (change: (edits: Edits) => Edits) => void; known: ReadonlySet<number>; onRefused: (dishes: ByDish) => void; onRequest: (own: OwnRequest) => void; onDone: (result: ApplyResult) => void }) {
+// `onFound`: dishes that are on the menu by now under the name they were given here.
+export function useApply({ current, edits, setEdits, known, onFound, onRefused, onRequest, onDone }: { current: MenuImport; edits: Edits; setEdits: (change: (edits: Edits) => Edits) => void; known: ReadonlySet<number>; onFound: (found: ReadonlyMap<string, Existing>) => void; onRefused: (dishes: ByDish) => void; onRequest: CheckProps<MenuImport, ApplyResult>['onRequest']; onDone: (result: ApplyResult) => void }) {
   const t = useT();
   const api = useStaffApi();
   const queryClient = useQueryClient();
+  const menuNow = useMenuNow();
   const [sending, setSending] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
   const busy = useRef(false);
@@ -39,6 +41,20 @@ export function useApply({ current, separate, edits, setEdits, known, onRefused,
   const last = useRef<{ body: string; key: string } | null>(null);
   // A request of ours went out and nobody knows what became of it
   const lost = useRef(false);
+  // Then `asked` is what the person wants on the menu by now
+  const wait = useCallback(
+    (asked: ApplyBody) =>
+      onRequest('lost', () =>
+        menuNow().then(
+          (menu) => isAllOnMenu(asked, menu),
+          () => false,
+        ),
+      ),
+    [menuNow, onRequest],
+  );
+  useEffect(() => {
+    if (lost.current) wait(applyBody(current.items, edits, known));
+  }, [current.items, edits, known, wait]);
 
   const refuse = (messages: string[], dishes: ByDish = {}) => {
     setProblems(messages);
@@ -50,7 +66,8 @@ export function useApply({ current, separate, edits, setEdits, known, onRefused,
   async function failed(error: unknown, body: ApplyBody) {
     const answered = isStaffApiError(error) && error.status < 500;
     lost.current = !answered;
-    onRequest(answered ? null : 'lost');
+    if (answered) onRequest(null);
+    else wait(body);
     if (answered) last.current = null;
     if (isStaffApiError(error) && error.reason === 'price_changed') {
       const now = await pricesNow(api, error, body);
@@ -84,29 +101,35 @@ export function useApply({ current, separate, edits, setEdits, known, onRefused,
       busy.current = false;
       setSending(false);
     };
-    if (!lost.current) {
-      // Somebody else may have been quicker: then the step follows from the import, and nothing is sent
-      let now: MenuImport | null;
-      try {
-        now = await ask();
-      } catch (error) {
-        return stop(describeError(error, t).message);
-      }
+    // Before every sending: somebody else may have been quicker, or our own lost request got there. Then the step follows from the
+    // import, and nothing is sent.
+    try {
+      const [now, menu] = await Promise.all([ask(), menuNow()]);
       if (now?.status !== 'ready') return stop();
       if (asRead(now.items) !== asRead(current.items)) return stop(t('ph_list_changed'));
-      // What somebody put on the menu by hand meanwhile is not added a second time
-      const onMenu = new Set(now.items.filter((item) => item.existing && !(separate.has(item.key) && item.existing.variant_id === null)).map((item) => item.key));
-      body.items = body.items.filter((item) => !onMenu.has(item.key));
-      if (body.items.length + body.prices.length === 0) return stop();
+      // What somebody put on the menu by hand meanwhile leaves the list first, and is seen to (Checking says which)
+      const dishes = byName(menu);
+      const found = new Map<string, Existing>();
+      for (const item of now.items) {
+        const existing = body.items.some((one) => one.key === item.key) && onMenu(item, editOf(item, edits), dishes);
+        if (existing) found.set(item.key, existing);
+      }
+      if (found.size > 0) {
+        onFound(found);
+        return stop();
+      }
+    } catch (error) {
+      return stop(describeError(error, t).message);
     }
     const json = JSON.stringify(body);
     if (last.current?.body !== json) last.current = { body: json, key: newIdempotencyKey() };
     onRequest('sending');
     try {
       const result = await applyImport(api, current.id, body, last.current.key);
-      if (!result.already || lost.current) return onDone(result);
-      // It was on the menu before we came: their work, not ours
-      onRequest(null);
+      if (!result.already) return onDone(result);
+      // It was on the menu before we came: by our lost request, or somebody else's work
+      if (lost.current) wait(body);
+      else onRequest(null);
       await ask().then(
         () => stop(),
         (error: unknown) => stop(describeError(error, t).message),

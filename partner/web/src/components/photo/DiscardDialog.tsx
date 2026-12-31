@@ -7,7 +7,7 @@ import type { useDiscard } from './hooks';
 import type { PhotoKind } from './kind';
 
 // Asked before the photos and what was read from them are thrown away
-export function DiscardDialog({ words, discard, onDiscarded, onClose }: { words: PhotoKind['words']; discard: ReturnType<typeof useDiscard>; onDiscarded: () => void; onClose: () => void }) {
+export function DiscardDialog({ words, discard, onClose }: { words: PhotoKind['words']; discard: ReturnType<typeof useDiscard>; onClose: () => void }) {
   const t = useT();
   return (
     <ConfirmDialog
@@ -18,7 +18,7 @@ export function DiscardDialog({ words, discard, onDiscarded, onClose }: { words:
       closeLabel={t('ph_close')}
       busy={discard.isPending}
       error={discard.error ? describeError(discard.error, t).message : null}
-      onConfirm={() => discard.mutate(undefined, { onSuccess: (gone) => gone && onDiscarded() })}
+      onConfirm={() => discard.mutate(false)}
       onClose={onClose}
     />
   );
