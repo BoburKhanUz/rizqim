@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'channel3.dart';
+import 'channel6.dart';
 
 part 'prices7.g.dart';
 
@@ -20,7 +20,7 @@ class Prices7 {
   factory Prices7.fromJson(Map<String, Object?> json) =>
       _$Prices7FromJson(json);
 
-  final Channel3 channel;
+  final Channel6 channel;
   @JsonKey(name: 'product_variant_id')
   final int? productVariantId;
   final num? price;

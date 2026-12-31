@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data501.dart';
+import 'data502.dart';
 
 part 'get_v1_pos_queue_response.g.dart';
 
@@ -21,7 +21,7 @@ class GetV1PosQueueResponse {
 
   final bool success;
   final String message;
-  final Data501 data;
+  final Data502 data;
 
   Map<String, Object?> toJson() => _$GetV1PosQueueResponseToJson(this);
 }

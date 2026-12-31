@@ -11,7 +11,7 @@ PutV1MeOrderAlertAwayResponse _$PutV1MeOrderAlertAwayResponseFromJson(
 ) => PutV1MeOrderAlertAwayResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data77.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data78.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PutV1MeOrderAlertAwayResponseToJson(

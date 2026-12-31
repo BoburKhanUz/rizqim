@@ -7,7 +7,7 @@ part of 'channels3.dart';
 // **************************************************************************
 
 Channels3 _$Channels3FromJson(Map<String, dynamic> json) => Channels3(
-  channel: Channel3.fromJson(json['channel'] as String),
+  channel: Channel6.fromJson(json['channel'] as String),
   isHidden: json['is_hidden'] as bool?,
   pricePercent: json['price_percent'] as num?,
 );

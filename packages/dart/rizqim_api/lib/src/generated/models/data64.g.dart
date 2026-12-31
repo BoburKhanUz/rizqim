@@ -7,27 +7,21 @@ part of 'data64.dart';
 // **************************************************************************
 
 Data64 _$Data64FromJson(Map<String, dynamic> json) => Data64(
-  courier: Courier8.fromJson(json['courier'] as Map<String, dynamic>),
-  shift: json['shift'] == null
-      ? null
-      : Shift5.fromJson(json['shift'] as Map<String, dynamic>),
-  ingest: json['ingest'],
-  settings: Settings2.fromJson(json['settings'] as Map<String, dynamic>),
-  gps: json['gps'],
-  cash: json['cash'],
-  release: Release3.fromJson(json['release'] as Map<String, dynamic>),
-  serverTime: json['server_time'] as String,
-  rev: json['rev'] as String?,
+  total: json['total'] as String,
+  paid: json['paid'] as String,
+  unpaid: json['unpaid'] as String,
+  deliveries: (json['deliveries'] as num).toInt(),
+  cashCollected: json['cash_collected'] as String,
+  days: (json['days'] as List<dynamic>)
+      .map((e) => Days2.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data64ToJson(Data64 instance) => <String, dynamic>{
-  'courier': instance.courier,
-  'shift': instance.shift,
-  'ingest': instance.ingest,
-  'settings': instance.settings,
-  'gps': instance.gps,
-  'cash': instance.cash,
-  'release': instance.release,
-  'server_time': instance.serverTime,
-  'rev': instance.rev,
+  'total': instance.total,
+  'paid': instance.paid,
+  'unpaid': instance.unpaid,
+  'deliveries': instance.deliveries,
+  'cash_collected': instance.cashCollected,
+  'days': instance.days,
 };

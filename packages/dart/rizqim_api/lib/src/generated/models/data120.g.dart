@@ -7,15 +7,43 @@ part of 'data120.dart';
 // **************************************************************************
 
 Data120 _$Data120FromJson(Map<String, dynamic> json) => Data120(
-  staff: (json['staff'] as num).toInt(),
-  devices: (json['devices'] as num).toInt(),
-  zones: (json['zones'] as num).toInt(),
-  openOrders: (json['open_orders'] as num).toInt(),
+  id: (json['id'] as num).toInt(),
+  name: json['name'] as String,
+  phone: json['phone'] as String?,
+  address: json['address'] as String?,
+  regionId: (json['region_id'] as num?)?.toInt(),
+  districtId: (json['district_id'] as num?)?.toInt(),
+  latitude: json['latitude'] as num?,
+  longitude: json['longitude'] as num?,
+  radiusKm: json['radius_km'] as num,
+  status: json['status'] as String,
+  isActive: json['is_active'] as bool,
+  workingHours: WorkingHours4.fromJson(
+    json['working_hours'] as Map<String, dynamic>,
+  ),
+  isOpenNow: json['is_open_now'] as bool,
+  createdAt: json['created_at'] as String?,
+  updatedAt: json['updated_at'] as String?,
+  pause: json['pause'] == null
+      ? null
+      : Pause4.fromJson(json['pause'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data120ToJson(Data120 instance) => <String, dynamic>{
-  'staff': instance.staff,
-  'devices': instance.devices,
-  'zones': instance.zones,
-  'open_orders': instance.openOrders,
+  'id': instance.id,
+  'name': instance.name,
+  'phone': instance.phone,
+  'address': instance.address,
+  'region_id': instance.regionId,
+  'district_id': instance.districtId,
+  'latitude': instance.latitude,
+  'longitude': instance.longitude,
+  'radius_km': instance.radiusKm,
+  'status': instance.status,
+  'is_active': instance.isActive,
+  'working_hours': instance.workingHours,
+  'is_open_now': instance.isOpenNow,
+  'created_at': instance.createdAt,
+  'updated_at': instance.updatedAt,
+  'pause': instance.pause,
 };

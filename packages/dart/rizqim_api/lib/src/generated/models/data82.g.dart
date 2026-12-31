@@ -6,9 +6,16 @@ part of 'data82.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data82 _$Data82FromJson(Map<String, dynamic> json) =>
-    Data82(user: User.fromJson(json['user'] as Map<String, dynamic>));
+Data82 _$Data82FromJson(Map<String, dynamic> json) => Data82(
+  changeToken: json['change_token'] as String,
+  method: json['method'] as String,
+  expiresIn: (json['expires_in'] as num).toInt(),
+  matchCode: json['match_code'] as String?,
+);
 
 Map<String, dynamic> _$Data82ToJson(Data82 instance) => <String, dynamic>{
-  'user': instance.user,
+  'change_token': instance.changeToken,
+  'method': instance.method,
+  'match_code': instance.matchCode,
+  'expires_in': instance.expiresIn,
 };

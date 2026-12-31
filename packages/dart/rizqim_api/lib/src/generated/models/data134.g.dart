@@ -14,7 +14,7 @@ Data134 _$Data134FromJson(Map<String, dynamic> json) => Data134(
   prices: (json['prices'] as List<dynamic>).map((e) => e as String).toList(),
   isActive: json['is_active'] as bool,
   slots: (json['slots'] as List<dynamic>)
-      .map((e) => Slots3.fromJson(e as Map<String, dynamic>))
+      .map((e) => Slots2.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

@@ -11,7 +11,7 @@ PatchV1OwnerPrintersIdResponse _$PatchV1OwnerPrintersIdResponseFromJson(
 ) => PatchV1OwnerPrintersIdResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data282.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data283.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PatchV1OwnerPrintersIdResponseToJson(

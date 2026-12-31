@@ -4,8 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'working_hours4.dart';
-import 'pause4.dart';
+import 'working_hours3.dart';
+import 'pause3.dart';
 
 part 'data119.g.dart';
 
@@ -49,14 +49,14 @@ class Data119 {
   @JsonKey(name: 'is_active')
   final bool isActive;
   @JsonKey(name: 'working_hours')
-  final WorkingHours4 workingHours;
+  final WorkingHours3 workingHours;
   @JsonKey(name: 'is_open_now')
   final bool isOpenNow;
   @JsonKey(name: 'created_at')
   final String? createdAt;
   @JsonKey(name: 'updated_at')
   final String? updatedAt;
-  final Pause4? pause;
+  final Pause3? pause;
 
   Map<String, Object?> toJson() => _$Data119ToJson(this);
 }

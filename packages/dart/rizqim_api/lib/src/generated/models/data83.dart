@@ -4,15 +4,17 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'user.dart';
+
 part 'data83.g.dart';
 
 @JsonSerializable()
 class Data83 {
-  const Data83({required this.state});
+  const Data83({required this.user});
 
   factory Data83.fromJson(Map<String, Object?> json) => _$Data83FromJson(json);
 
-  final String state;
+  final User user;
 
   Map<String, Object?> toJson() => _$Data83ToJson(this);
 }

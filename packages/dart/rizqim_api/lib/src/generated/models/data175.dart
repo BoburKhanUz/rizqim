@@ -4,24 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'user.dart';
+
 part 'data175.g.dart';
 
 @JsonSerializable()
 class Data175 {
-  const Data175({
-    required this.statements,
-    required this.notCountedFrom,
-    required this.courierEarnings,
-  });
+  const Data175({required this.employee, required this.inviteLink});
 
   factory Data175.fromJson(Map<String, Object?> json) =>
       _$Data175FromJson(json);
 
-  final String statements;
-  @JsonKey(name: 'not_counted_from')
-  final String? notCountedFrom;
-  @JsonKey(name: 'courier_earnings')
-  final String courierEarnings;
+  final User employee;
+  @JsonKey(name: 'invite_link')
+  final String inviteLink;
 
   Map<String, Object?> toJson() => _$Data175ToJson(this);
 }

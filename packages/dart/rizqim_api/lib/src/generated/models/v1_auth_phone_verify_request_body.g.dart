@@ -18,6 +18,9 @@ V1AuthPhoneVerifyRequestBody _$V1AuthPhoneVerifyRequestBodyFromJson(
       ? null
       : Account.fromJson(json['account'] as String),
   fleet: json['fleet'] as bool?,
+  channel: json['channel'] == null
+      ? null
+      : Channel3.fromJson(json['channel'] as String),
 );
 
 Map<String, dynamic> _$V1AuthPhoneVerifyRequestBodyToJson(
@@ -28,4 +31,5 @@ Map<String, dynamic> _$V1AuthPhoneVerifyRequestBodyToJson(
   'code': instance.code,
   'account': instance.account,
   'fleet': instance.fleet,
+  'channel': instance.channel,
 };
