@@ -91,6 +91,40 @@ abstract class PhotoImports
     // --- Photos -------------------------------------------------------------------------------------------------------
 
     /**
+     * The day's limits, asked before anything is done with the pictures.
+     *
+     * @throws ImportRefused
+     */
+    public function checkDay(int $storeId): void
+    {
+        $today = now('Asia/Tashkent')->startOfDay()->utc();
+        $limit = (int) config(static::settings() . '.store_per_day');
+        if ($this->ofStore($storeId)->where('created_at', '>=', $today)->count() >= $limit) {
+            throw (static::refused())::storeLimit($limit);
+        }
+        // Every store's imports of the day: the number alone, never a row
+        $all = TenantRls::asApp(fn () => DB::table(self::table())->where('created_at', '>=', $today)->count());
+        if ($all >= (int) config(static::settings() . '.platform_per_day')) {
+            throw (static::refused())::platformLimit();
+        }
+    }
+
+    /**
+     * Whether the import may ask for one reading more.
+     *
+     * @param  TImport  $import
+     *
+     * @throws ImportRefused
+     */
+    public function checkReadings(PhotoImport $import): void
+    {
+        $limit = (int) config(static::settings() . '.readings_per_import');
+        if ($import->readings()->count() >= $limit) {
+            throw (static::refused())::readingLimit($limit);
+        }
+    }
+
+    /**
      * A new import; the open one in its place, if any, is discarded.
      *
      * @param  array<string, mixed>  $row  its own columns
@@ -135,10 +169,7 @@ abstract class PhotoImports
         return $this->withFiles($import->store_id, [$picture], fn (array $paths) => DB::transaction(function () use ($import, $n, $picture, $paths) {
             $import = $this->lockOpen($import);
             $old = $this->photo($import, $n);
-            $limit = (int) config(static::settings() . '.readings_per_import');
-            if ($import->readings()->count() >= $limit) {
-                throw (static::refused())::readingLimit($limit);
-            }
+            $this->checkReadings($import);
             $this->leaveOut($old);
             $this->addPhoto($import, $n, $picture, $paths[0]);
 
@@ -232,23 +263,6 @@ abstract class PhotoImports
     protected function ofStore(int $storeId): Builder
     {
         return (static::imports())::query()->where('store_id', $storeId);
-    }
-
-    /**
-     * @throws ImportRefused
-     */
-    private function checkDay(int $storeId): void
-    {
-        $today = now('Asia/Tashkent')->startOfDay()->utc();
-        $limit = (int) config(static::settings() . '.store_per_day');
-        if ($this->ofStore($storeId)->where('created_at', '>=', $today)->count() >= $limit) {
-            throw (static::refused())::storeLimit($limit);
-        }
-        // Every store's imports of the day: the number alone, never a row
-        $all = TenantRls::asApp(fn () => DB::table(self::table())->where('created_at', '>=', $today)->count());
-        if ($all >= (int) config(static::settings() . '.platform_per_day')) {
-            throw (static::refused())::platformLimit();
-        }
     }
 
     private static function table(): string

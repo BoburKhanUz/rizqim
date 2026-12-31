@@ -4,20 +4,43 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'movement.dart';
-import 'shift11.dart';
+import 'fiscal43.dart';
 
 part 'data518.g.dart';
 
 @JsonSerializable()
 class Data518 {
-  const Data518({required this.movement, required this.shift});
+  const Data518({
+    required this.uuid,
+    required this.orderUuid,
+    required this.billUuid,
+    required this.paymentUuid,
+    required this.amount,
+    required this.method,
+    required this.reason,
+    required this.approvedBy,
+    required this.fiscal,
+    required this.createdAt,
+  });
 
   factory Data518.fromJson(Map<String, Object?> json) =>
       _$Data518FromJson(json);
 
-  final Movement movement;
-  final Shift11 shift;
+  final String uuid;
+  @JsonKey(name: 'order_uuid')
+  final String? orderUuid;
+  @JsonKey(name: 'bill_uuid')
+  final String? billUuid;
+  @JsonKey(name: 'payment_uuid')
+  final String? paymentUuid;
+  final String amount;
+  final String method;
+  final String reason;
+  @JsonKey(name: 'approved_by')
+  final int? approvedBy;
+  final Fiscal43 fiscal;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
 
   Map<String, Object?> toJson() => _$Data518ToJson(this);
 }

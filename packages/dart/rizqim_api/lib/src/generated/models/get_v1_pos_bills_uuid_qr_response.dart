@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data411.dart';
+import 'data418.dart';
 
 part 'get_v1_pos_bills_uuid_qr_response.g.dart';
 
@@ -21,7 +21,7 @@ class GetV1PosBillsUuidQrResponse {
 
   final bool success;
   final String message;
-  final Data411 data;
+  final Data418 data;
 
   Map<String, Object?> toJson() => _$GetV1PosBillsUuidQrResponseToJson(this);
 }

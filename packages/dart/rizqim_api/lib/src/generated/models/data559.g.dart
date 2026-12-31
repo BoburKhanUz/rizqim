@@ -7,17 +7,27 @@ part of 'data559.dart';
 // **************************************************************************
 
 Data559 _$Data559FromJson(Map<String, dynamic> json) => Data559(
-  enabled: json['enabled'] as bool,
-  minLeadMinutes: (json['min_lead_minutes'] as num).toInt(),
-  slotMinutes: (json['slot_minutes'] as num).toInt(),
-  slots: (json['slots'] as List<dynamic>)
-      .map((e) => Slots11.fromJson(e as Map<String, dynamic>))
+  status: OrderStatus.fromJson(json['status'] as String),
+  allowed: json['allowed'] as bool,
+  reasons: (json['reasons'] as List<dynamic>)
+      .map((e) => Reasons.fromJson(e as Map<String, dynamic>))
       .toList(),
+  paidAmount: json['paid_amount'] as String,
+  refund: RefundRoute.fromJson(json['refund'] as String),
+  refunds: (json['refunds'] as List<dynamic>)
+      .map((e) => Refunds18.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  text: json['text'] as String,
+  holdRequired: json['hold_required'] as bool,
 );
 
 Map<String, dynamic> _$Data559ToJson(Data559 instance) => <String, dynamic>{
-  'enabled': instance.enabled,
-  'min_lead_minutes': instance.minLeadMinutes,
-  'slot_minutes': instance.slotMinutes,
-  'slots': instance.slots,
+  'status': instance.status,
+  'allowed': instance.allowed,
+  'reasons': instance.reasons,
+  'paid_amount': instance.paidAmount,
+  'refund': instance.refund,
+  'refunds': instance.refunds,
+  'text': instance.text,
+  'hold_required': instance.holdRequired,
 };

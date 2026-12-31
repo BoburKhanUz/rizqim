@@ -8,12 +8,16 @@ part of 'data360.dart';
 
 Data360 _$Data360FromJson(Map<String, dynamic> json) => Data360(
   branchId: (json['branch_id'] as num).toInt(),
-  changed: (json['changed'] as List<dynamic>)
-      .map((e) => Changed.fromJson(e as Map<String, dynamic>))
+  seesMoney: json['sees_money'] as bool,
+  movements: (json['movements'] as List<dynamic>)
+      .map((e) => Movements.fromJson(e as Map<String, dynamic>))
       .toList(),
+  nextCursor: json['next_cursor'] as String?,
 );
 
 Map<String, dynamic> _$Data360ToJson(Data360 instance) => <String, dynamic>{
   'branch_id': instance.branchId,
-  'changed': instance.changed,
+  'sees_money': instance.seesMoney,
+  'movements': instance.movements,
+  'next_cursor': instance.nextCursor,
 };

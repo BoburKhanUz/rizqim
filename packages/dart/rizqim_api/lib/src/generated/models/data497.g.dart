@@ -7,33 +7,15 @@ part of 'data497.dart';
 // **************************************************************************
 
 Data497 _$Data497FromJson(Map<String, dynamic> json) => Data497(
-  orderUuid: json['order_uuid'] as String,
-  number: (json['number'] as num).toInt(),
-  businessDate: json['business_date'] as String?,
-  status: json['status'] == null
-      ? null
-      : PickupStatus.fromJson(json['status'] as String),
-  channel: json['channel'] as String,
-  orderStatus: json['order_status'] as String,
-  readyAt: json['ready_at'] as String?,
-  calledAt: json['called_at'] as String?,
-  callCount: (json['call_count'] as num).toInt(),
-  handedAt: json['handed_at'] as String?,
-  openedAt: json['opened_at'] as String?,
-  tillUnpaid: json['till_unpaid'] as bool?,
+  totalBefore: json['total_before'] as String,
+  totalAfter: json['total_after'] as String,
+  lost: Lost.fromJson(json['lost'] as Map<String, dynamic>),
+  discount: Discount.fromJson(json['discount'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data497ToJson(Data497 instance) => <String, dynamic>{
-  'order_uuid': instance.orderUuid,
-  'number': instance.number,
-  'business_date': instance.businessDate,
-  'status': instance.status,
-  'channel': instance.channel,
-  'order_status': instance.orderStatus,
-  'ready_at': instance.readyAt,
-  'called_at': instance.calledAt,
-  'call_count': instance.callCount,
-  'handed_at': instance.handedAt,
-  'opened_at': instance.openedAt,
-  'till_unpaid': instance.tillUnpaid,
+  'total_before': instance.totalBefore,
+  'total_after': instance.totalAfter,
+  'lost': instance.lost,
+  'discount': instance.discount,
 };

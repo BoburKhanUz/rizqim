@@ -7,13 +7,11 @@ part of 'data439.dart';
 // **************************************************************************
 
 Data439 _$Data439FromJson(Map<String, dynamic> json) => Data439(
-  accounts: (json['accounts'] as List<dynamic>)
-      .map((e) => Accounts2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  meta: Meta7.fromJson(json['meta'] as Map<String, dynamic>),
+  accepted: (json['accepted'] as num).toInt(),
+  dropped: (json['dropped'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data439ToJson(Data439 instance) => <String, dynamic>{
-  'accounts': instance.accounts,
-  'meta': instance.meta,
+  'accepted': instance.accepted,
+  'dropped': instance.dropped,
 };

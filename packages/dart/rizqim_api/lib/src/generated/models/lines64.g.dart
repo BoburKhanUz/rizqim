@@ -7,23 +7,13 @@ part of 'lines64.dart';
 // **************************************************************************
 
 Lines64 _$Lines64FromJson(Map<String, dynamic> json) => Lines64(
-  name: json['name'] as String,
-  qty: json['qty'] as String,
-  unit: json['unit'] as String?,
-  price: json['price'] as String,
-  total: json['total'] as String,
-  modifiers: (json['modifiers'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-  note: json['note'] as String?,
+  kind: Kind5.fromJson(json['kind'] as String),
+  label: json['label'] as String,
+  value: json['value'] as String,
 );
 
 Map<String, dynamic> _$Lines64ToJson(Lines64 instance) => <String, dynamic>{
-  'name': instance.name,
-  'qty': instance.qty,
-  'unit': instance.unit,
-  'price': instance.price,
-  'total': instance.total,
-  'modifiers': instance.modifiers,
-  'note': instance.note,
+  'kind': instance.kind,
+  'label': instance.label,
+  'value': instance.value,
 };

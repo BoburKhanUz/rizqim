@@ -4,19 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'writeoff2.dart';
+import 'receipt2.dart';
 
 part 'data364.g.dart';
 
 @JsonSerializable()
 class Data364 {
-  const Data364({required this.already, required this.writeoff});
+  const Data364({required this.replayed, required this.receipt});
 
   factory Data364.fromJson(Map<String, Object?> json) =>
       _$Data364FromJson(json);
 
-  final bool already;
-  final Writeoff2 writeoff;
+  final bool replayed;
+  final Receipt2 receipt;
 
   Map<String, Object?> toJson() => _$Data364ToJson(this);
 }

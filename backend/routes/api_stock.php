@@ -20,13 +20,20 @@
 | variance, void a write-off) are behind role:owner,manager on top of permission:stock.adjust: a stray override row
 | must never let a floor role approve. Cancelling a count is in the counters' group (one's own draft); cancelling as
 | an approver is checked in the controller by the same role and permission.
+|
+| imports: a receipt from a photo of its paper (docs/STOCK_PHOTO.md), behind stock.manage as entering one by hand; another
+| store's or branch's import: 404.
 */
 
+use App\Domain\StockPhoto\EnsureStockPhoto;
 use App\Http\Controllers\Api\V1\Management\Stock\StockControlController;
 use App\Http\Controllers\Api\V1\Management\Stock\StockController;
 use App\Http\Controllers\Api\V1\Management\Stock\StockCountController;
+use App\Http\Controllers\Api\V1\Management\Stock\StockImportController;
 use App\Http\Controllers\Api\V1\Management\Stock\StockReceiptController;
 use App\Http\Controllers\Api\V1\Management\Stock\StockWriteoffController;
+use App\Http\Middleware\EnsureIdempotency;
+use App\Support\RowId;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api', 'not-staff-session'])->prefix('owner/stock')->group(function () {
@@ -45,6 +52,19 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api', 'not
         Route::get('/purchases', [StockReceiptController::class, 'purchases']);
         Route::put('/thresholds', [StockControlController::class, 'thresholds']);
         Route::post('/writeoffs', [StockWriteoffController::class, 'store']);
+    });
+
+    // A receipt from a photo of its paper (docs/STOCK_PHOTO.md): off (403 stock_photo_off) until the server's switch, the
+    // reader and the store's flag are all on
+    Route::middleware(['permission:stock.manage', EnsureStockPhoto::class])->prefix('imports')->where(['id' => RowId::ROUTE_PATTERN, 'n' => '[1-4]'])->group(function () {
+        Route::post('/', [StockImportController::class, 'store'])->middleware(EnsureIdempotency::class . ':owner.stock_imports.store,optional');
+        Route::get('/open', [StockImportController::class, 'open']);
+        Route::get('/{id}', [StockImportController::class, 'show']);
+        Route::get('/{id}/photos/{n}', [StockImportController::class, 'photo']);
+        Route::post('/{id}/photos/{n}', [StockImportController::class, 'replacePhoto']);
+        Route::delete('/{id}/photos/{n}', [StockImportController::class, 'removePhoto']);
+        Route::post('/{id}/apply', [StockImportController::class, 'apply']);
+        Route::delete('/{id}', [StockImportController::class, 'destroy']);
     });
 
     // Also for those who read the profit report (the controller lets the cost permissions count for the owner and a manager only)

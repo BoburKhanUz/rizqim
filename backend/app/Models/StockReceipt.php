@@ -26,6 +26,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property \Illuminate\Support\Carbon|null $voided_at
  * @property int|null $voided_by
  * @property string|null $void_reason
+ * @property string|null $document_number the paper it was entered from (docs/STOCK_PHOTO.md); null: typed by hand
+ * @property \Illuminate\Support\Carbon|null $document_date
+ * @property string|null $supplier
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
  */
@@ -47,6 +50,7 @@ class StockReceipt extends Model
             'created_by' => 'integer',
             'voided_at' => 'datetime',
             'voided_by' => 'integer',
+            'document_date' => 'date:Y-m-d',
         ];
     }
 
