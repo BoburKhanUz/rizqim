@@ -3,6 +3,7 @@
 namespace App\Domain\Pos\Reports\DayStory;
 
 use App\Support\Money;
+use Brick\Math\BigRational;
 
 /**
  * One reason: how much of the difference it makes (signed: above zero it added to the day) and the facts of its sentence.
@@ -10,14 +11,17 @@ use App\Support\Money;
 final readonly class Reason
 {
     /**
-     * @param  string|null  $name  the dish as sold (an ingredient has its id)
+     * @param  string|null  $name  the dish as sold, or the branch (an ingredient has its id)
+     * @param  int|null  $branch  the branch the dish went off sale in
      * @param  int|null  $at  unix time the dish went off sale
-     * @param  list<int>  $cells  the cells whose quantity (or price) effect this is: none is in two reasons of one kind of effect
+     * @param  string|null  $price  money that was $basePrice on the other day: a menu price, an ingredient's, an average order, all discounts, all additions
+     * @param  array<int, BigRational>  $parts  by cell: the money of its changed quantity that is in this reason (no so'm of it is in another)
      */
     public function __construct(
         public StoryReasonKind $kind,
         public Money $amount,
         public ?string $name = null,
+        public ?int $branch = null,
         public ?StoryChannel $channel = null,
         public ?int $ingredientId = null,
         public ?int $at = null,
@@ -28,6 +32,6 @@ final readonly class Reason
         public ?int $baseCount = null,
         public ?string $price = null,
         public ?string $basePrice = null,
-        public array $cells = [],
+        public array $parts = [],
     ) {}
 }

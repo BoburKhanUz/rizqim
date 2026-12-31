@@ -5,12 +5,15 @@ namespace Tests\Feature\DayStory;
 use App\Domain\Pos\Reports\DayStory\DayStory;
 use App\Domain\Pos\Reports\OwnerDailyReports;
 use App\Domain\Pos\Shifts\ShiftStatus;
+use App\Models\OrderItemCost;
+use App\Models\OwnerReportRun;
 use App\Models\OwnerReportSetting;
 use App\Models\PosShift;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -66,7 +69,7 @@ class DayStoryMessagesTest extends TestCase
         $this->assertSame([
             "Foyda — 30.12.2026\n{$this->store->name}\nFoyda: 330 000 so'm\nO'tgan chorshanbadan 330 000 so'm kam\n\n"
             . "Nega kamaydi\nCheeseburger kamroq sotildi: −330 000\n\n"
-            . "Tannarx ulushi 34 % · qamrov 100 %\nTaomlar tannarxi va chegirma ayirilgan. Ish haqi, ijara va boshqa xarajatlar hisobga olinmagan.",
+            . "Tannarx ulushi 34 %\nTaomlar tannarxi va chegirma ayirilgan. Ish haqi, ijara va boshqa xarajatlar hisobga olinmagan.",
         ], $this->sent[(string) $this->owner->telegram_id]);
 
         $report = $this->sent[self::GROUP][0];
@@ -92,7 +95,7 @@ class DayStoryMessagesTest extends TestCase
         $this->send(['include_profit' => true]);
 
         $this->assertStringContainsString("Foyda: 330 000 so'm\nTannarx ulushi", $this->sent[(string) $this->owner->telegram_id][0]);
-        $this->assertStringContainsString("Nega kamaydi\nZalda buyurtma kamaydi: −3 000 000\n", $this->sent[self::GROUP][0]);
+        $this->assertStringContainsString("Nega kamaydi\nChoy kamroq sotildi: −2 500 000\nCheeseburger kamroq sotildi: −500 000\n", $this->sent[self::GROUP][0]);
     }
 
     public function test_a_day_that_is_not_over_is_compared_in_percent_as_before(): void
@@ -113,6 +116,44 @@ class DayStoryMessagesTest extends TestCase
 
         $this->assertStringContainsString("Foyda: 330 000 so'm\nTannarx ulushi", $this->sent[(string) $this->owner->telegram_id][0]);
         $this->assertStringContainsString("o'tgan chorshanbaga −50%", $this->sent[self::GROUP][0]);
+    }
+
+    public function test_the_messages_do_not_wait_for_reasons_that_take_too_long(): void
+    {
+        // The story hangs in the database: its statement is ended, and what was read before and after it is not
+        $this->app->bind(DayStory::class, function () {
+            DB::select('select pg_sleep(30)');
+            $this->fail('nobody ended it');
+        });
+        config(['reports.daily.reasons_seconds' => 1]);
+        $started = microtime(true);
+        $this->send(['include_profit' => true]);
+
+        $this->assertLessThan(15, microtime(true) - $started);
+        $this->assertStringContainsString("Foyda: 330 000 so'm\nTannarx ulushi", $this->sent[(string) $this->owner->telegram_id][0]);
+        $this->assertStringContainsString("o'tgan chorshanbaga −50%", $this->sent[self::GROUP][0]);
+        $this->assertSame(OwnerReportRun::SENT, OwnerReportRun::query()->firstOrFail()->status);
+    }
+
+    public function test_without_any_time_even_the_cost_sweep_is_left_out(): void
+    {
+        config(['reports.daily.reasons_seconds' => 0]);
+        $costed = OrderItemCost::count();
+        $this->send(['include_profit' => true]);
+
+        $this->assertSame($costed, OrderItemCost::count());
+        $this->assertStringContainsString("Tushum: 500 000 so'm", $this->sent[self::GROUP][0]);
+    }
+
+    public function test_a_profit_of_a_part_of_the_sales_is_an_estimate_and_says_of_which_part(): void
+    {
+        foreach ([self::BASE => '2', self::DAY => '5'] as $date => $teas) {
+            $this->bill(PosShift::where('business_date', $date)->firstOrFail(), [['Choy', $teas, (string) (20000 * (int) $teas)]], $this->utc($date, '13:00'));
+        }
+        $this->send(['include_profit' => true]);
+
+        $this->assertStringContainsString("Taxminiy foyda: 330 000 so'm\nTannarxi kiritilgan taomlar bo'yicha: sotuvning 83,3 %. Qolgan 100 000 so'mlik sotuv foydaga qo'shilmagan.\n"
+            . "O'tgan chorshanbadan 330 000 so'm kam\n\nNega kamaydi\nCheeseburger kamroq sotildi: −330 000\n\nTannarx ulushi 34 %\nTaomlar", $this->sent[(string) $this->owner->telegram_id][0]);
     }
 
     public function test_a_message_per_branch_tells_that_branchs_day(): void

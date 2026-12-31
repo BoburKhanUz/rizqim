@@ -41,10 +41,10 @@ class DayStoryTest extends TestCase
         $story = $this->story();
 
         $this->assertSame([
-            'date' => self::DAY, 'finished' => true, 'has_sales' => true, 'mode' => 'profit', 'value' => '330000.00',
+            'date' => self::DAY, 'state' => 'compared', 'holiday' => false, 'mode' => 'profit', 'value' => '330000.00', 'coverage_percent' => null, 'compared_value' => null,
             'base_date' => self::BASE, 'base_value' => '660000.00', 'difference' => '-330000.00', 'direction' => 'down',
             'reasons' => [[
-                'kind' => 'dish_quantity', 'amount' => '-330000.00', 'name' => 'Cheeseburger', 'channel' => null, 'at' => null, 'quantity' => '10', 'base_quantity' => '20',
+                'kind' => 'dish_quantity', 'amount' => '-330000.00', 'name' => 'Cheeseburger', 'branch' => null, 'channel' => null, 'at' => null, 'quantity' => '10', 'base_quantity' => '20',
                 'unit' => 'piece', 'count' => null, 'base_count' => null, 'price' => null, 'base_price' => null,
             ]],
             'other' => '0.00',
@@ -110,14 +110,14 @@ class DayStoryTest extends TestCase
     public function test_a_dish_stopped_for_the_rest_of_the_day_is_named_with_its_time(): void
     {
         $this->burgers(self::BASE, ['12:00' => 10, '18:00' => 10]);
-        $this->burgers(self::DAY, ['12:00' => 8]);
+        $this->burgers(self::DAY, ['12:00' => 10]);
         $this->tea(self::DAY, '21:00');
         $this->offSale('product', $this->product->id, '14:10', '23:59');
         $this->sweepBoth();
 
         $story = $this->story();
 
-        $this->assertSame(['kind' => 'sold_out', 'amount' => '-396000.00', 'name' => 'Cheeseburger', 'at' => '14:10', 'quantity' => '8', 'base_quantity' => '20', 'unit' => 'piece'], $this->facts($story['reasons'][0]));
+        $this->assertSame(['kind' => 'sold_out', 'amount' => '-330000.00', 'name' => 'Cheeseburger', 'at' => '14:10', 'base_quantity' => '10', 'unit' => 'piece'], $this->facts($story['reasons'][0]));
         $this->assertExact($story);
     }
 
@@ -143,7 +143,7 @@ class DayStoryTest extends TestCase
     public function test_every_way_a_dish_goes_off_sale_counts(\Closure $stop): void
     {
         $this->burgers(self::BASE, ['12:00' => 10, '18:00' => 10]);
-        $this->burgers(self::DAY, ['12:00' => 8]);
+        $this->burgers(self::DAY, ['12:00' => 10]);
         $this->tea(self::DAY, '21:00');
         $stop($this);
         $this->sweepBoth();
@@ -194,26 +194,28 @@ class DayStoryTest extends TestCase
         // Too few of the day's sales have a cost: takings
         $story = $this->story();
         $this->assertSame('revenue', $story['mode']);
-        $this->assertSame(['kind' => 'not_on_sale', 'amount' => '-500000.00', 'name' => 'Cheeseburger', 'quantity' => '0', 'base_quantity' => '10', 'unit' => 'piece'], $this->facts($story['reasons'][0]));
+        $this->assertSame(['kind' => 'not_on_sale', 'amount' => '-500000.00', 'name' => 'Cheeseburger', 'base_quantity' => '10', 'unit' => 'piece'], $this->facts($story['reasons'][0]));
         $this->assertExact($story);
     }
 
-    public function test_of_two_branches_a_dish_ran_out_only_when_it_did_in_both(): void
+    public function test_of_two_branches_a_dish_ran_out_where_it_did(): void
     {
         foreach ([$this->branch->id, $this->otherBranch->id] as $branchId) {
             $this->burgers(self::BASE, ['12:00' => 10, '18:00' => 10], $branchId);
-            $this->burgers(self::DAY, ['12:00' => 8], $branchId);
+            $this->burgers(self::DAY, ['12:00' => 10], $branchId);
             $this->tea(self::DAY, '21:00', 1, $branchId);
         }
         $this->offSale('product', $this->product->id, '14:10');
         $this->sweepBoth();
+        $told = fn (string $query = '') => array_map(fn (array $reason) => [$reason['kind'], $reason['branch'], $reason['at'], $reason['amount']], $this->story($query)['reasons']);
 
-        $this->assertSame([['dish_quantity', null]], $this->kinds());
-        $this->assertSame([['sold_out', '14:10']], $this->kinds('?branch_id=' . $this->branch->id));
-        $this->assertSame([['dish_quantity', null]], $this->kinds('?branch_id=' . $this->otherBranch->id));
+        $this->assertSame([['sold_out', (string) $this->branch->name, '14:10', '-330000.00'], ['dish_quantity', null, null, '-330000.00']], $told());
+        $this->assertSame([['sold_out', null, '14:10', '-330000.00']], $told('?branch_id=' . $this->branch->id));
+        $this->assertSame([['dish_quantity', null, null, '-330000.00']], $told('?branch_id=' . $this->otherBranch->id));
 
         $this->offSale('product', $this->product->id, '15:20', null, null, $this->otherBranch->id);
-        $this->assertSame([['sold_out', '15:20']], $this->kinds());
+        $this->assertEqualsCanonicalizing([['sold_out', (string) $this->branch->name, '14:10', '-330000.00'], ['sold_out', (string) $this->otherBranch->name, '15:20', '-330000.00']], $told());
+        $this->assertExact($this->story());
     }
 
     public function test_discounts_and_online_orders_are_counted(): void
@@ -232,8 +234,8 @@ class DayStoryTest extends TestCase
         $this->assertExact($story);
         // 4 burgers more in one dish or one channel: the same money, so the dish's
         $this->assertSame([
-            ['kind' => 'dish_quantity', 'amount' => '132000.00', 'name' => 'Cheeseburger', 'quantity' => '4', 'base_quantity' => '0', 'unit' => 'piece'],
-            ['kind' => 'discount', 'amount' => '-70000.00', 'count' => 3, 'base_count' => 1],
+            ['kind' => 'dish_quantity', 'amount' => '132000.00', 'name' => 'Cheeseburger', 'quantity' => '14', 'base_quantity' => '10', 'unit' => 'piece'],
+            ['kind' => 'discount', 'amount' => '-70000.00', 'price' => '90000.00', 'base_price' => '20000.00'],
         ], array_map($this->facts(...), $story['reasons']));
     }
 
@@ -245,16 +247,18 @@ class DayStoryTest extends TestCase
         $this->at('2026-12-31 07:00:00');
         $this->burgers(self::BASE, ['12:00' => 10]);
         $this->burgers(self::DAY, ['12:00' => 10]);
-        $this->onlineOrder(self::BASE, '14:00', 'Cheeseburger', 1, '50000', $this->variant->id);
-        foreach (['14:00', '15:00', '16:00'] as $time) {
-            $this->onlineOrder(self::DAY, $time, 'Cheeseburger', 1, '50000', $this->variant->id);
-            $this->onlineOrder(self::DAY, $time, 'Mastava', 1, '30000', $soup->id);
+        foreach ([self::BASE => ['14:00'], self::DAY => ['14:00', '15:00', '16:00']] as $date => $times) {
+            foreach ($times as $time) {
+                $this->onlineOrder($date, $time, 'Cheeseburger', 1, '50000', $this->variant->id);
+                $this->onlineOrder($date, $time, 'Mastava', 1, '30000', $soup->id);
+            }
         }
         $this->sweepBoth();
 
         $story = $this->story();
         $this->assertExact($story);
-        $this->assertSame([['kind' => 'channel_orders', 'amount' => '126000.00', 'channel' => 'online', 'count' => 6, 'base_count' => 1]], array_map($this->facts(...), $story['reasons']));
+        // An order was 26 500 of profit: 4 more of them
+        $this->assertSame([['kind' => 'channel_orders', 'amount' => '106000.00', 'channel' => 'online', 'count' => 6, 'base_count' => 2]], array_map($this->facts(...), $story['reasons']));
     }
 
     public function test_a_raised_menu_price_is_a_reason_and_an_unproven_one_is_not(): void
@@ -273,7 +277,7 @@ class DayStoryTest extends TestCase
             DB::table('menu_price_history')->insert(['store_id' => $this->store->id, 'product_variant_id' => $this->variant->id, 'channel' => 'pos_hall', 'price' => $price, 'effective_from' => $from]);
         }
         $story = $this->story();
-        $this->assertSame(['kind' => 'menu_price', 'amount' => '60000.00', 'name' => 'Cheeseburger', 'quantity' => '10', 'base_quantity' => '10', 'unit' => 'piece', 'price' => '56000.00', 'base_price' => '50000.00'], $this->facts($story['reasons'][0]));
+        $this->assertSame(['kind' => 'menu_price', 'amount' => '60000.00', 'name' => 'Cheeseburger', 'quantity' => '10', 'unit' => 'piece', 'price' => '56000.00', 'base_price' => '50000.00'], $this->facts($story['reasons'][0]));
         $this->assertExact($story);
     }
 
@@ -314,22 +318,6 @@ class DayStoryTest extends TestCase
         $this->assertExact($story);
     }
 
-    public function test_a_dish_that_got_its_recipe_between_the_days_is_never_a_reason(): void
-    {
-        $soup = $this->makeVariant($this->makeProduct('Mastava'), '30000');
-        foreach ([self::BASE, self::DAY] as $date) {
-            $this->bill($this->shiftOn($date), [['Cheeseburger', '20', '1000000', $this->variant->id], ['Mastava', '10', '300000', $soup->id]], $this->utc($date, '12:00'));
-            $this->at($date === self::BASE ? '2026-12-24 07:00:00' : '2026-12-31 07:00:00');
-            $this->sweep();
-            $this->recipe(RecipeTarget::VARIANT, $soup->id, [[$this->meat, 100, 'g']]);
-        }
-
-        // Another day of the same sales: 200 000 of the profit is only known now
-        $story = $this->story();
-        $this->assertSame(['profit', '200000.00', [], '200000.00'], [$story['mode'], $story['difference'], $story['reasons'], $story['other']]);
-        $this->assertExact($story);
-    }
-
     public function test_nothing_tells_of_costs_to_who_may_not_see_them(): void
     {
         $this->burgers(self::BASE, ['12:00' => 20]);
@@ -355,7 +343,7 @@ class DayStoryTest extends TestCase
     {
         $this->burgers(self::DAY, ['12:00' => 10]);
         $this->sweepBoth();
-        $this->assertSame([true, 'none', null, null, [], null], $this->comparison());
+        $this->assertSame(['no_base', 'none', null, null, [], null], $this->comparison());
 
         foreach (['2026-11-25' => null, '2026-12-02' => '2026-12-02', '2026-12-09' => '2026-12-09', '2026-12-16' => '2026-12-16', self::BASE => self::BASE] as $date => $base) {
             $this->burgers($date, ['12:00' => 20]);
@@ -371,7 +359,7 @@ class DayStoryTest extends TestCase
     {
         $story = $this->story($query);
 
-        return [$story['has_sales'], $story['direction'], $story['base_date'], $story['difference'], $story['reasons'], $story['other']];
+        return [$story['state'], $story['direction'], $story['base_date'], $story['difference'], $story['reasons'], $story['other']];
     }
 
     public function test_a_day_that_is_not_over_has_no_figures(): void
@@ -382,27 +370,27 @@ class DayStoryTest extends TestCase
         $shift->update(['status' => ShiftStatus::OPEN->value, 'closed_at' => null]);
 
         $story = $this->story();
-        $this->assertSame([false, null, 'none', null], [$story['finished'], $story['value'], $story['direction'], $story['base_date']]);
+        $this->assertSame(['open', null, 'none', null], [$story['state'], $story['value'], $story['direction'], $story['base_date']]);
 
         // Closed a moment later: not the kept answer of before
         $shift->update(['status' => ShiftStatus::CLOSED->value, 'closed_at' => now()]);
-        $this->assertTrue($this->ask($this->owner, '/owner/reports/day-story')->json('data.finished'));
+        $this->assertSame('compared', $this->ask($this->owner, '/owner/reports/day-story')->json('data.state'));
 
         // Today: over once its shifts were closed, never before the first one
-        $this->assertFalse($this->story('?date=2026-12-31')['finished']);
+        $this->assertSame('open', $this->story('?date=2026-12-31')['state']);
         $this->burgers('2026-12-31', ['11:00' => 1]);
-        $this->assertTrue($this->story('?date=2026-12-31')['finished']);
-        $this->assertFalse($this->story('?date=2027-01-01')['finished']);
+        $this->assertSame('no_base', $this->story('?date=2026-12-31')['state']);
+        $this->assertSame('future', $this->story('?date=2027-01-01')['state']);
     }
 
     public function test_a_day_without_sales_and_a_day_almost_the_same(): void
     {
         $this->burgers(self::BASE, ['12:00' => 100]);
-        $this->assertSame([false, 'none', null, null, [], null], $this->comparison());
+        $this->assertSame(['no_sales', 'none', null, null, [], null], $this->comparison());
 
         $this->burgers(self::DAY, ['12:00' => 101]);
         $this->sweepBoth();
-        $this->assertSame([true, 'same', self::BASE, '33000.00', [], '33000.00'], $this->comparison());
+        $this->assertSame(['compared', 'same', self::BASE, '33000.00', [], '33000.00'], $this->comparison());
     }
 
     public function test_who_may_read_it(): void
@@ -418,7 +406,7 @@ class DayStoryTest extends TestCase
         $this->ask($this->manager, "{$path}?branch_id={$this->otherBranch->id}")->assertForbidden();
         $this->ask($this->cashier, $path)->assertForbidden();
         $foreign = $this->makeStaff(UserRole::OWNER, null, $this->makeStore('Boshqa'));
-        $this->assertFalse($this->story('?date=' . self::DAY, $foreign)['has_sales']);
+        $this->assertSame('no_sales', $this->story('?date=' . self::DAY, $foreign)['state']);
         $this->ask($foreign, "{$path}?branch_id={$this->branch->id}")->assertNotFound();
         $this->ask($this->owner, "{$path}?date=30.12.2026")->assertStatus(422);
 
@@ -443,6 +431,7 @@ class DayStoryTest extends TestCase
         $this->burgers(self::DAY, ['12:00' => 10]);
         $this->sweepBoth();
         $few = $count();
+        $this->assertLessThan(80, $few);
         for ($i = 0; $i < 5; $i++) {
             $dish = $this->makeVariant($this->makeProduct("Taom {$i}"), '30000');
             $this->bill(PosShift::where('business_date', self::DAY)->firstOrFail(), [["Taom {$i}", '3', '90000', $dish->id]], $this->utc(self::DAY, '15:00'));

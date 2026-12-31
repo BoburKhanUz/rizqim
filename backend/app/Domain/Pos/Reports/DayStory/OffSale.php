@@ -8,39 +8,45 @@ use App\Models\StopListPeriod;
 use Carbon\CarbonImmutable;
 
 /**
- * Which dishes went off sale on the day and stayed off until the branch's last sale: by the stop-list's history (the dish,
- * its variant, or an ingredient that closes it) or because its last pot ended ("Tugadi"). Only what the sales confirm: not one
- * was sold after that moment, and on the day it is compared with some were sold after the same hour, so the stop can be why
- * fewer were. With several branches: off in every one that sold it on either day.
+ * Which dishes went off sale on the day and stayed off until the branch's last sale, each branch's own: by the stop-list's
+ * history (the dish, its variant, or an ingredient that closes it) or because its last pot ended ("Tugadi"). Only what the
+ * sales confirm: not one was sold after that moment, the branch went on selling other dishes for EARLY_SECONDS at least, and on
+ * the day it is compared with some were sold after the same hour.
  */
 final class OffSale
 {
+    /** A dish that goes off sale nearer than this to the branch's last sale did not end early */
+    public const EARLY_SECONDS = 3600;
+
     private const FOREVER = PHP_INT_MAX;
 
     /**
      * @param  array<int, int>  $products  product id by variant id
-     * @return array<string, int|null> by DaySales::variantKey(): since when (the latest of the branches); null: the whole day
+     * @return array<string, array{at: int|null, ran_out: bool, variant_id: int, base_after: int}> by branch id . '|' . DaySales::variantKey(): since when (null: the whole day), whether because it ran out, and the same hour of the other day
      */
     public static function find(int $storeId, DaySales $now, DaySales $base, array $products): array
     {
-        /** @var array<string, array{variant_id: int, branches: array<int, array{now: int|null, base: int|null}>}> $dishes */
-        $dishes = [];
+        /** @var array<int, array{0: int, 1: int}> $open the first and the last sale of the day, by branch */
         $open = [];
+        /** @var array<string, array{variant_id: int, branch_id: int, now: int|null, base: int|null}> $dishes when each was sold last */
+        $dishes = [];
         foreach (['now' => $now, 'base' => $base] as $side => $day) {
             foreach ($day->rows as $row) {
-                if ($side === 'now' && $row['quantity']->isPositive()) {
-                    $open[$row['branch_id']] = [min($open[$row['branch_id']][0] ?? self::FOREVER, $row['first_at']), max($open[$row['branch_id']][1] ?? 0, $row['last_at'])];
-                }
-                if (!isset($products[$row['variant_id'] ?? 0]) || !$row['quantity']->isPositive()) {
+                if (!$row['sums']['quantity']->isPositive()) {
                     continue;
                 }
-                $dishes[$row['key']] ??= ['variant_id' => (int) $row['variant_id'], 'branches' => []];
-                $last = $dishes[$row['key']]['branches'][$row['branch_id']] ?? ['now' => null, 'base' => null];
-                $last[$side] = max($last[$side] ?? 0, $row['last_at']);
-                $dishes[$row['key']]['branches'][$row['branch_id']] = $last;
+                $branchId = $row['branch_id'];
+                if ($side === 'now') {
+                    $open[$branchId] = [min($open[$branchId][0] ?? self::FOREVER, $row['first_at']), max($open[$branchId][1] ?? 0, $row['last_at'])];
+                }
+                if (isset($products[$row['variant_id'] ?? 0])) {
+                    $dishes["{$branchId}|{$row['key']}"] ??= ['variant_id' => (int) $row['variant_id'], 'branch_id' => $branchId, 'now' => null, 'base' => null];
+                    $dishes["{$branchId}|{$row['key']}"][$side] = max($dishes["{$branchId}|{$row['key']}"][$side] ?? 0, $row['last_at']);
+                }
             }
         }
-        if ($open === [] || $dishes === []) {
+        $dishes = array_filter($dishes, fn (array $dish) => $dish['base'] !== null && isset($open[$dish['branch_id']]));
+        if ($dishes === []) {
             return [];
         }
 
@@ -48,19 +54,21 @@ final class OffSale
         $pots = self::pots($storeId, $now, array_keys($open), array_values(array_unique($products)));
 
         $found = [];
-        foreach ($dishes as $key => $dish) {
-            $times = [];
-            foreach ($dish['branches'] as $branchId => $last) {
-                $times[] = isset($open[$branchId])
-                    ? self::since($last, $open[$branchId], $now->bounds($branchId)[0], $base->bounds($branchId)[0], [
-                        ...self::stopped($stops[$branchId] ?? [], $dish['variant_id'], $products[$dish['variant_id']], $open[$branchId][1]),
-                        ...self::ended($pots[$branchId] ?? [], $dish['variant_id'], $products[$dish['variant_id']]),
-                    ])
-                    : false;
-            }
-            if (!in_array(false, $times, true)) {
-                $known = array_filter($times, fn (int|null $at) => $at !== null);
-                $found[(string) $key] = $known === [] ? null : max($known);
+        foreach ($dishes as $key => ['variant_id' => $variantId, 'branch_id' => $branchId, 'now' => $last, 'base' => $baseLast]) {
+            [$first, $until] = $open[$branchId];
+            $moments = [
+                ...self::stopped($stops[$branchId] ?? [], $variantId, $products[$variantId], $until),
+                ...self::ended($pots[$branchId] ?? [], $variantId, $products[$variantId]),
+            ];
+            usort($moments, fn (array $a, array $b) => $a['at'] <=> $b['at']);
+            [$dayStart, $baseStart] = [$now->bounds($branchId)[0], $base->bounds($branchId)[0]];
+            foreach ($moments as ['at' => $at, 'ran_out' => $ranOut]) {
+                $whole = $last === null && $at <= $first;
+                $after = $whole ? 0 : $baseStart + max(0, $at - $dayStart);
+                if (($last ?? 0) <= $at && $until - max($at, $first) >= ($whole ? 0 : self::EARLY_SECONDS) && $baseLast > $after) {
+                    $found[(string) $key] = ['at' => $whole ? null : $at, 'ran_out' => $ranOut, 'variant_id' => $variantId, 'base_after' => $after];
+                    break;
+                }
             }
         }
 
@@ -68,61 +76,43 @@ final class OffSale
     }
 
     /**
-     * The earliest of the moments the sales of the branch confirm; null: before its first sale; false: none.
-     *
-     * @param  array{now: int|null, base: int|null}  $last  when the dish was last sold on both days
-     * @param  array{0: int, 1: int}  $open  the branch's first and last sale of the day
-     * @param  list<int>  $moments
-     */
-    private static function since(array $last, array $open, int $dayStart, int $baseStart, array $moments): int|false|null
-    {
-        sort($moments);
-        foreach ($moments as $at) {
-            $explains = $last['base'] === null || $last['base'] - $baseStart > max(0, $at - $dayStart);
-            if ($at < $open[1] && ($last['now'] ?? 0) <= $at && $explains) {
-                return $last['now'] === null && $at <= $open[0] ? null : $at;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * @param  list<array{type: StopListSubject, ids: list<int>, from: int, to: int}>  $stops  of the branch
-     * @return list<int> the start of the time off sale that holds the moment $until
+     * @param  list<array{type: StopListSubject, ids: list<int>, from: int, to: int, ran_out: bool}>  $stops  of the branch
+     * @return list<array{at: int, ran_out: bool}> the start of the time off sale that holds the moment $until, and why it began
      */
     private static function stopped(array $stops, int $variantId, int $productId, int $until): array
     {
         $times = array_values(array_filter($stops, fn (array $stop) => in_array($stop['type'] === StopListSubject::VARIANT ? $variantId : $productId, $stop['ids'], true)));
         usort($times, fn (array $a, array $b) => [$a['from'], $a['to']] <=> [$b['from'], $b['to']]);
-        [$from, $to] = [null, null];
+        [$from, $to, $ranOut] = [null, null, true];
         foreach ($times as $time) {
             if ($to === null || $time['from'] > $to) {
                 if ($to !== null && $from <= $until && $to >= $until) {
                     break;
                 }
-                [$from, $to] = [$time['from'], $time['to']];
+                [$from, $to, $ranOut] = [$time['from'], $time['to'], $time['ran_out']];
             }
             $to = max($to, $time['to']);
         }
 
-        return $from !== null && $from <= $until && $to >= $until ? [$from] : [];
+        return $from !== null && $from <= $until && $to >= $until ? [['at' => $from, 'ran_out' => $ranOut]] : [];
     }
 
     /**
-     * @param  list<array{product_id: int, variant_id: int|null, to: int}>  $pots  of the branch
-     * @return list<int> when the dish's last pot ended; none: it had none that day, or one never ended
+     * @param  list<array{product_id: int, variant_id: int|null, to: int, ran_out: bool}>  $pots  of the branch
+     * @return list<array{at: int, ran_out: bool}> when the dish's last pot ended; none: it had none that day, or one never ended
      */
     private static function ended(array $pots, int $variantId, int $productId): array
     {
-        $ends = array_column(array_filter($pots, fn (array $pot) => $pot['product_id'] === $productId && ($pot['variant_id'] === null || $pot['variant_id'] === $variantId)), 'to');
+        $pots = array_filter($pots, fn (array $pot) => $pot['product_id'] === $productId && ($pot['variant_id'] === null || $pot['variant_id'] === $variantId));
+        usort($pots, fn (array $a, array $b) => $a['to'] <=> $b['to']);
+        $last = end($pots);
 
-        return $ends === [] || max($ends) === self::FOREVER ? [] : [max($ends)];
+        return $last === false || $last['to'] === self::FOREVER ? [] : [['at' => $last['to'], 'ran_out' => $last['ran_out']]];
     }
 
     /**
      * @param  list<int>  $branchIds
-     * @return array<int, list<array{type: StopListSubject, ids: list<int>, from: int, to: int}>> by branch
+     * @return array<int, list<array{type: StopListSubject, ids: list<int>, from: int, to: int, ran_out: bool}>> by branch
      */
     private static function stops(int $storeId, DaySales $day, array $branchIds): array
     {
@@ -138,6 +128,7 @@ final class OffSale
                 'ids' => $row->subject_type === StopListSubject::INGREDIENT ? array_map('intval', $row->product_ids ?? []) : [(int) $row->subject_id],
                 'from' => $row->started_at->getTimestamp(),
                 'to' => $row->end()?->getTimestamp() ?? self::FOREVER,
+                'ran_out' => $row->ran_out,
             ];
         }
 
@@ -149,7 +140,7 @@ final class OffSale
      *
      * @param  list<int>  $branchIds
      * @param  list<int>  $productIds
-     * @return array<int, list<array{product_id: int, variant_id: int|null, to: int}>> by branch
+     * @return array<int, list<array{product_id: int, variant_id: int|null, to: int, ran_out: bool}>> by branch
      */
     private static function pots(int $storeId, DaySales $day, array $branchIds, array $productIds): array
     {
@@ -164,6 +155,8 @@ final class OffSale
                 'product_id' => (int) $row->product_id,
                 'variant_id' => $row->product_variant_id !== null ? (int) $row->product_variant_id : null,
                 'to' => ($row->sold_out_at ?? $row->closed_at)?->getTimestamp() ?? self::FOREVER,
+                // Closed with food left in it: it did not run out
+                'ran_out' => $row->sold_out_at !== null,
             ];
         }
 

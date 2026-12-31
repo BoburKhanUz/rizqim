@@ -17,9 +17,9 @@ use Throwable;
 
 /**
  * Wave A1 (tannarx kartasi, design 3.3, owner's decision 3): the profit message of the nightly Telegram report — the
- * recorded profit of one business day after its discounts and why it is more or less than on the same weekday before
- * (DayStory), its food cost % and the recipe coverage %, from ProfitReport (basis
- * `recorded`: what each line cost when it was sold).
+ * recorded profit of one business day after its discounts ("Taxminiy" and of which part of the sales, when not every dish
+ * has a cost), why it is more or less than on the same weekday before (DayStory) and its food cost %, from ProfitReport
+ * (basis `recorded`: what each line cost when it was sold).
  *
  * Sent only when the owner switched it on (owner_report_settings.include_profit, off by default) and only in private
  * (OwnerDailyReports::profitRecipients): to the owners and, by the owner's decision of 23.12.2026, to the managers
@@ -97,15 +97,19 @@ final class DailyProfitNote
             'Foyda — ' . CarbonImmutable::parse($businessDate, 'UTC')->format('d.m.Y'),
             (string) $store->name . ($named !== null ? ' — ' . mb_substr((string) $named->name, 0, 60) : ''),
         ];
-        $coverage = self::percent($figures['coverage_percent']);
         if (!DayStory::covered($figures['coverage_percent'])) {
-            $lines[] = "Foyda ko'rsatilmadi: qamrov past — tushumning atigi {$coverage} qismida tannarx ma'lum.";
+            $lines[] = "Foyda ko'rsatilmadi: qamrov past — tushumning atigi " . self::percent($figures['coverage_percent']) . " qismida tannarx ma'lum.";
             $lines[] = "Qolgan sotuvlar retseptsiz yoki masalliq narxi kiritilmagan. Retsept va narxlarni to'ldiring — shunda kunlik foyda ko'rinadi.";
 
             return implode("\n", $lines);
         }
 
-        $lines[] = 'Foyda: ' . DayReportText::som($figures['profit_after_discount']);
+        // A profit of a part of the sales is an estimate, and says of which part
+        $part = DayStory::notAll($figures['coverage_percent'], Money::of($figures['uncosted_revenue'])->isZero());
+        $lines[] = ($part !== null ? 'Taxminiy foyda: ' : 'Foyda: ') . DayReportText::som($figures['profit_after_discount']);
+        if ($part !== null) {
+            $lines[] = "Tannarxi kiritilgan taomlar bo'yicha: sotuvning " . self::percent($part) . '. Qolgan ' . DayReportText::som($figures['uncosted_revenue']) . "lik sotuv foydaga qo'shilmagan.";
+        }
         $explained = $story !== null && $story['mode'] === StoryMode::PROFIT->value ? $story : null;
         $compared = DayStoryText::comparison($explained);
         if ($compared !== null) {
@@ -115,10 +119,7 @@ final class DailyProfitNote
                 $lines[] = '';
             }
         }
-        $lines[] = 'Tannarx ulushi ' . self::percent($figures['food_cost_percent']) . ' · qamrov ' . $coverage;
-        if (Money::of($figures['uncosted_revenue'])->isPositive()) {
-            $lines[] = 'Tannarxi noma\'lum sotuvlar: ' . DayReportText::som($figures['uncosted_revenue']) . " — foydaga qo'shilmagan.";
-        }
+        $lines[] = 'Tannarx ulushi ' . self::percent($figures['food_cost_percent']);
         $lines[] = "Taomlar tannarxi va chegirma ayirilgan. Ish haqi, ijara va boshqa xarajatlar hisobga olinmagan.";
 
         return implode("\n", $lines);

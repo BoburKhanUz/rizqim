@@ -108,12 +108,12 @@ trait DayStoryFixtures
         app(IngredientPrices::class)->set($ingredient, $price);
     }
 
-    /** The reasons and the rest are the whole difference; the figures are the profit report's own. */
+    /** The reasons and the rest are the whole difference; the figures are the profit report's own (or the compared dishes'). */
     protected function assertExact(array $story): void
     {
         $this->assertSame($story['difference'], Money::sum($story['other'], ...array_column($story['reasons'], 'amount'))->toString());
-        $this->assertSame($story['difference'], Money::of($story['value'])->minus($story['base_value'])->toString());
-        foreach (['date' => 'value', 'base_date' => 'base_value'] as $date => $value) {
+        $this->assertSame($story['difference'], Money::of($story['compared_value'] ?? $story['value'])->minus($story['base_value'])->toString());
+        foreach (['date' => 'value'] + ($story['compared_value'] === null ? ['base_date' => 'base_value'] : []) as $date => $value) {
             $totals = app(ProfitReport::class)->build($this->store, null, $story[$date], $story[$date], ProfitGroupBy::DISH)['totals'];
             $this->assertSame($story['mode'] === 'profit' ? $totals['profit_after_discount'] : Money::of($totals['revenue'])->minus($totals['discount'])->toString(), $story[$value]);
         }

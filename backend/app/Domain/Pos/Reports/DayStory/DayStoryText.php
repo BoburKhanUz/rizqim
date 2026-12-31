@@ -22,20 +22,21 @@ final class DayStoryText
      */
     public static function comparison(?array $story, ?string $what = null): ?string
     {
-        if ($story === null || $story['base_date'] === null) {
+        if ($story === null || $story['state'] !== StoryState::COMPARED->value) {
             return null;
         }
         $day = CarbonImmutable::parse((string) $story['base_date'], 'UTC');
         $weekday = DayReportText::WEEKDAYS[$day->dayOfWeekIso];
         // Farther than a week back it is no longer "the last Wednesday"
-        $name = CarbonImmutable::parse((string) $story['date'], 'UTC')->subWeek()->equalTo($day) ? ($what === null ? "O'tgan" : "o'tgan") . " {$weekday}" : $day->day . '-' . self::MONTHS[$day->month] . ", {$weekday}";
-        $name = $what . $name;
+        $name = ($story['holiday'] ? 'bayram kunida ' : '')
+            . (CarbonImmutable::parse((string) $story['date'], 'UTC')->subWeek()->equalTo($day) ? "o'tgan {$weekday}" : $day->day . '-' . self::MONTHS[$day->month] . ", {$weekday}");
+        $name = $what === null ? mb_strtoupper(mb_substr($name, 0, 1)) . mb_substr($name, 1) : $what . $name;
 
         return match (StoryDirection::from((string) $story['direction'])) {
             StoryDirection::UP => "{$name}dan " . DayReportText::som($story['difference']) . " ko'p",
             StoryDirection::DOWN => "{$name}dan " . DayReportText::som(Money::of($story['difference'])->abs()->toString()) . ' kam',
             default => "{$name} bilan deyarli bir xil",
-        };
+        } . ($story['compared_value'] !== null ? " (ikkala kuni ham tannarxi ma'lum taomlar bo'yicha)" : '');
     }
 
     /**
@@ -51,9 +52,9 @@ final class DayStoryText
         }
         $title = $story['direction'] === StoryDirection::UP->value ? "Nega ko'paydi" : 'Nega kamaydi';
         if ($story['reasons'] === []) {
-            return ["{$title}: bitta katta sabab topilmadi, farq mayda o'zgarishlardan yig'ilgan"];
+            return ["{$title}: bitta katta sabab topilmadi"];
         }
-        $lines = [$title, ...array_map(fn (array $reason) => self::reason($reason) . ': ' . self::signed((string) $reason['amount']), $story['reasons'])];
+        $lines = [$title, ...array_map(fn (array $reason) => self::reason($reason, StoryMode::from((string) $story['mode'])) . ': ' . self::signed((string) $reason['amount']), $story['reasons'])];
         $other = self::signed((string) $story['other']);
 
         return $other === '0' ? $lines : [...$lines, "Boshqa sabablar: {$other}"];
@@ -62,22 +63,34 @@ final class DayStoryText
     /**
      * @param  array<string, mixed>  $reason  DayStory::REASON
      */
-    private static function reason(array $reason): string
+    private static function reason(array $reason, StoryMode $mode): string
     {
         $up = Money::of($reason['amount'])->isPositive();
         $name = DayReportText::clip((string) $reason['name'], 60);
+        $here = $name . ($reason['branch'] !== null ? ' (' . DayReportText::clip((string) $reason['branch'], 40) . ')' : '');
+        $channel = $reason['channel'] !== null ? StoryChannel::from((string) $reason['channel']) : null;
 
         return match (StoryReasonKind::from((string) $reason['kind'])) {
-            StoryReasonKind::SOLD_OUT => "{$name} {$reason['at']} da tugadi",
-            StoryReasonKind::NOT_ON_SALE => "{$name} kun bo'yi sotuvda bo'lmadi",
+            StoryReasonKind::BRANCH_CLOSED => "Filialda sotuv bo'lmadi ({$name})",
+            StoryReasonKind::BRANCH_OPENED => "Filial sotuvi qo'shildi ({$name})",
+            StoryReasonKind::SOLD_OUT => "{$here} {$reason['at']} da tugadi",
+            StoryReasonKind::TAKEN_OFF => "{$here} {$reason['at']} da sotuvdan olindi",
+            StoryReasonKind::NOT_ON_SALE => "{$here} kun bo'yi sotuvda bo'lmadi",
             StoryReasonKind::DISH_QUANTITY => $name . ($up ? " ko'proq sotildi" : ' kamroq sotildi'),
-            StoryReasonKind::CHANNEL_ORDERS => match (StoryChannel::from((string) $reason['channel'])) {
-                StoryChannel::HALL => 'Zalda buyurtma',
+            StoryReasonKind::CHANNEL_ORDERS => match ($channel) {
                 StoryChannel::TAKEAWAY => 'Olib ketish',
                 StoryChannel::AGGREGATOR => 'Agregator buyurtmasi',
                 StoryChannel::ONLINE => 'Onlayn buyurtma',
+                default => 'Zalda buyurtma',
             } . ($up ? " ko'paydi" : ' kamaydi'),
-            StoryReasonKind::DISCOUNT => $up ? 'Chegirma kamroq berildi' : (int) $reason['count'] . ' ta chekda chegirma',
+            StoryReasonKind::AVERAGE_BILL => match ($channel) {
+                StoryChannel::TAKEAWAY => 'Olib ketishda',
+                StoryChannel::AGGREGATOR => 'Agregatorda',
+                StoryChannel::ONLINE => 'Onlayn buyurtmada',
+                default => 'Zalda',
+            } . " o'rtacha chek" . ($up ? ' kattalashdi' : ' kichraydi') . ' (' . DayReportText::plain($reason['base_price']) . ' → ' . DayReportText::plain($reason['price']) . ')',
+            StoryReasonKind::ADDITIONS => "Qo'shimchalar " . ($mode === StoryMode::PROFIT ? 'foydasi' : 'tushumi') . ($up ? " ko'paydi" : ' kamaydi'),
+            StoryReasonKind::DISCOUNT => 'Chegirma ' . ($up ? 'kamroq' : "ko'proq") . ' berildi',
             StoryReasonKind::MENU_PRICE => "{$name} narxi" . ($up ? ' oshdi' : ' tushdi'),
             StoryReasonKind::INGREDIENT_PRICE => $name . ($up ? ' arzonlashdi' : ' qimmatlashdi'),
             StoryReasonKind::DISH_COST => 'Taomlar tannarxi' . ($up ? ' tushdi' : ' oshdi'),

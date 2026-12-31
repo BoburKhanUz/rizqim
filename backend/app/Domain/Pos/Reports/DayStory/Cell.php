@@ -3,15 +3,15 @@
 namespace App\Domain\Pos\Reports\DayStory;
 
 /**
- * One dish variant sold through one channel, on the day (`now`) and on the day it is compared with (`base`).
+ * One dish variant sold by one branch through one channel, on the day (`now`) and on the day it is compared with (`base`).
  */
 final readonly class Cell
 {
     /**
      * @param  string  $dish  the dish's key: all variants of a product sold in one unit
      * @param  string  $variant  the key of the variant as sold (and its unit)
-     * @param  bool  $comparable  false: a part of the dish's sales has no recorded cost on one of the days (it got or lost its recipe): nothing of it is told as a reason
-     * @param  array{0: string, 1: string}|null  $menuPrice  the menu price on the base day and on the day, when it was changed between them
+     * @param  int  $branch  0: an online order without a branch
+     * @param  DishStop|null  $stop  it was off sale for the rest of the day
      * @param  list<IngredientUse>  $ingredients  empty: what the dish was made of is not proven
      */
     public function __construct(
@@ -23,17 +23,18 @@ final readonly class Cell
         public ?string $unit,
         public Side $now,
         public Side $base,
-        public bool $comparable = true,
-        public ?array $menuPrice = null,
+        public int $branch = 0,
+        public ?DishStop $stop = null,
+        public ?Repricing $repricing = null,
         public array $ingredients = [],
     ) {}
 
     /**
-     * @param  array{0: string, 1: string}|null  $menuPrice
      * @param  list<IngredientUse>|null  $ingredients
      */
-    public function with(?array $menuPrice = null, ?array $ingredients = null): self
+    public function with(?DishStop $stop = null, ?Repricing $repricing = null, ?array $ingredients = null): self
     {
-        return new self($this->channel, $this->dish, $this->dishName, $this->variant, $this->variantName, $this->unit, $this->now, $this->base, $this->comparable, $menuPrice ?? $this->menuPrice, $ingredients ?? $this->ingredients);
+        return new self($this->channel, $this->dish, $this->dishName, $this->variant, $this->variantName, $this->unit, $this->now, $this->base, $this->branch,
+            $stop ?? $this->stop, $repricing ?? $this->repricing, $ingredients ?? $this->ingredients);
     }
 }

@@ -8,17 +8,27 @@ namespace App\Domain\Pos\Reports\DayStory;
  */
 enum StoryReasonKind: string
 {
-    /** The dish ran out: off sale from `at` until the end of the day, and fewer were sold */
+    /** The branch `name` sold nothing on the day, and did on the day compared with: all its money */
+    case BRANCH_CLOSED = 'branch_closed';
+    /** The branch `name` sold on the day, and nothing on the day compared with: all its money */
+    case BRANCH_OPENED = 'branch_opened';
+    /** The dish ran out at `at` and was off sale until the last sale: what was sold after that hour on the other day */
     case SOLD_OUT = 'sold_out';
-    /** The dish was off sale the whole day, and fewer (none) were sold */
+    /** The dish was taken off sale at `at` for another reason than running out; else as `sold_out` */
+    case TAKEN_OFF = 'taken_off';
+    /** The dish was off sale the whole day: what was sold of it on the other day */
     case NOT_ON_SALE = 'not_on_sale';
     /** More or fewer of one dish were sold, in all channels */
     case DISH_QUANTITY = 'dish_quantity';
-    /** More or fewer orders came through one channel (`channel`), over all dishes */
+    /** More or fewer orders came through one channel (`channel`): each at the average of the day compared with */
     case CHANNEL_ORDERS = 'channel_orders';
+    /** The orders of one channel were larger or smaller on average */
+    case AVERAGE_BILL = 'average_bill';
+    /** The additions to the dishes brought more or less, their own cost taken off (mode `profit`) */
+    case ADDITIONS = 'additions';
     /** More or less was given away as discounts */
     case DISCOUNT = 'discount';
-    /** The dish's menu price was changed between the two days */
+    /** The dish's menu price was changed between the two days: the step on what was sold since */
     case MENU_PRICE = 'menu_price';
     /** An ingredient cost more or less per kg, litre or piece (mode `profit` only) */
     case INGREDIENT_PRICE = 'ingredient_price';

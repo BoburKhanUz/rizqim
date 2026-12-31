@@ -517,7 +517,7 @@ final class ProfitReport
             ->whereNull('i.voided_at')
             ->whereNull('i.combo_parent_id')
             ->selectRaw('i.id, i.product_variant_id, i.product_name, i.variant_name, i.unit, (i.combo_parts is not null or i.set_parts is not null) as composite, '
-                . 'i.quantity, i.total_price, sum(i.total_price) over () as order_lines');
+                . 'i.quantity, i.total_price, i.modifiers_total, sum(i.total_price) over () as order_lines');
 
         return $orders
             ->joinLateral($live, 'oi')
