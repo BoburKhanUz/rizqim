@@ -13,6 +13,7 @@ import 'stock_line_mark.dart';
 import 'options11.dart';
 import 'stock_line_ask.dart';
 import 'pack4.dart';
+import 'stock_line_out.dart';
 
 part 'lines34.g.dart';
 
@@ -37,6 +38,7 @@ class Lines34 {
     required this.options,
     required this.ask,
     required this.pack,
+    required this.leaveOut,
   });
 
   factory Lines34.fromJson(Map<String, Object?> json) =>
@@ -69,6 +71,8 @@ class Lines34 {
   final List<Options11> options;
   final StockLineAsk? ask;
   final Pack4? pack;
+  @JsonKey(name: 'leave_out')
+  final StockLineOut? leaveOut;
 
   Map<String, Object?> toJson() => _$Lines34ToJson(this);
 }

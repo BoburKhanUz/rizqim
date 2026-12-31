@@ -9,22 +9,28 @@ import 'package:json_annotation/json_annotation.dart';
 /// |---|.
 /// | `corrected` <br/> A number was changed by hand on the paper: the handwritten one is taken |.
 /// | `pack_from_price` <br/> How much a sack or a box holds was worked out from the last price |.
+/// | `pack_differs` <br/> How much a sack holds is what this store said last time, and the last price speaks of another size |.
 /// | `sum` <br/> The count times the price is not the paper's sum: the paper's sum is taken |.
 /// | `price` <br/> More than 3 times, or less than a third of, the known price (the `price_jump` rule of a receipt) |.
 /// | `first_price` <br/> An ingredient that never had a price, and a quantity the system worked out: nothing to compare with |.
-/// | `unsure` <br/> The reader is not sure of the ingredient, a digit or the unit |.
+/// | `repeated` <br/> It stands at the foot of the photo before too: photos of a long paper overlap |.
+/// | `unsure` <br/> The reader is not sure of the ingredient, a digit or the unit; or part of the quantity's text says nothing to us |.
 @JsonEnum()
 enum StockLineMark {
   @JsonValue('corrected')
   corrected('corrected'),
   @JsonValue('pack_from_price')
   packFromPrice('pack_from_price'),
+  @JsonValue('pack_differs')
+  packDiffers('pack_differs'),
   @JsonValue('sum')
   sum('sum'),
   @JsonValue('price')
   price('price'),
   @JsonValue('first_price')
   firstPrice('first_price'),
+  @JsonValue('repeated')
+  repeated('repeated'),
   @JsonValue('unsure')
   unsure('unsure'),
 

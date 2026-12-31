@@ -26,6 +26,8 @@ class Data358 {
     required this.total,
     required this.sameAs,
     required this.lines,
+    required this.linesMax,
+    required this.linesCut,
     required this.result,
   });
 
@@ -46,6 +48,10 @@ class Data358 {
   @JsonKey(name: 'same_as')
   final SameAs5? sameAs;
   final List<Lines36> lines;
+  @JsonKey(name: 'lines_max')
+  final int linesMax;
+  @JsonKey(name: 'lines_cut')
+  final int linesCut;
   final Result11? result;
 
   Map<String, Object?> toJson() => _$Data358ToJson(this);

@@ -100922,7 +100922,7 @@
                                             "properties": {
                                                 "key": {
                                                     "type": "string",
-                                                    "maxLength": 16
+                                                    "maxLength": 32
                                                 },
                                                 "name": {
                                                     "type": "string",
@@ -131587,7 +131587,7 @@
         "/v1/owner/stock/imports": {
             "post": {
                 "operationId": "stockImport.store",
-                "description": "multipart/form-data: `photos[]`, 1 to 4 photos of ONE paper in the order of its pages (JPG, PNG or WebP, each at most\n2 MB and 2600 px on the long side), `branch_id` (a branch-bound caller: their own), `cash_movement_uuid` (optional: the\nbranch's bozorlik expense the goods were bought with). Each photo is read on its own; ask GET /owner/stock/imports/{id}\nevery 2–3 seconds until `status` is not `reading`. The branch's open import, if any, is discarded. Send an\nIdempotency-Key. 429 `stock_photo_limit`: the day's limit is used up; 429 without a reason: ten uploads a\nminute.",
+                "description": "multipart/form-data: `photos[]`, 1 to 4 photos of ONE paper in the order of its pages (JPG, PNG or WebP, each at most\n2 MB and 2600 px on the long side), `branch_id` (a branch-bound caller: their own), `cash_movement_uuid` (optional: the\nbranch's bozorlik expense the goods were bought with). Each photo is read on its own; ask GET /owner/stock/imports/{id}\nevery 2–3 seconds until `status` is not `reading`. The branch's open import, if any, is discarded; one of a colleague\nthat the caller may not see is not for 12 hours: 409 `stock_import_open`. 422 `photos.N`: the same picture twice.\n403 `subscription_locked`: the store's subscription is unpaid (receipts by hand stay open). Send an Idempotency-Key. 429 `stock_photo_limit`: the day's limit is used up; 429 without a reason: ten uploads a\nminute.",
                 "summary": "Start an import",
                 "tags": [
                     "Owner: stock"
@@ -131987,6 +131987,16 @@
                                                                     "label",
                                                                     "each"
                                                                 ]
+                                                            },
+                                                            "leave_out": {
+                                                                "anyOf": [
+                                                                    {
+                                                                        "$ref": "#/components/schemas/StockLineOut"
+                                                                    },
+                                                                    {
+                                                                        "type": "null"
+                                                                    }
+                                                                ]
                                                             }
                                                         },
                                                         "required": [
@@ -132007,9 +132017,16 @@
                                                             "marks",
                                                             "options",
                                                             "ask",
-                                                            "pack"
+                                                            "pack",
+                                                            "leave_out"
                                                         ]
                                                     }
+                                                },
+                                                "lines_max": {
+                                                    "type": "integer"
+                                                },
+                                                "lines_cut": {
+                                                    "type": "integer"
                                                 },
                                                 "result": {
                                                     "type": [
@@ -132049,6 +132066,8 @@
                                                 "total",
                                                 "same_as",
                                                 "lines",
+                                                "lines_max",
+                                                "lines_cut",
                                                 "result"
                                             ]
                                         }
@@ -132068,6 +132087,16 @@
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
+                    "409": {
+                        "description": "stock_import_open",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
                     "429": {
                         "description": "stock_photo_limit",
                         "content": {
@@ -132084,7 +132113,7 @@
         "/v1/owner/stock/imports/open": {
             "get": {
                 "operationId": "stockImport.open",
-                "description": "The one that is being read, waits to be looked at or has failed; `data: null` when there is none.",
+                "description": "The one that is being read, waits to be looked at or has failed; `data: null` when there is none, or it is a colleague's\nand the caller has no cost permission.",
                 "summary": "The open import of a branch",
                 "tags": [
                     "Owner: stock"
@@ -132447,6 +132476,16 @@
                                                                     "label",
                                                                     "each"
                                                                 ]
+                                                            },
+                                                            "leave_out": {
+                                                                "anyOf": [
+                                                                    {
+                                                                        "$ref": "#/components/schemas/StockLineOut"
+                                                                    },
+                                                                    {
+                                                                        "type": "null"
+                                                                    }
+                                                                ]
                                                             }
                                                         },
                                                         "required": [
@@ -132467,9 +132506,16 @@
                                                             "marks",
                                                             "options",
                                                             "ask",
-                                                            "pack"
+                                                            "pack",
+                                                            "leave_out"
                                                         ]
                                                     }
+                                                },
+                                                "lines_max": {
+                                                    "type": "integer"
+                                                },
+                                                "lines_cut": {
+                                                    "type": "integer"
                                                 },
                                                 "result": {
                                                     "type": [
@@ -132509,6 +132555,8 @@
                                                 "total",
                                                 "same_as",
                                                 "lines",
+                                                "lines_max",
+                                                "lines_cut",
                                                 "result"
                                             ]
                                         }
@@ -132534,7 +132582,7 @@
         "/v1/owner/stock/imports/{id}": {
             "get": {
                 "operationId": "stockImport.show",
-                "description": "`lines`: what stands on the photos read so far, in the order of the paper; empty once the import is applied or discarded.\n`box`: where the line is on its photo, as parts of its width and height (approximate; null: not known). `printed`: the\nname as printed; `printed_pack`: \"2 × 25 кг\", how the quantity was made up. Exactly one of `ingredient` (the store's) and\n`new` (it adds itself when the import is applied) is there.\n\n`quantity` is in `unit` (`unit_label` for people); `units`: what may be chosen instead, the row's own first. `each`: \"1\"\nwhen the ingredient is kept in that very unit; else how many kilograms (litres) are in ONE piece or bunch, null when\nnobody knows. `amount`: what was paid for the line. `unit_price`, `last_price`: so'm for one `unit`; `last_price` only\nwith `sees_money`.\n\n`marks` (or `ask`) not empty: a yellow row, something was worked out or guessed; `options`: the other likely readings,\nthe one taken first. `ask`: the one thing nobody could work out, `quantity`, or `pack`: how many base units one\n`pack.unit` holds (`pack.each` null; `pack.count` of them came). `total`: the sum of the lines. `same_as`: a live receipt\nwith the same number, date and total, or from the very same picture.",
+                "description": "`lines`: what stands on the photos read so far, in the order of the paper; empty once the import is applied or discarded.\n`lines_cut`: how many lines more the photos have than were taken (a photo gives 100 at most); one receipt takes\n`lines_max`. `key`: the line's name, new when its photo is taken again.\n`box`: where the line is on its photo, as parts of its width and height (approximate; null: not known). `printed`: the\nname as printed; `printed_pack`: \"2 × 25 кг\", how the quantity was made up. Exactly one of `ingredient` (the store's) and\n`new` (it adds itself when the import is applied) is there.\n\n`quantity` is in `unit` (`unit_label` for people); `units`: what may be chosen instead, the row's own first. `each`: \"1\"\nwhen the ingredient is kept in that very unit; else how many kilograms (litres) are in ONE piece or bunch, null when\nnobody knows. `amount`: what was paid for the line. `unit_price`, `last_price`: so'm for one `unit`; `last_price` only\nwith `sees_money`.\n\n`marks` (or `ask`) not empty: a yellow row, something was worked out or guessed; `options`: the other likely readings,\nthe one taken first. `ask`: the one thing nobody could work out, `quantity`, or `pack`: how many base units one\n`pack.unit` holds (`pack.each` null; `pack.count` of them came). `leave_out` not null: left out until the person says\notherwise, because the goods went back (`return`), never came (`nothing`), or cost nothing (`free`). `total`: the sum of the lines. `same_as`: a live receipt\nwith the same number, date and total, or from the very same picture.",
                 "summary": "An import",
                 "tags": [
                     "Owner: stock"
@@ -132894,6 +132942,16 @@
                                                                     "label",
                                                                     "each"
                                                                 ]
+                                                            },
+                                                            "leave_out": {
+                                                                "anyOf": [
+                                                                    {
+                                                                        "$ref": "#/components/schemas/StockLineOut"
+                                                                    },
+                                                                    {
+                                                                        "type": "null"
+                                                                    }
+                                                                ]
                                                             }
                                                         },
                                                         "required": [
@@ -132914,9 +132972,16 @@
                                                             "marks",
                                                             "options",
                                                             "ask",
-                                                            "pack"
+                                                            "pack",
+                                                            "leave_out"
                                                         ]
                                                     }
+                                                },
+                                                "lines_max": {
+                                                    "type": "integer"
+                                                },
+                                                "lines_cut": {
+                                                    "type": "integer"
                                                 },
                                                 "result": {
                                                     "type": [
@@ -132956,6 +133021,8 @@
                                                 "total",
                                                 "same_as",
                                                 "lines",
+                                                "lines_max",
+                                                "lines_cut",
                                                 "result"
                                             ]
                                         }
@@ -133336,6 +133403,16 @@
                                                                     "label",
                                                                     "each"
                                                                 ]
+                                                            },
+                                                            "leave_out": {
+                                                                "anyOf": [
+                                                                    {
+                                                                        "$ref": "#/components/schemas/StockLineOut"
+                                                                    },
+                                                                    {
+                                                                        "type": "null"
+                                                                    }
+                                                                ]
                                                             }
                                                         },
                                                         "required": [
@@ -133356,9 +133433,16 @@
                                                             "marks",
                                                             "options",
                                                             "ask",
-                                                            "pack"
+                                                            "pack",
+                                                            "leave_out"
                                                         ]
                                                     }
+                                                },
+                                                "lines_max": {
+                                                    "type": "integer"
+                                                },
+                                                "lines_cut": {
+                                                    "type": "integer"
                                                 },
                                                 "result": {
                                                     "type": [
@@ -133398,6 +133482,8 @@
                                                 "total",
                                                 "same_as",
                                                 "lines",
+                                                "lines_max",
+                                                "lines_cut",
                                                 "result"
                                             ]
                                         }
@@ -133430,7 +133516,7 @@
         "/v1/owner/stock/imports/{id}/apply": {
             "post": {
                 "operationId": "stockImport.apply",
-                "description": "`lines` (1–100): the lines the person kept, each `key` once, with the ingredient (`ingredient_id`, or `new`: name and\nunit alone, created now with a record in the audit log), `quantity` in `unit`, `amount` (what was paid; may be left out)\nand `pack_each`: how many base units one sack or box held (remembered for this printed name), or, for a `unit` the\ningredient is not kept in, how many kilograms (litres) one piece or bunch weighs (needed then unless remembered).\n`paper`: the number, date and supplier to keep with the receipt.\n\nOne receipt, as POST /owner/stock/receipts makes it: all or nothing. Asked again, or by somebody else meanwhile, answers\nthe first result with `already` true and changes nothing.\n\n409 `price_jump`: a unit price more than 3 times, or less than a third of, the known one, on a line whose key is not in\n`seen_jumps` (`data.lines[]`: `key`, `ingredient_id`, `name`, and with a cost permission `current_price`, `new_price`);\n`stock_import_reading`: a photo is still being read; `stock_import_closed`: the import was discarded; `stock_busy`: the\nledger is busy, try again.",
+                "description": "`lines` (1–100): the lines the person kept, each `key` once, with the ingredient (`ingredient_id`, or `new`: name and\nunit alone, created now with a record in the audit log), `quantity` in `unit`, `amount` (what was paid; may be left out)\nand `pack_each`: how many base units one sack or box held (remembered for this printed name), or, for a `unit` the\ningredient is not kept in, how many kilograms (litres) one piece or bunch weighs (needed then unless remembered). A size\nworked out from the last price (`pack_from_price`) is remembered only when the person says it: another `pack_each`, the\nother of the two `options`, or `pack_confirmed` true. `free` true with no `amount` (or \"0\"): it came for nothing; a line\nwhose `leave_out` is `free` needs one or the other.\n`paper`: the number, date (tomorrow at the latest, 400 days ago at the earliest) and supplier to keep with the receipt.\n422 `lines.N.key`: the photo was taken again meanwhile, load the import anew.\n\nOne receipt, as POST /owner/stock/receipts makes it: all or nothing. Asked again, or by somebody else meanwhile, answers\nthe first result with `already` true and changes nothing.\n\n409 `price_jump`: a unit price more than 3 times, or less than a third of, the known one, on a line whose key is not in\n`seen_jumps` (`data.lines[]`: `key`, `ingredient_id`, `name`, and with a cost permission `current_price`, `new_price`);\n`stock_import_reading`: a photo is still being read; `stock_import_closed`: the import was discarded; `stock_busy`: the\nledger is busy, try again.",
                 "summary": "Omborga kirim qilish: the list into the stock",
                 "tags": [
                     "Owner: stock"
@@ -133485,7 +133571,7 @@
                                             "properties": {
                                                 "key": {
                                                     "type": "string",
-                                                    "maxLength": 16
+                                                    "maxLength": 32
                                                 },
                                                 "ingredient_id": {
                                                     "type": [
@@ -133540,6 +133626,18 @@
                                                         "null"
                                                     ],
                                                     "pattern": "^\\d{1,9}(\\.\\d{1,6})?$"
+                                                },
+                                                "pack_confirmed": {
+                                                    "type": [
+                                                        "boolean",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "free": {
+                                                    "type": [
+                                                        "boolean",
+                                                        "null"
+                                                    ]
                                                 }
                                             },
                                             "required": [
@@ -133559,7 +133657,7 @@
                                         ],
                                         "items": {
                                             "type": "string",
-                                            "maxLength": 16
+                                            "maxLength": 32
                                         },
                                         "maxItems": 100
                                     }
@@ -134099,6 +134197,16 @@
                                                                     "label",
                                                                     "each"
                                                                 ]
+                                                            },
+                                                            "leave_out": {
+                                                                "anyOf": [
+                                                                    {
+                                                                        "$ref": "#/components/schemas/StockLineOut"
+                                                                    },
+                                                                    {
+                                                                        "type": "null"
+                                                                    }
+                                                                ]
                                                             }
                                                         },
                                                         "required": [
@@ -134119,9 +134227,16 @@
                                                             "marks",
                                                             "options",
                                                             "ask",
-                                                            "pack"
+                                                            "pack",
+                                                            "leave_out"
                                                         ]
                                                     }
+                                                },
+                                                "lines_max": {
+                                                    "type": "integer"
+                                                },
+                                                "lines_cut": {
+                                                    "type": "integer"
                                                 },
                                                 "result": {
                                                     "type": [
@@ -134161,6 +134276,8 @@
                                                 "total",
                                                 "same_as",
                                                 "lines",
+                                                "lines_max",
+                                                "lines_cut",
                                                 "result"
                                             ]
                                         }
@@ -134572,6 +134689,16 @@
                                                                     "label",
                                                                     "each"
                                                                 ]
+                                                            },
+                                                            "leave_out": {
+                                                                "anyOf": [
+                                                                    {
+                                                                        "$ref": "#/components/schemas/StockLineOut"
+                                                                    },
+                                                                    {
+                                                                        "type": "null"
+                                                                    }
+                                                                ]
                                                             }
                                                         },
                                                         "required": [
@@ -134592,9 +134719,16 @@
                                                             "marks",
                                                             "options",
                                                             "ask",
-                                                            "pack"
+                                                            "pack",
+                                                            "leave_out"
                                                         ]
                                                     }
+                                                },
+                                                "lines_max": {
+                                                    "type": "integer"
+                                                },
+                                                "lines_cut": {
+                                                    "type": "integer"
                                                 },
                                                 "result": {
                                                     "type": [
@@ -134634,6 +134768,8 @@
                                                 "total",
                                                 "same_as",
                                                 "lines",
+                                                "lines_max",
+                                                "lines_cut",
                                                 "result"
                                             ]
                                         }
@@ -252179,16 +252315,28 @@
             },
             "StockLineMark": {
                 "type": "string",
-                "description": "Why a line read from a paper is yellow: what was worked out or guessed about it, for a person to look at.\n| |\n|---|\n| `corrected` <br/> A number was changed by hand on the paper: the handwritten one is taken |\n| `pack_from_price` <br/> How much a sack or a box holds was worked out from the last price |\n| `sum` <br/> The count times the price is not the paper's sum: the paper's sum is taken |\n| `price` <br/> More than 3 times, or less than a third of, the known price (the `price_jump` rule of a receipt) |\n| `first_price` <br/> An ingredient that never had a price, and a quantity the system worked out: nothing to compare with |\n| `unsure` <br/> The reader is not sure of the ingredient, a digit or the unit |",
+                "description": "Why a line read from a paper is yellow: what was worked out or guessed about it, for a person to look at.\n| |\n|---|\n| `corrected` <br/> A number was changed by hand on the paper: the handwritten one is taken |\n| `pack_from_price` <br/> How much a sack or a box holds was worked out from the last price |\n| `pack_differs` <br/> How much a sack holds is what this store said last time, and the last price speaks of another size |\n| `sum` <br/> The count times the price is not the paper's sum: the paper's sum is taken |\n| `price` <br/> More than 3 times, or less than a third of, the known price (the `price_jump` rule of a receipt) |\n| `first_price` <br/> An ingredient that never had a price, and a quantity the system worked out: nothing to compare with |\n| `repeated` <br/> It stands at the foot of the photo before too: photos of a long paper overlap |\n| `unsure` <br/> The reader is not sure of the ingredient, a digit or the unit; or part of the quantity's text says nothing to us |",
                 "enum": [
                     "corrected",
                     "pack_from_price",
+                    "pack_differs",
                     "sum",
                     "price",
                     "first_price",
+                    "repeated",
                     "unsure"
                 ],
                 "title": "StockLineMark"
+            },
+            "StockLineOut": {
+                "type": "string",
+                "description": "Why a line of a paper is left out of the receipt until a person says otherwise.\n| |\n|---|\n| `return` <br/> The goods went back: a receipt only takes in |\n| `nothing` <br/> None of it came |\n| `free` <br/> It came and cost nothing: a gift, or a price nobody wrote |",
+                "enum": [
+                    "return",
+                    "nothing",
+                    "free"
+                ],
+                "title": "StockLineOut"
             },
             "StockMovementKind": {
                 "type": "string",

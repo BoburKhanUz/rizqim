@@ -19,6 +19,8 @@ class Lines35 {
     this.newValue,
     this.amount,
     this.packEach,
+    this.packConfirmed,
+    this.free,
   });
 
   factory Lines35.fromJson(Map<String, Object?> json) =>
@@ -38,6 +40,9 @@ class Lines35 {
   final String? amount;
   @JsonKey(name: 'pack_each')
   final String? packEach;
+  @JsonKey(name: 'pack_confirmed')
+  final bool? packConfirmed;
+  final bool? free;
 
   Map<String, Object?> toJson() => _$Lines35ToJson(this);
 }
