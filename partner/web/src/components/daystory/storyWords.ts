@@ -90,11 +90,13 @@ function wordsOf(reason: StoryReason, story: DayStory, language: Language, t: Tr
     case 'branch_opened':
       return { title: t('ds_branchOpened', { name }), text: t('ds_branchOpenedText', { when: base.when }) };
     case 'sold_at_loss': {
-      // Where it is so, when it is not everywhere
+      // Fewer sold is a plus: the title is about the number, the loss of each stands under it
       const places = [reason.channel && t(`ds_bill_${reason.channel}`), reason.branch].filter(Boolean).join(', ');
+      const [now, before] = [Number(reason.quantity ?? 0), Number(reason.base_quantity ?? 0)];
+      const counts = { now: amountOf(now, reason.unit, t, language), before: amountOf(before, reason.unit, t, language) };
       return {
-        title: t('ds_loss', { name: places ? `${name} (${places})` : name }),
-        text: `${soldText(reason, base, language, t)} ${t(`ds_loss_${reason.unit ?? 'piece'}`, { sum: storyMoney(reason.price ?? '0', language) })}`,
+        title: t(up ? 'ds_lossLess' : 'ds_lossMore', { name: places ? `${name} (${places})` : name }),
+        text: `${t(`ds_loss_${reason.unit ?? 'piece'}`, { sum: storyMoney(reason.price ?? '0', language) })} ${t(now <= 0 ? 'ds_lossNone' : before <= 0 ? 'ds_lossNew' : 'ds_lossSold', counts)}`,
       };
     }
     case 'sold_out':

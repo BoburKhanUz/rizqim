@@ -37,7 +37,7 @@ final class DayStoryText
             StoryDirection::UP => "{$name}dan " . DayReportText::som($story['difference']) . " ko'p",
             StoryDirection::DOWN => "{$name}dan " . DayReportText::som(Money::of($story['difference'])->abs()->toString()) . ' kam',
             default => "{$name} bilan deyarli bir xil",
-        } . ($story['compared_value'] !== null ? " (tannarxi ikkala kunda bir xil hisoblangan taomlar bo'yicha)" : '');
+        } . ($story['compared_value'] !== null ? " (faqat retsepti o'zgarmagan taomlar solishtirildi)" : '');
     }
 
     /**
@@ -55,7 +55,7 @@ final class DayStoryText
         if ($story['reasons'] === []) {
             return ["{$title}: bitta katta sabab topilmadi"];
         }
-        $lines = [$title, ...array_map(fn (array $reason) => self::reason($reason, StoryMode::from((string) $story['mode'])) . ': ' . self::signed((string) $reason['amount']), $story['reasons'])];
+        $lines = [$title, ...array_map(fn (array $reason) => self::reason($reason, StoryMode::from((string) $story['mode'])) . ': ' . self::signed((string) $reason['amount']) . self::under($reason), $story['reasons'])];
         $other = self::signed((string) $story['other']);
 
         return $other === '0' ? $lines : [...$lines, "Boshqa sabablar: {$other}"];
@@ -74,7 +74,8 @@ final class DayStoryText
         return match (StoryReasonKind::from((string) $reason['kind'])) {
             StoryReasonKind::BRANCH_CLOSED => "Filialda sotuv bo'lmadi ({$name})",
             StoryReasonKind::BRANCH_OPENED => "Filial sotuvi qo'shildi ({$name})",
-            StoryReasonKind::SOLD_AT_LOSS => $name . self::place($reason['branch'], $channel) . ' tannarxidan arzon sotilgan (' . self::pieces($reason, 'base_quantity') . ' → ' . self::pieces($reason, 'quantity') . ', har ' . self::one($reason) . ' ' . DayReportText::som($reason['price']) . ' zarar)',
+            // Fewer sold is a plus: the row is about the number, the loss of each stands under it
+            StoryReasonKind::SOLD_AT_LOSS => "Zarar keltiradigan {$name}" . self::place($reason['branch'], $channel) . ($up ? ' kam sotildi' : " ko'p sotildi"),
             StoryReasonKind::SOLD_OUT => "{$here} {$reason['at']} da tugadi",
             StoryReasonKind::TAKEN_OFF => "{$here} {$reason['at']} da sotuvdan olindi",
             StoryReasonKind::NOT_ON_SALE => "{$here} kun bo'yi sotuvda bo'lmadi",
@@ -92,6 +93,22 @@ final class DayStoryText
             StoryReasonKind::INGREDIENT_PRICE => $name . ($up ? ' arzonlashdi' : ' qimmatlashdi'),
             StoryReasonKind::DISH_COST => 'Taomlar tannarxi' . ($up ? ' tushdi' : ' oshdi'),
         };
+    }
+
+    /**
+     * The line under a reason; empty for most.
+     *
+     * @param  array<string, mixed>  $reason  DayStory::REASON
+     */
+    private static function under(array $reason): string
+    {
+        if ($reason['kind'] !== StoryReasonKind::SOLD_AT_LOSS->value) {
+            return '';
+        }
+
+        return "\nHar " . self::one($reason) . ' ' . DayReportText::som($reason['price']) . ' zarar keltiradi. '
+            . ((float) $reason['base_quantity'] > 0 ? self::pieces($reason, 'base_quantity') . ' edi, ' : 'Oldin sotilmagan edi, ')
+            . ((float) $reason['quantity'] > 0 ? self::pieces($reason, 'quantity') . ' sotildi.' : 'bu kuni sotilmadi.');
     }
 
     /** " (Zalda, Chilonzor)": where it is so, when not everywhere */
@@ -116,9 +133,9 @@ final class DayStoryText
     private static function one(array $reason): string
     {
         return match (MenuUnit::tryFrom((string) $reason['unit'])) {
-            MenuUnit::KG => 'kilogrammidan',
-            MenuUnit::LITRE => 'litridan',
-            default => 'biridan',
+            MenuUnit::KG => 'kilosi',
+            MenuUnit::LITRE => 'litri',
+            default => 'biri',
         };
     }
 
