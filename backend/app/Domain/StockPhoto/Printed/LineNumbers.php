@@ -205,7 +205,7 @@ final class LineNumbers
     /** Pieces, bottles, sacks and boxes. */
     private function countPacks(StockPackUnit $pack, BigDecimal $times): void
     {
-        $size = $this->size;
+        $size = $this->size?->range === true ? null : $this->size; // a chicken weighs 1,4-1,6 kg: what these weigh is asked
         if ($this->base === MenuUnit::PIECE) {
             $inOne = match (true) {
                 $size !== null && $size->base === MenuUnit::PIECE && ($size->counted || $pack !== StockPackUnit::PIECE) => $size->each,
@@ -257,7 +257,7 @@ final class LineNumbers
      */
     private function weight(StockRowUnit $unit): ?BigDecimal
     {
-        if ($unit === StockRowUnit::BUNCH && $this->base !== MenuUnit::PIECE && $this->size?->base === $this->base) {
+        if ($unit === StockRowUnit::BUNCH && $this->base !== MenuUnit::PIECE && $this->size?->base === $this->base && !$this->size->range) {
             return $this->size->each; // "пучок 100 гр"
         }
 
@@ -301,6 +301,8 @@ final class LineNumbers
         }
         if ($this->count !== null && $read->other !== null) {
             $this->other = [$read->other, $read->otherEach];
+        } elseif ($this->count !== null && ($each = $this->otherSize()) !== null) {
+            $this->other = [$this->count, $each];
         }
         if ($field['state'] === Paper::CORRECTED) {
             $this->mark(StockLineMark::CORRECTED);
@@ -335,6 +337,20 @@ final class LineNumbers
         return null;
     }
 
+    /** How many of `unit` one is when the paper means the other size it has: the box, not the bottle. */
+    private function otherSize(): ?BigDecimal
+    {
+        [$size, $printed] = [$this->size, $this->printed];
+        if ($size === null || $printed?->isMeasure() === true || $this->unit === StockRowUnit::BUNCH) {
+            return null;
+        }
+        if ($this->base === MenuUnit::PIECE && $size->boxed !== null) {
+            return $size->base === MenuUnit::PIECE ? $size->other : BigDecimal::of($size->boxed);
+        }
+
+        return $this->printedPack !== null && $size->base === $this->base ? $size->other?->multipliedBy($printed->factor ?? 1) : null;
+    }
+
     /** "1.500" is one and a half, and "2 500" two and a half thousand, unless only the other goes with the price and the sum. */
     private function counted(PrintedQuantity $read): ?BigDecimal
     {
@@ -350,6 +366,15 @@ final class LineNumbers
         [$price, $sum] = [$this->money($this->row['price'])?->number, $this->money($this->row['sum'])?->number];
         if ($price !== null && $sum !== null && ($this->fits($count, $price, $sum) || $this->fits($other, $price, $sum))) {
             return $this->fits($count, $price, $sum) ? $count : $other;
+        }
+        if ($this->printed !== null && $other->isGreaterThan($count)) {
+            [$likely, $slip] = PackSize::grams($read->digits, $count, $this->printed);
+            if ($slip !== null) {
+                $this->mark(StockLineMark::UNSURE);
+                $this->other = [$slip, null];
+
+                return $likely;
+            }
         }
         $kilos = $other->isLessThan($count) && $this->printed?->isMeasure() === true && $this->printed->factor->isEqualTo(1);
         $pieces = $other->isGreaterThan($count) && $this->printed?->isPiece() === true && str_contains($this->row['count']['seen'][0] ?? '', '.');
@@ -369,11 +394,16 @@ final class LineNumbers
             return;
         }
         // "Рис 25 кг", and 2 of "кг"; "Яйцо, 30 шт", and 2 of "шт": two, or two of those
-        $alone = $this->pack === null && $size !== null && !$size->counted && $size->base === $this->unit->base() && $this->each->isEqualTo(1) && $count->isLessThan($size->each)
+        $alone = $this->pack === null && $size !== null && !$size->counted && !$size->range && $size->boxed === null && $size->base === $this->unit->base() && $this->each->isEqualTo(1) && $count->isLessThan($size->each)
             && $count->isEqualTo($count->toScale(0, RoundingMode::Down)) && $this->unit !== StockRowUnit::BUNCH;
         if ($alone && ($this->amount === null || $this->known === null || StockReceipts::jumps((string) $this->amount->dividedBy($count, 4, RoundingMode::HalfUp), (string) $this->known))) {
             $this->mark(StockLineMark::UNSURE);
             $this->other ??= [$count, $size->each];
+        }
+        $sack = $this->sackBeside();
+        if ($sack !== null && !$this->costs($count, $sack['each'])) {
+            $this->mark(StockLineMark::UNSURE);
+            $this->other ??= $sack['each'] === null ? null : [$count, $sack['each']];
         }
         if ($this->other !== null) {
             [$other, $each] = $this->other;
@@ -381,6 +411,38 @@ final class LineNumbers
                 ? $this->amount->multipliedBy($other)->dividedBy($count, 2, RoundingMode::HalfUp) : $this->amount;
             $this->options([$count, null, $this->amount], [$other, $each, $paid]);
         }
+    }
+
+    /**
+     * The row counts kilograms, or pieces, and may mean sacks: the paper gives no unit and the store has had it by the sack, or
+     * "мешок" stands beside "кг". Nobody has a part of a sack, nor more of them than one holds.
+     *
+     * @return array{each: BigDecimal|null}|null how much one holds, if anybody said
+     */
+    private function sackBeside(): ?array
+    {
+        $count = $this->count;
+        if ($count === null || $this->pack !== null || $this->isForeign() || !$count->isEqualTo($count->toScale(0, RoundingMode::Down))) {
+            return null;
+        }
+        $each = match (true) {
+            $this->read->beside !== null => $this->remembered($this->read->beside),
+            $this->printed === null && $this->size === null => self::decimal($this->kept['pack_each'] ?? null),
+            default => null,
+        };
+
+        return ($each === null ? $this->read->beside === null : $count->isGreaterThanOrEqualTo($each)) ? null : ['each' => $each];
+    }
+
+    /** What was paid is the last price of so many of the row's own unit, and not of so many sacks */
+    private function costs(BigDecimal $count, ?BigDecimal $sack): bool
+    {
+        if ($this->amount === null || $this->known === null || $this->each === null) {
+            return false;
+        }
+        $jumps = fn (BigDecimal $quantity) => StockReceipts::jumps((string) $this->amount->dividedBy($quantity, 4, RoundingMode::HalfUp), (string) $this->known);
+
+        return !$jumps($count->multipliedBy($this->each)) && ($sack === null || $jumps($count->multipliedBy($sack)));
     }
 
     // --- What was paid ------------------------------------------------------------------------------------------------

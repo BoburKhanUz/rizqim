@@ -67,7 +67,8 @@ final class Paper
     }
 
     /**
-     * Whether a paper writes 760 for 760 000: some of its sums are that short, and none stands in full. "1 200" beside them is
+     * Whether a paper writes 760 for 760 000: some of its sums are that short, and none stands in full ("85,00" on its own
+     * proves neither). "1 200" beside them is
      * then 1 200 000; "5 000" is a number written in full, and leaves a short one to a person.
      *
      * @param  list<Row>  $rows  of all its photos
@@ -88,7 +89,7 @@ final class Paper
                     if ($money->number->isGreaterThanOrEqualTo(10_000) || (!$money->short && $money->number->remainder(1000)->isZero())) {
                         return false;
                     }
-                    $short = $short || ($money->short && $name === 'sum');
+                    $short = $short || ($money->short && !$money->round && $name === 'sum');
                 }
             }
         }

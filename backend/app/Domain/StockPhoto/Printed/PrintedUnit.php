@@ -27,6 +27,8 @@ final readonly class PrintedUnit
 
     /** How the names of what holds something begin */
     private const PACKS = [
+        // The small ones first: a little bag is not the sack whose weight the store has said
+        'meshoch' => StockPackUnit::PACK, 'qopch' => StockPackUnit::PACK, 'kopch' => StockPackUnit::PACK, 'korobochk' => StockPackUnit::PACK, 'qutich' => StockPackUnit::PACK, 'kutich' => StockPackUnit::PACK, 'yashikch' => StockPackUnit::PACK,
         'meshok' => StockPackUnit::SACK, 'meshk' => StockPackUnit::SACK, 'mesh' => StockPackUnit::SACK, 'qop' => StockPackUnit::SACK, 'kop' => StockPackUnit::SACK,
         'korob' => StockPackUnit::BOX, 'kor' => StockPackUnit::BOX, 'yash' => StockPackUnit::BOX, 'quti' => StockPackUnit::BOX, 'kuti' => StockPackUnit::BOX, 'lotok' => StockPackUnit::BOX, 'lot' => StockPackUnit::BOX,
         'upak' => StockPackUnit::PACK, 'up' => StockPackUnit::PACK, 'pach' => StockPackUnit::PACK, 'paket' => StockPackUnit::PACK, 'pak' => StockPackUnit::PACK, 'blok' => StockPackUnit::PACK, 'bl' => StockPackUnit::PACK,
