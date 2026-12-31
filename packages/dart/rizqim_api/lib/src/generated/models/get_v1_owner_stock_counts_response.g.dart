@@ -11,7 +11,7 @@ GetV1OwnerStockCountsResponse _$GetV1OwnerStockCountsResponseFromJson(
 ) => GetV1OwnerStockCountsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data336.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data343.fromJson(json['data'] as Map<String, dynamic>),
   meta: Meta3.fromJson(json['meta'] as Map<String, dynamic>),
 );
 

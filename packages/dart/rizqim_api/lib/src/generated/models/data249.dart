@@ -4,33 +4,32 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'schedule_template.dart';
-import 'cancellation_rules.dart';
+import 'rates5.dart';
 
 part 'data249.g.dart';
 
 @JsonSerializable()
 class Data249 {
   const Data249({
-    required this.scheduleTemplate,
-    required this.cancellationRules,
-    required this.reminderDays,
-    required this.overdueReminders,
-    required this.version,
+    required this.hallId,
+    required this.hallName,
+    required this.branchId,
+    required this.isActive,
+    required this.rates,
   });
 
   factory Data249.fromJson(Map<String, Object?> json) =>
       _$Data249FromJson(json);
 
-  @JsonKey(name: 'schedule_template')
-  final List<ScheduleTemplate> scheduleTemplate;
-  @JsonKey(name: 'cancellation_rules')
-  final List<CancellationRules> cancellationRules;
-  @JsonKey(name: 'reminder_days')
-  final List<int> reminderDays;
-  @JsonKey(name: 'overdue_reminders')
-  final bool overdueReminders;
-  final int version;
+  @JsonKey(name: 'hall_id')
+  final int hallId;
+  @JsonKey(name: 'hall_name')
+  final String hallName;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  final Rates5 rates;
 
   Map<String, Object?> toJson() => _$Data249ToJson(this);
 }

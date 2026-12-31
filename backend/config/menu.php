@@ -32,4 +32,26 @@ return [
         'lock_seconds' => 60,
     ],
 
+    // Entering a menu from photos (App\Domain\MenuPhoto, docs/MENU_PHOTO.md). Off until the switch is on, the
+    // service has its key and model (config/ai.php), and the store has the flag `menu_photo`.
+    'photo' => [
+        'enabled' => (bool) env('MENU_PHOTO_ENABLED', false),
+        // claude: the Claude API; fake: a fixed answer for tests, e2e and a local demo (never in production)
+        'reader' => env('MENU_PHOTO_READER') ?: 'claude',
+        'effort' => env('MENU_PHOTO_EFFORT') ?: 'medium',
+        // Seconds for one photo, both tries together. Below the job's 140 s and the `reports` worker's 150 s
+        'timeout' => min(125, max(10, (int) (env('MENU_PHOTO_TIMEOUT') ?: 120))),
+        'max_tokens' => 32000,
+        // Where the pictures lie: a disk nobody reads without this application
+        'disk' => env('MENU_PHOTO_DISK') ?: 'local',
+        'keep_days' => 30,
+        // What one restaurant and the whole platform may ask for in a day, and one import in all (photos taken again too)
+        'store_per_day' => (int) (env('MENU_PHOTO_STORE_PER_DAY') ?: 5),
+        'platform_per_day' => (int) (env('MENU_PHOTO_PLATFORM_PER_DAY') ?: 50),
+        'readings_per_import' => 16,
+        // A photo whose reading began this long ago and never ended counts as failed; one that no worker took, after the second
+        'stuck_minutes' => 10,
+        'queued_minutes' => 30,
+    ],
+
 ];

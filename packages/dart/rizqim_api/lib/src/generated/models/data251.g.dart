@@ -7,43 +7,27 @@ part of 'data251.dart';
 // **************************************************************************
 
 Data251 _$Data251FromJson(Map<String, dynamic> json) => Data251(
-  from: json['from'] as String,
-  to: json['to'] as String,
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  events: (json['events'] as num).toInt(),
-  cancelled: (json['cancelled'] as num).toInt(),
-  byStatus: (json['by_status'] as List<dynamic>)
-      .map((e) => ByStatus.fromJson(e as Map<String, dynamic>))
+  reservePercent: json['reserve_percent'] as String,
+  osh: Osh2.fromJson(json['osh'] as Map<String, dynamic>),
+  portionWeights: (json['portion_weights'] as List<dynamic>)
+      .map((e) => PortionWeights2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  guests: (json['guests'] as num).toInt(),
-  total: json['total'] as String,
-  received: json['received'] as String,
-  paid: json['paid'] as String,
-  outstanding: json['outstanding'] as String,
-  overdue: Overdue.fromJson(json['overdue'] as Map<String, dynamic>),
-  retained: json['retained'] as String,
-  refunded: json['refunded'] as String,
-  transferPending: json['transfer_pending'] as String,
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows3.fromJson(e as Map<String, dynamic>))
+  mxik: Mxik3.fromJson(json['mxik'] as Map<String, dynamic>),
+  contractTemplate: json['contract_template'] as String,
+  contractTemplateIsDefault: json['contract_template_is_default'] as bool,
+  contractPlaceholders: (json['contract_placeholders'] as List<dynamic>)
+      .map((e) => e as String)
       .toList(),
+  version: (json['version'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data251ToJson(Data251 instance) => <String, dynamic>{
-  'from': instance.from,
-  'to': instance.to,
-  'branch_id': instance.branchId,
-  'events': instance.events,
-  'cancelled': instance.cancelled,
-  'by_status': instance.byStatus,
-  'guests': instance.guests,
-  'total': instance.total,
-  'received': instance.received,
-  'paid': instance.paid,
-  'outstanding': instance.outstanding,
-  'overdue': instance.overdue,
-  'retained': instance.retained,
-  'refunded': instance.refunded,
-  'transfer_pending': instance.transferPending,
-  'rows': instance.rows,
+  'reserve_percent': instance.reservePercent,
+  'osh': instance.osh,
+  'portion_weights': instance.portionWeights,
+  'mxik': instance.mxik,
+  'contract_template': instance.contractTemplate,
+  'contract_template_is_default': instance.contractTemplateIsDefault,
+  'contract_placeholders': instance.contractPlaceholders,
+  'version': instance.version,
 };

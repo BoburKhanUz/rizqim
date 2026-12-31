@@ -10887,6 +10887,135 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/owner/menu-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start an import
+         * @description multipart/form-data: `photos[]`, 1 to 8 photos of a menu in its order (JPG, PNG or WebP, each at most 2 MB and
+         *     2600 px on the long side). Each is read on its own; ask GET /owner/menu-imports/{id} every 2–3 seconds until `status`
+         *     is not `reading`. The store's open import, if any, is discarded. Send an Idempotency-Key. 429 `menu_photo_limit`: the
+         *     day's limit is used up.
+         */
+        post: operations["menuImport.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/menu-imports/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The open import
+         * @description The one that is being read, waits to be checked or has failed; `data: null` when there is none.
+         */
+        get: operations["menuImport.open"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/menu-imports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An import
+         * @description `items`: the dishes of the photos read so far (`photos[].status` = `done`), in the order of the paper; empty once the
+         *     import is applied or discarded. `box`: where the dish's line is on its photo, as parts of its width and height
+         *     (approximate; null: not known). `price` null with a `reason` waits for a person: `unreadable`; `corrected` by hand or
+         *     two prices for one thing (`options`: what was seen, the newest first); `zeros` (`options`: the likely one, the one
+         *     read). `existing`: the menu has a dish of this name; `variant_id` and `price` only when one variant stands against
+         *     one. `photos[].reason`: `unreadable` (no menu can be read on it) or `unavailable` (nobody could read it).
+         */
+        get: operations["menuImport.show"];
+        put?: never;
+        post?: never;
+        /**
+         * Throw an import away
+         * @description Its pictures are deleted at once. 409 `menu_import_closed`: it is applied already.
+         */
+        delete: operations["menuImport.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/menu-imports/{id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put the checked list into the menu
+         * @description `items`: the dishes to add (at most 300, each `key` once), as the person left them; they become active products
+         *     without a picture and without a stock count. A variant's `name` may be null when it is the only one. `prices`: new
+         *     prices of variants the menu has; `was`: the price the person saw. One of the two lists may be empty. All or nothing.
+         *     Asked again, answers the first result and changes nothing. 409 `price_changed`: a price is no longer `was`
+         *     (`data.prices`: what they are now); `menu_import_reading`: a photo is still being read; `menu_import_closed`: the
+         *     import was discarded.
+         */
+        post: operations["menuImport.apply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/menu-imports/{id}/photos/{n}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A photo of an import
+         * @description The picture itself (image/jpeg), as the reader got it. 404 once it is deleted: when the import is discarded, or 30
+         *     days after it was made.
+         */
+        get: operations["menuImport.photo"];
+        put?: never;
+        /**
+         * Take a photo again
+         * @description multipart/form-data: `photo`, as in POST /owner/menu-imports. Takes the place of photo `n` with its dishes, and is
+         *     read anew. 409 `menu_import_closed`: applied or discarded. 429 `menu_photo_limit`: the import has asked for 16
+         *     readings.
+         */
+        post: operations["menuImport.replacePhoto"];
+        /**
+         * Leave a photo out
+         * @description Its dishes go too. 409 `menu_import_last_photo`: an import has at least one photo; `menu_import_closed`: applied or
+         *     discarded.
+         */
+        delete: operations["menuImport.removePhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/owner/modifier-groups": {
         parameters: {
             query?: never;
@@ -20505,6 +20634,44 @@ export interface components {
             product?: components["schemas"]["Product"];
             variant?: components["schemas"]["ProductVariant"] | null;
         };
+        /**
+         * MenuImportPhotoFailure
+         * @description Why a photo of a menu gave no dishes.
+         *     | |
+         *     |---|
+         *     | `unreadable` <br/> The reader looked and says that no menu can be read on it: take it again |
+         *     | `unavailable` <br/> Nobody read it: the service was away or refused, the answer was cut short, the time was over |
+         * @enum {string}
+         */
+        MenuImportPhotoFailure: "unreadable" | "unavailable";
+        /**
+         * MenuImportPhotoStatus
+         * @enum {string}
+         */
+        MenuImportPhotoStatus: "reading" | "done" | "failed";
+        /**
+         * MenuImportStatus
+         * @description What an import of a menu from photos looks like to the restaurant. The first three are worked out from its photos (App\Models\MenuImport::status), the last two are stored.
+         * @enum {string}
+         */
+        MenuImportStatus: "reading" | "ready" | "failed" | "applied" | "discarded";
+        /**
+         * MenuImportUnit
+         * @description How a dish read from a photo is sold: by the piece or by the kilogram. Two of MenuUnit's: nothing is read as sold by the litre.
+         * @enum {string}
+         */
+        MenuImportUnit: "piece" | "kg";
+        /**
+         * MenuPriceDoubt
+         * @description Why a price read from a photo is left empty for a person to type.
+         *     | |
+         *     |---|
+         *     | `unreadable` <br/> Not legible |
+         *     | `corrected` <br/> Corrected by hand, or two prices for one thing |
+         *     | `zeros` <br/> A zero too many or too few against its neighbours (App\Domain\MenuPhoto\Printed\PriceZeros) |
+         * @enum {string}
+         */
+        MenuPriceDoubt: "unreadable" | "corrected" | "zeros";
         /**
          * MenuUnit
          * @description How a product variant is sold (product_variants.unit): by the piece (portion, bottle) or by weight/volume, whose price is per kilogram or litre and whose quantity may be a fraction in steps of quantity_step (docs/MENU.md).
@@ -54717,6 +54884,566 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "menuImport.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    photos: string[];
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            status: components["schemas"]["MenuImportStatus"];
+                            created_at: string;
+                            photos: {
+                                n: number;
+                                status: components["schemas"]["MenuImportPhotoStatus"];
+                                reason: components["schemas"]["MenuImportPhotoFailure"] | null;
+                                dishes: number;
+                                width: number;
+                                height: number;
+                            }[];
+                            items: {
+                                key: string;
+                                photo: number;
+                                box: {
+                                    x: number;
+                                    y: number;
+                                    w: number;
+                                    h: number;
+                                } | null;
+                                name: string;
+                                heading: string;
+                                category_id: number | null;
+                                variants: {
+                                    name: string | null;
+                                    unit: components["schemas"]["MenuImportUnit"];
+                                    price: number | null;
+                                    reason: components["schemas"]["MenuPriceDoubt"] | null;
+                                    options: number[];
+                                }[];
+                                existing: {
+                                    product_id: number;
+                                    variant_id: number | null;
+                                    price: number | null;
+                                } | null;
+                            }[];
+                            result: {
+                                created: number;
+                                repriced: number;
+                            } | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description menu_photo_limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "menuImport.open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            status: components["schemas"]["MenuImportStatus"];
+                            created_at: string;
+                            photos: {
+                                n: number;
+                                status: components["schemas"]["MenuImportPhotoStatus"];
+                                reason: components["schemas"]["MenuImportPhotoFailure"] | null;
+                                dishes: number;
+                                width: number;
+                                height: number;
+                            }[];
+                            items: {
+                                key: string;
+                                photo: number;
+                                box: {
+                                    x: number;
+                                    y: number;
+                                    w: number;
+                                    h: number;
+                                } | null;
+                                name: string;
+                                heading: string;
+                                category_id: number | null;
+                                variants: {
+                                    name: string | null;
+                                    unit: components["schemas"]["MenuImportUnit"];
+                                    price: number | null;
+                                    reason: components["schemas"]["MenuPriceDoubt"] | null;
+                                    options: number[];
+                                }[];
+                                existing: {
+                                    product_id: number;
+                                    variant_id: number | null;
+                                    price: number | null;
+                                } | null;
+                            }[];
+                            result: {
+                                created: number;
+                                repriced: number;
+                            } | null;
+                        } | null;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "menuImport.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            status: components["schemas"]["MenuImportStatus"];
+                            created_at: string;
+                            photos: {
+                                n: number;
+                                status: components["schemas"]["MenuImportPhotoStatus"];
+                                reason: components["schemas"]["MenuImportPhotoFailure"] | null;
+                                dishes: number;
+                                width: number;
+                                height: number;
+                            }[];
+                            items: {
+                                key: string;
+                                photo: number;
+                                box: {
+                                    x: number;
+                                    y: number;
+                                    w: number;
+                                    h: number;
+                                } | null;
+                                name: string;
+                                heading: string;
+                                category_id: number | null;
+                                variants: {
+                                    name: string | null;
+                                    unit: components["schemas"]["MenuImportUnit"];
+                                    price: number | null;
+                                    reason: components["schemas"]["MenuPriceDoubt"] | null;
+                                    options: number[];
+                                }[];
+                                existing: {
+                                    product_id: number;
+                                    variant_id: number | null;
+                                    price: number | null;
+                                } | null;
+                            }[];
+                            result: {
+                                created: number;
+                                repriced: number;
+                            } | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "menuImport.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            status: components["schemas"]["MenuImportStatus"];
+                            created_at: string;
+                            photos: {
+                                n: number;
+                                status: components["schemas"]["MenuImportPhotoStatus"];
+                                reason: components["schemas"]["MenuImportPhotoFailure"] | null;
+                                dishes: number;
+                                width: number;
+                                height: number;
+                            }[];
+                            items: {
+                                key: string;
+                                photo: number;
+                                box: {
+                                    x: number;
+                                    y: number;
+                                    w: number;
+                                    h: number;
+                                } | null;
+                                name: string;
+                                heading: string;
+                                category_id: number | null;
+                                variants: {
+                                    name: string | null;
+                                    unit: components["schemas"]["MenuImportUnit"];
+                                    price: number | null;
+                                    reason: components["schemas"]["MenuPriceDoubt"] | null;
+                                    options: number[];
+                                }[];
+                                existing: {
+                                    product_id: number;
+                                    variant_id: number | null;
+                                    price: number | null;
+                                } | null;
+                            }[];
+                            result: {
+                                created: number;
+                                repriced: number;
+                            } | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description menu_import_closed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "menuImport.apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: {
+                        key: string;
+                        name: string;
+                        category_id: number;
+                        variants: {
+                            name?: string | null;
+                            /** @enum {string} */
+                            unit: "piece" | "kg";
+                            price: number;
+                        }[];
+                    }[];
+                    prices: {
+                        variant_id: number;
+                        price: number;
+                        was: number;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            created: number;
+                            repriced: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description price_changed, menu_import_reading, menu_import_closed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "menuImport.photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture */
+            200: {
+                headers: {
+                    "Content-Disposition"?: "inline";
+                    "X-Content-Type-Options"?: "nosniff";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "menuImport.replacePhoto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description Maximum file size: 2048 kilobytes.
+                     */
+                    photo: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            status: components["schemas"]["MenuImportStatus"];
+                            created_at: string;
+                            photos: {
+                                n: number;
+                                status: components["schemas"]["MenuImportPhotoStatus"];
+                                reason: components["schemas"]["MenuImportPhotoFailure"] | null;
+                                dishes: number;
+                                width: number;
+                                height: number;
+                            }[];
+                            items: {
+                                key: string;
+                                photo: number;
+                                box: {
+                                    x: number;
+                                    y: number;
+                                    w: number;
+                                    h: number;
+                                } | null;
+                                name: string;
+                                heading: string;
+                                category_id: number | null;
+                                variants: {
+                                    name: string | null;
+                                    unit: components["schemas"]["MenuImportUnit"];
+                                    price: number | null;
+                                    reason: components["schemas"]["MenuPriceDoubt"] | null;
+                                    options: number[];
+                                }[];
+                                existing: {
+                                    product_id: number;
+                                    variant_id: number | null;
+                                    price: number | null;
+                                } | null;
+                            }[];
+                            result: {
+                                created: number;
+                                repriced: number;
+                            } | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description menu_import_closed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description menu_photo_limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "menuImport.removePhoto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            status: components["schemas"]["MenuImportStatus"];
+                            created_at: string;
+                            photos: {
+                                n: number;
+                                status: components["schemas"]["MenuImportPhotoStatus"];
+                                reason: components["schemas"]["MenuImportPhotoFailure"] | null;
+                                dishes: number;
+                                width: number;
+                                height: number;
+                            }[];
+                            items: {
+                                key: string;
+                                photo: number;
+                                box: {
+                                    x: number;
+                                    y: number;
+                                    w: number;
+                                    h: number;
+                                } | null;
+                                name: string;
+                                heading: string;
+                                category_id: number | null;
+                                variants: {
+                                    name: string | null;
+                                    unit: components["schemas"]["MenuImportUnit"];
+                                    price: number | null;
+                                    reason: components["schemas"]["MenuPriceDoubt"] | null;
+                                    options: number[];
+                                }[];
+                                existing: {
+                                    product_id: number;
+                                    variant_id: number | null;
+                                    price: number | null;
+                                } | null;
+                            }[];
+                            result: {
+                                created: number;
+                                repriced: number;
+                            } | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description menu_import_last_photo, menu_import_closed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     "modifierGroup.index": {

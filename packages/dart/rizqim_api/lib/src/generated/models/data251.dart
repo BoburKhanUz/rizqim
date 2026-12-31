@@ -4,55 +4,41 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'by_status.dart';
-import 'overdue.dart';
-import 'rows3.dart';
+import 'osh2.dart';
+import 'portion_weights2.dart';
+import 'mxik3.dart';
 
 part 'data251.g.dart';
 
 @JsonSerializable()
 class Data251 {
   const Data251({
-    required this.from,
-    required this.to,
-    required this.branchId,
-    required this.events,
-    required this.cancelled,
-    required this.byStatus,
-    required this.guests,
-    required this.total,
-    required this.received,
-    required this.paid,
-    required this.outstanding,
-    required this.overdue,
-    required this.retained,
-    required this.refunded,
-    required this.transferPending,
-    required this.rows,
+    required this.reservePercent,
+    required this.osh,
+    required this.portionWeights,
+    required this.mxik,
+    required this.contractTemplate,
+    required this.contractTemplateIsDefault,
+    required this.contractPlaceholders,
+    required this.version,
   });
 
   factory Data251.fromJson(Map<String, Object?> json) =>
       _$Data251FromJson(json);
 
-  final String from;
-  final String to;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final int events;
-  final int cancelled;
-  @JsonKey(name: 'by_status')
-  final List<ByStatus> byStatus;
-  final int guests;
-  final String total;
-  final String received;
-  final String paid;
-  final String outstanding;
-  final Overdue overdue;
-  final String retained;
-  final String refunded;
-  @JsonKey(name: 'transfer_pending')
-  final String transferPending;
-  final List<Rows3> rows;
+  @JsonKey(name: 'reserve_percent')
+  final String reservePercent;
+  final Osh2 osh;
+  @JsonKey(name: 'portion_weights')
+  final List<PortionWeights2> portionWeights;
+  final Mxik3 mxik;
+  @JsonKey(name: 'contract_template')
+  final String contractTemplate;
+  @JsonKey(name: 'contract_template_is_default')
+  final bool contractTemplateIsDefault;
+  @JsonKey(name: 'contract_placeholders')
+  final List<String> contractPlaceholders;
+  final int version;
 
   Map<String, Object?> toJson() => _$Data251ToJson(this);
 }

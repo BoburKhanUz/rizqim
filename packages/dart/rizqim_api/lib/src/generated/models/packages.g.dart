@@ -19,7 +19,7 @@ Packages _$PackagesFromJson(Map<String, dynamic> json) => Packages(
   isActive: json['is_active'] as bool,
   sortOrder: (json['sort_order'] as num).toInt(),
   items: (json['items'] as List<dynamic>)
-      .map((e) => Items12.fromJson(e as Map<String, dynamic>))
+      .map((e) => Items19.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

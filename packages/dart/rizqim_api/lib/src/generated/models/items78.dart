@@ -4,10 +4,10 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'modifiers41.dart';
-import 'added_by28.dart';
-import 'voided_by28.dart';
-import 'weighed_by28.dart';
+import 'modifiers35.dart';
+import 'added_by23.dart';
+import 'voided_by23.dart';
+import 'weighed_by23.dart';
 
 part 'items78.g.dart';
 
@@ -66,7 +66,7 @@ class Items78 {
   final String quantityLabel;
   @JsonKey(name: 'unit_price')
   final String unitPrice;
-  final List<Modifiers41> modifiers;
+  final List<Modifiers35> modifiers;
   @JsonKey(name: 'modifiers_total')
   final String modifiersTotal;
   @JsonKey(name: 'total_price')
@@ -87,13 +87,13 @@ class Items78 {
   @JsonKey(name: 'ready_at')
   final String? readyAt;
   @JsonKey(name: 'added_by')
-  final AddedBy28? addedBy;
+  final AddedBy23? addedBy;
   @JsonKey(name: 'added_at')
   final String? addedAt;
   @JsonKey(name: 'voided_at')
   final String? voidedAt;
   @JsonKey(name: 'voided_by')
-  final VoidedBy28? voidedBy;
+  final VoidedBy23? voidedBy;
   @JsonKey(name: 'void_reason')
   final String? voidReason;
   @JsonKey(name: 'unavailable_reason')
@@ -105,7 +105,7 @@ class Items78 {
   @JsonKey(name: 'weight_basis')
   final String? weightBasis;
   @JsonKey(name: 'weighed_by')
-  final WeighedBy28? weighedBy;
+  final WeighedBy23? weighedBy;
   @JsonKey(name: 'weighed_at')
   final String? weighedAt;
   @JsonKey(name: 'moved_from')

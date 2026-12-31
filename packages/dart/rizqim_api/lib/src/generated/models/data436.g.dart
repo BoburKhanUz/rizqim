@@ -7,13 +7,25 @@ part of 'data436.dart';
 // **************************************************************************
 
 Data436 _$Data436FromJson(Map<String, dynamic> json) => Data436(
-  account: Account2.fromJson(json['account'] as Map<String, dynamic>),
-  entries: (json['entries'] as List<dynamic>)
-      .map((e) => Entries12.fromJson(e as Map<String, dynamic>))
+  courier: Courier10.fromJson(json['courier'] as Map<String, dynamic>),
+  balance: json['balance'] as String,
+  held: json['held'] as String,
+  limit: json['limit'] as String,
+  limitOwn: json['limit_own'] as bool,
+  maxReceivable: json['max_receivable'] as String,
+  maxPayout: json['max_payout'] as String,
+  dueOrders: (json['due_orders'] as List<dynamic>)
+      .map((e) => DueOrders2.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data436ToJson(Data436 instance) => <String, dynamic>{
-  'account': instance.account,
-  'entries': instance.entries,
+  'courier': instance.courier,
+  'balance': instance.balance,
+  'held': instance.held,
+  'limit': instance.limit,
+  'limit_own': instance.limitOwn,
+  'max_receivable': instance.maxReceivable,
+  'max_payout': instance.maxPayout,
+  'due_orders': instance.dueOrders,
 };

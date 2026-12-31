@@ -7,10 +7,10 @@ part of 'prices7.dart';
 // **************************************************************************
 
 Prices7 _$Prices7FromJson(Map<String, dynamic> json) => Prices7(
-  channel: Channel6.fromJson(json['channel'] as String),
+  channel: json['channel'] as String,
   productVariantId: (json['product_variant_id'] as num?)?.toInt(),
-  price: json['price'] as num?,
-  isHidden: json['is_hidden'] as bool?,
+  price: json['price'] as String?,
+  isHidden: json['is_hidden'] as bool,
 );
 
 Map<String, dynamic> _$Prices7ToJson(Prices7 instance) => <String, dynamic>{

@@ -7,21 +7,25 @@ part of 'data304.dart';
 // **************************************************************************
 
 Data304 _$Data304FromJson(Map<String, dynamic> json) => Data304(
-  period: Period13.fromJson(json['period'] as Map<String, dynamic>),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  sort: json['sort'] as String,
-  products: (json['products'] as List<dynamic>)
-      .map((e) => Products10.fromJson(e as Map<String, dynamic>))
+  period: Period7.fromJson(json['period'] as Map<String, dynamic>),
+  collecting: json['collecting'] as bool,
+  dataSince: json['data_since'] as String?,
+  minGroup: (json['min_group'] as num).toInt(),
+  suppressedWeeks: (json['suppressed_weeks'] as num).toInt(),
+  steps: (json['steps'] as List<dynamic>)
+      .map((e) => Steps.fromJson(e as Map<String, dynamic>))
       .toList(),
-  comboParts: (json['combo_parts'] as List<dynamic>)
-      .map((e) => ComboParts.fromJson(e as Map<String, dynamic>))
+  weeks: (json['weeks'] as List<dynamic>)
+      .map((e) => Weeks.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data304ToJson(Data304 instance) => <String, dynamic>{
   'period': instance.period,
-  'branch_id': instance.branchId,
-  'sort': instance.sort,
-  'products': instance.products,
-  'combo_parts': instance.comboParts,
+  'collecting': instance.collecting,
+  'data_since': instance.dataSince,
+  'min_group': instance.minGroup,
+  'suppressed_weeks': instance.suppressedWeeks,
+  'steps': instance.steps,
+  'weeks': instance.weeks,
 };

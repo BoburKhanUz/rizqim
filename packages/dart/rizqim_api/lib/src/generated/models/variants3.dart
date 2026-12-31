@@ -4,18 +4,29 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'menu_import_unit.dart';
+import 'menu_price_doubt.dart';
+
 part 'variants3.g.dart';
 
 @JsonSerializable()
 class Variants3 {
-  const Variants3({required this.id, required this.unitLabel});
+  const Variants3({
+    required this.name,
+    required this.unit,
+    required this.price,
+    required this.reason,
+    required this.options,
+  });
 
   factory Variants3.fromJson(Map<String, Object?> json) =>
       _$Variants3FromJson(json);
 
-  final int id;
-  @JsonKey(name: 'unit_label')
-  final String? unitLabel;
+  final String? name;
+  final MenuImportUnit unit;
+  final int? price;
+  final MenuPriceDoubt? reason;
+  final List<int> options;
 
   Map<String, Object?> toJson() => _$Variants3ToJson(this);
 }

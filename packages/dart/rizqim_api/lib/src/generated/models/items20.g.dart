@@ -7,15 +7,19 @@ part of 'items20.dart';
 // **************************************************************************
 
 Items20 _$Items20FromJson(Map<String, dynamic> json) => Items20(
-  number: json['number'] as String?,
-  saleDate: json['sale_date'] as String?,
-  amount: json['amount'] as String,
-  method: json['method'] as String,
+  id: (json['id'] as num).toInt(),
+  productId: (json['product_id'] as num?)?.toInt(),
+  productVariantId: (json['product_variant_id'] as num?)?.toInt(),
+  name: json['name'] as String,
+  quantityPerPerson: json['quantity_per_person'] as String,
+  unit: json['unit'] as String,
 );
 
 Map<String, dynamic> _$Items20ToJson(Items20 instance) => <String, dynamic>{
-  'number': instance.number,
-  'sale_date': instance.saleDate,
-  'amount': instance.amount,
-  'method': instance.method,
+  'id': instance.id,
+  'product_id': instance.productId,
+  'product_variant_id': instance.productVariantId,
+  'name': instance.name,
+  'quantity_per_person': instance.quantityPerPerson,
+  'unit': instance.unit,
 };

@@ -249,6 +249,8 @@ class TenantRlsInventoryTest extends TestCase
                 'app/Domain/Fleet/FleetShifts.php' => 10, // the courier's own shift; "is this person on shift at a store" (yes or no); who has waited longest in a zone
                 'app/Domain/Fleet/FleetZones.php' => 5, // the zones and prices, no store's data
                 'app/Domain/Fleet/Sync/FleetSync.php' => 1, // the courier's own ops
+                // How many imports of a menu every store together started today: the number alone, for the platform's limit
+                'app/Domain/MenuPhoto/MenuImports.php' => 1,
                 // Phase 8 (plan 5.3): whether a person's own other accounts hear their stores' alarm: on or off, nothing else
                 'app/Domain/Partner/Alerts/LinkedPhones.php' => 1,
                 // T3 Q5: a row of the availability journal, for the store whose own row was just saved; it must never

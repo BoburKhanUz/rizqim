@@ -4,20 +4,29 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'changed.dart';
+import 'movements.dart';
 
 part 'data353.g.dart';
 
 @JsonSerializable()
 class Data353 {
-  const Data353({required this.branchId, required this.changed});
+  const Data353({
+    required this.branchId,
+    required this.seesMoney,
+    required this.movements,
+    required this.nextCursor,
+  });
 
   factory Data353.fromJson(Map<String, Object?> json) =>
       _$Data353FromJson(json);
 
   @JsonKey(name: 'branch_id')
   final int branchId;
-  final List<Changed> changed;
+  @JsonKey(name: 'sees_money')
+  final bool seesMoney;
+  final List<Movements> movements;
+  @JsonKey(name: 'next_cursor')
+  final String? nextCursor;
 
   Map<String, Object?> toJson() => _$Data353ToJson(this);
 }

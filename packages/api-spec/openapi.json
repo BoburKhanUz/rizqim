@@ -142,6 +142,10 @@
             "description": "Modifikator guruhlari (sous, qo'shimcha, hajm) va ularni taomlarga ulash (P1-21)."
         },
         {
+            "name": "Owner: menu from photos",
+            "description": "Menyuni rasmdan kiritish (menu.manage; o'chiq bo'lsa 403 menu_photo_off)."
+        },
+        {
             "name": "Owner: menu",
             "description": "Menyu: mahsulotlar, modifikatorlar, kanal narxlari (P1-21)."
         },
@@ -99781,6 +99785,1954 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/owner/menu-imports": {
+            "post": {
+                "operationId": "menuImport.store",
+                "description": "multipart/form-data: `photos[]`, 1 to 8 photos of a menu in its order (JPG, PNG or WebP, each at most 2 MB and\n2600 px on the long side). Each is read on its own; ask GET /owner/menu-imports/{id} every 2–3 seconds until `status`\nis not `reading`. The store's open import, if any, is discarded. Send an Idempotency-Key. 429 `menu_photo_limit`: the\nday's limit is used up.",
+                "summary": "Start an import",
+                "tags": [
+                    "Owner: menu from photos"
+                ],
+                "parameters": [
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "photos": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string",
+                                            "format": "binary",
+                                            "contentMediaType": "application/octet-stream",
+                                            "description": "Maximum file size: 2048 kilobytes."
+                                        },
+                                        "minItems": 1,
+                                        "maxItems": 8
+                                    }
+                                },
+                                "required": [
+                                    "photos"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "status": {
+                                                    "$ref": "#/components/schemas/MenuImportStatus"
+                                                },
+                                                "created_at": {
+                                                    "type": "string"
+                                                },
+                                                "photos": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "n": {
+                                                                "type": "integer"
+                                                            },
+                                                            "status": {
+                                                                "$ref": "#/components/schemas/MenuImportPhotoStatus"
+                                                            },
+                                                            "reason": {
+                                                                "anyOf": [
+                                                                    {
+                                                                        "$ref": "#/components/schemas/MenuImportPhotoFailure"
+                                                                    },
+                                                                    {
+                                                                        "type": "null"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            "dishes": {
+                                                                "type": "integer"
+                                                            },
+                                                            "width": {
+                                                                "type": "integer"
+                                                            },
+                                                            "height": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "n",
+                                                            "status",
+                                                            "reason",
+                                                            "dishes",
+                                                            "width",
+                                                            "height"
+                                                        ]
+                                                    }
+                                                },
+                                                "items": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "key": {
+                                                                "type": "string"
+                                                            },
+                                                            "photo": {
+                                                                "type": "integer"
+                                                            },
+                                                            "box": {
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ],
+                                                                "properties": {
+                                                                    "x": {
+                                                                        "type": "number"
+                                                                    },
+                                                                    "y": {
+                                                                        "type": "number"
+                                                                    },
+                                                                    "w": {
+                                                                        "type": "number"
+                                                                    },
+                                                                    "h": {
+                                                                        "type": "number"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "x",
+                                                                    "y",
+                                                                    "w",
+                                                                    "h"
+                                                                ]
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "heading": {
+                                                                "type": "string"
+                                                            },
+                                                            "category_id": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "variants": {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "name": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "unit": {
+                                                                            "$ref": "#/components/schemas/MenuImportUnit"
+                                                                        },
+                                                                        "price": {
+                                                                            "type": [
+                                                                                "integer",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "reason": {
+                                                                            "anyOf": [
+                                                                                {
+                                                                                    "$ref": "#/components/schemas/MenuPriceDoubt"
+                                                                                },
+                                                                                {
+                                                                                    "type": "null"
+                                                                                }
+                                                                            ]
+                                                                        },
+                                                                        "options": {
+                                                                            "type": "array",
+                                                                            "items": {
+                                                                                "type": "integer"
+                                                                            }
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "name",
+                                                                        "unit",
+                                                                        "price",
+                                                                        "reason",
+                                                                        "options"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "existing": {
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ],
+                                                                "properties": {
+                                                                    "product_id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "variant_id": {
+                                                                        "type": [
+                                                                            "integer",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "price": {
+                                                                        "type": [
+                                                                            "integer",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "product_id",
+                                                                    "variant_id",
+                                                                    "price"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "key",
+                                                            "photo",
+                                                            "box",
+                                                            "name",
+                                                            "heading",
+                                                            "category_id",
+                                                            "variants",
+                                                            "existing"
+                                                        ]
+                                                    }
+                                                },
+                                                "result": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "created": {
+                                                            "type": "integer"
+                                                        },
+                                                        "repriced": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "created",
+                                                        "repriced"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "status",
+                                                "created_at",
+                                                "photos",
+                                                "items",
+                                                "result"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "429": {
+                        "description": "menu_photo_limit",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/owner/menu-imports/open": {
+            "get": {
+                "operationId": "menuImport.open",
+                "description": "The one that is being read, waits to be checked or has failed; `data: null` when there is none.",
+                "summary": "The open import",
+                "tags": [
+                    "Owner: menu from photos"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": [
+                                                "object",
+                                                "null"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "status": {
+                                                    "$ref": "#/components/schemas/MenuImportStatus"
+                                                },
+                                                "created_at": {
+                                                    "type": "string"
+                                                },
+                                                "photos": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "n": {
+                                                                "type": "integer"
+                                                            },
+                                                            "status": {
+                                                                "$ref": "#/components/schemas/MenuImportPhotoStatus"
+                                                            },
+                                                            "reason": {
+                                                                "anyOf": [
+                                                                    {
+                                                                        "$ref": "#/components/schemas/MenuImportPhotoFailure"
+                                                                    },
+                                                                    {
+                                                                        "type": "null"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            "dishes": {
+                                                                "type": "integer"
+                                                            },
+                                                            "width": {
+                                                                "type": "integer"
+                                                            },
+                                                            "height": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "n",
+                                                            "status",
+                                                            "reason",
+                                                            "dishes",
+                                                            "width",
+                                                            "height"
+                                                        ]
+                                                    }
+                                                },
+                                                "items": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "key": {
+                                                                "type": "string"
+                                                            },
+                                                            "photo": {
+                                                                "type": "integer"
+                                                            },
+                                                            "box": {
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ],
+                                                                "properties": {
+                                                                    "x": {
+                                                                        "type": "number"
+                                                                    },
+                                                                    "y": {
+                                                                        "type": "number"
+                                                                    },
+                                                                    "w": {
+                                                                        "type": "number"
+                                                                    },
+                                                                    "h": {
+                                                                        "type": "number"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "x",
+                                                                    "y",
+                                                                    "w",
+                                                                    "h"
+                                                                ]
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "heading": {
+                                                                "type": "string"
+                                                            },
+                                                            "category_id": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "variants": {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "name": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "unit": {
+                                                                            "$ref": "#/components/schemas/MenuImportUnit"
+                                                                        },
+                                                                        "price": {
+                                                                            "type": [
+                                                                                "integer",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "reason": {
+                                                                            "anyOf": [
+                                                                                {
+                                                                                    "$ref": "#/components/schemas/MenuPriceDoubt"
+                                                                                },
+                                                                                {
+                                                                                    "type": "null"
+                                                                                }
+                                                                            ]
+                                                                        },
+                                                                        "options": {
+                                                                            "type": "array",
+                                                                            "items": {
+                                                                                "type": "integer"
+                                                                            }
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "name",
+                                                                        "unit",
+                                                                        "price",
+                                                                        "reason",
+                                                                        "options"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "existing": {
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ],
+                                                                "properties": {
+                                                                    "product_id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "variant_id": {
+                                                                        "type": [
+                                                                            "integer",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "price": {
+                                                                        "type": [
+                                                                            "integer",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "product_id",
+                                                                    "variant_id",
+                                                                    "price"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "key",
+                                                            "photo",
+                                                            "box",
+                                                            "name",
+                                                            "heading",
+                                                            "category_id",
+                                                            "variants",
+                                                            "existing"
+                                                        ]
+                                                    }
+                                                },
+                                                "result": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "created": {
+                                                            "type": "integer"
+                                                        },
+                                                        "repriced": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "created",
+                                                        "repriced"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "status",
+                                                "created_at",
+                                                "photos",
+                                                "items",
+                                                "result"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/owner/menu-imports/{id}": {
+            "get": {
+                "operationId": "menuImport.show",
+                "description": "`items`: the dishes of the photos read so far (`photos[].status` = `done`), in the order of the paper; empty once the\nimport is applied or discarded. `box`: where the dish's line is on its photo, as parts of its width and height\n(approximate; null: not known). `price` null with a `reason` waits for a person: `unreadable`; `corrected` by hand or\ntwo prices for one thing (`options`: what was seen, the newest first); `zeros` (`options`: the likely one, the one\nread). `existing`: the menu has a dish of this name; `variant_id` and `price` only when one variant stands against\none. `photos[].reason`: `unreadable` (no menu can be read on it) or `unavailable` (nobody could read it).",
+                "summary": "An import",
+                "tags": [
+                    "Owner: menu from photos"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "status": {
+                                                    "$ref": "#/components/schemas/MenuImportStatus"
+                                                },
+                                                "created_at": {
+                                                    "type": "string"
+                                                },
+                                                "photos": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "n": {
+                                                                "type": "integer"
+                                                            },
+                                                            "status": {
+                                                                "$ref": "#/components/schemas/MenuImportPhotoStatus"
+                                                            },
+                                                            "reason": {
+                                                                "anyOf": [
+                                                                    {
+                                                                        "$ref": "#/components/schemas/MenuImportPhotoFailure"
+                                                                    },
+                                                                    {
+                                                                        "type": "null"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            "dishes": {
+                                                                "type": "integer"
+                                                            },
+                                                            "width": {
+                                                                "type": "integer"
+                                                            },
+                                                            "height": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "n",
+                                                            "status",
+                                                            "reason",
+                                                            "dishes",
+                                                            "width",
+                                                            "height"
+                                                        ]
+                                                    }
+                                                },
+                                                "items": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "key": {
+                                                                "type": "string"
+                                                            },
+                                                            "photo": {
+                                                                "type": "integer"
+                                                            },
+                                                            "box": {
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ],
+                                                                "properties": {
+                                                                    "x": {
+                                                                        "type": "number"
+                                                                    },
+                                                                    "y": {
+                                                                        "type": "number"
+                                                                    },
+                                                                    "w": {
+                                                                        "type": "number"
+                                                                    },
+                                                                    "h": {
+                                                                        "type": "number"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "x",
+                                                                    "y",
+                                                                    "w",
+                                                                    "h"
+                                                                ]
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "heading": {
+                                                                "type": "string"
+                                                            },
+                                                            "category_id": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "variants": {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "name": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "unit": {
+                                                                            "$ref": "#/components/schemas/MenuImportUnit"
+                                                                        },
+                                                                        "price": {
+                                                                            "type": [
+                                                                                "integer",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "reason": {
+                                                                            "anyOf": [
+                                                                                {
+                                                                                    "$ref": "#/components/schemas/MenuPriceDoubt"
+                                                                                },
+                                                                                {
+                                                                                    "type": "null"
+                                                                                }
+                                                                            ]
+                                                                        },
+                                                                        "options": {
+                                                                            "type": "array",
+                                                                            "items": {
+                                                                                "type": "integer"
+                                                                            }
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "name",
+                                                                        "unit",
+                                                                        "price",
+                                                                        "reason",
+                                                                        "options"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "existing": {
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ],
+                                                                "properties": {
+                                                                    "product_id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "variant_id": {
+                                                                        "type": [
+                                                                            "integer",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "price": {
+                                                                        "type": [
+                                                                            "integer",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "product_id",
+                                                                    "variant_id",
+                                                                    "price"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "key",
+                                                            "photo",
+                                                            "box",
+                                                            "name",
+                                                            "heading",
+                                                            "category_id",
+                                                            "variants",
+                                                            "existing"
+                                                        ]
+                                                    }
+                                                },
+                                                "result": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "created": {
+                                                            "type": "integer"
+                                                        },
+                                                        "repriced": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "created",
+                                                        "repriced"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "status",
+                                                "created_at",
+                                                "photos",
+                                                "items",
+                                                "result"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "menuImport.destroy",
+                "description": "Its pictures are deleted at once. 409 `menu_import_closed`: it is applied already.",
+                "summary": "Throw an import away",
+                "tags": [
+                    "Owner: menu from photos"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "status": {
+                                                    "$ref": "#/components/schemas/MenuImportStatus"
+                                                },
+                                                "created_at": {
+                                                    "type": "string"
+                                                },
+                                                "photos": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "n": {
+                                                                "type": "integer"
+                                                            },
+                                                            "status": {
+                                                                "$ref": "#/components/schemas/MenuImportPhotoStatus"
+                                                            },
+                                                            "reason": {
+                                                                "anyOf": [
+                                                                    {
+                                                                        "$ref": "#/components/schemas/MenuImportPhotoFailure"
+                                                                    },
+                                                                    {
+                                                                        "type": "null"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            "dishes": {
+                                                                "type": "integer"
+                                                            },
+                                                            "width": {
+                                                                "type": "integer"
+                                                            },
+                                                            "height": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "n",
+                                                            "status",
+                                                            "reason",
+                                                            "dishes",
+                                                            "width",
+                                                            "height"
+                                                        ]
+                                                    }
+                                                },
+                                                "items": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "key": {
+                                                                "type": "string"
+                                                            },
+                                                            "photo": {
+                                                                "type": "integer"
+                                                            },
+                                                            "box": {
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ],
+                                                                "properties": {
+                                                                    "x": {
+                                                                        "type": "number"
+                                                                    },
+                                                                    "y": {
+                                                                        "type": "number"
+                                                                    },
+                                                                    "w": {
+                                                                        "type": "number"
+                                                                    },
+                                                                    "h": {
+                                                                        "type": "number"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "x",
+                                                                    "y",
+                                                                    "w",
+                                                                    "h"
+                                                                ]
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "heading": {
+                                                                "type": "string"
+                                                            },
+                                                            "category_id": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "variants": {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "name": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "unit": {
+                                                                            "$ref": "#/components/schemas/MenuImportUnit"
+                                                                        },
+                                                                        "price": {
+                                                                            "type": [
+                                                                                "integer",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "reason": {
+                                                                            "anyOf": [
+                                                                                {
+                                                                                    "$ref": "#/components/schemas/MenuPriceDoubt"
+                                                                                },
+                                                                                {
+                                                                                    "type": "null"
+                                                                                }
+                                                                            ]
+                                                                        },
+                                                                        "options": {
+                                                                            "type": "array",
+                                                                            "items": {
+                                                                                "type": "integer"
+                                                                            }
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "name",
+                                                                        "unit",
+                                                                        "price",
+                                                                        "reason",
+                                                                        "options"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "existing": {
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ],
+                                                                "properties": {
+                                                                    "product_id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "variant_id": {
+                                                                        "type": [
+                                                                            "integer",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "price": {
+                                                                        "type": [
+                                                                            "integer",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "product_id",
+                                                                    "variant_id",
+                                                                    "price"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "key",
+                                                            "photo",
+                                                            "box",
+                                                            "name",
+                                                            "heading",
+                                                            "category_id",
+                                                            "variants",
+                                                            "existing"
+                                                        ]
+                                                    }
+                                                },
+                                                "result": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "created": {
+                                                            "type": "integer"
+                                                        },
+                                                        "repriced": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "created",
+                                                        "repriced"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "status",
+                                                "created_at",
+                                                "photos",
+                                                "items",
+                                                "result"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "409": {
+                        "description": "menu_import_closed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/owner/menu-imports/{id}/apply": {
+            "post": {
+                "operationId": "menuImport.apply",
+                "description": "`items`: the dishes to add (at most 300, each `key` once), as the person left them; they become active products\nwithout a picture and without a stock count. A variant's `name` may be null when it is the only one. `prices`: new\nprices of variants the menu has; `was`: the price the person saw. One of the two lists may be empty. All or nothing.\nAsked again, answers the first result and changes nothing. 409 `price_changed`: a price is no longer `was`\n(`data.prices`: what they are now); `menu_import_reading`: a photo is still being read; `menu_import_closed`: the\nimport was discarded.",
+                "summary": "Put the checked list into the menu",
+                "tags": [
+                    "Owner: menu from photos"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "items": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "key": {
+                                                    "type": "string",
+                                                    "maxLength": 16
+                                                },
+                                                "name": {
+                                                    "type": "string",
+                                                    "maxLength": 255
+                                                },
+                                                "category_id": {
+                                                    "type": "integer",
+                                                    "minimum": 1,
+                                                    "maximum": 1.0e+18
+                                                },
+                                                "variants": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "name": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ],
+                                                                "maxLength": 255
+                                                            },
+                                                            "unit": {
+                                                                "type": "string",
+                                                                "enum": [
+                                                                    "piece",
+                                                                    "kg"
+                                                                ]
+                                                            },
+                                                            "price": {
+                                                                "type": "number",
+                                                                "minimum": 1,
+                                                                "maximum": 100000000
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "unit",
+                                                            "price"
+                                                        ]
+                                                    },
+                                                    "minItems": 1,
+                                                    "maxItems": 10
+                                                }
+                                            },
+                                            "required": [
+                                                "key",
+                                                "name",
+                                                "category_id",
+                                                "variants"
+                                            ]
+                                        },
+                                        "maxItems": 300,
+                                        "uniqueItems": true
+                                    },
+                                    "prices": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "variant_id": {
+                                                    "type": "integer",
+                                                    "minimum": 1,
+                                                    "maximum": 1.0e+18
+                                                },
+                                                "price": {
+                                                    "type": "number",
+                                                    "minimum": 1,
+                                                    "maximum": 100000000
+                                                },
+                                                "was": {
+                                                    "type": "integer",
+                                                    "minimum": 0,
+                                                    "maximum": 9999999999
+                                                }
+                                            },
+                                            "required": [
+                                                "variant_id",
+                                                "price",
+                                                "was"
+                                            ]
+                                        },
+                                        "maxItems": 300,
+                                        "uniqueItems": true
+                                    }
+                                },
+                                "required": [
+                                    "items",
+                                    "prices"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "created": {
+                                                    "type": "integer"
+                                                },
+                                                "repriced": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "created",
+                                                "repriced"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "409": {
+                        "description": "price_changed, menu_import_reading, menu_import_closed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/owner/menu-imports/{id}/photos/{n}": {
+            "get": {
+                "operationId": "menuImport.photo",
+                "description": "The picture itself (image/jpeg), as the reader got it. 404 once it is deleted: when the import is discarded, or 30\ndays after it was made.",
+                "summary": "A photo of an import",
+                "tags": [
+                    "Owner: menu from photos"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "n",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The picture",
+                        "content": {
+                            "image/jpeg": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "inline"
+                                }
+                            },
+                            "X-Content-Type-Options": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "nosniff"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "menuImport.replacePhoto",
+                "description": "multipart/form-data: `photo`, as in POST /owner/menu-imports. Takes the place of photo `n` with its dishes, and is\nread anew. 409 `menu_import_closed`: applied or discarded. 429 `menu_photo_limit`: the import has asked for 16\nreadings.",
+                "summary": "Take a photo again",
+                "tags": [
+                    "Owner: menu from photos"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "n",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "photo": {
+                                        "type": "string",
+                                        "format": "binary",
+                                        "contentMediaType": "application/octet-stream",
+                                        "description": "Maximum file size: 2048 kilobytes."
+                                    }
+                                },
+                                "required": [
+                                    "photo"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "status": {
+                                                    "$ref": "#/components/schemas/MenuImportStatus"
+                                                },
+                                                "created_at": {
+                                                    "type": "string"
+                                                },
+                                                "photos": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "n": {
+                                                                "type": "integer"
+                                                            },
+                                                            "status": {
+                                                                "$ref": "#/components/schemas/MenuImportPhotoStatus"
+                                                            },
+                                                            "reason": {
+                                                                "anyOf": [
+                                                                    {
+                                                                        "$ref": "#/components/schemas/MenuImportPhotoFailure"
+                                                                    },
+                                                                    {
+                                                                        "type": "null"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            "dishes": {
+                                                                "type": "integer"
+                                                            },
+                                                            "width": {
+                                                                "type": "integer"
+                                                            },
+                                                            "height": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "n",
+                                                            "status",
+                                                            "reason",
+                                                            "dishes",
+                                                            "width",
+                                                            "height"
+                                                        ]
+                                                    }
+                                                },
+                                                "items": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "key": {
+                                                                "type": "string"
+                                                            },
+                                                            "photo": {
+                                                                "type": "integer"
+                                                            },
+                                                            "box": {
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ],
+                                                                "properties": {
+                                                                    "x": {
+                                                                        "type": "number"
+                                                                    },
+                                                                    "y": {
+                                                                        "type": "number"
+                                                                    },
+                                                                    "w": {
+                                                                        "type": "number"
+                                                                    },
+                                                                    "h": {
+                                                                        "type": "number"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "x",
+                                                                    "y",
+                                                                    "w",
+                                                                    "h"
+                                                                ]
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "heading": {
+                                                                "type": "string"
+                                                            },
+                                                            "category_id": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "variants": {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "name": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "unit": {
+                                                                            "$ref": "#/components/schemas/MenuImportUnit"
+                                                                        },
+                                                                        "price": {
+                                                                            "type": [
+                                                                                "integer",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "reason": {
+                                                                            "anyOf": [
+                                                                                {
+                                                                                    "$ref": "#/components/schemas/MenuPriceDoubt"
+                                                                                },
+                                                                                {
+                                                                                    "type": "null"
+                                                                                }
+                                                                            ]
+                                                                        },
+                                                                        "options": {
+                                                                            "type": "array",
+                                                                            "items": {
+                                                                                "type": "integer"
+                                                                            }
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "name",
+                                                                        "unit",
+                                                                        "price",
+                                                                        "reason",
+                                                                        "options"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "existing": {
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ],
+                                                                "properties": {
+                                                                    "product_id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "variant_id": {
+                                                                        "type": [
+                                                                            "integer",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "price": {
+                                                                        "type": [
+                                                                            "integer",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "product_id",
+                                                                    "variant_id",
+                                                                    "price"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "key",
+                                                            "photo",
+                                                            "box",
+                                                            "name",
+                                                            "heading",
+                                                            "category_id",
+                                                            "variants",
+                                                            "existing"
+                                                        ]
+                                                    }
+                                                },
+                                                "result": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "created": {
+                                                            "type": "integer"
+                                                        },
+                                                        "repriced": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "created",
+                                                        "repriced"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "status",
+                                                "created_at",
+                                                "photos",
+                                                "items",
+                                                "result"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "409": {
+                        "description": "menu_import_closed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "menu_photo_limit",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "menuImport.removePhoto",
+                "description": "Its dishes go too. 409 `menu_import_last_photo`: an import has at least one photo; `menu_import_closed`: applied or\ndiscarded.",
+                "summary": "Leave a photo out",
+                "tags": [
+                    "Owner: menu from photos"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "n",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "status": {
+                                                    "$ref": "#/components/schemas/MenuImportStatus"
+                                                },
+                                                "created_at": {
+                                                    "type": "string"
+                                                },
+                                                "photos": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "n": {
+                                                                "type": "integer"
+                                                            },
+                                                            "status": {
+                                                                "$ref": "#/components/schemas/MenuImportPhotoStatus"
+                                                            },
+                                                            "reason": {
+                                                                "anyOf": [
+                                                                    {
+                                                                        "$ref": "#/components/schemas/MenuImportPhotoFailure"
+                                                                    },
+                                                                    {
+                                                                        "type": "null"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            "dishes": {
+                                                                "type": "integer"
+                                                            },
+                                                            "width": {
+                                                                "type": "integer"
+                                                            },
+                                                            "height": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "n",
+                                                            "status",
+                                                            "reason",
+                                                            "dishes",
+                                                            "width",
+                                                            "height"
+                                                        ]
+                                                    }
+                                                },
+                                                "items": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "key": {
+                                                                "type": "string"
+                                                            },
+                                                            "photo": {
+                                                                "type": "integer"
+                                                            },
+                                                            "box": {
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ],
+                                                                "properties": {
+                                                                    "x": {
+                                                                        "type": "number"
+                                                                    },
+                                                                    "y": {
+                                                                        "type": "number"
+                                                                    },
+                                                                    "w": {
+                                                                        "type": "number"
+                                                                    },
+                                                                    "h": {
+                                                                        "type": "number"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "x",
+                                                                    "y",
+                                                                    "w",
+                                                                    "h"
+                                                                ]
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "heading": {
+                                                                "type": "string"
+                                                            },
+                                                            "category_id": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "variants": {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "name": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "unit": {
+                                                                            "$ref": "#/components/schemas/MenuImportUnit"
+                                                                        },
+                                                                        "price": {
+                                                                            "type": [
+                                                                                "integer",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "reason": {
+                                                                            "anyOf": [
+                                                                                {
+                                                                                    "$ref": "#/components/schemas/MenuPriceDoubt"
+                                                                                },
+                                                                                {
+                                                                                    "type": "null"
+                                                                                }
+                                                                            ]
+                                                                        },
+                                                                        "options": {
+                                                                            "type": "array",
+                                                                            "items": {
+                                                                                "type": "integer"
+                                                                            }
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "name",
+                                                                        "unit",
+                                                                        "price",
+                                                                        "reason",
+                                                                        "options"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "existing": {
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ],
+                                                                "properties": {
+                                                                    "product_id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "variant_id": {
+                                                                        "type": [
+                                                                            "integer",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "price": {
+                                                                        "type": [
+                                                                            "integer",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "product_id",
+                                                                    "variant_id",
+                                                                    "price"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "key",
+                                                            "photo",
+                                                            "box",
+                                                            "name",
+                                                            "heading",
+                                                            "category_id",
+                                                            "variants",
+                                                            "existing"
+                                                        ]
+                                                    }
+                                                },
+                                                "result": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "created": {
+                                                            "type": "integer"
+                                                        },
+                                                        "repriced": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "created",
+                                                        "repriced"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "status",
+                                                "created_at",
+                                                "photos",
+                                                "items",
+                                                "result"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "409": {
+                        "description": "menu_import_last_photo, menu_import_closed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -242946,6 +244898,55 @@
                     "is_open"
                 ],
                 "title": "MenuBatch"
+            },
+            "MenuImportPhotoFailure": {
+                "type": "string",
+                "description": "Why a photo of a menu gave no dishes.\n| |\n|---|\n| `unreadable` <br/> The reader looked and says that no menu can be read on it: take it again |\n| `unavailable` <br/> Nobody read it: the service was away or refused, the answer was cut short, the time was over |",
+                "enum": [
+                    "unreadable",
+                    "unavailable"
+                ],
+                "title": "MenuImportPhotoFailure"
+            },
+            "MenuImportPhotoStatus": {
+                "type": "string",
+                "enum": [
+                    "reading",
+                    "done",
+                    "failed"
+                ],
+                "title": "MenuImportPhotoStatus"
+            },
+            "MenuImportStatus": {
+                "type": "string",
+                "description": "What an import of a menu from photos looks like to the restaurant. The first three are worked out from its photos (App\\Models\\MenuImport::status), the last two are stored.\n",
+                "enum": [
+                    "reading",
+                    "ready",
+                    "failed",
+                    "applied",
+                    "discarded"
+                ],
+                "title": "MenuImportStatus"
+            },
+            "MenuImportUnit": {
+                "type": "string",
+                "description": "How a dish read from a photo is sold: by the piece or by the kilogram. Two of MenuUnit's: nothing is read as sold by the litre.\n",
+                "enum": [
+                    "piece",
+                    "kg"
+                ],
+                "title": "MenuImportUnit"
+            },
+            "MenuPriceDoubt": {
+                "type": "string",
+                "description": "Why a price read from a photo is left empty for a person to type.\n| |\n|---|\n| `unreadable` <br/> Not legible |\n| `corrected` <br/> Corrected by hand, or two prices for one thing |\n| `zeros` <br/> A zero too many or too few against its neighbours (App\\Domain\\MenuPhoto\\Printed\\PriceZeros) |",
+                "enum": [
+                    "unreadable",
+                    "corrected",
+                    "zeros"
+                ],
+                "title": "MenuPriceDoubt"
             },
             "MenuUnit": {
                 "type": "string",

@@ -7,21 +7,21 @@ part of 'data298.dart';
 // **************************************************************************
 
 Data298 _$Data298FromJson(Map<String, dynamic> json) => Data298(
-  period: Period8.fromJson(json['period'] as Map<String, dynamic>),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  hours: (json['hours'] as List<dynamic>)
-      .map((e) => Hours.fromJson(e as Map<String, dynamic>))
+  timezone: json['timezone'] as String,
+  months: (json['months'] as num).toInt(),
+  collecting: json['collecting'] as bool,
+  computedAt: json['computed_at'] as String?,
+  basis: ReportBasis.fromJson(json['basis'] as String),
+  cohorts: (json['cohorts'] as List<dynamic>)
+      .map((e) => Cohorts.fromJson(e as Map<String, dynamic>))
       .toList(),
-  peak: json['peak'] == null
-      ? null
-      : Peak.fromJson(json['peak'] as Map<String, dynamic>),
-  totals: Totals6.fromJson(json['totals'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data298ToJson(Data298 instance) => <String, dynamic>{
-  'period': instance.period,
-  'branch_id': instance.branchId,
-  'hours': instance.hours,
-  'peak': instance.peak,
-  'totals': instance.totals,
+  'timezone': instance.timezone,
+  'months': instance.months,
+  'collecting': instance.collecting,
+  'computed_at': instance.computedAt,
+  'basis': instance.basis,
+  'cohorts': instance.cohorts,
 };
