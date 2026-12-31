@@ -76,6 +76,8 @@ describe('what is open and where a dish stands', () => {
     const items = [unread, dish('a', { variants: [variant(26_000)] }), dish('b', { photo: 2, variants: [variant(35_000)] }), dish('c', { variants: [variant(190_000, { unit: 'kg' })] })];
     const likely = (price: number) => likelyPrice(unread, undefined, 0, price, items);
     expect([2_800, 280, 100, 9_000, 1_000, 28_000, 300_000].map(likely)).toEqual([28_000, 28_000, null, null, null, null, null]);
+    // The cheapest dish of its heading, and the dearest, miss their zeros like any other
+    expect([25, 250, 2_500, 4_000].map(likely)).toEqual([null, 25_000, 25_000, 40_000]);
     expect(likelyPrice({ ...unread, variants: [variant(2_800)] }, undefined, 0, 2_800, items)).toBeNull();
     const asked = withPrice(NO_EDITS, unread, 0, 2_800, { items });
     expect(sortOut(items, asked, known)).toMatchObject({ asked: [unread], openPrices: 1 });
