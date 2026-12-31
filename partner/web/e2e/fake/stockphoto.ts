@@ -55,6 +55,7 @@ interface AppliedLine {
 
 export const paperPicture = (n: 1 | 2): string => join(__dirname, 'pictures', `paper-${n}.jpg`)
 
+export const LOCKED = "To'lanmagan hisob-faktura sababli yangi sozlamalar yopilgan. To'lov qilinishi bilan darhol ochiladi. Kassa to'lov qabul qilishda davom etadi."
 export const SPENT = "Bugun rasm o'qish chegarasiga yetdi. Ertaga yana o'qish mumkin."
 const LABEL: Record<Unit, string> = { kg: 'kg', l: 'l', piece: 'dona', bunch: "bog'lam" }
 
@@ -161,6 +162,8 @@ export class FakeStockPhoto {
   uploadsLeft = 10
   /** Whether the day's readings are used up: 429 `stock_photo_limit`. */
   spent = false
+  /** An unpaid subscription: no photo is taken and nothing is applied, as in the menu's import. */
+  locked = false
   /** The answers of this many requests to apply are lost on the way, though the server did its work. */
   loseAnswers = 0
   private counter = 40
@@ -280,6 +283,7 @@ export class FakeStockPhoto {
     if (!this.on) return fail(403, 'Kirimni rasmdan kiritish yoqilmagan.', undefined, { reason: 'stock_photo_off' })
     const form = req.body instanceof FormData ? req.body : null
 
+    if (req.method === 'POST' && this.locked) return fail(403, LOCKED, undefined, { reason: 'subscription_locked', locked_since: '2026-11-19T00:00:00+05:00' })
     // Looked at before the pictures
     if (req.method === 'POST' && form && this.uploadsLeft-- <= 0) return fail(429, 'Too Many Attempts.')
     if (req.method === 'POST' && form && this.spent) return fail(429, SPENT, undefined, { reason: 'stock_photo_limit' })

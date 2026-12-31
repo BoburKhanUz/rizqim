@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { unreadable } from './axe'
 import { OWNER, OWNER_PERMISSIONS, type FakeBackend } from './fake/backend'
-import { paperPicture, SPENT } from './fake/stockphoto'
+import { paperPicture, LOCKED, SPENT } from './fake/stockphoto'
 import { expect, openSignedIn, test } from './fixtures'
 
 // A stock receipt from a photo of an invoice or of the market list (/stock/receipts/photo): the photo, ONE list in which only what is
@@ -426,6 +426,25 @@ test('a limit is said in its own words, and the chosen photos stay', async ({ pa
   Object.assign(api.stockPhoto, { uploadsLeft: 1, spent: false })
   await button(page, "O'qishni boshlash").click()
   await expect(page.getByRole('heading', { name: "Qog'oz o'qilmoqda", level: 1 })).toBeVisible()
+})
+
+test('an unpaid subscription: said in the words of the server, at the photos and beside the button', async ({ page, api, signIn }) => {
+  await page.setViewportSize(PHONE)
+  api.stockPhoto.locked = true
+  await openSignedIn(page, signIn, '/stock/receipts/photo', STOREKEEPER)
+  await page.getByTestId('photo-files').setInputFiles(paperPicture(1))
+  await button(page, "O'qishni boshlash").click()
+  await expect(page.getByText(LOCKED)).toBeVisible()
+  await expect(page.getByRole('img', { name: "Qog'ozning 1-rasmi" })).toBeVisible()
+  await shot(page, 'phone-locked')
+
+  api.stockPhoto.ready()
+  await page.reload()
+  await enter(page).click()
+  await expect(page.getByText(LOCKED)).toBeInViewport()
+  api.stockPhoto.locked = false
+  await enter(page).click()
+  await expect(page.getByText('7 ta masalliq omborga kirdi')).toBeVisible()
 })
 
 test('every photo that failed is named, and the rest is kept', async ({ page, api, signIn }) => {

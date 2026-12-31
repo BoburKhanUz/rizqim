@@ -16,27 +16,15 @@ export type Mark = StockLine['marks'][number];
 // `each`: "1" for the unit the ingredient is kept in; else how many kilograms (litres) are in ONE piece or bunch, whichever of the
 // two the ingredient is kept in; null: only a person can say
 export type UnitChoice = StockLine['units'][number];
+// What an applied import made
+export type ApplyResult = NonNullable<StockImport['result']>;
 // `already`: it was applied before this request: by the same one, whose answer got lost, or by somebody else
-export type ApplyResult = Omit<Answer<'stockImport.apply'>, 'already'> & { already?: boolean };
+export type ApplyAnswer = Answer<'stockImport.apply'>;
 
-// The API description does not say what an apply is sent; this is its own check (StockImportController::apply)
-export interface ApplyLine {
-  key: string;
-  ingredient_id?: number;
-  new?: { name: string; base_unit: Base; unit: RowUnit };
-  quantity: string;
-  unit: RowUnit;
-  amount?: string | null;
-  // Base units in one sack or box, or kilograms (litres) in one piece or bunch where `unit` is not the ingredient's own
-  pack_each?: string;
-}
-
-export interface ApplyBody {
-  paper: Omit<StockImport['paper'], 'total'>;
-  lines: ApplyLine[];
-  // The lines whose price the person has seen to be far from the usual one
-  seen_jumps: string[];
-}
+// `pack_each`: base units in one sack or box, or kilograms (litres) in one piece or bunch where `unit` is not the ingredient's own.
+// `seen_jumps`: the lines whose price the person has seen to be far from the usual one
+export type ApplyBody = operations['stockImport.apply']['requestBody']['content']['application/json'];
+export type ApplyLine = ApplyBody['lines'][number];
 
 // The two prices of a line that a 409 `price_jump` names; only to somebody who sees money
 export interface PriceJump {

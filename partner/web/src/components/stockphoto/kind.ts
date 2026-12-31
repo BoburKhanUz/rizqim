@@ -1,7 +1,7 @@
 import { costingKeys, stockKeys, unwrap, withIdempotency, type StaffApi } from '@rizqim/staff';
 import type { PhotoKind } from '../photo/kind';
 import { gone, multipart, orNull, photoForm, photosForm } from '../photo/requests';
-import type { ApplyBody, ApplyResult, StockImport } from './api';
+import type { ApplyAnswer, ApplyBody, StockImport } from './api';
 
 const ONE = '/v1/owner/stock/imports/{id}';
 const PHOTO = `${ONE}/photos/{n}` as const;
@@ -33,11 +33,8 @@ export const stockPhoto = (branchId: number | null, expense: string | null = nul
   },
 });
 
-export async function applyImport(api: StaffApi, id: number, body: ApplyBody, key: string): Promise<ApplyResult> {
-  // The API description leaves out what it is sent, and the number of the import
-  const send = api.client.POST as unknown as (path: string, init: object) => ReturnType<typeof api.client.POST<`${typeof ONE}/apply`, never>>;
-  return (unwrap(await send(`${ONE}/apply`, { params: { path: { id } }, body, ...withIdempotency(key) })) as { data: ApplyResult }).data;
-}
+export const applyImport = async (api: StaffApi, id: number, body: ApplyBody, key: string): Promise<ApplyAnswer> =>
+  unwrap(await api.client.POST(`${ONE}/apply`, { params: { path: { id } }, body, ...withIdempotency(key) })).data;
 
 // Where the photos of a branch, or of an expense of it, are taken
 export const photoHref = (branchId: number, expense?: string): string => `${RECEIPTS}/photo?branch=${branchId}${expense ? `&expense=${encodeURIComponent(expense)}` : ''}`;
