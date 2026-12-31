@@ -3,7 +3,7 @@ import { inZone, todayIn } from '@/lib/storeTime';
 import type { Translate } from '@/i18n';
 import type { StockImport } from './api';
 import { baseOf, chosenOption, difference, isYellow, movedPrice, priceOf, saysMore, type EachAsk, type Row, type Tally } from './check';
-import { decimalText, isMore, same } from './decimal';
+import { decimalText, isMore, over, same } from './decimal';
 
 // The sentences of the list, made from what a line is.
 
@@ -32,6 +32,9 @@ const moved = (row: Row, { t, language }: Words): string | null => {
   return t(`sph_moved_${unit}`, { now: formatNumber(prices.now, language), before: formatNumber(prices.before, language) });
 };
 
+// Why a line of the paper is left out until somebody says otherwise
+export const outText = (out: NonNullable<Row['out']>, t: Translate): string => t(`sph_out_${out}`);
+
 // Why a row is yellow, or what else is worth a look at it. `wide`: beside the photo there is room for the number before too
 export function reasonsOf(row: Row, words: Words, wide = false): string[] {
   const { t, language } = words;
@@ -54,6 +57,12 @@ export function reasonsOf(row: Row, words: Words, wide = false): string[] {
     // Another choice than the likely one is not what the price says
     list.push(line.options.length > 0 && chosenOption(row) !== 0 ? `${pack} = ${each}` : t('sph_mark_pack', { pack, each }));
   }
+  if (marks.includes('pack_differs') && line.pack?.each) {
+    const other = over(line.options[1]?.quantity ?? null, line.pack.count);
+    const unit = baseOf(row.unit.unit);
+    const about = { pack: t(ONE[line.pack.unit]), each: amountOf(line.pack.each, unit, words) };
+    list.push(other === null ? t('sph_mark_pack_usual', about) : t('sph_mark_pack_differs', { ...about, other: amountOf(other, unit, words) }));
+  }
   if (marks.includes('sum')) {
     const [paper, counted] = line.options;
     list.push(paper?.amount && counted?.amount && !same(paper.amount, counted.amount) ? t('sph_mark_sum', { counted: formatNumber(counted.amount, language), paper: formatNumber(paper.amount, language) }) : t('sph_mark_sum_plain'));
@@ -61,7 +70,10 @@ export function reasonsOf(row: Row, words: Words, wide = false): string[] {
   const jumped = marks.includes('price') || row.jump !== null;
   if (jumped) list.push(price ? t('sph_mark_price', { moved: price }) : t('sph_mark_price_plain'));
   if (marks.includes('first_price')) list.push(t('sph_mark_first_price'));
+  if (marks.includes('repeated')) list.push(t('sph_mark_repeated'));
   if (marks.includes('unsure')) list.push(t('sph_mark_unsure'));
+  if (row.free) list.push(t('sph_free'));
+  else if (row.out) list.push(outText(row.out, t));
   // A row is not yellow without a word
   if (list.length === 0 && isYellow(row)) list.push(t('sph_mark_unsure'));
   if (row.target.id === null) list.push(t('sph_new_note'));

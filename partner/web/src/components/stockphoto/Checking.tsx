@@ -24,7 +24,7 @@ import { stockDraft } from './draft';
 import { LineRow, type LineActions } from './LineRow';
 import { LineSheet } from './LineSheet';
 import { useApply, type ByLine } from './useApply';
-import { mainWords, paperLine, sameAsText, subtitle } from './words';
+import { mainWords, outText, paperLine, sameAsText, subtitle } from './words';
 
 const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
@@ -179,6 +179,12 @@ export function Checking({ kind, current, arrived, onRequest, onDone, onDiscarde
           {sameAsText(current.same_as, timezone, words)}
         </p>
       )}
+      {current.lines_cut > 0 && (
+        <p role="note" className="flex items-start gap-2.5 rounded-card bg-warning-soft px-4 py-3 text-body font-bold text-warning-soft-fg">
+          <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+          {t('sph_lines_cut', { n: current.lines_cut })}
+        </p>
+      )}
       {!wide && asked && (
         <button
           type="button"
@@ -212,7 +218,7 @@ export function Checking({ kind, current, arrived, onRequest, onDone, onDiscarde
           <h2 className="px-1 text-body font-bold text-fg">{t('sph_skipped')}</h2>
           <ul className={LIST}>
             {tally.skipped.map(({ line, target }) => (
-              <SkippedRow key={line.key} name={target.name} onBack={() => edit(line, { skip: false })} />
+              <SkippedRow key={line.key} name={target.name} note={line.leave_out && outText(line.leave_out, t)} back={t('sph_take_in')} onBack={() => edit(line, { skip: false })} />
             ))}
           </ul>
         </section>

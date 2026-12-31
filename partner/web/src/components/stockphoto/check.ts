@@ -4,8 +4,6 @@ import { isMore, over, parse, same, show, times } from './decimal';
 // What the person makes of the lines that were read: their corrections, what is still open, the total and what is sent in the end.
 // No screen in here.
 
-export const MAX_LINES = 100;
-
 // An ingredient of the store, or a new one by its name
 export type Target = { id: number; name: string; base: Base } | { id: null; name: string };
 
@@ -96,6 +94,12 @@ export interface Row {
   open: Array<'quantity' | 'each'>;
   marks: Mark[];
   jump: PriceJump | null;
+  // The paper has it as no goods received (went back, never came, cost nothing); the person takes it in all the same
+  out: StockLine['leave_out'];
+  // It came for nothing: no sum is written, and that is meant so
+  free: boolean;
+  // The person has said themselves how much a sack holds that was worked out from the price
+  confirmed: boolean;
 }
 
 // The chosen unit is not the ingredient's own: what one piece or bunch weighs is asked, in grams, whichever of the two is kept.
@@ -133,19 +137,20 @@ export function rowOf(line: StockLine, edits: Edits): Row {
     counted = true;
   } else if (pack) {
     // What was worked out may have been corrected: then one of them holds what is left for it
-    const guessed = line.ask === 'pack' || line.marks.includes('pack_from_price');
+    const guessed = line.ask === 'pack' || line.marks.includes('pack_from_price') || line.marks.includes('pack_differs');
     if (guessed) each = over(quantity, pack.count);
     else if (pack.each !== null && same(times(pack.count, pack.each), quantity)) each = pack.each;
   } else if (!same(unit.each, '1')) {
     each = unit.each;
   }
+  const amount = edit?.amount !== undefined ? edit.amount : line.amount;
   const row: Row = {
     line,
     target,
     unit,
     units,
     quantity,
-    amount: edit?.amount !== undefined ? edit.amount : line.amount,
+    amount,
     // Whatever the server asks: without a number there is a field for it. Not while it is typed, or the field would go away under it
     asksQuantity: line.ask === 'quantity' || (!isMore(read) && !counted && !(line.ask === 'pack' && pack && said)),
     asksEach,
@@ -154,6 +159,9 @@ export function rowOf(line: StockLine, edits: Edits): Row {
     open: [],
     marks: edit?.answered ? [] : line.marks,
     jump: null,
+    out: edit?.answered ? null : line.leave_out,
+    free: line.leave_out === 'free' && !isMore(amount),
+    confirmed: line.marks.includes('pack_from_price') && (said || edit?.answered === true),
   };
   if (asksEach && each === null) row.open.push('each');
   if (!isMore(quantity) && !counted) row.open.unshift('quantity');
@@ -166,7 +174,7 @@ export function rowOf(line: StockLine, edits: Edits): Row {
 export const stateOf = ({ target, unit, quantity, amount, each }: Row): string =>
   [target.id ?? target.name, unit.unit, parse(quantity) ?? '', parse(amount) ?? '', parse(each) ?? ''].join('|');
 
-export const isYellow = (row: Row): boolean => row.marks.length > 0 || row.jump !== null || row.asksQuantity || row.asksEach !== null;
+export const isYellow = (row: Row): boolean => row.marks.length > 0 || row.out !== null || row.jump !== null || row.asksQuantity || row.asksEach !== null;
 
 // Which of the two likely ones stands in the row; -1: neither
 export const chosenOption = ({ line, quantity, amount }: Row): number => line.options.findIndex((option) => same(option.quantity, quantity) && same(option.amount, amount));
@@ -205,13 +213,13 @@ export function tally(lines: readonly StockLine[], edits: Edits): Tally {
   let total = 0n;
   for (const line of [...lines.filter((one) => one.ask), ...lines.filter((one) => !one.ask)]) {
     const row = rowOf(line, edits);
-    if (editOf(line, edits)?.skip) {
+    if (editOf(line, edits)?.skip ?? line.leave_out !== null) {
       result.skipped.push(row);
       continue;
     }
     result.rows.push(row);
     result.open += row.open.length;
-    result.yellow ||= row.marks.length > 0 || row.jump !== null;
+    result.yellow ||= row.marks.length > 0 || row.out !== null || row.jump !== null;
     total += parse(row.amount) ?? 0n;
   }
   return { ...result, total: show(total) };
@@ -247,14 +255,15 @@ export function difference({ rows, skipped, total }: Tally, paper: string | null
 // --- What is sent, and what comes back about it --------------------------------------------------------------------------
 
 const lineOf = (row: Row): ApplyLine => {
-  const { target, unit, quantity, amount, each, line } = row;
+  const { target, unit, quantity, amount, each, line, free, confirmed } = row;
   return {
     key: line.key,
     ...(target.id === null ? { new: { name: target.name.trim(), base_unit: baseOf(unit.unit), unit: unit.unit } } : { ingredient_id: target.id }),
     quantity: show(parse(quantity) ?? 0n),
     unit: unit.unit,
     amount: isMore(amount) ? show(parse(amount) as bigint) : null,
-    ...(each !== null && { pack_each: each }),
+    ...(each !== null && { pack_each: each, ...(confirmed && { pack_confirmed: true }) }),
+    ...(free && { free }),
   };
 };
 

@@ -30,6 +30,7 @@ const line = (key: string, name: string, part: Partial<StockLine> = {}): StockLi
   options: [],
   ask: null,
   pack: null,
+  leave_out: null,
   ...part,
 });
 
@@ -262,7 +263,7 @@ describe('a receipt that is written', () => {
 });
 
 describe('whatever the server marks, asks and offers together', () => {
-  const MARKS = ['corrected', 'pack_from_price', 'sum', 'price', 'first_price', 'unsure'] as const;
+  const MARKS = ['corrected', 'pack_from_price', 'pack_differs', 'sum', 'price', 'first_price', 'repeated', 'unsure'] as const;
   const two = [{ quantity: '50', amount: '300000.00' }, { quantity: '25', amount: '300000.00' }];
   const sack = { count: '1', unit: 'sack', label: 'qop', each: null } as const;
 
@@ -295,5 +296,44 @@ describe('whatever the server marks, asks and offers together', () => {
   it('a mark this panel does not know is still a reason to look', () => {
     const row = rowOf(line('1-1', 'Un', { marks: ['something_new' as 'unsure'] }), NO_EDITS);
     expect(reasonsOf(row, uz)).toEqual([uz.t('sph_mark_unsure')]);
+  });
+});
+
+describe('what the paper has as no goods received', () => {
+  const back = line('a', 'Piyoz', { quantity: null, amount: null, leave_out: 'return' });
+  const none = line('b', 'Tuz', { quantity: '0', amount: '0.00', leave_out: 'nothing' });
+  const gift = line('c', 'Sabzi', { quantity: '2', amount: '0.00', leave_out: 'free' });
+
+  it('is left out until somebody takes it in', () => {
+    expect(tally([meat, back, none, gift], NO_EDITS)).toMatchObject({ rows: [{ line: meat }], skipped: [{ line: back }, { line: none }, { line: gift }], open: 0 });
+    for (const one of [back, none]) {
+      const { rows } = tally([one], edited(one, { skip: false }));
+      expect(rows[0]).toMatchObject({ open: ['quantity'], asksQuantity: true });
+      expect(isYellow(rows[0]!)).toBe(true);
+    }
+    expect(reasonsOf(tally([back], edited(back, { skip: false })).rows[0]!, uz)).toContain("Qog'ozda qaytarilgan deb yozilgan");
+  });
+
+  it('a gift that is taken in is said to be one, unless a sum is typed', () => {
+    const taken = edited(gift, { skip: false });
+    expect(reasonsOf(tally([gift], taken).rows[0]!, uz)).toEqual(['Tekin kelgan deb kiritiladi']);
+    expect(sentOf(gift, taken)).toMatchObject({ quantity: '2', amount: null, free: true });
+    expect(sentOf(gift, edited(gift, { amount: '9000' }, taken))).not.toHaveProperty('free');
+    expect(sentOf(meat)).not.toHaveProperty('free');
+  });
+});
+
+describe('how much a sack holds', () => {
+  it('worked out from the price is remembered only when the person says it', () => {
+    expect(sentOf(flour)).not.toHaveProperty('pack_confirmed');
+    expect(sentOf(flour, edited(flour, { quantity: '50' }))).toMatchObject({ pack_each: '50', pack_confirmed: true });
+    expect(sentOf(flour, edited(flour, { answered: true }))).toMatchObject({ pack_confirmed: true });
+    expect(sentOf(flour, edited(flour, { quantity: '25' }))).toMatchObject({ pack_each: '25', pack_confirmed: true });
+  });
+
+  it('that differs from the last time says both sizes, and either is one press', () => {
+    const two = line('1-7', 'Un', { quantity: '50', marks: ['pack_differs'], options: [{ quantity: '50', amount: '600000.00' }, { quantity: '100', amount: '600000.00' }], pack: { count: '2', unit: 'sack', label: 'qop', each: '25' } });
+    expect(reasonsOf(rowOf(two, NO_EDITS), uz).map(plain)).toEqual(['Avval 1 qop = 25 kg edi, narxiga qarab 50 kg chiqadi']);
+    expect(sentOf(two, edited(two, { quantity: '100' }))).toMatchObject({ quantity: '100', pack_each: '50' });
   });
 });

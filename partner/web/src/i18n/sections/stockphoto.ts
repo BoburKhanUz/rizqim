@@ -54,6 +54,9 @@ export const stockphoto = defineSection({
     sph_mark_price: "{{moved}}. To'g'rimi?",
     sph_mark_price_plain: "Narxi odatdagidan juda farq qiladi. To'g'rimi?",
     sph_mark_first_price: "Avvalgi narxi yo'q, miqdorini bir ko'ring",
+    sph_mark_repeated: "Oldingi rasmda ham bor, ikki marta kirmasin",
+    sph_mark_pack_differs: 'Avval {{pack}} = {{each}} edi, narxiga qarab {{other}} chiqadi',
+    sph_mark_pack_usual: "Avval {{pack}} = {{each}} edi, narxi to'g'ri kelmayapti",
     sph_mark_unsure: "Aniq o'qilmadi, bir ko'ring",
 
     sph_ask_quantity: 'Qancha keldi?',
@@ -88,6 +91,13 @@ export const stockphoto = defineSection({
     sph_amount: "Summasi, so'm",
     sph_skip: 'Bu qatorni kiritmaslik',
     sph_skipped: 'Kiritilmaydi',
+
+    sph_take_in: 'Kiritish',
+    sph_out_return: "Qog'ozda qaytarilgan deb yozilgan",
+    sph_out_nothing: "Qog'ozga ko'ra kelmagan",
+    sph_out_free: "Qog'ozda narxi 0",
+    sph_free: 'Tekin kelgan deb kiritiladi',
+    sph_lines_cut: "Qog'ozda yana {{n}} ta qator bor, ular sig'madi. Qolganini alohida kirim qiling.",
 
     sph_total: 'Jami',
     sph_paper_same: "Qog'ozdagi jami bilan bir xil.",
@@ -161,6 +171,9 @@ export const stockphoto = defineSection({
     sph_mark_price: '{{moved}}. Верно?',
     sph_mark_price_plain: 'Цена сильно отличается от обычной. Верно?',
     sph_mark_first_price: 'Прежней цены нет, взгляните на количество',
+    sph_mark_repeated: 'Есть и на предыдущем фото, не введите дважды',
+    sph_mark_pack_differs: 'Раньше {{pack}} = {{each}}, а по цене выходит {{other}}',
+    sph_mark_pack_usual: 'Раньше {{pack}} = {{each}}, цена с этим не сходится',
     sph_mark_unsure: 'Прочитано нечётко, взгляните',
 
     sph_ask_quantity: 'Сколько пришло?',
@@ -195,6 +208,13 @@ export const stockphoto = defineSection({
     sph_amount: 'Сумма, сум',
     sph_skip: 'Не вводить эту строку',
     sph_skipped: 'Не вводится',
+
+    sph_take_in: 'Ввести',
+    sph_out_return: 'На бумаге указан возврат',
+    sph_out_nothing: 'По бумаге не пришло',
+    sph_out_free: 'На бумаге цена 0',
+    sph_free: 'Запишется как полученное бесплатно',
+    sph_lines_cut: 'На бумаге есть ещё строки ({{n}}), они не поместились. Введите их отдельным приходом.',
 
     sph_total: 'Итого',
     sph_paper_same: 'Совпадает с итогом на бумаге.',
@@ -268,6 +288,9 @@ export const stockphoto = defineSection({
     sph_mark_price: '{{moved}}. Is that right?',
     sph_mark_price_plain: 'The price is far from the usual one. Is that right?',
     sph_mark_first_price: 'No earlier price, have a look at the quantity',
+    sph_mark_repeated: 'Also on the photo before, do not enter it twice',
+    sph_mark_pack_differs: '{{pack}} was {{each}} before, by the price it is {{other}}',
+    sph_mark_pack_usual: '{{pack}} was {{each}} before, the price does not fit',
     sph_mark_unsure: 'Not read clearly, have a look',
 
     sph_ask_quantity: 'How much came?',
@@ -302,6 +325,13 @@ export const stockphoto = defineSection({
     sph_amount: "Sum, so'm",
     sph_skip: 'Do not enter this line',
     sph_skipped: 'Not entered',
+
+    sph_take_in: 'Enter',
+    sph_out_return: 'The paper says it went back',
+    sph_out_nothing: 'By the paper none of it came',
+    sph_out_free: 'The price on the paper is 0',
+    sph_free: 'Entered as received for free',
+    sph_lines_cut: 'The paper has more lines ({{n}}) that did not fit. Enter them as another stock-in.',
 
     sph_total: 'Total',
     sph_paper_same: 'The same as the total on the paper.',

@@ -27,6 +27,7 @@ export interface FakeStockLine {
   options: Array<{ quantity: string | null; amount: string | null }>
   ask: 'quantity' | 'pack' | null
   pack: { count: string; unit: string; label: string; each: string | null } | null
+  leave_out: 'return' | 'nothing' | 'free' | null
 }
 
 export interface FakeStockImport {
@@ -40,6 +41,8 @@ export interface FakeStockImport {
   total: string
   same_as: { uuid: string; received_at: string; created_by: string | null } | null
   lines: FakeStockLine[]
+  lines_max: number
+  lines_cut: number
   result: { receipt_uuid: string; lines: number; created: number; total: string } | null
 }
 
@@ -51,6 +54,7 @@ interface AppliedLine {
   unit: Unit
   amount: string | null
   pack_each?: string
+  free?: boolean
 }
 
 export const paperPicture = (n: 1 | 2): string => join(__dirname, 'pictures', `paper-${n}.jpg`)
@@ -94,6 +98,7 @@ export const fakeLine = (key: string, y: number, printed: string, of: number | s
     options: [],
     ask: null,
     pack: null,
+    leave_out: null,
     ...part,
   }
 }
@@ -195,6 +200,8 @@ export class FakeStockPhoto {
       total: '0.00',
       same_as: null,
       lines: [],
+      lines_max: 100,
+      lines_cut: 0,
       result: null,
     }
     this.imports.set(one.id, one)
@@ -219,7 +226,7 @@ export class FakeStockPhoto {
   private settle(opened: FakeStockImport): void {
     const done = opened.photos.filter((one) => one.status === 'done').map((one) => one.n)
     opened.lines = this.paper.lines.filter((line) => done.includes(line.photo))
-    opened.total = opened.lines.reduce((sum, line) => sum + Number(line.amount ?? 0), 0).toFixed(2)
+    opened.total = opened.lines.reduce((sum, line) => sum + (line.leave_out ? 0 : Number(line.amount ?? 0)), 0).toFixed(2)
     if (done.length > 0) Object.assign(opened, { paper: this.paper.paper, same_as: this.sameAs })
     opened.status = opened.photos.some((one) => one.status === 'reading') ? 'reading' : done.length > 0 ? 'ready' : 'failed'
   }
@@ -239,6 +246,7 @@ export class FakeStockPhoto {
     lines.forEach((line, index) => {
       if (!/^\d{1,9}(\.\d{1,6})?$/.test(line.quantity) || Number(line.quantity) === 0) errors[`lines.${index}.quantity`] = ["Miqdor 0 dan katta son bo'lsin (ko'pi bilan 6 xona kasr)."]
       if (line.amount !== null && line.amount !== undefined && !/^\d{1,12}(\.\d{1,2})?$/.test(line.amount)) errors[`lines.${index}.amount`] = ["Summa so'mda, 0 dan katta son bo'lsin (ko'pi bilan 2 xona kasr)."]
+      if (!line.amount && !line.free && opened.lines.find((one) => one.key === line.key)?.leave_out === 'free') errors[`lines.${index}.amount`] = ["Qog'ozda narxi 0. Summasini yozing yoki tekinga kelgan bo'lsa, shuni belgilang."]
       if (line.new && /[<>]/.test(line.new.name)) errors[`lines.${index}.new.name`] = ["Masalliq nomida < va > belgilari bo'lmasin."]
       const kept = INGREDIENTS.find((one) => one.id === line.ingredient_id)?.base_unit
       if (kept && line.unit !== kept && !line.pack_each) errors[`lines.${index}.pack_each`] = ["Bittasida qancha borligi 0 dan katta son bo'lsin (ko'pi bilan 6 xona kasr)."]

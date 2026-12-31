@@ -8,7 +8,7 @@ import { describeError } from '../menu/serverError';
 import { photoKeys, type PhotoKind } from '../photo/kind';
 import type { CheckProps } from '../photo/PhotoFlow';
 import { priceJumps, type ApplyBody, type ApplyResult, type StockImport } from './api';
-import { applyBody, isKept, MAX_LINES, placeErrors, withJumps, type Edits, type Tally } from './check';
+import { applyBody, isKept, placeErrors, withJumps, type Edits, type Tally } from './check';
 import { applyImport } from './kind';
 
 // The messages of a line by its field
@@ -116,7 +116,7 @@ export function useApply({ kind, current, tally, setEdits, onRefused, onRequest,
 
   async function apply() {
     if (busy.current) return;
-    if (tally.rows.length > MAX_LINES) return refuse([t('sph_too_many_lines', { n: MAX_LINES })]);
+    if (tally.rows.length > current.lines_max) return refuse([t('sph_too_many_lines', { n: current.lines_max })]);
     const body = applyBody(current, tally);
     busy.current = true;
     setSending(true);
