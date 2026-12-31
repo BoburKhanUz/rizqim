@@ -4,27 +4,23 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'courier_pay_mode.dart';
-import 'couriers.dart';
+import 'delivery_state.dart';
 
 part 'data52.g.dart';
 
 @JsonSerializable()
 class Data52 {
   const Data52({
-    required this.from,
-    required this.to,
-    required this.payMode,
-    required this.couriers,
+    required this.uuid,
+    required this.state,
+    required this.version,
   });
 
   factory Data52.fromJson(Map<String, Object?> json) => _$Data52FromJson(json);
 
-  final String from;
-  final String to;
-  @JsonKey(name: 'pay_mode')
-  final CourierPayMode payMode;
-  final List<Couriers> couriers;
+  final String uuid;
+  final DeliveryState state;
+  final int version;
 
   Map<String, Object?> toJson() => _$Data52ToJson(this);
 }

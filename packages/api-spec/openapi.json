@@ -54673,6 +54673,7 @@
         "/v1/auth/phone/send-code": {
             "post": {
                 "operationId": "phoneLogin.sendCode",
+                "description": "`channel` (with `client` only) says how the code should come, and the answer then says how it came, in `channel`.\n`auto`: through the Telegram bot when the phone has exactly one customer account, with a Telegram that takes the\nmessage (`telegram`, with `bot_url`, the bot's link or null: POST /auth/phone/verify then takes the code with\n`channel: telegram`); otherwise by SMS (`sms`). `sms`: by SMS. Without `channel` the code goes by SMS and the answer\nhas only `code`. A phone gets one SMS a minute and one code of the bot a minute: after `telegram` the SMS can be asked\nfor at once.",
                 "summary": "`client: customer_mobile` (the customer app, while `customer_app.enabled` is on): a phone that holds no account\nyet is texted too, out of a budget of its own, and past that budget it is answered the same 200 without an SMS:\nthe answer never says whether the phone holds an account. Without `client` nothing changes",
                 "tags": [
                     "Auth"
@@ -54693,6 +54694,14 @@
                                         "enum": [
                                             "customer_mobile"
                                         ]
+                                    },
+                                    "channel": {
+                                        "type": "string",
+                                        "description": "Through the Telegram bot when it can be (auto), or by SMS; the customer app only",
+                                        "enum": [
+                                            "auto",
+                                            "sms"
+                                        ]
                                     }
                                 },
                                 "required": [
@@ -54708,64 +54717,46 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "anyOf": [
-                                        {
-                                            "type": "object",
-                                            "properties": {
-                                                "success": {
-                                                    "type": "boolean"
-                                                },
-                                                "message": {
-                                                    "type": "string"
-                                                },
-                                                "data": {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "code": {
-                                                            "type": [
-                                                                "string",
-                                                                "null"
-                                                            ]
-                                                        }
-                                                    },
-                                                    "required": [
-                                                        "code"
-                                                    ]
-                                                }
-                                            },
-                                            "required": [
-                                                "success",
-                                                "message",
-                                                "data"
-                                            ]
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
                                         },
-                                        {
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
                                             "type": "object",
                                             "properties": {
-                                                "success": {
-                                                    "type": "boolean"
+                                                "code": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
-                                                "message": {
-                                                    "type": "string"
+                                                "channel": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "telegram",
+                                                        "sms"
+                                                    ]
                                                 },
-                                                "data": {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "code": {
-                                                            "type": "null"
-                                                        }
-                                                    },
-                                                    "required": [
-                                                        "code"
+                                                "bot_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
                                                     ]
                                                 }
                                             },
                                             "required": [
-                                                "success",
-                                                "message",
-                                                "data"
+                                                "code"
                                             ]
                                         }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
                                     ]
                                 }
                             }
@@ -54810,7 +54801,7 @@
         "/v1/auth/phone/verify": {
             "post": {
                 "operationId": "phoneLogin.verify",
-                "description": "Without `account` (or with `account: customer`) the customer holding the phone signs in (created when there is\nnone). With `account: staff` the store staff account holding it as its login phone does, and a `device` of type\n`web`, `partner_mobile` or `courier` is required: 403 `staff_account_not_found` when there is none; 409\n`account_selection_required` with `selection_token` and `accounts` when the phone holds several (the same person\nin two stores), and the client then calls POST /auth/phone/select-account.\n\nP4-25: a phone that only a superadmin / RIZQIM team account holds never signs in here, in either mode: 403\n`platform_account` (\"Boshqaruv markazidan kiring\"). A customer or staff account with the same phone signs in as usual.\nA blocked account is told so after the right code only: 403 `account_blocked`.\n\nPhase 9 (C0-S1): a customer signs in by phone only from the customer app: a `device` of type `customer_mobile`\nwith its `uuid` (else 422 `device_required`), and only while the app is switched on (else 403\n`customer_app_off`; the code is not spent by either). The answer is the session (200), or 202\n`approval_required` / `existing_account` when an account already holds the phone and this install is new to it\n(the app goes on with POST /auth/phone/approval or /auth/phone/claim), or 409 `account_selection_required`\nwith `accounts` of `ref` and `opened_month` (POST /auth/phone/select-account with `ref`). A refused code is 422\nwith `reason`: `code_invalid`, or `code_expired` when it can fit no more (ask for a new one); the message is the\nsame. With `account: staff` that 422 carries no reason.",
+                "description": "Without `account` (or with `account: customer`) the customer holding the phone signs in (created when there is\nnone). With `account: staff` the store staff account holding it as its login phone does, and a `device` of type\n`web`, `partner_mobile` or `courier` is required: 403 `staff_account_not_found` when there is none; 409\n`account_selection_required` with `selection_token` and `accounts` when the phone holds several (the same person\nin two stores), and the client then calls POST /auth/phone/select-account.\n\nP4-25: a phone that only a superadmin / RIZQIM team account holds never signs in here, in either mode: 403\n`platform_account` (\"Boshqaruv markazidan kiring\"). A customer or staff account with the same phone signs in as usual.\nA blocked account is told so after the right code only: 403 `account_blocked`.\n\nPhase 9 (C0-S1): a customer signs in by phone only from the customer app: a `device` of type `customer_mobile`\nwith its `uuid` (else 422 `device_required`), and only while the app is switched on (else 403\n`customer_app_off`; the code is not spent by either). The answer is the session (200), or 202\n`approval_required` / `existing_account` when an account already holds the phone and this install is new to it\n(the app goes on with POST /auth/phone/approval or /auth/phone/claim), or 409 `account_selection_required`\nwith `accounts` of `ref` and `opened_month` (POST /auth/phone/select-account with `ref`). A refused code is 422\nwith `reason`: `code_invalid`, or `code_expired` when it can fit no more (ask for a new one); the message is the\nsame. With `account: staff` that 422 carries no reason.\n\n`channel: telegram` (customer app only): `code` is the one the Telegram bot sent (POST /auth/phone/send-code\nanswered `channel: telegram`). A right one is answered with the session (200) at once: no 202, no 409. A code from an\nSMS is refused here, and the bot's code without `channel`.",
                 "summary": "Check the SMS code and sign in",
                 "tags": [
                     "Auth"
@@ -54889,6 +54880,12 @@
                                     },
                                     "fleet": {
                                         "type": "boolean"
+                                    },
+                                    "channel": {
+                                        "type": "string",
+                                        "enum": [
+                                            "telegram"
+                                        ]
                                     }
                                 },
                                 "required": [

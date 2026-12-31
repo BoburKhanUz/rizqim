@@ -30,6 +30,9 @@ class CustomerContractTest extends TestCase
         'app-config.ok.json' => [200, null],
         'app-config.outdated.json' => [200, null],
         'send-code.200.json' => [200, null],
+        // With `channel` in the request: how the code went (H3a)
+        'send-code.200.sms.json' => [200, null],
+        'send-code.200.telegram.json' => [200, null],
         'verify.200.new.json' => [200, null],
         'verify.200.known.json' => [200, null],
         'verify.202.approval_required.json' => [202, 'approval_required'],
@@ -249,6 +252,8 @@ class CustomerContractTest extends TestCase
 
         $this->assertSame(['code'], $keys('send-code.200.json'));
         $this->assertNull(self::fixture('send-code.200.json')['data']['code']);
+        $this->assertSame(['code' => null, 'channel' => 'sms'], self::fixture('send-code.200.sms.json')['data']);
+        $this->assertSame(['code' => null, 'channel' => 'telegram', 'bot_url' => 'https://t.me/rizqim_bot'], self::fixture('send-code.200.telegram.json')['data']);
         $this->assertSame(['reason', 'approval_token', 'match_code', 'expires_in'], $keys('verify.202.approval_required.json'));
         $this->assertSame(['reason', 'claim_token', 'opened_month', 'expires_in'], $keys('verify.202.existing_account.json'));
         $this->assertSame(['reason', 'selection_token', 'selection_expires_in', 'accounts'], $keys('verify.409.account_selection_required.json'));

@@ -4,35 +4,30 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period4.dart';
-import 'previous_period.dart';
-import 'branches7.dart';
-import 'totals5.dart';
+import 'weight_basis.dart';
 
 part 'data288.g.dart';
 
 @JsonSerializable()
 class Data288 {
   const Data288({
-    required this.period,
-    required this.branchId,
-    required this.compare,
-    required this.previousPeriod,
-    required this.branches,
-    required this.totals,
+    required this.productId,
+    required this.quickMultipliers,
+    required this.waitMinutes,
+    required this.weightMode,
   });
 
   factory Data288.fromJson(Map<String, Object?> json) =>
       _$Data288FromJson(json);
 
-  final Period4 period;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final String? compare;
-  @JsonKey(name: 'previous_period')
-  final PreviousPeriod? previousPeriod;
-  final List<Branches7> branches;
-  final Totals5 totals;
+  @JsonKey(name: 'product_id')
+  final int productId;
+  @JsonKey(name: 'quick_multipliers')
+  final List<int>? quickMultipliers;
+  @JsonKey(name: 'wait_minutes')
+  final int? waitMinutes;
+  @JsonKey(name: 'weight_mode')
+  final WeightBasis? weightMode;
 
   Map<String, Object?> toJson() => _$Data288ToJson(this);
 }

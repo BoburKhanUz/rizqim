@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data46.dart';
+import 'data47.dart';
 
 part 'post_v1_dispatch_deliveries_uuid_override_confirm_response.g.dart';
 
@@ -22,7 +22,7 @@ class PostV1DispatchDeliveriesUuidOverrideConfirmResponse {
 
   final bool success;
   final String message;
-  final Data46 data;
+  final Data47 data;
 
   Map<String, Object?> toJson() =>
       _$PostV1DispatchDeliveriesUuidOverrideConfirmResponseToJson(this);

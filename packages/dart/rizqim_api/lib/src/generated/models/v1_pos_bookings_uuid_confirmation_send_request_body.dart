@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'channel5.dart';
+import 'channel7.dart';
 
 part 'v1_pos_bookings_uuid_confirmation_send_request_body.g.dart';
 
@@ -16,7 +16,7 @@ class V1PosBookingsUuidConfirmationSendRequestBody {
     Map<String, Object?> json,
   ) => _$V1PosBookingsUuidConfirmationSendRequestBodyFromJson(json);
 
-  final Channel5? channel;
+  final Channel7? channel;
 
   Map<String, Object?> toJson() =>
       _$V1PosBookingsUuidConfirmationSendRequestBodyToJson(this);

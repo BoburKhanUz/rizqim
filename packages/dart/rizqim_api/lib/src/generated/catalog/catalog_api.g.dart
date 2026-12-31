@@ -32,7 +32,7 @@ class _CatalogApi implements CatalogApi {
     String? brand,
     String? view,
     int? limit,
-    Channel? channel,
+    Channel4? channel,
     String? ifNoneMatch,
   }) async {
     final _extra = <String, dynamic>{};

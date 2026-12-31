@@ -10,8 +10,11 @@ use App\Services\Auth\DeviceService;
 use App\Services\Auth\TokenService;
 use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Database\Events\TransactionRolledBack;
+use Illuminate\Cache\RateLimiter;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\PurgesStores;
 use Tests\TestCase;
@@ -102,6 +105,59 @@ class SessionEndConcurrencyTest extends TestCase
             $this->assertEquals($since, $link->first_seen_at, $order);
             $this->as($signIn['body']['data']['token'], 'GET', '/user')->assertOk();
         }
+    }
+
+    /** H3a: two installs type the one code of the bot at the same moment (the test's locks are each process's own: the row decides) */
+    public function test_a_code_of_the_bot_typed_twice_at_once_opens_one_session(): void
+    {
+        $this->holder->forceFill(['telegram_id' => (string) random_int(7_000_000_000, 7_999_999_999)])->save();
+        $this->anonymous('/auth/phone/send-code', ['phone' => $this->phone, 'client' => 'customer_mobile', 'channel' => 'auto'])->assertOk()->assertJsonPath('data.channel', 'telegram');
+        preg_match('/\d{6}/', (string) end($this->bot)['params']['text'], $code);
+        $enter = fn (string $uuid) => $this->slowly('update "phone_verifications"', 0, 700_000, fn () => $this->anonymous('/auth/phone/verify',
+            ['phone' => $this->phone, 'code' => $code[0], 'channel' => 'telegram', 'device' => $this->device($uuid)]));
+
+        $statuses = array_column($this->together([fn () => $enter(self::DEVICE), fn () => $enter(self::OTHER_DEVICE)]), 'status');
+        sort($statuses);
+        $this->assertSame([200, 422], $statuses);
+        $this->assertSame(1, RefreshToken::where('user_id', $this->holder->id)->count());
+    }
+
+    /** @return array<string, array{list<string>, bool, int, int}> the channels asked for, whether the bot is blocked, the SMS and the codes of the bot that go */
+    public static function asksAtOnce(): array
+    {
+        return [
+            'sms twice' => [['sms', 'sms'], false, 1, 0],
+            'the bot twice' => [['auto', 'auto'], false, 0, 1],
+            'a fallback and an sms' => [['auto', 'sms'], true, 1, 0],
+            'two fallbacks' => [['auto', 'auto'], true, 1, 0],
+        ];
+    }
+
+    /** H3a: one SMS and one code of the bot a minute for a phone, also when both requests found the minute free (OtpSendLimits) */
+    #[DataProvider('asksAtOnce')]
+    public function test_codes_asked_for_at_once_are_one_a_minute(array $channels, bool $blocked, int $sms, int $bot): void
+    {
+        $this->holder->forceFill(['telegram_id' => (string) random_int(7_000_000_000, 7_999_999_999)])->save();
+        $this->telegramAnswer = $blocked ? fn () => Http::response(['ok' => false, 'error_code' => 403, 'description' => 'Forbidden: bot was blocked by the user'], 403) : null;
+        // The route's limits on, counted where both processes see them
+        $this->withMiddleware(ThrottleRequests::class);
+        config(['cache.limiter' => 'database']);
+        (new \ReflectionProperty(RateLimiter::class, 'cache'))->setValue($this->app->make(RateLimiter::class), $this->app->make('cache')->store('database'));
+        $before = DB::table('cache')->pluck('key')->all();
+
+        try {
+            // The first thing counted is the address, after the phone's minute was looked at: there both stand still
+            $answers = $this->together(array_map(fn (string $channel) => fn () => $this->slowly('insert into "cache"', 0, 700_000,
+                fn () => $this->anonymous('/auth/phone/send-code', ['phone' => $this->phone, 'client' => 'customer_mobile', 'channel' => $channel])), $channels));
+        } finally {
+            DB::table('cache')->whereNotIn('key', $before)->delete();
+        }
+
+        $statuses = array_column($answers, 'status');
+        sort($statuses);
+        $this->assertSame([200, 429], $statuses, json_encode($answers));
+        $codes = DB::table('phone_verifications')->where('phone', $this->phone)->pluck('purpose');
+        $this->assertSame([$sms, $bot], [$codes->filter(fn ($purpose) => $purpose === null)->count(), $codes->filter()->count()]);
     }
 
     /**

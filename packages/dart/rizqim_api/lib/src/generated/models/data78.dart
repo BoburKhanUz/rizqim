@@ -4,17 +4,14 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'subscriptions.dart';
-
 part 'data78.g.dart';
 
 @JsonSerializable()
 class Data78 {
-  const Data78({required this.subscriptions, required this.awayUntil});
+  const Data78({required this.awayUntil});
 
   factory Data78.fromJson(Map<String, Object?> json) => _$Data78FromJson(json);
 
-  final List<Subscriptions> subscriptions;
   @JsonKey(name: 'away_until')
   final String? awayUntil;
 

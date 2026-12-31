@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\RateLimiter;
  * (PURPOSE_PARTNER_SMS_PHONE). Each kind sees only its own codes, wherever they are looked for, spent, cleaned up or
  * counted: such a code signs nobody in and proves no account's phone, a sign-in code confirms no number of a store, and
  * guesses at one kind take none from the other. Without a purpose: signing in and proving a phone, as ever.
+ * The customer app's codes that the Telegram bot sends (CustomerApp\Identity\BotCode) are such kinds too, one an account.
  */
 class PhoneOtpService
 {
@@ -124,7 +125,7 @@ class PhoneOtpService
      */
     private function prepare(string $phone, ?string $purpose = null): array
     {
-        $code = (string) random_int(100000, 999999);
+        $code = self::newCode();
 
         // Review 17 M3 / audit S3: the platform-wide budget (the gateway takes 60 requests a minute per key and its
         // SIMs have monthly packages). Counted here, for a code about to be handed to the gateway, and nowhere else:
@@ -133,6 +134,25 @@ class PhoneOtpService
             return ['code' => $code, 'rate_limited' => true];
         }
 
+        $this->keep($phone, $code, $purpose);
+        if ($purpose === null) {
+            $this->rememberAsk($phone);
+        }
+
+        return ['code' => $code, 'rate_limited' => false];
+    }
+
+    public static function newCode(): string
+    {
+        return (string) random_int(100000, 999999);
+    }
+
+    /**
+     * Keeps a code (hashed) for the phone; from now on it can be typed. Outside this class only for a code that somebody
+     * else delivers (CustomerApp\Identity\BotCode).
+     */
+    public function keep(string $phone, string $code, ?string $purpose): void
+    {
         // Older codes go, except the newest still-live one: it stays usable next to the new code until it expires
         $previous = $this->liveCodes($phone, $purpose)->value('id');
         $this->unspent($phone, $purpose)
@@ -146,11 +166,6 @@ class PhoneOtpService
             'expires_at' => now()->addSeconds(self::CODE_TTL_SECONDS),
             'attempts' => 0,
         ]);
-        if ($purpose === null) {
-            $this->rememberAsk($phone);
-        }
-
-        return ['code' => $code, 'rate_limited' => false];
     }
 
     /**
@@ -214,7 +229,7 @@ class PhoneOtpService
     {
         $refused = $this->check($phone, $code);
         if ($refused === null) {
-            StandIn::memory()->forget(self::askKey($phone));
+            $this->forgetAsk($phone);
         } else {
             $this->countRefusal($phone);
         }
@@ -245,6 +260,22 @@ class PhoneOtpService
     }
 
     /**
+     * Whether the code is a live one of this kind; it is spent then. The caller counts the refusal and words it.
+     */
+    public function spend(string $purpose, string $phone, string $code): bool
+    {
+        return $this->check($phone, $code, $purpose) === null;
+    }
+
+    /**
+     * Whether the day still has guesses for this kind of code of the phone.
+     */
+    public function guessesLeft(string $purpose, string $phone): bool
+    {
+        return RateLimiter::attempts(self::guessesKey($phone, $purpose)) < $this->guessesPerDay();
+    }
+
+    /**
      * Phase 9: why the customer app's code was refused, for its screen: `code_expired` when it can fit no more
      * (5 minutes over, or its tries used up: ask for a new one), else `code_invalid`.
      *
@@ -252,15 +283,18 @@ class PhoneOtpService
      * texted, for one that holds no account and was not, and for the reviewers'. And only to the address that asked
      * for the code: to any other it is always `code_invalid`, or a stranger could learn that somebody signs in with
      * this phone. (An address that changed in between is told `code_invalid`; the message names both causes.)
+     *
+     * @param  string|null  $channel here and below: the way the code went when it was not an SMS (BotCode::TELEGRAM);
+     *                               asks and refusals of the two are counted apart
      */
-    public function refusalReason(string $phone): string
+    public function refusalReason(string $phone, ?string $channel = null): string
     {
-        $askedAt = StandIn::memory()->get(self::askKey($phone));
+        $askedAt = StandIn::memory()->get(self::askKey($phone, $channel));
         if (!is_int($askedAt)) {
             return self::CODE_INVALID;
         }
 
-        $usedUp = (int) StandIn::memory()->get(self::refusalsKey($phone), 0) >= (int) config('auth.phone_verification.max_attempts', 5);
+        $usedUp = (int) StandIn::memory()->get(self::refusalsKey($phone, $channel), 0) >= (int) config('auth.phone_verification.max_attempts', 5);
 
         return $usedUp || now()->getTimestamp() - $askedAt >= self::CODE_TTL_SECONDS ? self::CODE_EXPIRED : self::CODE_INVALID;
     }
@@ -269,29 +303,37 @@ class PhoneOtpService
      * One more refused code since the last ask. verify() counts its own; the reviewers' sign-in, which has its own
      * code, calls it so that its answers are the same.
      */
-    public function countRefusal(string $phone): void
+    public function countRefusal(string $phone, ?string $channel = null): void
     {
-        StandIn::memory()->add(self::refusalsKey($phone), 0, self::ASK_MEMORY_SECONDS);
-        StandIn::memory()->increment(self::refusalsKey($phone));
+        StandIn::memory()->add(self::refusalsKey($phone, $channel), 0, self::ASK_MEMORY_SECONDS);
+        StandIn::memory()->increment(self::refusalsKey($phone, $channel));
     }
 
     /**
      * A code was asked for from this address, whether an SMS goes out or not.
      */
-    private function rememberAsk(string $phone): void
+    public function rememberAsk(string $phone, ?string $channel = null): void
     {
-        StandIn::memory()->put(self::askKey($phone), now()->getTimestamp(), self::ASK_MEMORY_SECONDS);
-        StandIn::memory()->put(self::refusalsKey($phone), 0, self::ASK_MEMORY_SECONDS);
+        StandIn::memory()->put(self::askKey($phone, $channel), now()->getTimestamp(), self::ASK_MEMORY_SECONDS);
+        StandIn::memory()->put(self::refusalsKey($phone, $channel), 0, self::ASK_MEMORY_SECONDS);
     }
 
-    private static function askKey(string $phone): string
+    /**
+     * The code asked for from this address was right.
+     */
+    public function forgetAsk(string $phone, ?string $channel = null): void
     {
-        return 'otp-asked:' . self::phoneKey($phone) . ':' . ClientErrorLimits::ipKey((string) request()->ip());
+        StandIn::memory()->forget(self::askKey($phone, $channel));
     }
 
-    private static function refusalsKey(string $phone): string
+    private static function askKey(string $phone, ?string $channel = null): string
     {
-        return 'otp-refused:' . self::phoneKey($phone);
+        return 'otp-asked:' . ($channel !== null ? "{$channel}:" : '') . self::phoneKey($phone) . ':' . ClientErrorLimits::ipKey((string) request()->ip());
+    }
+
+    private static function refusalsKey(string $phone, ?string $channel = null): string
+    {
+        return 'otp-refused:' . ($channel !== null ? "{$channel}:" : '') . self::phoneKey($phone);
     }
 
     private static function guessesKey(string $phone, ?string $purpose = null): string

@@ -35,6 +35,16 @@ class BotMessages
             . "\n\nIlova ekranidagi sonni tanlang. So'rovni siz yubormagan bo'lsangiz — «Bu men emas».";
     }
 
+    /**
+     * The code of the sign-in (BotCode). Who asks for it, and from which device, is not known yet: anybody can type a
+     * phone. So it says what to do with a code one did not ask for.
+     */
+    public static function signInCode(string $code): string
+    {
+        return "RIZQIM kirish kodi: {$code}\n\nHech kimga aytmang, RIZQIM xodimiga ham. Kod 5 daqiqa amal qiladi."
+            . "\n\nSo'ramagan bo'lsangiz, e'tibor bermang.";
+    }
+
     public static function phoneChangeRequest(string $newPhone): string
     {
         return 'Hisobingiz raqamini ' . self::phoneTail($newPhone) . " ga o'zgartirish so'rovi.\nIlova ekranidagi sonni tanlang. So'rovni siz yubormagan bo'lsangiz — «Bu men emas».";

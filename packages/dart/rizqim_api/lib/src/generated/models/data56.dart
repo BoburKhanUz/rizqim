@@ -4,53 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'courier_op_type.dart';
-import 'courier_issue_reason.dart';
-import 'courier7.dart';
-import 'courier_issue_decision.dart';
-import 'resolved_by2.dart';
+import 'issues.dart';
 
 part 'data56.g.dart';
 
 @JsonSerializable()
 class Data56 {
-  const Data56({
-    required this.uuid,
-    required this.type,
-    required this.reason,
-    required this.createdAt,
-    required this.courier,
-    required this.deliveryUuid,
-    required this.orderUuid,
-    required this.orderCode,
-    required this.decisions,
-    required this.resolvedAt,
-    required this.decision,
-    required this.resolvedBy,
-    required this.note,
-  });
+  const Data56({required this.issues, required this.nextCursor});
 
   factory Data56.fromJson(Map<String, Object?> json) => _$Data56FromJson(json);
 
-  final String uuid;
-  final CourierOpType type;
-  final CourierIssueReason reason;
-  @JsonKey(name: 'created_at')
-  final String createdAt;
-  final Courier7 courier;
-  @JsonKey(name: 'delivery_uuid')
-  final String? deliveryUuid;
-  @JsonKey(name: 'order_uuid')
-  final String? orderUuid;
-  @JsonKey(name: 'order_code')
-  final String? orderCode;
-  final List<CourierIssueDecision> decisions;
-  @JsonKey(name: 'resolved_at')
-  final String? resolvedAt;
-  final CourierIssueDecision? decision;
-  @JsonKey(name: 'resolved_by')
-  final ResolvedBy2? resolvedBy;
-  final String? note;
+  final List<Issues> issues;
+  @JsonKey(name: 'next_cursor')
+  final String? nextCursor;
 
   Map<String, Object?> toJson() => _$Data56ToJson(this);
 }

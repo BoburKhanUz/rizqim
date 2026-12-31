@@ -7,29 +7,17 @@ part of 'data87.dart';
 // **************************************************************************
 
 Data87 _$Data87FromJson(Map<String, dynamic> json) => Data87(
-  subtotal: json['subtotal'] as String,
-  discount: json['discount'] as String,
-  deliveryPrice: json['delivery_price'] as String,
-  packagingAmount: json['packaging_amount'] as String,
-  packagingLines: (json['packaging_lines'] as List<dynamic>)
-      .map((e) => PackagingLines.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  total: json['total'] as String,
-  branchId: (json['branch_id'] as num).toInt(),
-  minOrderAmount: json['min_order_amount'] as String,
-  meetsMinOrder: json['meets_min_order'] as bool,
-  keshbekHeldUntil: json['keshbek_held_until'] as String?,
+  orderUuid: json['order_uuid'] as String,
+  orderNumber: json['order_number'] as String?,
+  status: json['status'] as String,
+  paymentUrl: json['payment_url'] as String?,
+  paymentExpiresAt: json['payment_expires_at'] as String?,
 );
 
 Map<String, dynamic> _$Data87ToJson(Data87 instance) => <String, dynamic>{
-  'subtotal': instance.subtotal,
-  'discount': instance.discount,
-  'delivery_price': instance.deliveryPrice,
-  'packaging_amount': instance.packagingAmount,
-  'packaging_lines': instance.packagingLines,
-  'total': instance.total,
-  'branch_id': instance.branchId,
-  'min_order_amount': instance.minOrderAmount,
-  'meets_min_order': instance.meetsMinOrder,
-  'keshbek_held_until': instance.keshbekHeldUntil,
+  'order_uuid': instance.orderUuid,
+  'order_number': instance.orderNumber,
+  'status': instance.status,
+  'payment_url': instance.paymentUrl,
+  'payment_expires_at': instance.paymentExpiresAt,
 };

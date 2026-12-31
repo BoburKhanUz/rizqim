@@ -11,7 +11,7 @@ PostV1OwnerCombosIdPreviewResponse _$PostV1OwnerCombosIdPreviewResponseFromJson(
 ) => PostV1OwnerCombosIdPreviewResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data135.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data136.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1OwnerCombosIdPreviewResponseToJson(

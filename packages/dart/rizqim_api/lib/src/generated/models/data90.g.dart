@@ -7,41 +7,25 @@ part of 'data90.dart';
 // **************************************************************************
 
 Data90 _$Data90FromJson(Map<String, dynamic> json) => Data90(
-  period: Period.fromJson(json['period'] as String?),
-  summary: Summary.fromJson(json['summary'] as Map<String, dynamic>),
-  byStatus: Map<String, int>.from(json['by_status'] as Map),
-  byPaymentMethod: (json['by_payment_method'] as List<dynamic>)
-      .map((e) => ByPaymentMethod.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  byOrderType: (json['by_order_type'] as List<dynamic>)
-      .map((e) => ByOrderType.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  byChannel: (json['by_channel'] as List<dynamic>)
-      .map((e) => ByChannel.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  topProducts: (json['top_products'] as List<dynamic>)
-      .map((e) => TopProducts.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  couriers: (json['couriers'] as List<dynamic>)
-      .map((e) => Couriers2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  times: Times8.fromJson(json['times'] as Map<String, dynamic>),
-  daily: (json['daily'] as List<dynamic>)
-      .map((e) => Daily.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  generatedAt: json['generated_at'] as String,
+  state: TrackingState.fromJson(json['state'] as String),
+  courier: json['courier'] == null
+      ? null
+      : Courier9.fromJson(json['courier'] as Map<String, dynamic>),
+  position: json['position'] == null
+      ? null
+      : Position2.fromJson(json['position'] as Map<String, dynamic>),
+  pickup: json['pickup'] == null
+      ? null
+      : Pickup8.fromJson(json['pickup'] as Map<String, dynamic>),
+  etaMinutes: (json['eta_minutes'] as num?)?.toInt(),
+  nextPollS: (json['next_poll_s'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data90ToJson(Data90 instance) => <String, dynamic>{
-  'period': instance.period,
-  'summary': instance.summary,
-  'by_status': instance.byStatus,
-  'by_payment_method': instance.byPaymentMethod,
-  'by_order_type': instance.byOrderType,
-  'by_channel': instance.byChannel,
-  'top_products': instance.topProducts,
-  'couriers': instance.couriers,
-  'times': instance.times,
-  'daily': instance.daily,
-  'generated_at': instance.generatedAt,
+  'state': instance.state,
+  'courier': instance.courier,
+  'position': instance.position,
+  'pickup': instance.pickup,
+  'eta_minutes': instance.etaMinutes,
+  'next_poll_s': instance.nextPollS,
 };

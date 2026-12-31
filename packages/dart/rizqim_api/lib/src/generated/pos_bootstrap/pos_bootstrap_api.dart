@@ -5,7 +5,7 @@
 import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
-import '../models/channel6.dart';
+import '../models/channel8.dart';
 import '../models/get_v1_pos_bootstrap_response.dart';
 import '../models/get_v1_pos_catalog_response.dart';
 
@@ -87,7 +87,7 @@ abstract class PosBootstrapApi {
   @GET('/v1/pos/catalog')
   Future<GetV1PosCatalogResponse> posCatalogIndex({
     @Query('store_id') String? storeId,
-    @Query('channel') Channel6? channel,
+    @Query('channel') Channel8? channel,
     @Query('branch_id') int? branchId,
   });
 }

@@ -12,7 +12,7 @@ _$PostV1PosSyncPaymentsPaymentRefundResponseFromJson(
 ) => PostV1PosSyncPaymentsPaymentRefundResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data519.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data520.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1PosSyncPaymentsPaymentRefundResponseToJson(

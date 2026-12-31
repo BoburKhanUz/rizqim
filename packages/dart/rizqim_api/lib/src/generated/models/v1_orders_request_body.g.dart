@@ -16,7 +16,7 @@ V1OrdersRequestBody _$V1OrdersRequestBodyFromJson(Map<String, dynamic> json) =>
       paymentMethod: PaymentMethod.fromJson(json['payment_method'] as String),
       channel: json['channel'] == null
           ? null
-          : Channel2.fromJson(json['channel'] as String?),
+          : Channel5.fromJson(json['channel'] as String?),
       branchId: (json['branch_id'] as num?)?.toInt(),
       address: json['address'] as String?,
       latitude: json['latitude'] as num?,

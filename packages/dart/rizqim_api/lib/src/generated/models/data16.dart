@@ -4,31 +4,16 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'entries.dart';
-
 part 'data16.g.dart';
 
 @JsonSerializable()
 class Data16 {
-  const Data16({
-    required this.balance,
-    required this.held,
-    required this.limit,
-    required this.maxPayout,
-    required this.entries,
-    required this.nextCursor,
-  });
+  const Data16({required this.accepted, required this.dropped});
 
   factory Data16.fromJson(Map<String, Object?> json) => _$Data16FromJson(json);
 
-  final String balance;
-  final String held;
-  final String limit;
-  @JsonKey(name: 'max_payout')
-  final String maxPayout;
-  final List<Entries> entries;
-  @JsonKey(name: 'next_cursor')
-  final String? nextCursor;
+  final int accepted;
+  final int dropped;
 
   Map<String, Object?> toJson() => _$Data16ToJson(this);
 }

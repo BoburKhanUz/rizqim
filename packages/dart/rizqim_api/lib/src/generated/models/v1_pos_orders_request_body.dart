@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'channel6.dart';
+import 'channel8.dart';
 import 'items48.dart';
 
 part 'v1_pos_orders_request_body.g.dart';
@@ -31,7 +31,7 @@ class V1PosOrdersRequestBody {
 
   @JsonKey(name: 'branch_id')
   final int? branchId;
-  final Channel6 channel;
+  final Channel8 channel;
   @JsonKey(name: 'table_id')
   final int? tableId;
   @JsonKey(name: 'guests_count')

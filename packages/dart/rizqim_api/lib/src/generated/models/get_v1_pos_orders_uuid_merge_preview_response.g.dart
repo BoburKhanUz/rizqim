@@ -11,7 +11,7 @@ _$GetV1PosOrdersUuidMergePreviewResponseFromJson(Map<String, dynamic> json) =>
     GetV1PosOrdersUuidMergePreviewResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data482.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data483.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$GetV1PosOrdersUuidMergePreviewResponseToJson(
