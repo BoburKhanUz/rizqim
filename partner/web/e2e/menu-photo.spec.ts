@@ -804,3 +804,45 @@ for (const large of [false, true]) {
     await expect(page.getByRole('link', { name: 'Menyuga qaytish' })).not.toBeInViewport()
   })
 }
+
+test('a price written short, a size of its own and a part of a kilo are shown as the server gives them', async ({ page, api, signIn }) => {
+  await page.setViewportSize(PHONE)
+  choyxona(api)
+  const [soup, , , , osh, , kabob, stew] = api.menuPhoto.dishes.get(1)!
+  Object.assign(soup.variants[0], { reason: 'zeros', options: [32500] })
+  Object.assign(stew.variants[0], { price: null, reason: 'zeros', options: [25000, 25] })
+  Object.assign(kabob.variants[0], { name: '0,5 kg', unit: 'piece', price: 95000 })
+  osh.variants = [osh.variants[0]]
+  api.menu.addProduct({ name: "To'y oshi", variants: [{ name: "To'liq", unit: 'piece', price: '38000.00' }] })
+  api.menuPhoto.dishes.set(1, [soup, osh, kabob, stew])
+  api.menuPhoto.dishes.set(2, [])
+  api.menuPhoto.ready()
+  await openSignedIn(page, signIn, '/menu/photo')
+  const mastava = page.getByRole('group', { name: /^Mastava/ })
+  await expect(mastava.getByText("Narxi qisqa yozilgan. To'lig'i shumi?")).toBeVisible()
+  await expect(mastava.getByRole('button')).toHaveText([/32\s500/, 'Boshqa'])
+  // 25 so'm is no price: only what it stands for is offered
+  const short = page.getByRole('group', { name: /^Dimlama/ })
+  await expect(short.getByRole('button')).toHaveText([/25\s000/, 'Boshqa'])
+  await expect(page.getByText('0,5 kg')).toBeVisible()
+  // The menu has another size of it: no price of the one is offered to the other
+  await expect(page.getByText(/bo'lsin/)).toHaveCount(0)
+  await shot(page, 'phone-short')
+  await mastava.getByRole('button').first().click()
+  await short.getByRole('button').first().click()
+  await main(page, "3 ta taomni qo'shish").click()
+  await expect(page.getByText("3 ta taom qo'shildi")).toBeVisible()
+})
+
+test('too many uploads in a minute: it is said, and the photos stay', async ({ page, api, signIn }) => {
+  choyxona(api)
+  api.menuPhoto.uploadsLeft = 0
+  await openSignedIn(page, signIn, '/menu/photo')
+  await page.getByTestId('photo-files').setInputFiles(menuPicture(1))
+  await main(page, "O'qishni boshlash").click()
+  await expect(page.getByText("So'rovlar juda ko'p. Birozdan keyin qayta urinib ko'ring.")).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Menyuning 1-rasmi' })).toBeVisible()
+  api.menuPhoto.uploadsLeft = 10
+  await main(page, "O'qishni boshlash").click()
+  await expect(page.getByRole('heading', { name: "Menyu o'qilmoqda" })).toBeVisible()
+})
