@@ -27,6 +27,7 @@ use Tests\TestCase;
  */
 class PaymentStoreIdMigrationTest extends TestCase
 {
+    use \Tests\Concerns\KeepsAutovacuumAway;
     use RefreshDatabase;
     use OrderLifecycleFixtures;
 
@@ -37,6 +38,7 @@ class PaymentStoreIdMigrationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->keepAutovacuumAway();
 
         $this->setUpLifecycleStore();
         // Ids that differ from the first store's, so a wrong store is visible

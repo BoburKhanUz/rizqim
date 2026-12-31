@@ -26,6 +26,7 @@ use Tests\TestCase;
  */
 class PaymentStoreIdConcurrencyTest extends TestCase
 {
+    use \Tests\Concerns\KeepsAutovacuumAway;
     use \Tests\Support\PurgesStores;
     use OrderLifecycleFixtures;
     use AuditLogCleanup;
@@ -50,6 +51,7 @@ class PaymentStoreIdConcurrencyTest extends TestCase
         }
 
         $this->artisan('migrate', ['--force' => true]);
+        $this->keepAutovacuumAway();
         $this->setUpLifecycleStore();
         $this->other = $this->makeStore('Other Concurrent Store');
         $this->orders = [
@@ -73,6 +75,7 @@ class PaymentStoreIdConcurrencyTest extends TestCase
                 // And the store key the first one adds is ON DELETE CASCADE, as it was written: wave T5 makes it NO ACTION
                 (require database_path('migrations/2026_12_25_100000_restrict_foreign_keys_into_tenant_tables.php'))->up();
             } finally {
+                $this->letAutovacuumBack();
                 DB::table('payments')->whereIn('order_id', collect($this->orders)->pluck('id'))->delete();
                 $userIds = User::whereIn('store_id', [$this->store->id, $this->other->id])->pluck('id')->push($this->customer->id)->all();
                 $categoryId = $this->product->category_id;
