@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import { useMutation, useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { getApiErrorStatus, staffKeys, useStaffApi } from '@rizqim/staff';
-import { fetchImport, fetchMenuPhotoOn, fetchOpenImport, fetchPhoto, type ApplyResult, type MenuImport } from './api';
+import { discardImport, fetchImport, fetchMenuPhotoOn, fetchOpenImport, fetchPhoto, type ApplyResult, type MenuImport } from './api';
+import { makePreview } from './shrink';
 
 const POLL_MS = 2500;
 
@@ -12,6 +13,8 @@ export const photoKeys = {
   open: ['menu-photo', 'open'] as const,
   one: (id: number) => ['menu-photo', 'import', id] as const,
   photo: (id: number, n: number) => ['menu-photo', 'import', id, 'photo', n] as const,
+  // A small copy of it, for a list
+  preview: (id: number, n: number) => ['menu-photo', 'import', id, 'preview', n] as const,
   // What the last import put on the menu, for the Menu page to say once
   done: ['menu-photo', 'done'] as const,
 };
@@ -40,6 +43,20 @@ export function useImport(id: number | null, start?: MenuImport | null) {
   });
 }
 
+// Throwing an import away. true: it is gone. false: somebody put its dishes on the menu meanwhile; the import is asked again
+// then, and the step follows from it.
+export function useDiscard(id: number) {
+  const api = useStaffApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const gone = await discardImport(api, id);
+      if (!gone) await queryClient.fetchQuery({ queryKey: photoKeys.one(id), queryFn: () => fetchImport(api, id), staleTime: 0 });
+      return gone;
+    },
+  });
+}
+
 // The import is over: on the menu (`done`) or thrown away
 export function closeImport(queryClient: QueryClient, done?: ApplyResult): void {
   queryClient.setQueryData(photoKeys.open, null);
@@ -47,33 +64,69 @@ export function closeImport(queryClient: QueryClient, done?: ApplyResult): void 
   void queryClient.invalidateQueries({ queryKey: staffKeys.products });
 }
 
-// The photos of an import as addresses for <img>, by their number. Each is fetched and unpacked once, however many lines are cut from it.
-export function usePhotoUrls(id: number, numbers: readonly number[]): { urls: Record<number, string>; failed: boolean; retry: () => void } {
+async function sameBytes(one: Blob, other: Blob): Promise<boolean> {
+  if (one.size !== other.size) return false;
+  const [a, b] = (await Promise.all([one.arrayBuffer(), other.arrayBuffer()])).map((bytes) => new Uint8Array(bytes)) as [Uint8Array, Uint8Array];
+  return a.every((byte, index) => byte === b[index]);
+}
+
+const retry = (failures: number, error: Error) => failures < 2 && getApiErrorStatus(error) !== 404;
+// What there is of each photo; `error`: why one is missing
+const together = (results: Array<{ data?: Blob; error: Error | null }>) => ({ data: results.map((result) => result.data), error: results.find((result) => result.error && !result.data)?.error ?? null });
+
+// The photos of an import as addresses for <img>, by their number. Each is unpacked once, however many lines are cut from it. They are
+// asked again with the import itself (a photo may have been taken again on another phone; the browser gets no more than "not
+// changed" for the others).
+export function usePhotoUrls(id: number, numbers: readonly number[]): { urls: Record<number, string>; error: Error | null; retry: () => void } {
   const api = useStaffApi();
   const queryClient = useQueryClient();
-  const blobs = useQueries({
+  const photos = useQueries({
     queries: numbers.map((n) => ({
       queryKey: photoKeys.photo(id, n),
-      queryFn: () => fetchPhoto(api, id, n),
-      staleTime: Infinity,
-      retry: (failures: number, error: Error) => failures < 2 && getApiErrorStatus(error) !== 404,
+      queryFn: async () => {
+        const now = await fetchPhoto(api, id, n);
+        // The same picture stays the same object: nothing is drawn anew
+        const before = queryClient.getQueryData<Blob>(photoKeys.photo(id, n));
+        return before && (await sameBytes(before, now)) ? before : now;
+      },
+      staleTime: 0,
+      retry,
     })),
-    combine: (results) => ({ data: results.map((result) => result.data), failed: results.some((result) => result.isError) }),
+    combine: together,
   });
+  return { urls: useUrls(photos.data, numbers), error: photos.error, retry: () => void queryClient.refetchQueries({ queryKey: photoKeys.one(id), predicate: (query) => query.state.status === 'error' }) };
+}
+
+// The same, small: this browser's own photos without asking the server at all
+export function usePreviewUrls(id: number, numbers: readonly number[]): Record<number, string> {
+  const api = useStaffApi();
+  const previews = useQueries({
+    queries: numbers.map((n) => ({ queryKey: photoKeys.preview(id, n), queryFn: async () => makePreview(await fetchPhoto(api, id, n)), staleTime: Infinity, retry })),
+    combine: together,
+  });
+  return useUrls(previews.data, numbers);
+}
+
+function useUrls(blobs: ReadonlyArray<Blob | undefined>, numbers: readonly number[]): Record<number, string> {
   const made = useRef(new Map<Blob, string>());
   const [urls, setUrls] = useState<Record<number, string>>({});
   const list = numbers.join();
   useEffect(() => {
     const next: Record<number, string> = {};
     list.split(',').forEach((n, index) => {
-      const blob = blobs.data[index];
+      const blob = blobs[index];
       if (!blob) return;
       const url = made.current.get(blob) ?? URL.createObjectURL(blob);
       made.current.set(blob, url);
       next[Number(n)] = url;
     });
+    for (const [blob, url] of made.current) {
+      if (blobs.includes(blob)) continue;
+      URL.revokeObjectURL(url);
+      made.current.delete(blob);
+    }
     setUrls(next);
-  }, [blobs.data, list]);
+  }, [blobs, list]);
   useEffect(() => {
     const all = made.current;
     return () => {
@@ -81,7 +134,7 @@ export function usePhotoUrls(id: number, numbers: readonly number[]): { urls: Re
       all.clear();
     };
   }, []);
-  return { urls, failed: blobs.failed, retry: () => void queryClient.refetchQueries({ queryKey: photoKeys.one(id), predicate: (query) => query.state.status === 'error' }) };
+  return urls;
 }
 
 // From this width on (`lg`: 1024 px, more with a larger text in the browser) the photo stands beside the dishes
@@ -102,31 +155,47 @@ export function useWide(): boolean {
 
 const MIN_KEYBOARD_PX = 120;
 
-// How much of the page's end the phone's keyboard covers, on <html> as --rz-keyboard (0px without one). The sheets of
-// @rizqim/ui stand on --rz-inset-bottom, which is the same while it is open.
-export function useKeyboardRoom(): void {
+// How much of the page's end the phone's keyboard covers, on <html> as --rz-keyboard (0px without one) and data-keyboard. The sheets
+// of @rizqim/ui stand on --rz-inset-bottom, which is the same while it is open. `dock`: the main buttons at the end of the page; what
+// gets the focus is scrolled clear of them and of the keyboard. `docked`: they are there.
+export function useKeyboardRoom(dock: RefObject<HTMLElement | null>, docked: boolean): void {
   useEffect(() => {
     const view = window.visualViewport;
-    if (!view) return;
-    const root = document.documentElement.style;
+    const root = document.documentElement;
+    let open = false;
+    const room = (covered: number) => {
+      const height = dock.current?.offsetHeight ?? 0;
+      root.style.scrollPaddingBottom = covered + height > 0 ? `${covered + height}px` : '';
+    };
     const measure = () => {
-      const covered = view.scale > 1.01 ? 0 : Math.round(window.innerHeight - view.height - view.offsetTop);
-      if (covered < MIN_KEYBOARD_PX) {
-        root.removeProperty('--rz-keyboard');
-        root.removeProperty('--rz-inset-bottom');
+      const seen = !view || view.scale > 1.01 ? 0 : Math.round(window.innerHeight - view.height - view.offsetTop);
+      const covered = seen < MIN_KEYBOARD_PX ? 0 : seen;
+      if (covered === 0) {
+        root.style.removeProperty('--rz-keyboard');
+        root.style.removeProperty('--rz-inset-bottom');
       } else {
-        root.setProperty('--rz-keyboard', `${covered}px`);
-        root.setProperty('--rz-inset-bottom', `${covered}px`);
+        root.style.setProperty('--rz-keyboard', `${covered}px`);
+        root.style.setProperty('--rz-inset-bottom', `${covered}px`);
       }
+      root.toggleAttribute('data-keyboard', covered > 0);
+      room(covered);
+      const field = document.activeElement;
+      if (covered > 0 && !open && field?.matches('input, select') && !field.closest('[role="dialog"]')) field.scrollIntoView({ block: 'center' });
+      open = covered > 0;
     };
     measure();
-    view.addEventListener('resize', measure);
-    view.addEventListener('scroll', measure);
+    view?.addEventListener('resize', measure);
+    view?.addEventListener('scroll', measure);
+    const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    if (dock.current) sizes?.observe(dock.current);
     return () => {
-      view.removeEventListener('resize', measure);
-      view.removeEventListener('scroll', measure);
-      root.removeProperty('--rz-keyboard');
-      root.removeProperty('--rz-inset-bottom');
+      view?.removeEventListener('resize', measure);
+      view?.removeEventListener('scroll', measure);
+      sizes?.disconnect();
+      root.style.removeProperty('--rz-keyboard');
+      root.style.removeProperty('--rz-inset-bottom');
+      root.style.removeProperty('scroll-padding-bottom');
+      root.removeAttribute('data-keyboard');
     };
-  }, []);
+  }, [dock, docked]);
 }

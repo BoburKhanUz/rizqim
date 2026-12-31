@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ImportItem, ItemVariant, MenuImport } from './api';
-import { applyBody, categoryOf, cutLine, editOf, frameOf, isPrice, NO_EDITS, placeErrors, pricesBeside, repriceOf, sortOut, stepOf, withEdit, withPrice, withReprice, withTyped } from './check';
+import { applyBody, categoryOf, cutLine, editOf, frameOf, isPrice, likelyPrice, NO_EDITS, openPricesOf, placeErrors, pricesBeside, repriceOf, sortOut, stepOf, withEdit, withPrice, withReprice, withTyped, withTypedPrice } from './check';
 import { forgetEdits, keepEdits, keptImportId, readEdits } from './draft';
 
 const variant = (price: number | null, more: Partial<ItemVariant> = {}): ItemVariant => ({ name: null, unit: 'piece', price, reason: price === null ? 'unreadable' : null, options: [], ...more });
@@ -60,6 +60,30 @@ describe('what is open and where a dish stands', () => {
     const said = withTyped(typed, [unread, two]);
     expect(sortOut([unread, two], said, known)).toMatchObject({ asked: [two], openPrices: 2 });
     expect(withTyped(said, [unread, two])).toBe(said);
+  });
+
+  it('what is typed in full for the other price of a dish is said with this one, what is half typed keeps the dish open', () => {
+    const typed = (price: number | null) => withTypedPrice(withPrice(NO_EDITS, two, 0, 24_000), two, 0, price);
+    expect(editOf(two, withPrice(typed(25_000), two, 1, 38_000))).toMatchObject({ answered: true, typed: {}, variants: [{ price: 25_000 }, { price: 38_000 }] });
+    for (const half of [25, null]) {
+      const edits = withPrice(typed(half), two, 1, 38_000);
+      expect(editOf(two, edits)).toMatchObject({ answered: false, typed: { 0: half }, variants: [{ price: null }, { price: 38_000 }] });
+      expect(sortOut([two], edits, known)).toMatchObject({ asked: [two], openPrices: 1 });
+    }
+  });
+
+  it('a typed price far below the others that is among them with its zeros is asked about, until it is confirmed', () => {
+    const items = [unread, dish('a', { variants: [variant(26_000)] }), dish('b', { photo: 2, variants: [variant(35_000)] }), dish('c', { variants: [variant(190_000, { unit: 'kg' })] })];
+    const likely = (price: number) => likelyPrice(unread, undefined, 0, price, items);
+    expect([2_800, 280, 100, 9_000, 1_000, 28_000, 300_000].map(likely)).toEqual([28_000, 28_000, null, null, null, null, null]);
+    expect(likelyPrice({ ...unread, variants: [variant(2_800)] }, undefined, 0, 2_800, items)).toBeNull();
+    const asked = withPrice(NO_EDITS, unread, 0, 2_800, { items });
+    expect(sortOut(items, asked, known)).toMatchObject({ asked: [unread], openPrices: 1 });
+    expect(withTyped(withTypedPrice(NO_EDITS, unread, 0, 2_800), items)).toEqual(withTypedPrice(NO_EDITS, unread, 0, 2_800));
+    const sure = withPrice(asked, unread, 0, 2_800, { items, sure: true });
+    expect(openPricesOf(unread, editOf(unread, sure), items)).toBe(0);
+    // Another low price is another question
+    expect(openPricesOf(unread, editOf(unread, withPrice(sure, unread, 0, 2_700, { items })), items)).toBe(1);
   });
 
   it('a price is whole so\'m from a hundred to a hundred million', () => {
@@ -127,8 +151,8 @@ describe('the photo', () => {
   });
 
   it('knows the prices beside a dish under the same heading', () => {
-    expect(pricesBeside(unread, [plain, unread, dish('1-8', { variants: [variant(5_000)] }), garnish])).toEqual({ low: 5_000, high: 20_000 });
-    expect(pricesBeside(garnish, [plain, garnish])).toBeNull();
+    expect(pricesBeside(unread, 'piece', [plain, unread, dish('1-8', { variants: [variant(5_000)] }), garnish])).toEqual({ low: 5_000, high: 20_000 });
+    expect(pricesBeside(garnish, 'piece', [plain, garnish])).toBeNull();
   });
 
   it('the step follows from the import', () => {

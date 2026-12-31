@@ -6,13 +6,13 @@ import { Camera, X } from 'lucide-react';
 import { Button, cx, Dialog, Spinner } from '@rizqim/ui';
 import { isStaffApiError, newIdempotencyKey, useStaffApi } from '@rizqim/staff';
 import { useT } from '../I18nProvider';
-import { describeError } from '../menu/serverError';
 import { createImport, fetchOpenImport, type MenuImport } from './api';
 import { Frame } from './Frame';
 import { photoKeys } from './hooks';
 import { usePhotoPicker } from './PhotoPicker';
 import { Problems } from './Problems';
 import type { ReadyPhoto } from './shrink';
+import { photoTrouble } from './words';
 
 export const MAX_PHOTOS = 8;
 
@@ -38,7 +38,7 @@ export function ChoosePhotos({ arrived, onOpen }: { arrived: boolean; onOpen: (o
     multiple: true,
     onPhoto: (photo) => {
       attempt.current = null;
-      setPhotos((old) => (old.length < MAX_PHOTOS ? [...old, { ...photo, url: URL.createObjectURL(photo.blob) }] : old));
+      setPhotos((old) => (old.length < MAX_PHOTOS ? [...old, { ...photo, url: URL.createObjectURL(photo.preview) }] : old));
     },
   });
 
@@ -70,22 +70,22 @@ export function ChoosePhotos({ arrived, onOpen }: { arrived: boolean; onOpen: (o
         }
       }
       mine.sent = true;
-      const blobs = photos.map((photo) => photo.blob);
-      const opened = await createImport(api, blobs, mine.key);
-      blobs.forEach((blob, index) => queryClient.setQueryData(photoKeys.photo(opened.id, index + 1), blob));
+      const opened = await createImport(
+        api,
+        photos.map((photo) => photo.blob),
+        mine.key,
+      );
+      photos.forEach((photo, index) => queryClient.setQueryData(photoKeys.preview(opened.id, index + 1), photo.preview));
       onOpen(opened);
     } catch (error) {
       // An answer that says no is an end: the next press is a new request
       if (isStaffApiError(error) && error.status < 500) attempt.current = null;
-      setFailure(describe(error));
+      setFailure(photoTrouble(error, t));
     } finally {
       busy.current = false;
       setSending(false);
     }
   }
-
-  // The day's limit is said in the server's own words
-  const describe = (error: unknown) => (isStaffApiError(error) && error.status === 429 && error.reason === 'menu_photo_limit' ? error.message : [describeError(error, t).message, ...Object.values(describeError(error, t).fields)].join(' '));
 
   const room = MAX_PHOTOS - photos.length - picker.waiting;
   return (

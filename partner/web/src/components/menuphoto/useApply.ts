@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { fetchOwnerProducts, isStaffApiError, newIdempotencyKey, useStaffApi, type StaffApi } from '@rizqim/staff';
 import { useT } from '../I18nProvider';
 import { describeError } from '../menu/serverError';
-import { applyImport, type ApplyBody, type ApplyResult, type MenuImport } from './api';
+import { applyImport, fetchImport, type ApplyBody, type ApplyResult, type ImportItem, type MenuImport } from './api';
 import { applyBody, editOf, nameOf, placeErrors, withEdit, type Edits } from './check';
 import { photoKeys } from './hooks';
 
@@ -13,6 +13,12 @@ export const MAX_DISHES = 300;
 
 // The messages of a dish by its field; `changed`: the price the menu has now
 export type ByDish = Record<string, Record<string, string>>;
+
+// Our request to add the dishes: on its way, or its answer never came
+export type OwnRequest = 'sending' | 'lost' | null;
+
+// The dishes as they were read, without what the menu has of them
+const asRead = (items: readonly ImportItem[]) => JSON.stringify(items.map((item) => ({ ...item, existing: null })));
 
 // The prices the menu has now, of the variants that were to be changed
 async function pricesNow(api: StaffApi, error: unknown, body: ApplyBody): Promise<Record<number, number>> {
@@ -23,7 +29,7 @@ async function pricesNow(api: StaffApi, error: unknown, body: ApplyBody): Promis
 }
 
 // Putting the dishes on the menu: once, however often the button is pressed, and with every refusal at the dish it is about.
-export function useApply({ current, edits, setEdits, known, onRefused, onSending, onDone }: { current: MenuImport; edits: Edits; setEdits: (change: (edits: Edits) => Edits) => void; known: ReadonlySet<number>; onRefused: (dishes: ByDish) => void; onSending: () => void; onDone: (result: ApplyResult) => void }) {
+export function useApply({ current, edits, setEdits, known, onRefused, onRequest, onDone }: { current: MenuImport; edits: Edits; setEdits: (change: (edits: Edits) => Edits) => void; known: ReadonlySet<number>; onRefused: (dishes: ByDish) => void; onRequest: (own: OwnRequest) => void; onDone: (result: ApplyResult) => void }) {
   const t = useT();
   const api = useStaffApi();
   const queryClient = useQueryClient();
@@ -32,13 +38,21 @@ export function useApply({ current, edits, setEdits, known, onRefused, onSending
   const busy = useRef(false);
   // The same dishes sent again are the same request to the server
   const last = useRef<{ body: string; key: string } | null>(null);
+  // A request of ours went out and nobody knows what became of it
+  const lost = useRef(false);
 
   const refuse = (messages: string[], dishes: ByDish = {}) => {
     setProblems(messages);
     onRefused(dishes);
   };
 
+  const ask = () => queryClient.fetchQuery({ queryKey: photoKeys.one(current.id), queryFn: () => fetchImport(api, current.id), staleTime: 0 });
+
   async function failed(error: unknown, body: ApplyBody) {
+    const answered = isStaffApiError(error) && error.status < 500;
+    lost.current = !answered;
+    onRequest(answered ? null : 'lost');
+    if (answered) last.current = null;
     if (isStaffApiError(error) && error.reason === 'price_changed') {
       const now = await pricesNow(api, error, body);
       const changed = current.items.filter((item) => {
@@ -51,9 +65,7 @@ export function useApply({ current, edits, setEdits, known, onRefused, onSending
     }
     const view = describeError(error, t);
     const { byKey, rest } = placeErrors(view.fields, body, current.items);
-    const answered = isStaffApiError(error) && error.status < 500;
-    if (answered) last.current = null;
-    refuse(answered ? [view.message, ...rest] : [t('mph_answer_lost')], byKey);
+    refuse(answered ? [view.message, ...rest] : [t(isStaffApiError(error) ? 'mph_answer_broken' : 'mph_answer_lost')], byKey);
     // No answer, or the import is closed or a photo of it is taken again elsewhere: what became of it is the server's to say, and the
     // step follows from it
     if (!answered || error.reason === 'menu_import_closed' || error.reason === 'menu_import_reading') void queryClient.refetchQueries({ queryKey: photoKeys.one(current.id), exact: true });
@@ -68,11 +80,38 @@ export function useApply({ current, edits, setEdits, known, onRefused, onSending
     busy.current = true;
     setSending(true);
     refuse([]);
+    const stop = (...messages: string[]) => {
+      refuse(messages);
+      busy.current = false;
+      setSending(false);
+    };
+    if (!lost.current) {
+      // Somebody else may have been quicker: then the step follows from the import, and nothing is sent
+      let now: MenuImport | null;
+      try {
+        now = await ask();
+      } catch (error) {
+        return stop(describeError(error, t).message);
+      }
+      if (now?.status !== 'ready') return stop();
+      if (asRead(now.items) !== asRead(current.items)) return stop(t('mph_list_changed'));
+      // What somebody put on the menu by hand meanwhile is not added a second time
+      const onMenu = new Set(now.items.filter((item) => item.existing).map((item) => item.key));
+      body.items = body.items.filter((item) => !onMenu.has(item.key));
+      if (body.items.length + body.prices.length === 0) return stop();
+    }
     const json = JSON.stringify(body);
     if (last.current?.body !== json) last.current = { body: json, key: newIdempotencyKey() };
-    onSending();
+    onRequest('sending');
     try {
-      onDone(await applyImport(api, current.id, body, last.current.key));
+      const result = await applyImport(api, current.id, body, last.current.key);
+      if (!result.already || lost.current) return onDone(result);
+      // It was on the menu before we came: their work, not ours
+      onRequest(null);
+      await ask().then(
+        () => stop(),
+        (error: unknown) => stop(describeError(error, t).message),
+      );
     } catch (error) {
       await failed(error, body).catch(() => refuse([t('mph_answer_lost')]));
       busy.current = false;
