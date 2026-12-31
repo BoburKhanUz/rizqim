@@ -14,6 +14,8 @@ export interface PopupRequest {
   title?: string;
   message: string;
   buttons: PopupButtonSpec[];
+  /** Said yes to, it cannot be undone: a press right after the question appeared is not an answer (in-app dialog only). */
+  careful?: boolean;
   resolve: (buttonId: string | null) => void;
 }
 
@@ -25,13 +27,14 @@ export const useDialogQueue = create<DialogQueue>(() => ({ queue: [] }));
 
 let nextId = 1;
 
-function showInApp(title: string | undefined, message: string, buttons: PopupButtonSpec[]): Promise<string | null> {
+function showInApp(title: string | undefined, message: string, buttons: PopupButtonSpec[], careful?: boolean): Promise<string | null> {
   return new Promise((resolve) => {
     const request: PopupRequest = {
       id: nextId++,
       title,
       message,
       buttons,
+      careful,
       resolve: (buttonId) => {
         useDialogQueue.setState((state) => ({ queue: state.queue.filter((item) => item.id !== request.id) }));
         resolve(buttonId);
@@ -42,8 +45,8 @@ function showInApp(title: string | undefined, message: string, buttons: PopupBut
 }
 
 // A popup with up to three buttons; resolves with the id of the pressed one, null when dismissed.
-export function showPopup({ title, message, buttons }: { title?: string; message: string; buttons: PopupButtonSpec[] }): Promise<string | null> {
-  return nativePopup(title, message, buttons) || showInApp(title, message, buttons);
+export function showPopup({ title, message, buttons, careful }: Pick<PopupRequest, 'title' | 'message' | 'buttons' | 'careful'>): Promise<string | null> {
+  return nativePopup(title, message, buttons) || showInApp(title, message, buttons, careful);
 }
 
 const t = (key: TranslationKey) => useLanguageStore.getState().t(key);
@@ -56,11 +59,12 @@ export async function showAlert(message: string, options: { title?: string } = {
 // A yes/no question; resolves true only when confirmed. `destructive` paints the confirm button red.
 export async function showConfirm(
   message: string,
-  options: { title?: string; confirmText?: string; cancelText?: string; destructive?: boolean } = {},
+  options: { title?: string; confirmText?: string; cancelText?: string; destructive?: boolean; careful?: boolean } = {},
 ): Promise<boolean> {
   const answer = await showPopup({
     title: options.title,
     message,
+    careful: options.careful,
     buttons: [
       { id: 'cancel', type: 'cancel', text: options.cancelText ?? t('dialogCancel') },
       { id: 'ok', type: options.destructive ? 'destructive' : 'default', text: options.confirmText ?? t('dialogConfirm') },

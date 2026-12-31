@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { addLavashToCart, pause } from '../cartFlow'
 import { choosePickup, installTill, orderButton, look } from '../checkoutFlow'
 import { installDeletion } from '../deletionFlow'
+import { settled } from '../settled'
 import { answer, expect, test as base } from './sessionServer'
 
 // C1-W5: ordering in the installed app: an answer that never came, an app killed meanwhile, the payment page, back, the
@@ -136,6 +137,7 @@ test('the profile: signing out, and the invitation goes out through the phone', 
   expect(String(shared.args[0])).toMatch(/^https:\/\/t\.me\/.+start=rizqim_/)
   await page.goto('/profile/settings')
   await page.getByRole('button', { name: 'Hisobdan chiqish' }).click()
+  await settled(page)
   await page.getByRole('alertdialog').getByRole('button', { name: 'Chiqish' }).click()
   await expect(page.getByTestId('app-sign-in-gate')).toBeVisible()
   await expect(page.getByRole('status').filter({ hasText: 'Hisobdan chiqdingiz' })).toBeVisible()
@@ -189,6 +191,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(page.getByRole('textbox')).toBeVisible()
     await look(page, `${colorScheme}-phone`)
     await page.getByRole('textbox').fill('907654321')
+    await settled(page)
     await page.getByRole('button', { name: 'Davom etish' }).click()
     await expect(page.getByText('47', { exact: true })).toBeVisible()
     await look(page, `${colorScheme}-phone-telegram`)

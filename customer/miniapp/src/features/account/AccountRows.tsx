@@ -69,7 +69,7 @@ export function AccountRows() {
 
   const signOut = async () => {
     tap();
-    if (await showConfirm(t('signOutConfirm'), { confirmText: t('signOut') })) leaveAccount();
+    if (await showConfirm(t('signOutConfirm'), { confirmText: t('signOut'), careful: true })) leaveAccount();
   };
 
   return (

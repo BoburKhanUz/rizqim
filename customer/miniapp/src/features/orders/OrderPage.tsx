@@ -109,6 +109,12 @@ function Unpaid({ order }: { order: Order }) {
   const rows: [string, ReactNode][] = [[t('orderId'), formatOrderCode(order)]];
   const storeName = storeNameOf(order);
   if (storeName) rows.push([tx('store'), <span key="store" data-testid="order-store">{storeName}</span>]);
+  if (order.status !== 'new') {
+    const { labelKey } = getOrderStatusLook(order.status);
+    rows.push([t('status'), <span key="status" data-testid="order-status">{labelKey ? t(labelKey) : order.status}</span>]);
+  }
+  if (order.queue_number != null) rows.push([t('queueNumberLabel'), <span key="queue" data-testid="order-queue-number">{order.queue_number}</span>]);
+  if (order.pickup_at) rows.push([t('pickupAtLabel'), <span key="pickup" data-testid="order-pickup-at" className="whitespace-nowrap">{formatPickupTime(order.pickup_at, language)}</span>]);
   return (
     <div className="flex flex-col items-center gap-3 pt-6 text-center">
       <span aria-hidden="true" className="flex size-[116px] items-center justify-center rounded-full bg-sun text-on-sun">

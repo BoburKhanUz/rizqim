@@ -1,13 +1,15 @@
-import { useEffect, useEffectEvent, useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useId, useState, type ReactNode } from 'react';
 import { ActionBar, ShopButton, TextField } from '../../components/look';
 import { useFullScreenPage } from '../../components/navigation/fullScreen';
 import { useLeave } from '../../components/navigation/useLeave';
 import { PageHeader } from '../../components/ui';
+import { useSettled } from '../../hooks/useSettled';
 import { checkoutTexts, type CheckoutText } from '../../i18n/extra/checkout';
 import { profileTexts } from '../../i18n/extra/profile';
 import { signinTexts } from '../../i18n/extra/signin';
 import { getUzPhoneDigits, UZ_PHONE_PREFIX } from '../../lib/phone';
 import { platform } from '../../platform';
+import { useBackLayer } from '../../platform/hooks';
 import api from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
 import type { User } from '../../types';
@@ -57,6 +59,9 @@ export function PhonePage() {
   const [resendAt, setResendAt] = useState(0);
   const { busy, call } = useCall();
   const { call: ask } = useCall();
+  const settled = useSettled(step.name, false);
+  // The server may be changing the number right now: its answer is waited for
+  useBackLayer(busy, () => {});
   const [oldPhone] = useState(() => maskedPhone(getUzPhoneDigits(user?.phone) ?? ''));
 
   const refused = (answer: ServerAnswer, what: 'send' | 'code' | 'step') => {
@@ -71,8 +76,7 @@ export function PhonePage() {
     setStep(next);
   };
 
-  const start = async (event?: FormEvent) => {
-    event?.preventDefault();
+  const start = async () => {
     if (digits.length !== 9) return;
     setError(null);
     const answer = await call(() => api.post('/me/phone-change', { new_phone: `${UZ_PHONE_PREFIX}${digits}` }));
@@ -123,16 +127,24 @@ export function PhonePage() {
     go({ name: 'done' });
   };
 
-  const restart = () => {
+  // The new number stays in its field, to be asked for again
+  const toNumber = () => {
     setError(null);
     setStep({ name: 'phone' });
+  };
+  const restart = () => {
+    setDigits('');
+    toNumber();
   };
 
   const body: Record<Step['name'], () => ReactNode> = {
     phone: () => (
       <>
         <p className="text-item text-fg-muted">{t('phoneNewText')}</p>
-        <form id={formId} onSubmit={(event) => void start(event)}>
+        <form id={formId} onSubmit={(event) => {
+            event.preventDefault();
+            if (settled()) void start();
+          }}>
           <TextField
             label={t('phoneNewLabel')}
             hint={`${tx('phoneNote')} ${t('phoneLost')}`}
@@ -183,7 +195,7 @@ export function PhonePage() {
       step.name === 'new' && (
         <>
           <p className="text-item text-fg-muted">{t('phoneFinishText', { phone: maskedPhone(digits) })}</p>
-          <CodeForm key="new" busy={busy} error={error} resendAt={resendAt} resent={false} onCode={(code) => void finish(step.token, code)} onResend={restart} onEdit={() => setError(null)} />
+          <CodeForm key="new" busy={busy} error={error} resendAt={resendAt} resent={false} onCode={(code) => void finish(step.token, code)} onResend={toNumber} onEdit={() => setError(null)} />
         </>
       ),
     done: () => (
@@ -213,7 +225,7 @@ export function PhonePage() {
 
   return (
     <div className="px-5 pb-4 animate-fade-in">
-      <PageHeader title={t('phoneNewTitle')} back />
+      <PageHeader title={t('phoneNewTitle')} back={!busy} />
       <div className="mt-2 flex flex-col gap-5">{body[step.name]()}</div>
     </div>
   );

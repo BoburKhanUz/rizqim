@@ -8,6 +8,7 @@ import api from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
 import { useLanguageStore } from '../../store/languageStore';
 import { makeUser } from '../../test/factories';
+import { aMomentLater } from '../../test/later';
 import CustomerProfile from '../../pages/CustomerProfile';
 import Notifications from '../../pages/Notifications';
 import { DialogHost } from '../../components/ui/DialogHost';
@@ -53,6 +54,7 @@ const go = async (name: string | RegExp) => {
   await turn();
 };
 const typeIn = async (value: string) => {
+  aMomentLater();
   fireEvent.change(screen.getByRole('textbox'), { target: { value } });
   await turn();
 };
@@ -198,7 +200,12 @@ describe('the profile in the installed app', () => {
     await show();
     await click('Hisobdan chiqish');
     expect(useAuthStore.getState().token).toBe('token');
-    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Chiqish' }));
+    const yes = within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Chiqish' });
+    fireEvent.click(yes); // the second tap of a double one
+    await turn();
+    expect(useAuthStore.getState().token).toBe('token');
+    aMomentLater();
+    fireEvent.click(yes);
     await turn();
     expect(useAuthStore.getState().token).toBeNull();
   });
@@ -278,7 +285,8 @@ describe('the profile in the installed app', () => {
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 60)); });
     expect(posts()).toHaveLength(asked);
     await click('Boshidan boshlash');
-    expect(screen.getByRole('button', { name: 'Davom etish' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox')).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Davom etish' })).toBeDisabled();
   });
 
   it.each(['uz', 'ru', 'en'] as const)('every refusal has a text of its own (%s)', async (language) => {

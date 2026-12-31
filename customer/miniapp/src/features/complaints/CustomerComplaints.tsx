@@ -115,7 +115,7 @@ function EarlierComplaint({ complaint }: { complaint: Complaint }) {
           size="sm"
           className="mt-1.5 self-start"
           disabled={offline || escalate.isPending}
-          onClick={() => void showConfirm(t('complaintEscalateAsk'), { confirmText: t('complaintEscalate') }).then((yes) => yes && escalate.mutate())}
+          onClick={() => void showConfirm(t('complaintEscalateAsk'), { confirmText: t('complaintEscalate'), careful: true }).then((yes) => yes && escalate.mutate())}
         >
           {t('complaintEscalate')}
         </ShopButton>

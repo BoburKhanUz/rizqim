@@ -9,6 +9,7 @@ import { useLanguageStore } from '../store/languageStore';
 import { useMainButtonFallback } from '../hooks/useMainButton';
 import { DialogHost } from '../components/ui/DialogHost';
 import { makeStore, makeUser } from '../test/factories';
+import { aMomentLater } from '../test/later';
 import CustomerProfile from './CustomerProfile';
 
 // A saved address is never tagged with a district its map pin is not in, and its card says each place once
@@ -137,7 +138,9 @@ it('an address is deleted from its own page, after a question', async () => {
   fireEvent.click(screen.getByRole('link', { name: 'Manzilni tahrirlash: Uy' }));
   fireEvent.click(screen.getByRole('button', { name: "Manzilni o'chirish" }));
   expect(useAddressStore.getState().addresses).toHaveLength(2);
-  fireEvent.click(await screen.findByRole('button', { name: "O'chirish" }));
+  await screen.findByRole('alertdialog');
+  aMomentLater();
+  fireEvent.click(screen.getByRole('button', { name: "O'chirish" }));
   await flush();
   expect(useAddressStore.getState().addresses.map(({ id }) => id)).toEqual([2]);
   expect(screen.getByRole('button', { name: 'Ish Yunusobod 4' })).toBePressed();
