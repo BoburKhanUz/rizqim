@@ -24,6 +24,10 @@ Yo'llar: [API.md](API.md), "Menyuni rasmdan kiritish".
    | `unreadable` | narx o'chib ketgan, yaltiragan yoki yo'q | bo'sh |
    | `corrected` | ustidan qo'lda tuzatilgan yoki bitta taomda ikki xil narx | ko'ringan narxlar, yangisi birinchi |
    | `zeros` | bitta nol ortiqcha yoki kamga o'xshaydi: shu sarlavha ostidagi kamida uchta boshqa narxga solishtiriladi | ehtimoliy narx, keyin o'qilgani |
+   | `zeros` | shu rasmda ham «25», ham «25 000» kabi narx bor: qisqasi 25 000 mi yoki 25 mi, noma'lum. 500 so'mdan past chiqqan narx ham shunday | 25 000, keyin 25 |
+
+   Hamma narxi «25» kabi yozilgan rasmda esa u 25 000 deb olinadi. Kilolik narx faqat «kg» yoki «1 kg» uchun: «0,5 kg», «100 gr» o'sha
+   nomli dona bo'ladi.
 
 4. Menyuda shu nomli taom bo'lsa (`existing`), u ikkinchi marta qo'shilmaydi: odam xohlasa narxini yangilaydi. Nom solishtirishda
    katta-kichik harf, bo'sh joy, tutuq belgisining turi va lotin-kirill farqi hisobga olinmaydi.

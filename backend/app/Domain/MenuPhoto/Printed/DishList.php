@@ -24,6 +24,9 @@ final class DishList
 
     private const VARIANTS_MAX = 10;
 
+    /** So'm: nothing on a menu costs less, so a smaller price lost its thousands */
+    private const LEAST = 500;
+
     /**
      * @param  array<int, string>  $categories  the ones the reader was given
      * @return list<Dish>|null  null: the reader says that no menu can be read on the photo
@@ -54,12 +57,17 @@ final class DishList
     private static function variants(mixed $prices, bool $thousands): array
     {
         $variants = array_map(function (array $row) use ($thousands): array {
-            $kilo = ($row['unit'] ?? null) === MenuImportUnit::KG->value;
             $name = self::text($row['name'] ?? null);
+            // Only a whole kilo is sold by weight: "0,5 kg" or "100 gr" is a portion of that size, and its price is not a kilo's
+            $kilo = ($row['unit'] ?? null) === MenuImportUnit::KG->value && preg_match('/^(?:(?:1 ?)?(?:kg|кг)\.?)?$/iu', $name) === 1;
             $state = $row['state'] ?? null;
-            $price = $state === 'clear' ? self::price($row['printed'] ?? null)?->som($thousands) : null;
+            $printed = $state === 'clear' ? self::price($row['printed'] ?? null) : null;
+            $price = $printed?->som($thousands);
+            // Beside prices in full a short one may be either: 25 000 with its thousands left out, or a slip of the pen
+            $zeros = $printed !== null && (($printed->short && !$thousands) || ($price !== null && $price < self::LEAST)) ? array_filter([$printed->thousandfold(), $price]) : [];
+            $price = $zeros === [] ? $price : null;
             $seen = $state === MenuPriceDoubt::CORRECTED->value
-                ? array_map(fn (mixed $text) => self::price($text)?->som($thousands), array_slice(is_array($row['seen'] ?? null) ? array_values($row['seen']) : [], 0, self::OPTIONS_MAX))
+                ? array_map(fn (mixed $text) => self::price($text)?->som(true), array_slice(is_array($row['seen'] ?? null) ? array_values($row['seen']) : [], 0, self::OPTIONS_MAX))
                 : [];
 
             return [
@@ -68,10 +76,11 @@ final class DishList
                 'price' => $price,
                 'reason' => match (true) {
                     $price !== null => null,
+                    $zeros !== [] => MenuPriceDoubt::ZEROS->value,
                     $state === MenuPriceDoubt::CORRECTED->value => MenuPriceDoubt::CORRECTED->value,
                     default => MenuPriceDoubt::UNREADABLE->value,
                 },
-                'options' => array_values(array_unique(array_filter($seen, is_int(...)))),
+                'options' => array_values(array_unique(array_filter([...$zeros, ...$seen], is_int(...)))),
             ];
         }, array_slice(self::rows($prices), 0, self::VARIANTS_MAX));
 
@@ -80,7 +89,8 @@ final class DishList
     }
 
     /**
-     * Whether the whole photo writes 25 for 25 000: some price is that short, and none stands in full.
+     * Whether the whole photo writes 25 for 25 000: some price is that short, and none stands in full. Where both stand, a short
+     * one is left to a person.
      *
      * @param  list<array<array-key, mixed>>  $dishes
      */
