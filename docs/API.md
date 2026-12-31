@@ -1176,19 +1176,21 @@ PIN sessiyasidan emas (`not-staff-session`); filialga biriktirilgan menejer doim
   oldingi shu hafta kuni. Bayram, sotuvsiz, ochiq smenali yoki odatdagidan juda past (to'rt haftadagi shu kunlar medianasining 30 % idan
   kam) kun o'tkazib yuboriladi: 2, 3, 4 hafta oldingisi olinadi.
   `state`: `compared`; `no_base` — solishtiradigan kun yo'q, `base_open` — bor, lekin smenasi yopilmagan (`base_date` da sanasi): faqat `value`
-  bor; `no_sales` — sotuv bo'lmagan; `open` — kun tugamagan, `future` — hali kelmagan: raqamlar yo'q. `holiday` — so'ralgan kun bayram bo'lgan.
+  bor; `no_sales` — sotuv bo'lmagan; `open` — kun tugamagan, `future` — hali kelmagan: raqamlar yo'q. `holiday` — so'ralgan kun sotgan hamma filialda bayram bo'lgan.
   `mode`: `profit` — `value` foyda hisobotining `profit_after_discount` iga tiyingacha teng (tannarxni ko'ra oladigan foydalanuvchi va ikkala
   kunda qamrov `reports.daily.profit_min_coverage_percent` dan past emas); aks holda `revenue` — chegirmadan keyingi taomlar tushumi, javobda
   tannarx va foydadan hech qanday iz yo'q. `coverage_percent` — `value` sotuvning bir qismi foydasi bo'lsa, qaysi qismi (hammasi bo'lsa `null`).
-  `compared_value` — tannarxi faqat bitta kunda ma'lum taom farqni buzadigan bo'lsa, faqat ikkala kunda ma'lum taomlar solishtiriladi:
-  `compared_value`, `base_value` va `difference` o'shalarniki (hammasi solishtirilgan bo'lsa `null`); ular bir kunning sotuvida o'sha chegaradan kam
-  bo'lsa, `revenue`. `direction`: `up`, `down`, `same` (farq asosning 2 % idan va 50 000 so'mdan kam: sabablarsiz), `none`.
+  `refunded` — shu kuni qaytarilgan pul, bu raqamlarning hech biridan ayirilmagan (bo'lmasa `null`).
+  `compared_value` — retsepti oradagi kunlarda yozilgan, o'zgartirilgan yoki yetishmaydigan taom (va qo'shimcha) farqni buzadigan bo'lsa, u
+  solishtirilmaydi: `compared_value`, `base_value` va `difference` qolganlarniki (hammasi solishtirilgan bo'lsa `null`). Qolganlar bir kunning
+  sotuvida o'sha chegaradan kam bo'lsa yoki chetda qolganlarning tushumi "deyarli bir xil" chegarasidan ko'proq o'zgargan bo'lsa, `revenue`. `direction`: `up`, `down`, `same` (farq asosning 2 % idan va 50 000 so'mdan kam: sabablarsiz), `none`.
   `reasons` — ko'pi bilan 4 ta, kattasidan boshlab, har biri farqning 5 % idan va 10 000 so'mdan kam emas (filial qatorlari har doim va birinchi);
   `amount` ishorali va yonidagi raqamlar tushuntiradigan puldan ortiq bo'lmaydi. **`reasons` yig'indisi + `other` = `difference` tiyingacha**, bir
   so'm ikki sababda turmaydi. Sabab maydonlari hammasida bir xil, tegishli bo'lmagani `null`:
   | `kind` | Ma'nosi | Maydonlari |
   |---|---|---|
   | `branch_closed`, `branch_opened` | filial ikki kunning faqat birida sotgan: butun puli | `name` (filial) |
+  | `sold_at_loss` | tannarxidan arzon sotiladigan taom ko'p yoki kam sotilgan (faqat `profit`; quyidagilardan oldin turadi, puli buyurtma va o'rtacha chekka kirmaydi) | `name`, `quantity`, `base_quantity`, `unit`, `price` (har biridan zarar); faqat bitta joyda zarar bo'lsa `channel`, `branch` |
   | `sold_out` | taom `at` da tugagan va kun oxirigacha qaytmagan (stop-list tarixi yoki qozon), filial undan keyin kamida bir soat sotgan | `name`, `branch` (sotgan filial bittadan ko'p bo'lsa), `at`, `base_quantity` (o'sha kuni shu soatdan keyin sotilgani), `unit` |
   | `taken_off` | xuddi shunday, lekin tugagani uchun emas: stop-listdagi sabab boshqa | o'sha |
   | `not_on_sale` | taom kun bo'yi sotuvda bo'lmagan | o'sha, `at` siz |
@@ -1199,7 +1201,7 @@ PIN sessiyasidan emas (`not-staff-session`); filialga biriktirilgan menejer doim
   | `discount` | chegirma ko'p yoki kam berilgan | `price`, `base_price` (ikki kundagi summa) |
   | `menu_price` | menyudagi narx o'zgargan (`menu_price_history`) | `name`, `price`, `base_price`, `quantity` (o'zgargandan keyin sotilgani), `unit` |
   | `ingredient_price` | masalliq narxi o'zgargan (ombor daftari isbotlagan) | `name`, `price`, `base_price`, `quantity` (ishlatilgani), `unit` |
-  | `dish_cost` | taomlar tannarxi o'zgargan, aniq masalliq isbotlanmagan | — |
+  | `dish_cost` | masalliq narxi sabab taomlar tannarxi o'zgargan, qaysi masalliq ekani isbotlanmagan | — |
 
   Tugagan kun javobi bir daqiqa saqlanadi.
 - `GET /owner/reports/hourly?from&to&branch_id` (`reports.view`) — soatlar bo'yicha savdo; `from`, `to` biznes kunlar, ko'pi

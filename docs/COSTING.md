@@ -207,18 +207,26 @@ A separate message after the nightly owner report ([H_DESIGN.md](H_DESIGN.md)), 
   reason that is true, or to `other`. `DifferenceTest` checks it on random days, for every kind.
 - **The figure** is `profit_after_discount` of the day; for who may not see costs, or when one of the two days is under the
   coverage minimum, the dishes' takings after discount (mode `revenue`, no trace of costs).
-- **The same dishes on both days.** A dish that got its recipe in between would show a profit nobody earned. When such dishes
-  would move the difference, only the dishes whose cost is known on both days are compared (`compared_value`), if they are at
-  least the coverage minimum of both days' sales; else mode `revenue`.
-- **The day compared with:** the same weekday 1 to 4 weeks before; not a holiday (`BusinessCalendar::holidays`), not one with an
+- **The invariant:** the same sales, prices, discounts and purchase prices on both days are the same day: difference 0, no
+  reason, whatever was typed into recipes, cards, holidays or settings in between (`DayStoryCostDataTest`).
+- **The same cards on both days** (`CostCards`). A dish whose recipe was written, corrected or removed in between, or whose
+  recorded cost is not what the book gives for that moment (a setting without a history: `batch_consumption`), is compared
+  with nothing; so are the additions of a dish when one of them got another recipe. When what is left out would move the
+  difference, `compared_value` and `base_value` are without it. The rest must be at least the coverage minimum of both days'
+  sales, and the takings of what is left out must be "almost the same" on both days (under 2 % and under 50 000 so'm); else
+  mode `revenue`.
+- **Refunds** are not taken off the figure (as in the profit report); `refunded` says how much was given back on the day.
+- **The day compared with:** the same weekday 1 to 4 weeks before; not a holiday of every branch that sold
+  (`BusinessCalendar::holidays`), not one with an
   open shift, not one under 30 % of the median of these days.
 - **The sales** are `ProfitReport`'s own lines (`billedLines`, `onlineLines`), grouped by branch, channel and dish variant (`DaySales`).
 - **The sum** (`Difference`, pure, exact fractions, property-tested). For each cell, with `q` the quantity of the day (A) and of
   the compared day (B): quantity `(qA − qB) × B's profit per unit`, price `qA × (price A − price B)`, cost
   `−qA × (cost A − cost B)`, all without the additions; additions (less their own cost) and discounts as a whole. They add up
   to the whole difference.
-- **Which reason gets a quantity effect:** a branch that sold on one of the days only, with all its money; dishes that went off
-  sale, up to what the other day sold after that hour; then the largest of "one dish" (up to its count × its dearest unit),
+- **Which reason gets a quantity effect:** a branch that sold on one of the days only, with all its money; dishes sold below
+  their cost (the change of their number × the loss of each; told before the rest, and never in the orders or the average bill);
+  dishes that went off sale, up to what the other day sold after that hour; then the largest of "one dish" (up to its count × its dearest unit),
   "more orders in one channel" (orders × an order of day B) and "a larger average bill" (orders × the change of the average).
 - **What proves a reason:** off sale — `stop_list_history` (kept 400 days) or the last pot's end, at least an hour before the
   branch's last sale; it "ran out" when the stop has no reason (the buttons say "Tugadi") or one that says so, else it was
