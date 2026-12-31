@@ -65,14 +65,18 @@ export function pricesBeside(item: ImportItem, unit: Unit, items: readonly Impor
   return prices.length === 0 ? null : { low: Math.min(...prices), high: Math.max(...prices) };
 }
 
-// A price somebody typed that is far below the others of its heading and is among them with the zeros it seems to miss (the
+// So many times below or above the others is far from them
+const FAR = 2.5;
+
+// A price somebody typed that is far below the others of its heading and is with or near them with the zeros it seems to miss (the
 // server asks the same of what is read): the likely price. null: it looks right, was read so, or was confirmed.
 export function likelyPrice(item: ImportItem, edit: ItemEdit | undefined, index: number, price: number | null, items: readonly ImportItem[]): number | null {
   const read = item.variants[index];
   if (!read || !isPrice(price) || price === read.price || edit?.sure?.[index] === price) return null;
   const beside = pricesBeside(item, read.unit, items);
-  if (!beside || price >= beside.low / 2.5) return null;
-  return [10, 100, 1000].map((zeros) => price * zeros).find((likely) => likely >= beside.low && likely <= beside.high) ?? null;
+  if (!beside || price >= beside.low / FAR) return null;
+  const withZeros = [10, 100, 1000].map((zeros) => price * zeros);
+  return withZeros.find((likely) => likely >= beside.low && likely <= beside.high) ?? withZeros.find((likely) => likely >= beside.low / FAR && likely <= beside.high * FAR) ?? null;
 }
 
 const isSettled = (item: ImportItem, edit: ItemEdit | undefined, index: number, price: number | null, items: readonly ImportItem[]) => isPrice(price) && likelyPrice(item, edit, index, price, items) === null;

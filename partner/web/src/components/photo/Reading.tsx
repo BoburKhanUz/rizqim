@@ -64,8 +64,8 @@ function usePhotoWork<Import extends PhotoImport>(kind: PhotoKind<Import>, curre
 
 const numbersOf = (current: PhotoImport) => current.photos.map((photo) => photo.n);
 
-// `why`: the photo failed, and it is said what went wrong
-function PhotoRow({ words, found, photo, url, work, why = false }: { words: PhotoKind['words']; found: number; photo: ImportPhoto; url: string | undefined; work: ReturnType<typeof usePhotoWork>; why?: boolean }) {
+// `why`: of a photo that failed it is said what went wrong; `together`: one button elsewhere reads all of them again
+function PhotoRow({ words, found, photo, url, work, why = false, together = false }: { words: PhotoKind['words']; found: number; photo: ImportPhoto; url: string | undefined; work: ReturnType<typeof usePhotoWork>; why?: boolean; together?: boolean }) {
   const t = useT();
   const picker = usePhotoPicker({ max: 1, onPhoto: (ready) => void work.replace(photo.n, ready) });
   const failed = photo.status === 'failed';
@@ -91,15 +91,17 @@ function PhotoRow({ words, found, photo, url, work, why = false }: { words: Phot
         <>
           <TriangleAlert aria-hidden="true" className="mr-1.5 size-6 shrink-0 text-warning" />
           {picker.field(1)}
-          <Button
-            variant="secondary"
-            icon={again ? RotateCcw : Camera}
-            loading={work.busy || picker.waiting > 0}
-            onClick={() => (again ? void work.readAgain([photo.n]) : picker.open())}
-            className="max-sm:w-full"
-          >
-            {t(again ? 'ph_read_again' : 'ph_retake')}
-          </Button>
+          {!together && (
+            <Button
+              variant="secondary"
+              icon={again ? RotateCcw : Camera}
+              loading={work.busy || picker.waiting > 0}
+              onClick={() => (again ? void work.readAgain([photo.n]) : picker.open())}
+              className="max-sm:w-full"
+            >
+              {t(again ? 'ph_read_again' : 'ph_retake')}
+            </Button>
+          )}
         </>
       )}
     </li>
@@ -178,7 +180,7 @@ export function FailedPhoto<Import extends PhotoImport>({ kind, current, arrived
             })
           : t('ph_failed_title', { n: photo.n })
       }
-      text={[several ? '' : t(again ? 'ph_failed_unavailable' : `${kind.words}_failed_unreadable`), kept].filter(Boolean).join(' ')}
+      text={[several && !again ? '' : t(again ? 'ph_failed_unavailable' : `${kind.words}_failed_unreadable`), kept].filter(Boolean).join(' ')}
       arrived={arrived}
       actions={
         <>
@@ -204,7 +206,7 @@ export function FailedPhoto<Import extends PhotoImport>({ kind, current, arrived
       {several && (
         <ul className="flex max-w-2xl flex-col gap-2.5">
           {failed.map((one) => (
-            <PhotoRow key={one.n} words={kind.words} found={0} photo={one} url={previews[one.n]} work={work} why />
+            <PhotoRow key={one.n} words={kind.words} found={0} photo={one} url={previews[one.n]} work={work} why={!again} together={again} />
           ))}
         </ul>
       )}

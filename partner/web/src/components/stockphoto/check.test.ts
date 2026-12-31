@@ -152,6 +152,12 @@ describe('what only the person can say', () => {
     expect(sentOf(sacks, edited(sacks, { quantity: '48' }))).toMatchObject({ quantity: '48', pack_each: '24' });
   });
 
+  it('oil kept in litres that came by the kilo: how many litres one kilo is, and the same number goes back', () => {
+    const oil = line('1-3', "O'simlik yog'i", { ask: 'pack', quantity: '18', unit: 'kg', units: [{ unit: 'kg', label: 'kg', each: null }, { unit: 'l', label: 'l', each: '1' }], pack: { count: '18', unit: 'kg', label: 'kg', each: null } });
+    expect(reasonsOf(rowOf(oil, NO_EDITS), uz)).toEqual(['1 kilo necha litr?']);
+    expect(sentOf(oil, edited(oil, { each: '1.09' }))).toMatchObject({ quantity: '18', unit: 'kg', pack_each: '1.09' });
+  });
+
   it('is counted for the button', () => {
     const one = tally([meat, { ...greens, unit: 'kg', units: [KG] }], NO_EDITS);
     expect([mainWords(one, uz.t), subtitle(one, uz.t)]).toEqual(['Yana 1 ta joy qoldi', "Bitta joyini to'ldiring."]);

@@ -98,8 +98,10 @@ export interface Row {
   jump: PriceJump | null;
 }
 
-// The chosen unit is not the ingredient's own: what one piece or bunch weighs is asked, in grams, whichever of the two is kept
-const weightOf = (one: PackUnit, unit: RowUnit, target: Target): EachAsk => ({ one, in: unit === 'l' || (target.id !== null && target.base === 'l') ? 'l' : 'gram' });
+// The chosen unit is not the ingredient's own: what one piece or bunch weighs is asked, in grams, whichever of the two is kept.
+// Between kilograms and litres: how many of the ingredient's own unit one is.
+const weightOf = (one: PackUnit, unit: RowUnit, target: Target): EachAsk =>
+  target.id !== null && target.base !== 'piece' && (unit === 'kg' || unit === 'l') ? { one: unit, in: target.base } : ({ one, in: unit === 'l' || (target.id !== null && target.base === 'l') ? 'l' : 'gram' });
 
 // The answer in kilograms, or in the unit it was asked in
 const eachFrom = (typed: string | null, ask: EachAsk): string | null => (!isMore(typed) ? null : ask.in === 'gram' ? over(typed, '1000') : show(parse(typed) as bigint));

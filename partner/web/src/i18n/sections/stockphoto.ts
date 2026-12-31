@@ -72,6 +72,8 @@ export const stockphoto = defineSection({
     sph_one_bottle: '1 idish',
     sph_one_bunch: "1 bog'lam",
     sph_one_piece: '1 dona',
+    sph_one_kg: '1 kilo',
+    sph_one_l: '1 litr',
 
     sph_other: 'Boshqa',
     sph_edit: 'Qatorni tuzatish',
@@ -176,6 +178,8 @@ export const stockphoto = defineSection({
     sph_one_bottle: '1 ёмкость',
     sph_one_bunch: '1 пучок',
     sph_one_piece: '1 шт',
+    sph_one_kg: '1 килограмм',
+    sph_one_l: '1 литр',
 
     sph_other: 'Другое',
     sph_edit: 'Исправить строку',
@@ -280,6 +284,8 @@ export const stockphoto = defineSection({
     sph_one_bottle: '1 container',
     sph_one_bunch: '1 bunch',
     sph_one_piece: '1 piece',
+    sph_one_kg: '1 kilogram',
+    sph_one_l: '1 litre',
 
     sph_other: 'Other',
     sph_edit: 'Correct the line',

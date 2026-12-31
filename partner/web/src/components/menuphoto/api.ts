@@ -40,6 +40,6 @@ export const MENU_PHOTO: PhotoKind<MenuImport> = {
 };
 
 // `already`: the import had been applied before this request came
-export async function applyImport(api: StaffApi, id: number, body: ApplyBody, key: string): Promise<Answer<'menuImport.apply'> & { already?: boolean }> {
+export async function applyImport(api: StaffApi, id: number, body: ApplyBody, key: string): Promise<Answer<'menuImport.apply'>> {
   return unwrap(await api.client.POST(`${ONE}/apply`, { params: { path: { id } }, body, ...withIdempotency(key) })).data;
 }

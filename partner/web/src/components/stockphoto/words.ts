@@ -13,7 +13,7 @@ export const amountOf = (value: string, unit: 'kg' | 'l' | 'piece' | 'bunch', { 
 
 export const quantityText = (row: Row, words: Words): string => (isMore(row.quantity) ? amountOf(row.quantity, row.unit.unit, words) : '');
 
-const ONE = { sack: 'sph_one_sack', box: 'sph_one_box', pack: 'sph_one_pack', bottle: 'sph_one_bottle', bunch: 'sph_one_bunch', piece: 'sph_one_piece', kg: 'sph_one_piece', l: 'sph_one_piece' } as const;
+const ONE = { sack: 'sph_one_sack', box: 'sph_one_box', pack: 'sph_one_pack', bottle: 'sph_one_bottle', bunch: 'sph_one_bunch', piece: 'sph_one_piece', kg: 'sph_one_kg', l: 'sph_one_l' } as const;
 
 export const eachQuestion = (ask: EachAsk, t: Translate): string => t(`sph_ask_${ask.in}`, { pack: t(ONE[ask.one]) });
 
