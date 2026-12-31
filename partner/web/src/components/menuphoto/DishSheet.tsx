@@ -7,13 +7,15 @@ import { useI18n } from '../I18nProvider';
 import type { ImportPhoto } from '../photo/kind';
 import { LineCut } from '../photo/LineCut';
 import type { ImportItem } from './api';
-import { categoryOf, editOf, isPrice, nameOf, variantsOf, withEdit, type Edits } from './check';
+import { categoryOf, editOf, isPrice, likelyPrice, nameOf, variantsOf, withEdit, type Edits } from './check';
 import { PriceInput } from './PriceInput';
+import { PriceQuestion } from './PriceQuestion';
 import type { ItemActions } from './useCheck';
-import { portionOf } from './words';
+import { portionOf, priceTrouble } from './words';
 
 interface DishSheetProps {
   item: ImportItem;
+  items: readonly ImportItem[];
   edits: Edits;
   categories: Category[];
   known: ReadonlySet<number>;
@@ -26,23 +28,25 @@ interface DishSheetProps {
 }
 
 // "Taomni tuzatish": one dish as it will be on the menu. Nothing changes before "Saqlash".
-export function DishSheet({ item, edits, categories, known, photo, url, wide, errors = {}, actions, onClose }: DishSheetProps) {
-  const { t } = useI18n();
+export function DishSheet({ item, items, edits, categories, known, photo, url, wide, errors = {}, actions, onClose }: DishSheetProps) {
+  const { t, language } = useI18n();
   const edit = editOf(item, edits);
   const before = categoryOf(item, edits, known);
   const [name, setName] = useState(nameOf(item, edit));
   const [category, setCategory] = useState(before === null ? '' : String(before));
   const [variants, setVariants] = useState(() => variantsOf(item, edit));
+  const [sure, setSure] = useState(edit?.sure ?? {});
   const [checked, setChecked] = useState(false);
+  const likelyOf = (index: number) => likelyPrice(item, { of: item.name, sure }, index, variants[index]?.price ?? null, items);
   const nameError = name.trim() === '' ? (checked ? t('mph_name_needed') : undefined) : errors.name;
   const change = (index: number, part: Partial<(typeof variants)[number]>) => setVariants((old) => old.map((variant, i) => (i === index ? { ...variant, ...part } : variant)));
   const placed = /^(name|variants\.\d+\.(name|price))$/;
 
   const save = () => {
     setChecked(true);
-    if (name.trim() === '' || variants.some((variant) => !isPrice(variant.price))) return;
+    if (name.trim() === '' || variants.some((variant, index) => !isPrice(variant.price) || likelyOf(index) !== null)) return;
     const chosen = category === '' ? null : Number(category);
-    actions.edit(item, (old) => withEdit(old, item, { name: name.trim(), variants, answered: true, ...(chosen !== null && chosen !== before && { categoryId: chosen }) }));
+    actions.edit(item, (old) => withEdit(old, item, { name: name.trim(), variants, sure, answered: true, ...(chosen !== null && chosen !== before && { categoryId: chosen }) }));
     onClose();
   };
 
@@ -86,7 +90,8 @@ export function DishSheet({ item, edits, categories, known, photo, url, wide, er
           </span>
           {variants.map((variant, index) => {
             const open = !isPrice(variant.price);
-            const message = errors[`variants.${index}.price`] ?? errors[`variants.${index}.name`] ?? (checked && open ? t('mph_price_full') : undefined);
+            const message = errors[`variants.${index}.price`] ?? errors[`variants.${index}.name`] ?? (checked && open ? priceTrouble(variant.price, t, language) : undefined);
+            const likely = checked ? likelyOf(index) : null;
             const nth = variants.length > 1 ? ` ${index + 1}` : '';
             return (
               <div key={index} className="contents">
@@ -105,13 +110,28 @@ export function DishSheet({ item, edits, categories, known, photo, url, wide, er
                   aria-invalid={message ? true : undefined}
                   placeholder={t('mph_price_write')}
                   enterKeyHint="done"
-                  onChange={(price) => change(index, { price })}
+                  onChange={(price) => {
+                    setChecked(false);
+                    change(index, { price });
+                  }}
                   className={cx(fieldClass, 'min-h-12 font-bold tabular-nums', checked && open && openFieldInSheet)}
                 />
                 {message && (
                   <p role="alert" className="col-span-2 text-footnote font-bold text-danger-soft-fg">
                     {message}
                   </p>
+                )}
+                {likely !== null && variant.price !== null && (
+                  <div className="col-span-2">
+                    <PriceQuestion
+                      price={variant.price}
+                      likely={likely}
+                      onChoose={(price) => {
+                        setSure((old) => ({ ...old, [index]: price }));
+                        change(index, { price });
+                      }}
+                    />
+                  </div>
                 )}
               </div>
             );

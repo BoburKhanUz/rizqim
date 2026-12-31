@@ -6,12 +6,12 @@ import { Camera, X } from 'lucide-react';
 import { Button, cx, Dialog, Spinner } from '@rizqim/ui';
 import { isStaffApiError, newIdempotencyKey, useStaffApi } from '@rizqim/staff';
 import { useT } from '../I18nProvider';
-import { describeError } from '../menu/serverError';
 import { Frame } from './Frame';
 import { photoKeys, type PhotoImport, type PhotoKind } from './kind';
 import { usePhotoPicker } from './PhotoPicker';
 import { Problems } from './Problems';
 import type { ReadyPhoto } from './shrink';
+import { photoTrouble } from './words';
 
 interface Chosen extends ReadyPhoto {
   url: string;
@@ -35,7 +35,7 @@ export function ChoosePhotos<Import extends PhotoImport>({ kind, note, arrived, 
     max: kind.max,
     onPhoto: (photo) => {
       attempt.current = null;
-      setPhotos((old) => (old.length < kind.max ? [...old, { ...photo, url: URL.createObjectURL(photo.blob) }] : old));
+      setPhotos((old) => (old.length < kind.max ? [...old, { ...photo, url: URL.createObjectURL(photo.preview) }] : old));
     },
   });
 
@@ -67,22 +67,22 @@ export function ChoosePhotos<Import extends PhotoImport>({ kind, note, arrived, 
         }
       }
       mine.sent = true;
-      const blobs = photos.map((photo) => photo.blob);
-      const opened = await kind.create(api, blobs, mine.key);
-      blobs.forEach((blob, index) => queryClient.setQueryData(photoKeys.photo(kind, opened.id, index + 1), blob));
+      const opened = await kind.create(
+        api,
+        photos.map((photo) => photo.blob),
+        mine.key,
+      );
+      photos.forEach((photo, index) => queryClient.setQueryData(photoKeys.preview(kind, opened.id, index + 1), photo.preview));
       onOpen(opened);
     } catch (error) {
       // An answer that says no is an end: the next press is a new request
       if (isStaffApiError(error) && error.status < 500) attempt.current = null;
-      setFailure(describe(error));
+      setFailure(photoTrouble(kind, error, t));
     } finally {
       busy.current = false;
       setSending(false);
     }
   }
-
-  // The day's limit is said in the server's own words
-  const describe = (error: unknown) => (isStaffApiError(error) && error.status === 429 && error.reason === kind.limit ? error.message : [describeError(error, t).message, ...Object.values(describeError(error, t).fields)].join(' '));
 
   const room = kind.max - photos.length - picker.waiting;
   return (

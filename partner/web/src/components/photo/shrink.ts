@@ -5,9 +5,12 @@ export const MAX_SIDE = 2576;
 export const MAX_BYTES = 1_900_000;
 // Narrower than this the small letters of a paper are often not read
 export const SMALL_SIDE = 900;
+// The small copy the screen shows: eight whole photos, unpacked, are more than a phone has memory for
+export const PREVIEW_SIDE = 480;
 
 export interface ReadyPhoto {
   blob: Blob;
+  preview: Blob;
   small: boolean;
 }
 
@@ -45,26 +48,26 @@ async function open(file: Blob): Promise<{ image: HTMLImageElement; close: () =>
   return { image, close: () => URL.revokeObjectURL(url) };
 }
 
-export async function shrinkPhoto(file: Blob): Promise<ReadyPhoto> {
+async function draw(canvas: HTMLCanvasElement, image: HTMLImageElement, side: number, quality: number): Promise<Blob | null> {
+  const size = fitInto(image.naturalWidth, image.naturalHeight, side);
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  if (canvas.width !== size.width || canvas.height !== size.height) {
+    Object.assign(canvas, size);
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, size.width, size.height);
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(image, 0, 0, size.width, size.height);
+  }
+  return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+}
+
+// `work` with the photo opened and a canvas; both are given back afterwards
+async function withPhoto<T>(file: Blob, work: (image: HTMLImageElement, canvas: HTMLCanvasElement) => Promise<T>): Promise<T> {
   const { image, close } = await open(file);
   const canvas = document.createElement('canvas');
   try {
-    // An image element is drawn the way up its camera data says, and measured so too
-    const { naturalWidth: width, naturalHeight: height } = image;
-    const blob = await encodeUnder((side, quality) => {
-      const size = fitInto(width, height, side);
-      const context = canvas.getContext('2d');
-      if (!context) return Promise.resolve(null);
-      if (canvas.width !== size.width || canvas.height !== size.height) {
-        Object.assign(canvas, size);
-        context.fillStyle = '#ffffff';
-        context.fillRect(0, 0, size.width, size.height);
-        context.imageSmoothingQuality = 'high';
-        context.drawImage(image, 0, 0, size.width, size.height);
-      }
-      return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
-    });
-    return { blob, small: Math.min(width, height) < SMALL_SIDE };
+    return await work(image, canvas);
   } finally {
     // iOS keeps the memory of a canvas until it is empty
     canvas.width = 0;
@@ -72,3 +75,19 @@ export async function shrinkPhoto(file: Blob): Promise<ReadyPhoto> {
     close();
   }
 }
+
+const previewOf = async (image: HTMLImageElement, canvas: HTMLCanvasElement): Promise<Blob> => {
+  const preview = await draw(canvas, image, PREVIEW_SIDE, 0.8);
+  if (!preview) throw new UnreadableFile();
+  return preview;
+};
+
+export const makePreview = (photo: Blob): Promise<Blob> => withPhoto(photo, previewOf);
+
+// An image element is drawn the way up its camera data says, and measured so too
+export const shrinkPhoto = (file: Blob): Promise<ReadyPhoto> =>
+  withPhoto(file, async (image, canvas) => ({
+    blob: await encodeUnder((side, quality) => draw(canvas, image, side, quality)),
+    preview: await previewOf(image, canvas),
+    small: Math.min(image.naturalWidth, image.naturalHeight) < SMALL_SIDE,
+  }));

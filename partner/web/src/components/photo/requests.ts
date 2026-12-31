@@ -28,7 +28,13 @@ export async function orNull<T>(request: Promise<T>): Promise<T | null> {
   }
 }
 
-// Throwing an import away that is gone already is what was wanted. One that was applied meanwhile is not: that is said (409)
-export async function gone(request: Promise<unknown>): Promise<void> {
-  await orNull(request);
+// Thrown away, or gone already: true. false: it was applied, there is nothing left to throw away.
+export async function gone(request: Promise<unknown>): Promise<boolean> {
+  try {
+    await orNull(request);
+    return true;
+  } catch (error) {
+    if (getApiErrorStatus(error) === 409) return false;
+    throw error;
+  }
 }

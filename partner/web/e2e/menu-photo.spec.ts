@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { unreadable } from './axe'
 import type { FakeBackend } from './fake/backend'
+import { fail } from './fake/types'
 import { menuPicture } from './fake/menuphoto'
 import { expect, openSignedIn, test } from './fixtures'
 
@@ -8,6 +9,8 @@ import { expect, openSignedIn, test } from './fixtures'
 // server while the person does something else, checked (only the prices the paper does not tell are asked), and put on the menu once.
 // SHOTS=<dir> also saves the pictures.
 
+// The text of the browser twice as large
+const LARGE = 'html { font-size: 200% } :root { --text-footnote: 26px; --text-footnote--line-height: 36px; --text-body: 30px; --text-body--line-height: 40px; --text-headline: 34px; --text-headline--line-height: 44px }'
 const PHONE = { width: 390, height: 844 }
 const COMPUTER = { width: 1280, height: 800 }
 
@@ -389,7 +392,7 @@ for (const [width, height] of [[320, 568], [360, 740], [768, 1024], [1024, 768]]
     await shot(page, `${width}-check`)
     // A computer with larger text has a narrower page by the browser's own count: it gets the layout of a phone
     if (width >= 1024) return
-    const large = await page.addStyleTag({ content: 'html { font-size: 200% } :root { --text-footnote: 26px; --text-footnote--line-height: 36px; --text-body: 30px; --text-body--line-height: 40px; --text-headline: 34px; --text-headline--line-height: 44px }' })
+    const large = await page.addStyleTag({ content: LARGE })
     await noSideways(page)
     await shot(page, `${width}-check-large`)
     await large.evaluate((style) => style.parentNode?.removeChild(style))
@@ -492,3 +495,312 @@ test('three hundred dishes are typed into without waiting', async ({ page, api, 
   if (process.env.SHOTS) console.log(`one key press in a list of 300 dishes: ${Math.round(each)} ms`)
   expect(each).toBeLessThan(150)
 })
+
+// --- What an independent look at the screens found ------------------------------------------------------------------------
+
+/** The person comes back to the page, from the camera or another app: everything on it is asked again. */
+const comeBack = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+const broken = () => fail(500, 'Server Error')
+const opensImport = async (page: Page) => expect(page.getByRole('heading', { name: '21 ta taom topildi' })).toBeVisible()
+
+test('a refused name is corrected where it stands, also with another refusal below it', async ({ page, api, signIn }) => {
+  await page.setViewportSize(COMPUTER)
+  choyxona(api)
+  for (const dish of api.menuPhoto.dishes.get(1)!) if (['1-7', '1-8'].includes(dish.key)) dish.name += ' <x>'
+  api.menuPhoto.ready()
+  await openSignedIn(page, signIn, '/menu/photo')
+  await page.getByRole('group', { name: /^Mastava/ }).getByRole('textbox').fill('28000')
+  await page.keyboard.press('Enter')
+  await main(page, '28 000').click()
+  await main(page, '5 000').click()
+  await main(page, "19 ta taomni qo'shish").click()
+  const name = (key: string) => page.locator(`[data-dish="${key}"]`).getByRole('textbox', { name: 'Nomi' })
+  await expect(name('1-7')).toBeFocused()
+  await name('1-7').press('ControlOrMeta+a')
+  await page.keyboard.type('Osh palov')
+  await expect(name('1-7')).toHaveValue('Osh palov')
+  await expect(name('1-8')).toHaveValue('Dimlama <x>')
+})
+
+test('the chosen photos outlive a failed question to the server', async ({ page, api, signIn }) => {
+  choyxona(api)
+  await openSignedIn(page, signIn, '/menu/photo')
+  await page.getByTestId('photo-files').setInputFiles(menuPicture(1))
+  const chosen = page.getByRole('img', { name: 'Menyuning 1-rasmi' })
+  await expect(chosen).toBeVisible()
+  // Small copies stand here: eight whole photos are more than a phone can hold open
+  expect(await chosen.evaluate((image: HTMLImageElement) => Math.max(image.naturalWidth, image.naturalHeight))).toBeLessThanOrEqual(480)
+  let asked = 0
+  api.menuPhoto.before = (req) => (req.path.endsWith('/open') && ++asked ? broken() : null)
+  await comeBack(page)
+  // The first time and its repeats
+  await expect.poll(() => asked, { timeout: 15_000 }).toBeGreaterThan(0)
+  await page.waitForTimeout(8_000)
+  await expect(chosen).toBeVisible()
+  api.menuPhoto.before = () => null
+  await main(page, "O'qishni boshlash").click()
+  await expect(page.getByRole('heading', { name: "Menyu o'qilmoqda" })).toBeVisible()
+  expect(api.callsTo('GET', /\/photos\/1$/)).toHaveLength(0)
+})
+
+test('of two doubtful prices of a dish none is lost, retyped or half typed', async ({ page, api, signIn }) => {
+  await page.setViewportSize(PHONE)
+  choyxona(api)
+  const osh = api.menuPhoto.dishes.get(1)!.find((dish) => dish.key === '1-5')!
+  for (const variant of osh.variants) Object.assign(variant, { price: null, reason: 'unreadable' })
+  api.menuPhoto.dishes.set(1, [osh])
+  api.menuPhoto.dishes.set(2, [])
+  api.menuPhoto.ready()
+  await openSignedIn(page, signIn, '/menu/photo')
+  const half = page.getByRole('group', { name: "To'y oshi, Yarim" }).getByRole('textbox')
+  const whole = page.getByRole('group', { name: "To'y oshi, To'liq" }).getByRole('textbox')
+  await half.fill('24000')
+  await half.press('Enter')
+  await half.fill('2')
+  await expect(main(page, 'Yana 2 ta narx qoldi')).toBeVisible()
+  await whole.fill('38000')
+  await whole.press('Enter')
+  await expect(main(page, 'Yana 1 ta narx qoldi')).toBeVisible()
+  await half.fill('25000')
+  await whole.fill('39000')
+  await whole.press('Enter')
+  await main(page, "1 ta taomni qo'shish").click()
+  await expect(page.getByText("1 ta taom qo'shildi")).toBeVisible()
+  expect(api.callsTo('POST', /\/apply$/)[0].body).toMatchObject({ items: [{ variants: [{ price: 25000 }, { price: 39000 }] }] })
+})
+
+test('what somebody else added is not told as our own work', async ({ page, api, signIn }) => {
+  await page.setViewportSize(PHONE)
+  choyxona(api)
+  const added = page.getByRole('heading', { name: "Bu taomlar menyuga qo'shib bo'lingan" })
+  let opened = api.menuPhoto.ready()
+  await openSignedIn(page, signIn, '/menu/photo')
+  await allSaid(page)
+  // Before the button is pressed: nothing is sent
+  api.menuPhoto.apply(opened, { items: [], prices: [] })
+  await main(page, "19 ta taomni qo'shish").click()
+  await expect(added).toBeVisible()
+  expect(api.callsTo('POST', /\/apply$/)).toHaveLength(0)
+
+  // At the same moment
+  opened = api.menuPhoto.ready()
+  await page.goto('/menu/photo')
+  await allSaid(page)
+  api.menuPhoto.before = (req) => {
+    if (req.path.endsWith('/apply')) api.menuPhoto.apply(opened, { items: [], prices: [] })
+    return null
+  }
+  await main(page, "19 ta taomni qo'shish").click()
+  await expect(added).toBeVisible()
+  await main(page, 'Menyuga qaytish').click()
+  await expect(page).toHaveURL(/\/menu$/)
+  await expect(page.getByText(/ta taom qo'shildi/)).toBeHidden()
+
+  // At the same moment, and the server breaks down right after it said so
+  opened = api.menuPhoto.ready()
+  await page.goto('/menu/photo')
+  await allSaid(page)
+  let told = false
+  api.menuPhoto.before = (req) => {
+    if (req.path.endsWith('/apply')) {
+      api.menuPhoto.apply(opened, { items: [], prices: [] })
+      told = true
+    }
+    return told && req.method === 'GET' && req.path.endsWith(`/${opened.id}`) ? broken() : null
+  }
+  await main(page, "19 ta taomni qo'shish").click()
+  await expect(page.getByText('Xatolik yuz berdi.')).toBeVisible({ timeout: 20_000 })
+  api.menuPhoto.before = () => null
+  await comeBack(page)
+  await expect(added).toBeVisible()
+  await expect(page.getByText(/ta taom qo'shildi/)).toBeHidden()
+})
+
+test('photos whose dishes are on the menu already are not said to be dropped', async ({ page, api, signIn }) => {
+  await page.setViewportSize(PHONE)
+  choyxona(api)
+  const opened = api.menuPhoto.ready()
+  await openSignedIn(page, signIn, '/menu/photo')
+  await opensImport(page)
+  await main(page, 'Bu rasmlardan voz kechish').click()
+  api.menuPhoto.apply(opened, { items: [], prices: [] })
+  await main(page, 'Voz kechish').click()
+  await expect(page.getByRole('heading', { name: "Bu taomlar menyuga qo'shib bo'lingan" })).toBeVisible()
+})
+
+test('every photo that failed is named, and each can be taken again', async ({ page, api, signIn }) => {
+  await page.setViewportSize(PHONE)
+  choyxona(api)
+  api.menuPhoto.start(3)
+  api.menuPhoto.finish(1)
+  api.menuPhoto.finish(2, 'unreadable')
+  api.menuPhoto.finish(3, 'unavailable')
+  await openSignedIn(page, signIn, '/menu/photo')
+  await expect(page.getByRole('heading', { name: "2- va 3-rasmlarni o'qib bo'lmadi", level: 1 })).toBeVisible()
+  const rows = page.getByRole('main').getByRole('listitem')
+  await expect(rows).toHaveCount(2)
+  await shot(page, 'phone-failed-two')
+  expect(await unreadable(page)).toEqual([])
+
+  // The limit of one import is said in the server's words
+  api.menuPhoto.before = (req) => (req.method === 'POST' ? fail(429, "Bitta ro'yxatda ko'pi bilan 16 marta rasm o'qiladi.", undefined, { reason: 'menu_photo_limit' }) : null)
+  await rows.last().getByRole('button', { name: "Qayta o'qish" }).click()
+  await expect(page.getByText("Bitta ro'yxatda ko'pi bilan 16 marta rasm o'qiladi.")).toBeVisible()
+  api.menuPhoto.before = () => null
+
+  await main(page, '1-rasm bilan davom etish').click()
+  await expect(page.getByRole('heading', { name: '12 ta taom topildi' })).toBeVisible()
+  expect(api.callsTo('DELETE', /\/photos\/[23]$/)).toHaveLength(2)
+})
+
+test('while the photos are read: a broken server is not a missing internet, and there is a way out', async ({ page, api, signIn }) => {
+  await page.setViewportSize(PHONE)
+  choyxona(api)
+  const opened = api.menuPhoto.start()
+  await openSignedIn(page, signIn, '/menu/photo')
+  await expect(page.getByRole('heading', { name: "Menyu o'qilmoqda" })).toBeVisible()
+  api.menuPhoto.before = (req) => (req.method === 'GET' && req.path.endsWith(`/${opened.id}`) ? broken() : null)
+  await expect(page.getByText('Xatolik yuz berdi.')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText("Internet yo'q.")).toBeHidden()
+  api.menuPhoto.before = () => null
+  await main(page, 'Bekor qilish').click()
+  await shot(page, 'phone-reading-cancel')
+  await page.getByRole('alertdialog').getByRole('button', { name: "Yo'q, qolsin" }).click()
+  await main(page, 'Bekor qilish').click()
+  await main(page, 'Voz kechish').click()
+  await expect(page).toHaveURL(/\/menu$/)
+  expect(opened.status).toBe('discarded')
+})
+
+test('a photo taken again on another phone is shown as it is now', async ({ page, api, signIn }) => {
+  await page.setViewportSize(COMPUTER)
+  choyxona(api)
+  api.menuPhoto.ready()
+  await openSignedIn(page, signIn, '/menu/photo')
+  await opensImport(page)
+  const image = page.getByRole('button', { name: /^Menyuning 1-rasmi/ }).locator('img')
+  await expect(image).toBeVisible()
+  const size = () => image.evaluate(async (one: HTMLImageElement) => (await (await fetch(one.src)).blob()).size)
+  const before = await size()
+  api.menuPhoto.pictures.set(1, menuPicture(2))
+  await comeBack(page)
+  await expect.poll(size).not.toBe(before)
+})
+
+test('a colleague set the price of the paper already: there is nothing to choose again', async ({ page, api, signIn }) => {
+  await page.setViewportSize(PHONE)
+  choyxona(api)
+  api.menuPhoto.ready()
+  await openSignedIn(page, signIn, '/menu/photo')
+  await allSaid(page)
+  await page.getByText("35 000 bo'lsin").click()
+  api.menu.products[0].variants[0].price = '35000.00'
+  await main(page, "19 ta taomni qo'shish").click()
+  await expect(page.getByText('Bu taomning menyudagi narxi hozir shu.')).toBeInViewport()
+  await expect(page.getByText('qayta tanlang')).toBeHidden()
+  await main(page, "19 ta taomni qo'shish").click()
+  await expect(page.getByText("19 ta taom qo'shildi")).toBeVisible()
+})
+
+test('nothing is changed while the dishes are being sent', async ({ page, api, signIn }) => {
+  await page.setViewportSize(PHONE)
+  choyxona(api)
+  api.menuPhoto.ready()
+  await openSignedIn(page, signIn, '/menu/photo')
+  await allSaid(page)
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => (answer = resolve))
+  await page.route(/\/apply$/, async (route) => {
+    await held
+    await route.continue()
+  })
+  await main(page, "19 ta taomni qo'shish").click()
+  await expect(page.locator('[inert]').getByText('Dimlama')).toBeVisible()
+  await page.getByText('Dimlama').click({ force: true })
+  await expect(page.getByRole('dialog')).toBeHidden()
+  answer()
+  await expect(page.getByText("19 ta taom qo'shildi")).toBeVisible()
+})
+
+test('a price with a zero missing is asked about where it is typed', async ({ page, api, signIn }) => {
+  await page.setViewportSize(PHONE)
+  choyxona(api)
+  api.menuPhoto.ready()
+  await openSignedIn(page, signIn, '/menu/photo')
+  const mastava = page.getByRole('group', { name: /^Mastava/ })
+  await mastava.getByRole('textbox').fill('2800')
+  await mastava.getByRole('textbox').press('Enter')
+  await expect(mastava.getByText("2 800 so'mmi yoki 28 000 so'mmi?")).toBeVisible()
+  await shot(page, 'phone-zero')
+  expect(await unreadable(page)).toEqual([])
+  // The button at the bottom does not take it over either
+  await main(page, 'Yana 3 ta narx qoldi').click()
+  await expect(mastava.getByRole('button', { name: '28 000', exact: true })).toBeVisible()
+  await mastava.getByRole('button', { name: '28 000', exact: true }).click()
+  await expect(main(page, 'Yana 2 ta narx qoldi')).toBeVisible()
+  const choy = page.getByRole('group', { name: /^Qora choy/ })
+  await choy.getByRole('button', { name: 'Boshqa' }).click()
+  await choy.getByRole('textbox').fill('150000000')
+  await choy.getByRole('textbox').press('Enter')
+  await expect(choy.getByText("Narx 100 000 000 so'mdan oshmasin")).toBeVisible()
+
+  // In the sheet of a dish
+  await main(page, /^Dimlama/).click()
+  const sheet = page.getByRole('dialog', { name: 'Taomni tuzatish' })
+  await sheet.getByLabel("Narxi, so'm: ").fill('3000')
+  await main(page, 'Saqlash').click()
+  await expect(sheet.getByText("3 000 so'mmi yoki 30 000 so'mmi?", { exact: true })).toBeVisible()
+  await sheet.getByRole('button', { name: '3 000', exact: true }).click()
+  await main(page, 'Saqlash').click()
+  await expect(main(page, /^Dimlama.*3\s000/)).toBeVisible()
+  await expect(main(page, 'Yana 2 ta narx qoldi')).toBeVisible()
+
+  // In a row of a computer
+  await page.setViewportSize(COMPUTER)
+  const row = page.locator('[data-dish="1-3"]')
+  await row.getByRole('textbox', { name: "Moshxo'rda: Narxi, so'm" }).fill('260')
+  await expect(main(page, 'Yana 3 ta narx qoldi')).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(row.getByText("260 so'mmi yoki 26 000 so'mmi?")).toBeVisible()
+  await shot(page, 'computer-zero')
+  expect(await unreadable(page)).toEqual([])
+  await row.getByRole('button', { name: '26 000', exact: true }).click()
+  await expect(main(page, 'Yana 2 ta narx qoldi')).toBeVisible()
+})
+
+for (const large of [false, true]) {
+  test(`the price that is typed is seen above the keyboard of a small phone${large ? ' with large text' : ''}`, async ({ page, api, signIn }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.addInitScript(() => {
+      const view = Object.assign(new EventTarget(), { height: 568, offsetTop: 0, scale: 1 })
+      Object.defineProperty(window, 'visualViewport', { value: view })
+    })
+    choyxona(api)
+    for (const dish of api.menuPhoto.dishes.get(2)!) if (dish.heading === 'NON') dish.category_id = null
+    api.menuPhoto.ready()
+    await openSignedIn(page, signIn, '/menu/photo')
+    if (large) await page.addStyleTag({ content: LARGE })
+    const button = main(page, '3 ta narx va 1 ta kategoriya qoldi')
+    await button.click()
+    const field = page.getByRole('group', { name: /^Mastava/ }).getByRole('textbox')
+    await expect(field).toBeFocused()
+    await page.evaluate(() => {
+      Object.assign(window.visualViewport!, { height: 568 - 253 })
+      window.visualViewport!.dispatchEvent(new Event('resize'))
+    })
+    await expect
+      .poll(async () => {
+        const [box, below] = [(await field.boundingBox())!, (await button.boundingBox())!]
+        return box.y >= 0 && box.y + box.height <= below.y && below.y + below.height <= 568 - 253
+      })
+      .toBe(true)
+    await shot(page, `320-keyboard${large ? '-large' : ''}`)
+    // What stands still leaves most of the screen to the dishes
+    await page.evaluate(() => {
+      Object.assign(window.visualViewport!, { height: 568 })
+      window.visualViewport!.dispatchEvent(new Event('resize'))
+      window.scrollTo(0, 600)
+    })
+    await expect(page.getByRole('link', { name: 'Menyuga qaytish' })).not.toBeInViewport()
+  })
+}

@@ -54,7 +54,8 @@ export interface PhotoKind<Import extends PhotoImport = PhotoImport> {
   fetchPhoto: (api: StaffApi, id: number, n: number) => Promise<Blob>;
   replacePhoto: (api: StaffApi, id: number, n: number, photo: Blob) => Promise<void>;
   removePhoto: (api: StaffApi, id: number, n: number) => Promise<void>;
-  discard: (api: StaffApi, id: number) => Promise<void>;
+  // false: it was applied meanwhile, there is nothing left to throw away
+  discard: (api: StaffApi, id: number) => Promise<boolean>;
   // What the last import did changed these pages
   changed: (queryClient: QueryClient) => void;
 }
@@ -63,6 +64,8 @@ export const photoKeys = {
   open: ({ root, scope }: Pick<PhotoKind, 'root' | 'scope'>) => [root, 'open', scope] as const,
   one: ({ root }: Pick<PhotoKind, 'root'>, id: number) => [root, 'import', id] as const,
   photo: ({ root }: Pick<PhotoKind, 'root'>, id: number, n: number) => [root, 'import', id, 'photo', n] as const,
+  // A small copy of it, for a list
+  preview: ({ root }: Pick<PhotoKind, 'root'>, id: number, n: number) => [root, 'import', id, 'preview', n] as const,
   // What the last import did, for its page to say once
   done: ({ root }: Pick<PhotoKind, 'root'>) => [root, 'done'] as const,
 };

@@ -26,6 +26,8 @@ export interface ItemEdit {
   answered?: boolean;
   // What stands in the field of a doubtful price, by variant, until it is said ("Tayyor", Enter, the button at the bottom)
   typed?: Record<number, number | null>;
+  // Prices that look as if a zero were missing and were confirmed, by variant
+  sure?: Record<number, number>;
 }
 
 export interface Edits {
@@ -53,18 +55,55 @@ export const nameOf = (item: ImportItem, edit: ItemEdit | undefined): string => 
 export const variantsOf = (item: ImportItem, edit: ItemEdit | undefined): VariantDraft[] =>
   edit?.variants ?? item.variants.map(({ name, unit, price }) => ({ name, unit, price: isPrice(price) ? price : null }));
 
-export const openPricesOf = (item: ImportItem, edit: ItemEdit | undefined): number => variantsOf(item, edit).filter((variant) => !isPrice(variant.price)).length;
+// The lowest and the highest price of the same unit under the same heading, the dish itself left out: what a price with a wrong
+// zero is held against
+export function pricesBeside(item: ImportItem, unit: Unit, items: readonly ImportItem[]): { low: number; high: number } | null {
+  const prices = items
+    .filter((other) => other !== item && groupKey(other) === groupKey(item))
+    .flatMap((other) => other.variants.filter((variant) => variant.unit === unit).map((variant) => variant.price))
+    .filter(isPrice);
+  return prices.length === 0 ? null : { low: Math.min(...prices), high: Math.max(...prices) };
+}
+
+// A price somebody typed that is far below the others of its heading and is among them with the zeros it seems to miss (the
+// server asks the same of what is read): the likely price. null: it looks right, was read so, or was confirmed.
+export function likelyPrice(item: ImportItem, edit: ItemEdit | undefined, index: number, price: number | null, items: readonly ImportItem[]): number | null {
+  const read = item.variants[index];
+  if (!read || !isPrice(price) || price === read.price || edit?.sure?.[index] === price) return null;
+  const beside = pricesBeside(item, read.unit, items);
+  if (!beside || price >= beside.low / 2.5) return null;
+  return [10, 100, 1000].map((zeros) => price * zeros).find((likely) => likely >= beside.low && likely <= beside.high) ?? null;
+}
+
+const isSettled = (item: ImportItem, edit: ItemEdit | undefined, index: number, price: number | null, items: readonly ImportItem[]) => isPrice(price) && likelyPrice(item, edit, index, price, items) === null;
+
+export const openPricesOf = (item: ImportItem, edit: ItemEdit | undefined, items: readonly ImportItem[]): number =>
+  variantsOf(item, edit).filter((variant, index) => !isSettled(item, edit, index, variant.price, items)).length;
 
 // The paper left a price of the dish open and nobody has said it yet
 export const isAsked = (item: ImportItem, edit: ItemEdit | undefined): boolean => !edit?.answered && item.variants.some((variant) => !isPrice(variant.price));
 
-// `index`'s price; said for every variant, the dish leaves the questions
-export function withPrice(edits: Edits, item: ImportItem, index: number, price: number | null): Edits {
-  const edit = editOf(item, edits);
-  const variants = variantsOf(item, edit).map((variant, i) => (i === index ? { ...variant, price } : variant));
-  const typed = { ...edit?.typed };
+// `index`'s price, and with it what is typed in full for the dish's other prices; said for every variant, the dish leaves the
+// questions. `sure`: the person chose this very price, however low it is.
+export function withPrice(edits: Edits, item: ImportItem, index: number, price: number | null, { items = [], sure = false }: { items?: readonly ImportItem[]; sure?: boolean } = {}): Edits {
+  const old = editOf(item, edits);
+  const edit = { ...old, of: item.name, ...(sure && price !== null && { sure: { ...old?.sure, [index]: price } }) };
+  const typed = { ...edit.typed };
   delete typed[index];
-  return withEdit(edits, item, { variants, typed, answered: edit?.answered || variants.every((variant) => isPrice(variant.price)) });
+  const variants = variantsOf(item, edit).map((variant, i) => {
+    if (i === index) return { ...variant, price };
+    const other = typed[i];
+    if (other === undefined || !isSettled(item, edit, i, other, items)) return variant;
+    delete typed[i];
+    return { ...variant, price: other };
+  });
+  return withEdit(edits, item, { ...edit, variants, typed, answered: edit.answered || variants.every((variant, i) => isSettled(item, edit, i, variant.price, items)) });
+}
+
+// A doubtful price is being typed: one that was said before is not said any more
+export function withTypedPrice(edits: Edits, item: ImportItem, index: number, price: number | null): Edits {
+  const edit = editOf(item, edits);
+  return withEdit(edits, item, { typed: { ...edit?.typed, [index]: price }, variants: variantsOf(item, edit).map((variant, i) => (i === index ? { ...variant, price: null } : variant)) });
 }
 
 // Every price that is typed in full but not said yet, said: the button at the bottom does not lose them
@@ -73,7 +112,7 @@ export function withTyped(edits: Edits, items: readonly ImportItem[]): Edits {
   for (const item of items) {
     for (const [index, price] of Object.entries(editOf(item, edits)?.typed ?? {})) {
       const edit = editOf(item, next);
-      if (isPrice(price) && !edit?.skip && !isPrice(variantsOf(item, edit)[Number(index)]?.price)) next = withPrice(next, item, Number(index), price);
+      if (!edit?.skip && isSettled(item, edit, Number(index), price, items) && !isPrice(variantsOf(item, edit)[Number(index)]?.price)) next = withPrice(next, item, Number(index), price, { items });
     }
   }
   return next;
@@ -116,7 +155,7 @@ export function sortOut(items: readonly ImportItem[], edits: Edits, known: Reado
       continue;
     }
     sorted.toAdd++;
-    sorted.openPrices += openPricesOf(item, edit);
+    sorted.openPrices += openPricesOf(item, edit, items);
     const asked = isAsked(item, edit);
     if (asked) sorted.asked.push(item);
     const own = [edit?.categoryId, item.category_id].find((id) => id != null && known.has(id));
@@ -177,8 +216,7 @@ export function applyBody(items: readonly ImportItem[], edits: Edits, known: Rea
       key: item.key,
       name: nameOf(item, edit).trim(),
       category_id: categoryOf(item, edits, known) as number,
-      // A menu is read into pieces and kilos only
-      variants: variantsOf(item, edit).map(({ name, unit, price: own }) => ({ name: name?.trim() || null, unit: unit === 'kg' ? 'kg' : 'piece', price: own as number })),
+      variants: variantsOf(item, edit).map(({ name, unit, price: own }) => ({ name: name?.trim() || null, unit, price: own as number })),
     });
   }
   return body;
@@ -199,15 +237,6 @@ export function placeErrors(fields: Record<string, string>, body: ApplyBody, ite
 }
 
 // --- A price with a wrong zero -----------------------------------------------------------------------------------------
-
-// The lowest and the highest price under the same heading, the dish itself left out: what a price with a wrong zero is held against
-export function pricesBeside(item: ImportItem, items: readonly ImportItem[]): { low: number; high: number } | null {
-  const prices = items
-    .filter((other) => other !== item && other.photo === item.photo && groupKey(other) === groupKey(item))
-    .flatMap((other) => other.variants.map((variant) => variant.price))
-    .filter(isPrice);
-  return prices.length === 0 ? null : { low: Math.min(...prices), high: Math.max(...prices) };
-}
 
 // The one the server thinks likely stands first, the one that was read second
 export const readPrice = (variant: ItemVariant): number | null => (variant.reason === 'zeros' ? (variant.options[1] ?? null) : null);

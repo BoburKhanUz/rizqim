@@ -5,14 +5,16 @@ import Link from 'next/link';
 import { useQueryClient } from '@tanstack/react-query';
 import { Camera, Check, RotateCcw, TriangleAlert } from 'lucide-react';
 import { Button, buttonClasses, Spinner } from '@rizqim/ui';
-import { useStaffApi } from '@rizqim/staff';
+import { isStaffApiError, useStaffApi } from '@rizqim/staff';
 import { useT } from '../I18nProvider';
-import { describeError } from '../menu/serverError';
+import { DiscardDialog } from './DiscardDialog';
 import { Frame } from './Frame';
-import { usePhotoUrls } from './hooks';
+import { useDiscard, usePhotoUrls, usePreviewUrls } from './hooks';
 import { photoKeys, type ImportPhoto, type PhotoImport, type PhotoKind } from './kind';
 import { usePhotoPicker } from './PhotoPicker';
 import { Problems } from './Problems';
+import type { ReadyPhoto } from './shrink';
+import { photoTrouble } from './words';
 
 interface StepProps<Import extends PhotoImport> {
   kind: PhotoKind<Import>;
@@ -33,8 +35,7 @@ function usePhotoWork<Import extends PhotoImport>(kind: PhotoKind<Import>, curre
     try {
       await work();
     } catch (error) {
-      const view = describeError(error, t);
-      setFailure([view.message, ...Object.values(view.fields)].join(' '));
+      setFailure(photoTrouble(kind, error, t));
     }
     // Also after a refusal: somebody else may have been quicker
     await queryClient.refetchQueries({ queryKey: photoKeys.one(kind, current.id), exact: true });
@@ -43,14 +44,15 @@ function usePhotoWork<Import extends PhotoImport>(kind: PhotoKind<Import>, curre
   return {
     busy,
     failure,
-    replace: (n: number, photo: Blob) =>
+    replace: (n: number, photo: ReadyPhoto) =>
       run(async () => {
-        await kind.replacePhoto(api, current.id, n, photo);
-        queryClient.setQueryData(photoKeys.photo(kind, current.id, n), photo);
+        await kind.replacePhoto(api, current.id, n, photo.blob);
+        queryClient.setQueryData(photoKeys.preview(kind, current.id, n), photo.preview);
+        queryClient.removeQueries({ queryKey: photoKeys.photo(kind, current.id, n), exact: true });
       }),
     readAgain: (numbers: readonly number[]) =>
       run(async () => {
-        for (const n of numbers) await kind.replacePhoto(api, current.id, n, await queryClient.ensureQueryData({ queryKey: photoKeys.photo(kind, current.id, n), queryFn: () => kind.fetchPhoto(api, current.id, n) }));
+        for (const n of numbers) await kind.replacePhoto(api, current.id, n, await kind.fetchPhoto(api, current.id, n));
       }),
     removeAll: (numbers: readonly number[]) =>
       run(async () => {
@@ -62,9 +64,10 @@ function usePhotoWork<Import extends PhotoImport>(kind: PhotoKind<Import>, curre
 
 const numbersOf = (current: PhotoImport) => current.photos.map((photo) => photo.n);
 
-function PhotoRow({ words, found, photo, url, work }: { words: PhotoKind['words']; found: number; photo: ImportPhoto; url: string | undefined; work: ReturnType<typeof usePhotoWork> }) {
+// `why`: the photo failed, and it is said what went wrong
+function PhotoRow({ words, found, photo, url, work, why = false }: { words: PhotoKind['words']; found: number; photo: ImportPhoto; url: string | undefined; work: ReturnType<typeof usePhotoWork>; why?: boolean }) {
   const t = useT();
-  const picker = usePhotoPicker({ max: 1, onPhoto: (ready) => void work.replace(photo.n, ready.blob) });
+  const picker = usePhotoPicker({ max: 1, onPhoto: (ready) => void work.replace(photo.n, ready) });
   const failed = photo.status === 'failed';
   const again = photo.reason === 'unavailable';
   return (
@@ -75,7 +78,7 @@ function PhotoRow({ words, found, photo, url, work }: { words: PhotoKind['words'
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-body font-bold text-fg">{t('ph_photo_n', { n: photo.n })}</span>
-        <span className="block text-body text-fg-muted">{photo.status === 'reading' ? t('ph_photo_reading') : failed ? t('ph_photo_failed') : t(`${words}_photo_done`, { n: found })}</span>
+        <span className="block text-body text-fg-muted">{photo.status === 'reading' ? t('ph_photo_reading') : failed ? t(!why ? 'ph_photo_failed' : again ? 'ph_failed_unavailable' : `${words}_failed_unreadable`) : t(`${words}_photo_done`, { n: found })}</span>
         <Problems list={picker.problems} />
       </span>
       {photo.status === 'reading' && <Spinner className="mr-1.5 size-6 shrink-0 text-brand" />}
@@ -104,10 +107,14 @@ function PhotoRow({ words, found, photo, url, work }: { words: PhotoKind['words'
 }
 
 // The photos are being read. Nobody has to wait here: the server goes on, the page it belongs to tells when it is done.
-export function Reading<Import extends PhotoImport>({ kind, current, arrived, lost }: StepProps<Import> & { lost: boolean }) {
+// `trouble`: why the last question about them failed.
+export function Reading<Import extends PhotoImport>({ kind, current, arrived, trouble, onDiscarded }: StepProps<Import> & { trouble: Error | null; onDiscarded: () => void }) {
   const t = useT();
-  const { urls } = usePhotoUrls(kind, current.id, numbersOf(current));
+  const urls = usePreviewUrls(kind, current.id, numbersOf(current));
   const work = usePhotoWork(kind, current);
+  const discard = useDiscard(kind, current.id);
+  const [discarding, setDiscarding] = useState(false);
+  const lost = trouble && (isStaffApiError(trouble) ? photoTrouble(kind, trouble, t) : t('ph_reading_lost'));
   return (
     <Frame
       kind={kind}
@@ -121,27 +128,37 @@ export function Reading<Import extends PhotoImport>({ kind, current, arrived, lo
         </Link>
       }
     >
-      <Problems list={work.failure ? [work.failure] : lost ? [t('ph_reading_lost')] : []} />
+      <Problems list={work.failure ? [work.failure] : lost ? [lost] : []} />
       <ul aria-live="polite" className="flex max-w-2xl flex-col gap-2.5">
         {current.photos.map((photo) => (
           <PhotoRow key={photo.n} words={kind.words} found={kind.found(photo)} photo={photo} url={urls[photo.n]} work={work} />
         ))}
       </ul>
+      {/* The server may be long about it, or never get to it */}
+      <Button variant="ghost" className="self-start text-fg-muted!" onClick={() => setDiscarding(true)}>
+        {t('ph_cancel')}
+      </Button>
+      {discarding && <DiscardDialog words={kind.words} discard={discard} onDiscarded={onDiscarded} onClose={() => setDiscarding(false)} />}
     </Frame>
   );
 }
 
-// A photo gave nothing. What the others gave is kept: it is taken again, or the work goes on without it.
+// A photo gave nothing. What the others gave is kept: it is taken again, or the work goes on without it. Several: each in a row of
+// its own.
 export function FailedPhoto<Import extends PhotoImport>({ kind, current, arrived, onDiscarded }: StepProps<Import> & { onDiscarded: () => void }) {
   const t = useT();
   const api = useStaffApi();
-  const { urls } = usePhotoUrls(kind, current.id, numbersOf(current));
-  const work = usePhotoWork(kind, current);
   const failed = current.photos.filter((photo) => photo.status === 'failed');
   const done = current.photos.filter((photo) => photo.status === 'done');
+  const numbers = failed.map((one) => one.n);
   const photo = failed[0] as ImportPhoto;
-  const picker = usePhotoPicker({ max: 1, onPhoto: (ready) => void work.replace(photo.n, ready.blob) });
-  const again = photo.reason === 'unavailable';
+  const several = failed.length > 1;
+  // One photo is shown large, to see what is wrong with it
+  const { urls } = usePhotoUrls(kind, current.id, several ? [] : [photo.n]);
+  const previews = usePreviewUrls(kind, current.id, several ? numbers : []);
+  const work = usePhotoWork(kind, current);
+  const picker = usePhotoPicker({ max: 1, onPhoto: (ready) => void work.replace(photo.n, ready) });
+  const again = failed.every((one) => one.reason === 'unavailable');
   const found = done.reduce((sum, one) => sum + kind.found(one), 0);
   const only = done.length === 1 ? done[0] : undefined;
   const kept = found === 0 ? '' : only ? t(`${kind.words}_failed_kept`, { photo: only.n, n: found }) : t(`${kind.words}_failed_kept_rest`, { n: found });
@@ -150,26 +167,32 @@ export function FailedPhoto<Import extends PhotoImport>({ kind, current, arrived
     <Frame
       kind={kind}
       bar={t('ph_start')}
-      title={t('ph_failed_title', { n: photo.n })}
-      text={[t(again ? 'ph_failed_unavailable' : `${kind.words}_failed_unreadable`), kept].filter(Boolean).join(' ')}
+      title={
+        several
+          ? t('ph_failed_title_many', {
+              first: numbers
+                .slice(0, -1)
+                .map((n) => t('ph_photo_nth', { n }))
+                .join(', '),
+              last: numbers.at(-1) ?? '',
+            })
+          : t('ph_failed_title', { n: photo.n })
+      }
+      text={[several ? '' : t(again ? 'ph_failed_unavailable' : `${kind.words}_failed_unreadable`), kept].filter(Boolean).join(' ')}
       arrived={arrived}
       actions={
         <>
-          <Button
-            size="lg"
-            icon={again ? RotateCcw : Camera}
-            loading={busy}
-            className="min-h-13.5"
-            onClick={() => (again ? void work.readAgain(failed.filter((one) => one.reason === 'unavailable').map((one) => one.n)) : picker.open())}
-          >
-            {t(again ? 'ph_read_again' : 'ph_retake')}
-          </Button>
+          {(again || !several) && (
+            <Button size="lg" icon={again ? RotateCcw : Camera} loading={busy} className="min-h-13.5" onClick={() => (again ? void work.readAgain(numbers) : picker.open())}>
+              {t(again ? 'ph_read_again' : 'ph_retake')}
+            </Button>
+          )}
           <Button
             size="lg"
             variant="secondary"
             disabled={busy}
             className="bg-surface!"
-            onClick={() => (done.length > 0 ? void work.removeAll(failed.map((one) => one.n)) : void work.run(() => kind.discard(api, current.id).then(onDiscarded)))}
+            onClick={() => (done.length > 0 ? void work.removeAll(numbers) : void work.run(async () => (await kind.discard(api, current.id)) && onDiscarded()))}
           >
             {done.length === 0 ? t('ph_other_photos') : only ? t('ph_go_on_with', { n: only.n }) : t('ph_go_on_rest')}
           </Button>
@@ -178,6 +201,13 @@ export function FailedPhoto<Import extends PhotoImport>({ kind, current, arrived
     >
       <Problems list={[...picker.problems, ...(work.failure ? [work.failure] : [])]} />
       {picker.field(1)}
+      {several && (
+        <ul className="flex max-w-2xl flex-col gap-2.5">
+          {failed.map((one) => (
+            <PhotoRow key={one.n} words={kind.words} found={0} photo={one} url={previews[one.n]} work={work} why />
+          ))}
+        </ul>
+      )}
       {urls[photo.n] && (
         // eslint-disable-next-line @next/next/no-img-element -- an object URL of an authenticated picture
         <img src={urls[photo.n]} alt={t(`${kind.words}_photo_alt`, { n: photo.n })} className="h-82 w-full max-w-2xl rounded-card bg-surface-2 object-cover object-top lg:h-120" />

@@ -19,7 +19,7 @@ export function MenuPhotoView() {
       kind={MENU_PHOTO}
       draft={menuDraft}
       on={!access.isPending && !canManage ? false : on.data}
-      failed={on.isError ? on : null}
+      failed={on.isError && on.data === undefined ? on : null}
       resultOf={resultOf}
       Check={Checking}
     />

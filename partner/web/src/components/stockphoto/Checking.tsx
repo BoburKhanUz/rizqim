@@ -1,17 +1,16 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { SearchX, TriangleAlert } from 'lucide-react';
-import { Button, ConfirmDialog, cx, EmptyState, formatMoney, InlineError } from '@rizqim/ui';
-import { getApiErrorStatus, useMenuBranches, useStaffApi } from '@rizqim/staff';
+import { Button, cx, EmptyState, formatMoney, InlineError } from '@rizqim/ui';
+import { useMenuBranches } from '@rizqim/staff';
 import { useAccess } from '../AuthProvider';
 import { useI18n } from '../I18nProvider';
 import { describeError } from '../menu/serverError';
 import { DEFAULT_TIMEZONE } from '../reports/period';
+import { DiscardDialog } from '../photo/DiscardDialog';
 import { Frame } from '../photo/Frame';
-import { usePhotoUrls, useWide } from '../photo/hooks';
-import { photoKeys } from '../photo/kind';
+import { useDiscard, usePhotoUrls, useWide } from '../photo/hooks';
 import type { CheckProps } from '../photo/PhotoFlow';
 import { PhotoViewer } from '../photo/PhotoViewer';
 import { Problems } from '../photo/Problems';
@@ -35,11 +34,9 @@ function goTo(element: HTMLElement | null | undefined): void {
 }
 
 // The one list: what was read, what is doubtful about it in yellow, and one button.
-export function Checking({ kind, current, arrived, onSending, onDone, onDiscarded }: CheckProps<StockImport, ApplyResult>) {
+export function Checking({ kind, current, arrived, onRequest, onDone, onDiscarded }: CheckProps<StockImport, ApplyResult>) {
   const { t, language } = useI18n();
   const words = { t, language };
-  const api = useStaffApi();
-  const queryClient = useQueryClient();
   const wide = useWide();
   const timezone = useAccess()?.timezone ?? DEFAULT_TIMEZONE;
   const branches = useMenuBranches().data ?? [];
@@ -62,7 +59,7 @@ export function Checking({ kind, current, arrived, onSending, onDone, onDiscarde
   const main = useRef<HTMLButtonElement>(null);
 
   const tally = useMemo(() => tallyOf(lines, edits), [lines, edits]);
-  const { urls, failed: photosFailed, retry } = usePhotoUrls(kind, current.id, useMemo(() => photos.map((photo) => photo.n), [photos]));
+  const { urls, error: photosError, retry } = usePhotoUrls(kind, current.id, useMemo(() => photos.map((photo) => photo.n), [photos]));
   const { apply, sending, problems } = useApply({
     kind,
     current,
@@ -72,22 +69,19 @@ export function Checking({ kind, current, arrived, onSending, onDone, onDiscarde
       setByLine(refused);
       setRefusal(first === null ? null : { key: first });
     },
-    onSending,
+    onRequest,
     onDone,
   });
-  const discard = useMutation({
-    mutationFn: () => kind.discard(api, current.id),
-    // Somebody applied it meanwhile: the step says so
-    onError: (error) => {
-      if (getApiErrorStatus(error) === 409) void queryClient.refetchQueries({ queryKey: photoKeys.one(kind, current.id), exact: true });
-    },
-  });
+  const discard = useDiscard(kind, current.id);
 
+  // Gone to once, when it arrives and the list may be used again
+  const read = useRef<typeof refusal>(null);
   useEffect(() => {
-    if (!refusal) return;
+    if (sending || !refusal || read.current === refusal) return;
+    read.current = refusal;
     const row = list.current?.querySelector(`[data-line="${CSS.escape(refusal.key)}"]`);
     goTo(row?.querySelector<HTMLElement>('input') ?? row?.querySelector<HTMLElement>('button'));
-  }, [refusal]);
+  }, [refusal, sending]);
 
   const next = useCallback(() => {
     const fields = [...(list.current?.querySelectorAll<HTMLElement>('input[data-open]') ?? [])];
@@ -114,7 +108,7 @@ export function Checking({ kind, current, arrived, onSending, onDone, onDiscarde
 
   const nothing = tally.rows.length === 0;
   const press = () => {
-    if (nothing) discard.mutate(undefined, { onSuccess: () => onDiscarded(false), onError: () => setDiscarding(true) });
+    if (nothing) discard.mutate(undefined, { onSuccess: (gone) => gone && onDiscarded(false), onError: () => setDiscarding(true) });
     else if (tally.open > 0) goTo(list.current?.querySelector<HTMLElement>('input[data-open]'));
     else void apply();
   };
@@ -130,7 +124,7 @@ export function Checking({ kind, current, arrived, onSending, onDone, onDiscarde
           title={t('sph_none_title')}
           text={t('sph_none_text')}
           action={
-            <Button loading={discard.isPending} onClick={() => discard.mutate(undefined, { onSuccess: () => onDiscarded(true) })}>
+            <Button loading={discard.isPending} onClick={() => discard.mutate(undefined, { onSuccess: (gone) => gone && onDiscarded(true) })}>
               {t('ph_other_photos')}
             </Button>
           }
@@ -176,9 +170,10 @@ export function Checking({ kind, current, arrived, onSending, onDone, onDiscarde
   );
 
   const content = (
-    <div ref={list} inert={sending} className="flex min-w-0 flex-col gap-4">
+    // What was sent is what stands here: nothing in it is changed on the way
+    <div ref={list} inert={sending} aria-busy={sending || undefined} className="flex min-w-0 flex-col gap-4">
       <Problems list={problems} />
-      {photosFailed && <InlineError title={t('ph_photos_failed')} message={t('ph_photos_retry')} retryLabel={t('retry')} onRetry={retry} />}
+      {photosError && <InlineError title={t('ph_photos_failed')} message={`${describeError(photosError, t).message} ${t('ph_photos_retry')}`} retryLabel={t('retry')} onRetry={retry} />}
       {current.same_as && (
         <p role="note" className="flex items-start gap-2.5 rounded-card bg-warning-soft px-4 py-3 text-body font-bold text-warning-soft-fg">
           <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
@@ -265,19 +260,7 @@ export function Checking({ kind, current, arrived, onSending, onDone, onDiscarde
         />
       )}
       {viewer && <PhotoViewer kind={kind} photos={photos} urls={urls} line={viewer.line} start={viewer.n} onClose={() => setViewer(null)} />}
-      {discarding && (
-        <ConfirmDialog
-          title={t('ph_discard_title')}
-          text={t('sph_discard_text')}
-          confirmLabel={t('ph_discard_yes')}
-          cancelLabel={t('ph_cancel')}
-          closeLabel={t('ph_close')}
-          busy={discard.isPending}
-          error={discard.error ? describeError(discard.error, t).message : null}
-          onConfirm={() => discard.mutate(undefined, { onSuccess: () => onDiscarded(false) })}
-          onClose={() => setDiscarding(false)}
-        />
-      )}
+      {discarding && <DiscardDialog words="sph" discard={discard} onDiscarded={() => onDiscarded(false)} onClose={() => setDiscarding(false)} />}
     </Frame>
   );
 }

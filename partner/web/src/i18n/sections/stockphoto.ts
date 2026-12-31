@@ -100,6 +100,7 @@ export const stockphoto = defineSection({
     sph_nothing: 'Yakunlash',
     sph_jump: "Narxi keskin o'zgargan qatorlar sariq bo'ldi. To'g'ri bo'lsa, tugmani yana bosing.",
     sph_answer_lost: 'Javob kelmadi. Internetni tekshirib, tugmani yana bosing: kirim ikki marta yozilmaydi.',
+    sph_answer_broken: 'Server javob bermadi. Tugmani yana bosing: kirim ikki marta yozilmaydi.',
     sph_too_many_lines: "Bir kirimda ko'pi bilan {{n}} ta qator bo'ladi. Ortiqchasini kiritmaslikka o'tkazing.",
     sph_discard_text: "O'qilgan qatorlar va tuzatishlaringiz o'chadi. Omborga hech narsa kirmaydi.",
 
@@ -203,6 +204,7 @@ export const stockphoto = defineSection({
     sph_nothing: 'Завершить',
     sph_jump: 'Строки, где цена резко изменилась, стали жёлтыми. Если всё верно, нажмите кнопку ещё раз.',
     sph_answer_lost: 'Ответ не пришёл. Проверьте интернет и нажмите ещё раз: приход не запишется дважды.',
+    sph_answer_broken: 'Сервер не ответил. Нажмите ещё раз: приход не запишется дважды.',
     sph_too_many_lines: 'В одном приходе не больше {{n}} строк. Отметьте лишние, чтобы их не вводить.',
     sph_discard_text: 'Прочитанные строки и ваши исправления удалятся. На склад ничего не поступит.',
 
@@ -306,6 +308,7 @@ export const stockphoto = defineSection({
     sph_nothing: 'Finish',
     sph_jump: 'Lines whose price changed sharply turned yellow. If they are right, press the button again.',
     sph_answer_lost: 'No answer came. Check the internet and press again: the stock-in is not written twice.',
+    sph_answer_broken: 'The server did not answer. Press again: the stock-in is not written twice.',
     sph_too_many_lines: 'One stock-in has at most {{n}} lines. Mark the ones you do not need as not entered.',
     sph_discard_text: 'The lines that were read and your corrections are deleted. Nothing goes into stock.',
 

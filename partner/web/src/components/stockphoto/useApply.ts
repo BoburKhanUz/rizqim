@@ -6,12 +6,16 @@ import { isStaffApiError, newIdempotencyKey, useStaffApi } from '@rizqim/staff';
 import { useT } from '../I18nProvider';
 import { describeError } from '../menu/serverError';
 import { photoKeys, type PhotoKind } from '../photo/kind';
+import type { OwnRequest } from '../photo/PhotoFlow';
 import { priceJumps, type ApplyBody, type ApplyResult, type StockImport } from './api';
 import { applyBody, MAX_LINES, placeErrors, withJumps, type Edits, type Tally } from './check';
 import { applyImport } from './kind';
 
 // The messages of a line by its field
 export type ByLine = Record<string, Record<string, string>>;
+
+// The lines as they were read, without what the store room knows of them
+const asRead = ({ lines }: StockImport) => JSON.stringify(lines.map(({ key, printed, quantity, unit, amount, ask }) => [key, printed, quantity, unit, amount, ask]));
 
 interface ApplyOptions {
   kind: PhotoKind<StockImport>;
@@ -20,13 +24,12 @@ interface ApplyOptions {
   setEdits: (change: (edits: Edits) => Edits) => void;
   // A refusal came: the lines it is about, the first of which is shown
   onRefused: (lines: ByLine, first: string | null) => void;
-  // Whether a request of ours may have applied the import
-  onSending: (sent: boolean) => void;
+  onRequest: (own: OwnRequest) => void;
   onDone: (result: ApplyResult) => void;
 }
 
 // Taking the lines into stock: once, however often the button is pressed, and with every refusal at the line it is about.
-export function useApply({ kind, current, tally, setEdits, onRefused, onSending, onDone }: ApplyOptions) {
+export function useApply({ kind, current, tally, setEdits, onRefused, onRequest, onDone }: ApplyOptions) {
   const t = useT();
   const api = useStaffApi();
   const queryClient = useQueryClient();
@@ -46,9 +49,10 @@ export function useApply({ kind, current, tally, setEdits, onRefused, onSending,
   function failed(error: unknown, body: ApplyBody) {
     const jumps = priceJumps(error, body);
     const answered = isStaffApiError(error) && error.status < 500;
+    lost.current = !answered;
+    onRequest(answered ? null : 'lost');
     if (!answered) {
-      lost.current = true;
-      refuse([t('sph_answer_lost')]);
+      refuse([t(isStaffApiError(error) ? 'sph_answer_broken' : 'sph_answer_lost')]);
     } else {
       last.current = null;
       if (jumps && jumps.length > 0) {
@@ -64,21 +68,33 @@ export function useApply({ kind, current, tally, setEdits, onRefused, onSending,
     if (!answered || error.status === 409 || error.status === 404) void queryClient.refetchQueries({ queryKey: key, exact: true });
   }
 
+  const ask = () => queryClient.fetchQuery({ queryKey: key, queryFn: () => kind.fetchOne(api, current.id), staleTime: 0 });
+
   async function send(body: ApplyBody) {
     if (!lost.current) {
       // Somebody else may have been quicker, on another phone: then the step says so and nothing is sent
-      const now = await kind.fetchOne(api, current.id);
-      queryClient.setQueryData(key, now);
+      let now: StockImport | null;
+      try {
+        now = await ask();
+      } catch (error) {
+        return refuse([describeError(error, t).message]);
+      }
       if (now?.status !== 'ready') return;
+      if (asRead(now) !== asRead(current)) return refuse([t('ph_list_changed')]);
     }
     const json = JSON.stringify(body);
     if (last.current?.body !== json) last.current = { body: json, key: newIdempotencyKey() };
-    onSending(true);
-    const result = await applyImport(api, current.id, body, last.current.key);
+    onRequest('sending');
+    let result: Awaited<ReturnType<typeof applyImport>>;
+    try {
+      result = await applyImport(api, current.id, body, last.current.key);
+    } catch (error) {
+      return failed(error, body);
+    }
     if (!result.already || lost.current) return onDone(result);
     // Not by us: the receipt that is written is somebody else's
-    onSending(false);
-    await queryClient.refetchQueries({ queryKey: key, exact: true });
+    onRequest(null);
+    await ask().catch((error: unknown) => refuse([describeError(error, t).message]));
   }
 
   async function apply() {
@@ -89,11 +105,7 @@ export function useApply({ kind, current, tally, setEdits, onRefused, onSending,
     setSending(true);
     setProblems([]);
     onRefused({}, null);
-    try {
-      await send(body);
-    } catch (error) {
-      failed(error, body);
-    }
+    await send(body);
     busy.current = false;
     setSending(false);
   }

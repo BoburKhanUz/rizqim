@@ -83,6 +83,10 @@ export class FakeMenuPhoto {
   imports = new Map<number, FakeImport>()
   /** The answers of this many requests to add the dishes are lost on the way, though the server did its work. */
   loseAnswers = 0
+  /** What a photo shows, by its number, when it is not one of the two pages in turn. */
+  pictures = new Map<number, string>()
+  /** Looks at a request before the server does: a reply of its own (a broken server, a limit), or null. */
+  before: (req: FakeRequest) => Reply | null = () => null
   private counter = 11
   private keys = new Map<string, Reply>()
 
@@ -137,7 +141,7 @@ export class FakeMenuPhoto {
 
   /** Puts the dishes on the menu, as somebody's 'add' does. */
   apply(opened: FakeImport, input: Record<string, unknown>): Reply {
-    if (opened.status === 'applied') return ok(opened.result)
+    if (opened.status === 'applied') return ok({ ...opened.result, already: true })
     if (opened.status === 'reading') return fail(409, "Rasmlar hali o'qilmoqda.", undefined, { reason: 'menu_import_reading' })
     if (opened.status !== 'ready') return fail(409, 'Bu rasmlar endi ochiq emas.', undefined, { reason: 'menu_import_closed' })
     const items = (input.items ?? []) as Array<{ key: string; name: string; category_id: number; variants: Array<{ name: string | null; unit: 'piece' | 'kg'; price: number }> }>
@@ -162,10 +166,12 @@ export class FakeMenuPhoto {
     opened.status = 'applied'
     opened.result = { created: items.length, repriced: prices.length }
     if (this.current === opened) this.current = null
-    return ok(opened.result)
+    return ok({ ...opened.result, already: false })
   }
 
   handle(req: FakeRequest, body: Record<string, unknown> | null): Reply | null {
+    const instead = this.before(req)
+    if (instead) return instead
     if (req.method === 'GET' && req.path === '/v1/features') return ok({ features: { ...(this.on && { menu_photo: true }), ...(this.backend.stockPhoto.on && { stock_photo: true }) } })
     if (!req.path.startsWith('/v1/owner/menu-imports')) return null
     if (!this.on) return fail(403, 'Rasmdan kiritish yoqilmagan.', undefined, { reason: 'menu_photo_off' })
@@ -188,6 +194,7 @@ export class FakeMenuPhoto {
     if (!opened) return fail(404, 'Topilmadi')
     if (rest === '' && req.method === 'GET') return ok(opened)
     if (rest === '' && req.method === 'DELETE') {
+      if (opened.status === 'applied') return fail(409, "Bu ro'yxat yopilgan.", undefined, { reason: 'menu_import_closed' })
       opened.status = 'discarded'
       if (this.current === opened) this.current = null
       return ok(opened)
@@ -201,7 +208,7 @@ export class FakeMenuPhoto {
     const n = Number(/^\/photos\/(\d+)$/.exec(rest)?.[1])
     const photo = opened.photos.find((one) => one.n === n)
     if (!photo) return fail(404, 'Topilmadi')
-    if (req.method === 'GET') return { status: 200, body: null, headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private' }, raw: readFileSync(menuPicture(((n - 1) % 2) + 1)) }
+    if (req.method === 'GET') return { status: 200, body: null, headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-cache' }, raw: readFileSync(this.pictures.get(n) ?? menuPicture(((n - 1) % 2) + 1)) }
     if (opened.status === 'applied' || opened.status === 'discarded') return fail(409, 'Bu rasmlar endi ochiq emas.', undefined, { reason: 'menu_import_closed' })
     if (req.method === 'POST' && form) {
       Object.assign(photo, { status: 'reading', reason: null, dishes: 0 })

@@ -1,14 +1,14 @@
 'use client';
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CheckCircle2, SearchX } from 'lucide-react';
-import { Button, CardSkeletons, ConfirmDialog, cx, EmptyState, fieldClass, formatNumber, InlineError } from '@rizqim/ui';
-import { useOwnerCategories, useStaffApi, type Category } from '@rizqim/staff';
+import { Button, CardSkeletons, cx, EmptyState, fieldClass, formatNumber, InlineError } from '@rizqim/ui';
+import { useOwnerCategories, type Category } from '@rizqim/staff';
 import { useI18n } from '../I18nProvider';
 import { describeError } from '../menu/serverError';
+import { DiscardDialog } from '../photo/DiscardDialog';
 import { Frame } from '../photo/Frame';
-import { usePhotoUrls, useWide } from '../photo/hooks';
+import { useDiscard, usePhotoUrls, useWide } from '../photo/hooks';
 import type { CheckProps } from '../photo/PhotoFlow';
 import { PhotoViewer } from '../photo/PhotoViewer';
 import { Problems } from '../photo/Problems';
@@ -17,7 +17,7 @@ import { SkippedRow } from '../photo/SkippedRow';
 import { LIST, openField } from '../photo/styles';
 import { MENU_PHOTO, type ApplyResult, type ImportItem, type MenuImport } from './api';
 import { AskCard } from './AskCard';
-import { editOf, isPrice, nameOf, sortOut, withTyped, type HeadingGroup } from './check';
+import { editOf, isPrice, nameOf, openPricesOf, sortOut, twoPrices, withTyped, type HeadingGroup } from './check';
 import { DishFields, DishRow, ExistingRow } from './DishRows';
 import { DishSheet } from './DishSheet';
 import { useApply, type ByDish } from './useApply';
@@ -41,9 +41,8 @@ export function Checking(props: CheckingProps) {
   );
 }
 
-function CheckList({ current, arrived, onSending, onDone, onDiscarded, categories }: CheckingProps & { categories: Category[] }) {
+function CheckList({ current, arrived, onRequest, onDone, onDiscarded, categories }: CheckingProps & { categories: Category[] }) {
   const { t, language } = useI18n();
-  const api = useStaffApi();
   const wide = useWide();
   const { items, photos } = current;
   const [opened, setOpened] = useState<ImportItem | null>(null);
@@ -53,33 +52,47 @@ function CheckList({ current, arrived, onSending, onDone, onDiscarded, categorie
   const [tab, setTab] = useState<number | null>(null);
   // What the server refused, by dish; one that is being corrected is no longer refused
   const [byDish, setByDish] = useState<ByDish>({});
+  const [refusal, setRefusal] = useState<ByDish | null>(null);
+  // The main button was pressed with something left: what is typed and not right says why, until it is typed on
+  const [insist, setInsist] = useState(false);
   const { edits, setEdits, looked, actions, list, status, firstOpen } = useCheck(current.id, language, {
     see: (item) => (wide ? setTab(null) : setViewer({ item, n: item.photo })),
     open: setOpened,
-    touched: ({ key }) => setByDish((old) => (old[key] ? Object.fromEntries(Object.entries(old).filter(([other]) => other !== key)) : old)),
+    touched: ({ key }) => {
+      setInsist(false);
+      setByDish((old) => (old[key] ? Object.fromEntries(Object.entries(old).filter(([other]) => other !== key)) : old));
+    },
   });
+  function refused(dishes: ByDish) {
+    setByDish(dishes);
+    setRefusal(dishes);
+  }
   const known = useMemo(() => new Set(categories.map((category) => category.id)), [categories]);
   const names = useMemo(() => new Map(categories.map((category) => [category.id, category.name])), [categories]);
   const sorted = useMemo(() => sortOut(items, edits, known), [items, edits, known]);
-  const { urls, failed: photosFailed, retry } = usePhotoUrls(MENU_PHOTO, current.id, useMemo(() => photos.map((photo) => photo.n), [photos]));
-  const { apply, sending, problems } = useApply({ current, edits, setEdits, known, onRefused: setByDish, onSending, onDone });
-  const discard = useMutation({ mutationFn: () => MENU_PHOTO.discard(api, current.id) });
-  // A refusal is read at its dish
+  const { urls, error: photosError, retry } = usePhotoUrls(MENU_PHOTO, current.id, useMemo(() => photos.map((photo) => photo.n), [photos]));
+  const { apply, sending, problems } = useApply({ current, edits, setEdits, known, onRefused: refused, onRequest, onDone });
+  const discard = useDiscard(MENU_PHOTO, current.id);
+  // A refusal is read at its dish: gone to once, when it arrives and the list may be used again
+  const read = useRef<ByDish | null>(null);
   useEffect(() => {
-    const key = Object.keys(byDish)[0];
+    if (sending || refusal === null || read.current === refusal) return;
+    read.current = refusal;
+    const key = Object.keys(refusal)[0];
     if (key === undefined) return;
     const row = list.current?.querySelector<HTMLElement>(`[data-dish="${key}"]`);
     row?.querySelector<HTMLElement>('input, button')?.focus({ preventScroll: true });
     row?.scrollIntoView?.({ block: 'center' });
-  }, [byDish, list]);
+  }, [refusal, sending, list]);
 
   const open = sorted.openPrices + sorted.openGroups > 0;
   const nothing = sorted.toAdd + sorted.toReprice === 0;
   const asked = items.some((item) => !item.existing && item.variants.some((variant) => !isPrice(variant.price)));
 
   const press = () => {
-    if (nothing) return void discard.mutateAsync().then(() => onDiscarded(false), () => setDiscarding(true));
+    if (nothing) return discard.mutate(undefined, { onSuccess: (gone) => gone && onDiscarded(false), onError: () => setDiscarding(true) });
     if (!open) return void apply();
+    setInsist(true);
     const said = withTyped(edits, items);
     if (said !== edits) {
       setEdits(() => said);
@@ -96,7 +109,7 @@ function CheckList({ current, arrived, onSending, onDone, onDiscarded, categorie
           title={t('mph_none_title')}
           text={t('mph_none_text')}
           action={
-            <Button loading={discard.isPending} onClick={() => discard.mutate(undefined, { onSuccess: () => onDiscarded(true) })}>
+            <Button loading={discard.isPending} onClick={() => discard.mutate(undefined, { onSuccess: (gone) => gone && onDiscarded(true) })}>
               {t('ph_other_photos')}
             </Button>
           }
@@ -111,7 +124,7 @@ function CheckList({ current, arrived, onSending, onDone, onDiscarded, categorie
   const rows = (own: readonly ImportItem[]) => (
     <ul className={LIST}>
       {own.map((item) => (
-        <Row key={item.key} item={item} edit={editOf(item, edits)} errors={byDish[item.key]} actions={actions} />
+        <Row key={item.key} item={item} items={items} insist={insist} edit={editOf(item, edits)} errors={byDish[item.key]} actions={actions} />
       ))}
     </ul>
   );
@@ -131,9 +144,10 @@ function CheckList({ current, arrived, onSending, onDone, onDiscarded, categorie
   );
 
   const dishes = (
-    <div ref={list} className="flex min-w-0 flex-col gap-5">
+    // What was sent is what stands here: nothing in it is changed on the way
+    <div ref={list} inert={sending} aria-busy={sending || undefined} className={cx('flex min-w-0 flex-col gap-5', sending && 'opacity-60')}>
       <Problems list={problems} />
-      {photosFailed && <InlineError title={t('ph_photos_failed')} message={t('networkError')} retryLabel={t('retry')} onRetry={retry} />}
+      {photosError && <InlineError title={t('ph_photos_failed')} message={describeError(photosError, t).message} retryLabel={t('retry')} onRetry={retry} />}
       <p role="status" className="sr-only">
         {open ? mainWords(sorted, t) : asked ? t('mph_all_priced') : ''}
       </p>
@@ -145,7 +159,7 @@ function CheckList({ current, arrived, onSending, onDone, onDiscarded, categorie
             className={cx('outline-none', sorted.asked.length > 0 ? 'px-1 text-body font-bold text-warning-soft-fg' : 'flex items-center gap-3 rounded-card bg-success-soft px-4 py-3.5 text-body font-bold text-success-soft-fg', wide && sorted.asked.length > 0 && 'px-4!')}
           >
             {sorted.asked.length > 0 ? (
-              t('mph_ask_title', { n: sorted.asked.reduce((sum, item) => sum + item.variants.filter((variant, index) => !isPrice(variant.price) && !isPrice(editOf(item, edits)?.variants?.[index]?.price)).length, 0) })
+              t('mph_ask_title', { n: sorted.asked.reduce((sum, item) => sum + openPricesOf(item, editOf(item, edits), items), 0) })
             ) : (
               <>
                 <CheckCircle2 aria-hidden="true" className="size-5.5 shrink-0" />
@@ -156,7 +170,7 @@ function CheckList({ current, arrived, onSending, onDone, onDiscarded, categorie
           {sorted.asked.length > 0 && (
             <ul className={cx('flex flex-col', !wide && 'gap-3')}>
               {sorted.asked.map((item) => (
-                <AskCard key={item.key} item={item} edit={editOf(item, edits)} items={items} photo={photoOf(item)} url={urls[item.photo]} wide={wide} error={byDish[item.key] && Object.values(byDish[item.key] ?? {}).join(' ')} actions={actions} />
+                <AskCard key={item.key} item={item} edit={editOf(item, edits)} items={items} photo={photoOf(item)} url={urls[item.photo]} wide={wide} insist={insist} error={byDish[item.key] && Object.values(byDish[item.key] ?? {}).join(' ')} actions={actions} />
               ))}
             </ul>
           )}
@@ -181,7 +195,10 @@ function CheckList({ current, arrived, onSending, onDone, onDiscarded, categorie
           <ul className={LIST}>
             {sorted.existing.map((item) => {
               const changed = byDish[item.key]?.changed;
-              const error = changed ? t('mph_price_changed', { price: formatNumber(Number(changed), language) }) : Object.values(byDish[item.key] ?? {}).join(' ');
+              const prices = twoPrices(item, edits);
+              // Changed to what the paper says: nothing is left to choose
+              const same = prices !== null && prices.menu === prices.paper;
+              const error = changed ? t(same ? 'mph_price_same_now' : 'mph_price_changed', { price: formatNumber(Number(changed), language) }) : Object.values(byDish[item.key] ?? {}).join(' ');
               return <ExistingRow key={item.key} item={item} items={items} edits={edits} error={error || undefined} actions={actions} />;
             })}
           </ul>
@@ -228,6 +245,7 @@ function CheckList({ current, arrived, onSending, onDone, onDiscarded, categorie
       {opened && (
         <DishSheet
           item={opened}
+          items={items}
           edits={edits}
           categories={categories}
           known={known}
@@ -240,19 +258,7 @@ function CheckList({ current, arrived, onSending, onDone, onDiscarded, categorie
         />
       )}
       {viewer && <PhotoViewer kind={MENU_PHOTO} photos={photos} urls={urls} line={viewer.item} start={viewer.n} onClose={() => setViewer(null)} />}
-      {discarding && (
-        <ConfirmDialog
-          title={t('ph_discard_title')}
-          text={t('mph_discard_text')}
-          confirmLabel={t('ph_discard_yes')}
-          cancelLabel={t('ph_cancel')}
-          closeLabel={t('ph_close')}
-          busy={discard.isPending}
-          error={discard.error ? describeError(discard.error, t).message : null}
-          onConfirm={() => discard.mutate(undefined, { onSuccess: () => onDiscarded(false) })}
-          onClose={() => setDiscarding(false)}
-        />
-      )}
+      {discarding && <DiscardDialog words="mph" discard={discard} onDiscarded={() => onDiscarded(false)} onClose={() => setDiscarding(false)} />}
     </Frame>
   );
 }
