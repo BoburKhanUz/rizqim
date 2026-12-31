@@ -2,6 +2,7 @@
 // reports of a period and the CSV export. The figures are a function of the day, so a test can tell one period from
 // another and compute what the screen should say.
 import type { FakeBackend } from './backend'
+import { dailySettings, dayReport } from '../../src/components/reports/fixtures'
 import { fail, ok, type FakeRequest, type Reply } from './types'
 
 const DAY_MS = 86_400_000
@@ -19,7 +20,12 @@ export function daysBetween(from: string, to: string): string[] {
 // "Today" of the store: the real date in Tashkent (the fake's store timezone)
 export const storeToday = (): string => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Tashkent' })
 
+/** GET /v1/owner/reports/day-story of a day nothing was sold on; a spec gives `reports.story` its own. */
+export type FakeStory = Record<string, unknown>
+const quietDay: FakeStory = { finished: true, has_sales: false, mode: 'revenue', value: '0.00', base_date: null, base_value: null, difference: null, direction: 'none', reasons: [], other: null }
+
 export class FakeReports {
+  story: FakeStory = quietDay
   constructor(private readonly backend: FakeBackend) {}
 
   private analytics(query: Record<string, string>): Reply {
@@ -107,6 +113,12 @@ export class FakeReports {
         return this.sales(req.query)
       case '/v1/owner/reports/top-products':
         return this.topProducts(req.query)
+      case '/v1/owner/reports/day':
+        return ok({ ...dayReport, date: req.query.date })
+      case '/v1/owner/reports/daily-settings':
+        return ok(dailySettings)
+      case '/v1/owner/reports/day-story':
+        return ok({ date: req.query.date ?? new Date(Date.parse(`${storeToday()}T00:00:00Z`) - DAY_MS).toISOString().slice(0, 10), ...this.story })
       case '/v1/owner/reports/export':
         return this.export(req.query)
     }

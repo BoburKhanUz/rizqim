@@ -29,12 +29,13 @@ const SECTION_LABEL = { sales: 'dr_tab_sales', day: 'dr_tab_day', hourly: 'dr_ta
 const INITIAL: PeriodState = { preset: 'last7', custom: {}, groupBy: 'day' };
 
 // Hisobotlar: the sales of a period, as the server computed them (GET /owner/reports/sales and /top-products). This
-// screen chooses the period (from the store's own "today"), asks, and shows; it counts nothing itself.
-export function ReportsView() {
+// screen chooses the period (from the store's own "today"), asks, and shows; it counts nothing itself. `day` opens the report of
+// that one day ("To'liq hisobotni ochish" of Kechagi kun).
+export function ReportsView({ day = null }: { day?: string | null }) {
   const { t, language } = useI18n();
   const [state, setState] = useState<PeriodState>(INITIAL);
   const [sort, setSort] = useState<TopProductsSort>('quantity');
-  const [section, setSection] = useState<Section>('sales');
+  const [section, setSection] = useState<Section>(day ? 'day' : 'sales');
 
   // The store's calendar day and timezone come from the server (a store need not be in Tashkent's zone)
   const today = useOwnerAnalytics('today');
@@ -100,7 +101,7 @@ export function ReportsView() {
               {(valid || storeToday === null) && <ReportBody sales={sales} top={top} groupBy={state.groupBy} sort={sort} onSort={setSort} waiting={storeToday === null} />}
             </>
           )}
-          {section === 'day' && <DaySection storeToday={storeToday} branchId={branchId} />}
+          {section === 'day' && <DaySection storeToday={storeToday} branchId={branchId} day={day} />}
           {section === 'hourly' && <HourlySection storeToday={storeToday} branchId={branchId} />}
           {section === 'insight' && <SalesInsightSection storeToday={storeToday} branchId={branchId} />}
           {section === 'customers' && <CustomersView storeToday={storeToday} branchId={branchId} />}

@@ -9,6 +9,7 @@ import { useAccess, useOptionalAuth } from './AuthProvider';
 import { BoardSummary } from './orders/BoardSummary';
 import { orderTypeLabel, paymentLabel, statusLabel } from '@/lib/labels';
 import { useI18n } from './I18nProvider';
+import { YesterdayCard } from './daystory/YesterdayCard';
 
 type Analytics = NonNullable<ReturnType<typeof useAnalyticsData>['data']>;
 
@@ -28,8 +29,8 @@ function useAnalyticsData(enabled: boolean) {
   });
 }
 
-// The board summary for people who see orders (orders.view), the day's analytics for those who see reports
-// (reports.view). Outside the shell (a page test) only the analytics.
+// The board summary for people who see orders (orders.view), yesterday's card and the day's analytics for those
+// who see reports (reports.view). Outside the shell (a page test) only the analytics.
 export function Dashboard() {
   const { t, language } = useI18n();
   const auth = useOptionalAuth();
@@ -48,6 +49,11 @@ export function Dashboard() {
       {showBoard && (
         <div className="mb-8">
           <BoardSummary />
+        </div>
+      )}
+      {showAnalytics && (
+        <div className="mb-8 empty:hidden">
+          <YesterdayCard />
         </div>
       )}
       {!showAnalytics ? null : query.isPending ? (
