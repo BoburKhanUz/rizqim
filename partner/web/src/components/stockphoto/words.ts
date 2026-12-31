@@ -1,0 +1,118 @@
+import { formatDateTime, formatMoney, formatNumber, NBSP, type Language } from '@rizqim/ui';
+import { inZone, todayIn } from '@/lib/storeTime';
+import type { Translate } from '@/i18n';
+import type { StockImport } from './api';
+import { baseOf, chosenOption, difference, isYellow, movedPrice, priceOf, saysMore, type EachAsk, type Row, type Tally } from './check';
+import { decimalText, isMore, same } from './decimal';
+
+// The sentences of the list, made from what a line is.
+
+type Words = { t: Translate; language: Language };
+
+export const amountOf = (value: string, unit: 'kg' | 'l' | 'piece' | 'bunch', { t, language }: Words): string => `${decimalText(value, language)}${NBSP}${t(`sph_u_${unit}`)}`;
+
+export const quantityText = (row: Row, words: Words): string => (isMore(row.quantity) ? amountOf(row.quantity, row.unit.unit, words) : '');
+
+const ONE = { sack: 'sph_one_sack', box: 'sph_one_box', pack: 'sph_one_pack', bottle: 'sph_one_bottle', bunch: 'sph_one_bunch', piece: 'sph_one_piece', kg: 'sph_one_piece', l: 'sph_one_piece' } as const;
+
+export const eachQuestion = (ask: EachAsk, t: Translate): string => t(`sph_ask_${ask.in}`, { pack: t(ONE[ask.one]) });
+
+// Under the name: how the paper has it where that says something new, otherwise what one of it costs
+export function secondLine(row: Row, { t, language }: Words): string {
+  const { line } = row;
+  if (saysMore(row)) return [line.printed, line.printed_pack].filter(Boolean).join(', ');
+  const price = priceOf(row);
+  return price === null || row.asksQuantity || row.asksEach ? '' : t('sph_at_price', { price: formatMoney(price, language) });
+}
+
+const moved = (row: Row, { t, language }: Words): string | null => {
+  const prices = movedPrice(row);
+  if (!prices) return null;
+  const base = row.target.id === null ? baseOf(row.unit.unit) : row.target.base;
+  return t(`sph_moved_${base}`, { now: formatNumber(prices.now, language), before: formatNumber(prices.before, language) });
+};
+
+// Why a row is yellow, or what else is worth a look at it. `wide`: beside the photo there is room for the number before too
+export function reasonsOf(row: Row, words: Words, wide = false): string[] {
+  const { t, language } = words;
+  const { line, marks } = row;
+  const list: string[] = [];
+  const price = moved(row, words);
+  if (row.asksQuantity) list.push(t('sph_ask_quantity'));
+  if (row.asksEach && !row.asksQuantity) list.push(eachQuestion(row.asksEach, t));
+  if (marks.includes('corrected')) {
+    const [now, before] = line.options;
+    list.push(
+      wide && now && before
+        ? t('sph_mark_corrected_from', { before: decimalText(before.quantity, language), now: decimalText(now.quantity, language) })
+        : t('sph_mark_corrected', { now: decimalText(now?.quantity ?? row.quantity ?? '', language) }),
+    );
+  }
+  if (marks.includes('pack_from_price') && line.pack && row.each) {
+    const pack = t(ONE[line.pack.unit]);
+    const each = amountOf(row.each, baseOf(row.unit.unit), words);
+    // Another choice than the likely one is not what the price says
+    list.push(line.options.length > 0 && chosenOption(row) !== 0 ? `${pack} = ${each}` : t('sph_mark_pack', { pack, each }));
+  }
+  if (marks.includes('sum')) {
+    const [paper, counted] = line.options;
+    list.push(paper?.amount && counted?.amount && !same(paper.amount, counted.amount) ? t('sph_mark_sum', { counted: formatNumber(counted.amount, language), paper: formatNumber(paper.amount, language) }) : t('sph_mark_sum_plain'));
+  }
+  const jumped = marks.includes('price') || row.jump !== null;
+  if (jumped) list.push(price ? t('sph_mark_price', { moved: price }) : t('sph_mark_price_plain'));
+  if (marks.includes('first_price')) list.push(t('sph_mark_first_price'));
+  if (marks.includes('unsure')) list.push(t('sph_mark_unsure'));
+  if (row.target.id === null) list.push(t('sph_new_note'));
+  else if (price && !jumped && !row.asksQuantity) list.push(price);
+  return list;
+}
+
+// What stands on the button of one of the two likely ones: the number they differ in
+export function optionText(row: Row, index: number, words: Words): string {
+  const { options, unit } = row.line;
+  const option = options[index];
+  if (!option) return '';
+  const alike = options.every((one) => same(one.quantity, option.quantity));
+  return alike && option.amount !== null ? formatMoney(option.amount, words.language) : amountOf(option.quantity, unit, words);
+}
+
+export function subtitle({ rows, open }: Tally, t: Translate): string {
+  if (open > 0) return open === 1 ? t('sph_fill_one') : t('sph_fill', { n: open });
+  return rows.some(isYellow) ? t('sph_look') : t('sph_clear');
+}
+
+export function mainWords({ rows, open }: Tally, t: Translate): string {
+  return rows.length === 0 ? t('sph_nothing') : open > 0 ? t('sph_left', { n: open }) : t('sph_enter');
+}
+
+const MANY = 2;
+
+// "Qog'ozda 3 434 000 so'm. Piyoz 2 kg kam kelgan."
+export function paperLine(tally: Tally, paper: string | null, words: Words): string | null {
+  const { t, language } = words;
+  const found = difference(tally, paper);
+  if (!found || tally.rows.length === 0) return null;
+  if (same(found.by, '0')) return t('sph_paper_same');
+  const printed = t('sph_paper_total', { sum: formatMoney(paper, language) });
+  const why =
+    found.because.length === 0 || found.because.length > MANY
+      ? t('sph_diff_plain', { sum: formatMoney(found.by, language) })
+      : found.because
+          .map((one) => {
+            const name = one.row.target.name;
+            return one.why === 'less' || one.why === 'more' ? t(`sph_diff_${one.why}`, { name, quantity: amountOf(one.quantity, one.row.unit.unit, words) }) : t(`sph_diff_${one.why}`, { name });
+          })
+          .join(', ');
+  return `${printed} ${why}.`;
+}
+
+// "Bugun, 09:30", else "29-dek, 09:12"
+export function whenText(iso: string, timezone: string, { t, language }: Words): string {
+  const at = inZone(iso, timezone);
+  return at && at.day === todayIn(timezone) ? t('sph_today', { time: at.time }) : formatDateTime(iso, language);
+}
+
+export function sameAsText(same_as: NonNullable<StockImport['same_as']>, timezone: string, words: Words): string {
+  const when = whenText(same_as.received_at, timezone, words);
+  return same_as.created_by ? words.t('sph_same_as', { when, who: same_as.created_by }) : words.t('sph_same_as_plain', { when });
+}

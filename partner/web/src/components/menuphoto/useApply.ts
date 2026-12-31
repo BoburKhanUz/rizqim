@@ -23,7 +23,7 @@ async function pricesNow(api: StaffApi, error: unknown, body: ApplyBody): Promis
 }
 
 // Putting the dishes on the menu: once, however often the button is pressed, and with every refusal at the dish it is about.
-export function useApply({ current, edits, setEdits, known, onRefused, onSending, onDone }: { current: MenuImport; edits: Edits; setEdits: (change: (edits: Edits) => Edits) => void; known: ReadonlySet<number>; onRefused: (dishes: ByDish) => void; onSending: () => void; onDone: (result: ApplyResult) => void }) {
+export function useApply({ current, edits, setEdits, known, onRefused, onSending, onDone }: { current: MenuImport; edits: Edits; setEdits: (change: (edits: Edits) => Edits) => void; known: ReadonlySet<number>; onRefused: (dishes: ByDish) => void; onSending: (sent: boolean) => void; onDone: (result: ApplyResult) => void }) {
   const t = useT();
   const api = useStaffApi();
   const queryClient = useQueryClient();
@@ -70,7 +70,7 @@ export function useApply({ current, edits, setEdits, known, onRefused, onSending
     refuse([]);
     const json = JSON.stringify(body);
     if (last.current?.body !== json) last.current = { body: json, key: newIdempotencyKey() };
-    onSending();
+    onSending(true);
     try {
       onDone(await applyImport(api, current.id, body, last.current.key));
     } catch (error) {

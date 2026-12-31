@@ -19,7 +19,8 @@ export interface CheckProps<Import extends PhotoImport, Result> {
   kind: PhotoKind<Import>;
   current: Import;
   arrived: boolean;
-  onSending: () => void;
+  // Whether a request of ours may have applied it
+  onSending: (sent: boolean) => void;
   onDone: (result: Result) => void;
   // Thrown away: `again` starts with new photos, otherwise it is back to the page
   onDiscarded: (again: boolean) => void;
@@ -46,7 +47,8 @@ export function PhotoFlow<Import extends PhotoImport, Result>({ on, failed, ...r
   const open = useOpenImport(kind, on === true);
   // One more life for the flow after an import that is over
   const [round, setRound] = useState(0);
-  const broken = failed ?? (open.isError ? open : null);
+  // Only where there is nothing to go on with: a second question that fails takes nothing off the screen
+  const broken = failed ?? (open.isError && open.data === undefined ? open : null);
 
   if (broken || on === false) {
     return (
@@ -175,5 +177,5 @@ function Flow<Import extends PhotoImport, Result>({ kind, draft, note, resultOf,
   }
   if (step === 'reading') return <Reading kind={kind} current={current} arrived={arrived} lost={query.isRefetchError} />;
   if (step === 'failed') return <FailedPhoto kind={kind} current={current} arrived={arrived} onDiscarded={startOver} />;
-  return <Check kind={kind} current={current} arrived={arrived} onSending={() => setSent(true)} onDone={finish} onDiscarded={(more) => (more ? startOver() : finish())} />;
+  return <Check kind={kind} current={current} arrived={arrived} onSending={setSent} onDone={finish} onDiscarded={(more) => (more ? startOver() : finish())} />;
 }
