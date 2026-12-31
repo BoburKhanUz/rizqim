@@ -379,7 +379,7 @@ final class LineNumbers
         }
 
         if ($olderSum !== null || $olderCount !== null || $olderPrice !== null) {
-            $this->afterCorrection($price, $sum, $olderCount, $olderPrice, $olderSum);
+            $this->afterCorrection($price, $sum, $olderCount, $olderPrice, $olderSum, $shortPrice, $shortSum);
         } elseif ($sum !== null) {
             $this->amount = $sum;
             if ($shortSum) {
@@ -391,9 +391,11 @@ final class LineNumbers
                 $this->options([$count, null, $sum], [$count, null, $count->multipliedBy($price)]);
             }
         } elseif ($price !== null && $count !== null) {
-            $this->amount = $this->priced($count, $price);
+            [$this->amount, $other] = $this->priced($count, $price);
             if ($shortPrice) {
                 $this->doubtThousands($this->amount, $this->amount->multipliedBy(1000));
+            } elseif ($other !== null) {
+                $this->options([$count, null, $this->amount], [$count, null, $other]);
             }
             if ($this->row['sum']['state'] === Paper::UNREADABLE || $this->row['sum']['seen'] !== []) {
                 $this->mark(StockLineMark::UNSURE);
@@ -403,37 +405,86 @@ final class LineNumbers
         }
     }
 
-    /** A number was changed by hand: the sum follows the new one, unless somebody corrected the sum too. */
-    private function afterCorrection(?BigDecimal $price, ?BigDecimal $sum, ?BigDecimal $olderCount, ?BigDecimal $olderPrice, ?BigDecimal $olderSum): void
+    /**
+     * A number was changed by hand, and nobody touched the sum: it goes the way of that number, with whatever it had in it
+     * (VAT, the price of a kilogram beside sacks, thousands left out). A sum that fits the new number was written after it.
+     */
+    private function afterCorrection(?BigDecimal $price, ?BigDecimal $sum, ?BigDecimal $olderCount, ?BigDecimal $olderPrice, ?BigDecimal $olderSum, bool $shortPrice, bool $shortSum): void
     {
         $count = $this->count;
-        if ($count === null) {
-            $this->amount = $sum;
-
-            return;
-        }
         $wasCount = $olderCount ?? $count;
-        if ($price === null && $sum !== null && $olderCount !== null && $olderSum === null) {
-            $price = $sum->dividedBy($olderCount, 6, RoundingMode::HalfUp); // the paper's sum belongs to the printed count
-        }
-        $follows = $price === null ? $sum : $this->priced($count, $price);
-        $this->amount = $olderSum !== null ? $sum : $follows;
-        $was = $olderSum ?? ($price === null ? $sum : $this->priced($wasCount, $olderPrice ?? $price));
-        $this->options([$count, null, $this->amount], [$wasCount, null, $was]);
-    }
+        if ($count === null || $wasCount === null || $olderSum !== null) {
+            if ($shortSum && $sum !== null && $count !== null && $price !== null && $this->fits($count, $price, $sum->multipliedBy(1000))) {
+                [$sum, $shortSum] = [$sum->multipliedBy(1000), false];
+            }
+            $was = $olderSum;
+            $this->amount = $sum;
+        } elseif ($sum === null) {
+            [$this->amount, $was, $shortSum] = [null, null, $shortPrice];
+            if ($price !== null) {
+                $this->amount = $this->priced($count, $price)[0];
+                $was = $this->priced($wasCount, $olderPrice ?? $price)[0];
+            }
+        } elseif ($price === null) {
+            [$this->amount, $was] = [self::share($sum, $count, $wasCount), $sum];
+        } else {
+            $wasPrice = $olderPrice ?? $price;
+            foreach ([[$wasCount, $wasPrice, true], [$count, $price, false]] as [$ofCount, $ofPrice, $older]) {
+                foreach ([[1, 1], ...($shortPrice ? [[1000, 1]] : []), ...($shortSum ? [[1, 1000]] : [])] as [$thousandPrice, $thousandSum]) {
+                    if ($this->fits($ofCount, $ofPrice->multipliedBy($thousandPrice), $sum->multipliedBy($thousandSum))) {
+                        $full = $sum->multipliedBy($thousandSum);
+                        $this->amount = $older ? self::share($full, $count->multipliedBy($price), $wasCount->multipliedBy($wasPrice)) : $full;
+                        $was = $older ? $full : self::share($full, $wasCount->multipliedBy($wasPrice), $count->multipliedBy($price));
+                        $shortSum = $shortSum && $shortPrice && $thousandPrice === 1 && $thousandSum === 1;
+                        break 2;
+                    }
+                }
+            }
+            if (!isset($was)) {
+                $this->mark(StockLineMark::SUM);
+                $this->options([$count, null, $this->amount = $this->priced($count, $price)[0]], [$count, null, $sum]);
 
-    /** What so many cost: the price of a sack, or of a kilogram beside a count of sacks, when only that is like the last one. */
-    private function priced(BigDecimal $count, BigDecimal $price): BigDecimal
-    {
-        $amount = $count->multipliedBy($price);
-        if ($this->pack !== null && $this->each !== null && $this->known !== null && !$this->isForeign()) {
-            $ofPack = $price->dividedBy($this->each, 4, RoundingMode::HalfUp);
-            if (StockReceipts::jumps((string) $ofPack, (string) $this->known) && !StockReceipts::jumps((string) $price, (string) $this->known)) {
-                $amount = $amount->multipliedBy($this->each);
+                return;
             }
         }
+        if ($shortSum && $this->amount !== null) {
+            $this->doubtThousands($this->amount, $this->amount->multipliedBy(1000));
+        } elseif ($count !== null && $wasCount !== null) {
+            $this->options([$count, null, $this->amount], [$wasCount, null, $was]);
+        }
+    }
 
-        return $amount->toScale(2, RoundingMode::HalfUp);
+    /** The part of a sum that belongs to $of when all of it belonged to $whole */
+    private static function share(BigDecimal $sum, BigDecimal $of, BigDecimal $whole): BigDecimal
+    {
+        return $sum->multipliedBy($of)->dividedBy($whole, 2, RoundingMode::HalfUp);
+    }
+
+    /**
+     * What so many cost. The price beside a count of sacks is of a sack, or of a kilogram: the last price tells which, when only
+     * one of the two is like it; otherwise a person is shown both.
+     *
+     * @return array{BigDecimal, BigDecimal|null} the amount, the other likely one
+     */
+    private function priced(BigDecimal $count, BigDecimal $price): array
+    {
+        $ofPacks = $count->multipliedBy($price)->toScale(2, RoundingMode::HalfUp);
+        if ($this->pack === null || $this->each === null || $this->each->isEqualTo(1) || $this->isForeign()) {
+            return [$ofPacks, null];
+        }
+        $ofBase = $count->multipliedBy($price)->multipliedBy($this->each)->toScale(2, RoundingMode::HalfUp);
+        if ($this->known !== null) {
+            $one = [$price->dividedBy($this->each, 4, RoundingMode::HalfUp), $price];
+            foreach ([fn (BigDecimal $each) => UsualPack::isNear(BigRational::of($each), $this->known), fn (BigDecimal $each) => !StockReceipts::jumps((string) $each, (string) $this->known)] as $like) {
+                [$pack, $base] = array_map($like, $one);
+                if ($pack !== $base) {
+                    return [$pack ? $ofPacks : $ofBase, null];
+                }
+            }
+        }
+        $this->mark(StockLineMark::UNSURE);
+
+        return [$ofPacks, $ofBase];
     }
 
     /** A sum with its thousands left out, or a slip of the pen: a person sees that a thousandfold stands between the two. */
