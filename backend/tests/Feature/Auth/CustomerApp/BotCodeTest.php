@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -447,7 +448,105 @@ class BotCodeTest extends TestCase
         }
     }
 
+    // Telegram is down: a request that waits for it holds a worker of the pool where orders are placed
+
+    /** @return array<string, array{\Closure(): mixed, int}> what Telegram did; for how many seconds it is left alone */
+    public static function outages(): array
+    {
+        $tooMany = fn (mixed $after) => fn () => Http::response(['ok' => false, 'error_code' => 429, 'description' => 'Too Many Requests', 'parameters' => ['retry_after' => $after]], 429);
+
+        return [
+            'a timeout' => [fn () => throw new ConnectionException('cURL error 28'), 45],
+            '502' => [fn () => Http::response('<html></html>', 502), 45],
+            '500 of its own' => [fn () => Http::response(['ok' => false, 'error_code' => 500, 'description' => 'Internal Server Error'], 500), 45],
+            'too many requests' => [$tooMany(7), 7],
+            'too many requests, for an hour' => [$tooMany(3600), 60],
+            'too many requests, nobody knows for how long' => [fn () => Http::response('', 429), 45],
+        ];
+    }
+
+    #[DataProvider('outages')]
+    public function test_while_telegram_is_down_nobody_waits_for_it(\Closure $answer, int $seconds): void
+    {
+        $this->freezeTime();
+        $this->customer(telegramId: self::CHAT);
+        $this->customer(self::OTHER_PHONE, '7301');
+        $this->telegramAnswer = $answer;
+        $this->ask()->assertOk()->assertExactJson(self::SMS_ANSWER);
+        $this->assertCount(1, $this->bot);
+
+        // Nobody's request asks it, and no account pays for that
+        $this->telegramAnswer = null;
+        $this->travel($seconds - 1)->seconds();
+        $this->ask()->assertOk()->assertExactJson(self::SMS_ANSWER);
+        $this->ask(self::OTHER_PHONE)->assertOk()->assertExactJson(self::SMS_ANSWER);
+        $this->assertCount(1, $this->bot);
+        $this->assertSame([2, 1], [$this->smsCount(), $this->smsCount(self::OTHER_PHONE)]);
+
+        // An outage says nothing about the holder: the confirmation stays
+        $this->verifySms()->assertStatus(202)->assertJsonPath('data.reason', 'approval_required');
+
+        $this->travel(2)->seconds();
+        $this->botCode(self::OTHER_PHONE, '7301');
+    }
+
+    /** What Telegram said to one person is no outage */
+    public function test_a_refusal_for_one_person_keeps_the_bot_for_the_others(): void
+    {
+        $this->customer(telegramId: self::CHAT);
+        $this->customer(self::OTHER_PHONE, '7301');
+        foreach ([[403, 'Forbidden: bot was blocked by the user'], [400, 'Bad Request: message text is empty'], [403, 'Forbidden: something new']] as [$status, $words]) {
+            $this->telegramSays($status, $words);
+            $this->ask()->assertOk()->assertExactJson(self::SMS_ANSWER);
+        }
+        $this->telegramAnswer = null;
+        $this->botCode(self::OTHER_PHONE, '7301');
+    }
+
     // SMS after a blocked bot (rule 6)
+
+    /** A stranger who asks again and again must not use up what says that the holder blocked the bot */
+    public function test_what_telegram_refused_does_not_count_against_the_account(): void
+    {
+        $this->customer(telegramId: self::CHAT);
+        $this->blockTheBot();
+        foreach (range(1, 12) as $i) {
+            $this->ask(ip: "10.8.1.{$i}")->assertOk()->assertExactJson(self::SMS_ANSWER);
+            $this->travel($i % 4 === 0 ? 61 : 1)->minutes();
+        }
+
+        $this->ask()->assertOk();
+        $this->assertCount(13, $this->botCodes());
+        $this->verifySms()->assertStatus(202)->assertJsonPath('data.reason', 'existing_account');
+
+        // Let in again, the holder has all of the hour's five
+        $this->telegramAnswer = null;
+        foreach (range(1, 5) as $i) {
+            $this->botCode();
+        }
+        $this->ask()->assertOk()->assertExactJson(self::SMS_ANSWER);
+    }
+
+    public function test_it_lives_as_long_as_the_newest_sms_code(): void
+    {
+        $this->customer(telegramId: self::CHAT);
+        $this->blockTheBot();
+        $this->ask()->assertOk();
+        $this->travel(240)->seconds();
+        $this->ask(channel: 'sms')->assertOk();
+        $this->travel(240)->seconds();
+        $this->verifySms()->assertStatus(202)->assertJsonPath('data.reason', 'existing_account');
+
+        // The same when the bot was not asked at all
+        $this->ask()->assertOk();
+        $this->travel(240)->seconds();
+        $this->customer(self::OTHER_PHONE, '7301');
+        $this->telegramSays(502, 'Bad Gateway');
+        $this->ask(self::OTHER_PHONE)->assertOk();
+        $this->ask()->assertOk();
+        $this->travel(240)->seconds();
+        $this->verifySms(self::OTHER_DEVICE)->assertStatus(202)->assertJsonPath('data.reason', 'existing_account');
+    }
 
     public function test_the_question_is_asked_once_and_for_the_life_of_the_code(): void
     {
@@ -488,6 +587,7 @@ class BotCodeTest extends TestCase
         $this->verifySms()->assertStatus(202)->assertJsonPath('data.reason', 'approval_required');
 
         // Blocked, then let in again
+        $this->travel(61)->seconds();
         $this->blockTheBot();
         $this->ask()->assertOk();
         $this->telegramAnswer = null;
@@ -809,6 +909,47 @@ class BotCodeTest extends TestCase
         $this->botCode(self::OTHER_PHONE, '7301');
     }
 
+    /** @return array<string, array{string, int}> */
+    public static function ceilings(): array
+    {
+        return ['a minute' => ['platform_per_minute', 60], 'a day' => ['platform_per_day', 86400]];
+    }
+
+    #[DataProvider('ceilings')]
+    public function test_the_platforms_codes_have_a_ceiling_and_past_it_the_sms_goes(string $limit, int $seconds): void
+    {
+        config(["customer_app.bot_code.{$limit}" => 2, 'customer_app.bot_code.per_day' => 3]);
+        $warnings = [];
+        Event::listen(MessageLogged::class, function (MessageLogged $event) use (&$warnings): void {
+            $warnings[] = $event->message;
+        });
+        $first = $this->customer(telegramId: self::CHAT);
+        $this->customer(self::OTHER_PHONE, '7301');
+        $this->botCode();
+        $this->botCode(self::OTHER_PHONE, '7301');
+
+        foreach (range(1, 4) as $i) {
+            $this->ask()->assertOk()->assertExactJson(self::SMS_ANSWER);
+        }
+        $this->assertCount(2, $this->bot);
+        $this->assertSame(1, count(array_filter($warnings, fn (string $line) => str_contains($line, 'customer_app.bot_code') && str_contains($line, 'used up'))), 'said once');
+        // Not held against the account, which gets its codes again afterwards
+        $this->assertSame(1, RateLimiter::attempts('auth:bot-code:day:' . $first->id));
+        $this->travel($seconds + 1)->seconds();
+        $this->botCode();
+    }
+
+    public function test_most_of_the_days_codes_used_is_said_once(): void
+    {
+        config(['customer_app.bot_code.platform_per_day' => 5]);
+        Log::spy();
+        $this->customer(telegramId: self::CHAT);
+        foreach (range(1, 5) as $i) {
+            $this->botCode();
+        }
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message) => str_contains($message, '80%'));
+    }
+
     public function test_the_platforms_sms_budget_does_not_hold_the_bot_back_but_the_fallback(): void
     {
         config(['auth.phone_verification.global_per_minute' => 1]);
@@ -896,6 +1037,37 @@ class BotCodeTest extends TestCase
         $this->assertSame(1, $this->smsCount());
     }
 
+    /** The bot's minute began with the refused request: `auto` can be asked again only when both are over */
+    public function test_the_refusal_says_when_the_same_request_goes_through(): void
+    {
+        $this->withTheLimits();
+        $this->customer(telegramId: self::CHAT);
+        $this->blockTheBot();
+        $this->ask(channel: null)->assertOk();
+        $this->travel(20)->seconds();
+        $this->assertWaits($this->ask());
+        $this->assertWaits($this->ask(channel: 'sms'), 40);
+
+        $this->travel(60)->seconds();
+        $this->ask()->assertOk()->assertExactJson(self::SMS_ANSWER);
+    }
+
+    public function test_a_refused_request_costs_none_of_the_hours_five(): void
+    {
+        $this->withTheLimits();
+        $this->customer(telegramId: self::CHAT);
+        $this->blockTheBot();
+        foreach (range(1, 5) as $i) {
+            $this->ask(channel: null)->assertOk();
+            if ($i < 5) {
+                $this->assertWaits($this->ask());
+            }
+            $this->travel(61)->seconds();
+        }
+        $this->assertSame(5, $this->smsCount());
+        $this->assertWaitsLong($this->ask(channel: null));
+    }
+
     /** The word opens nothing on the other route: POST /phone/send-code always ends in an SMS */
     public function test_channel_is_no_way_round_the_minute_of_the_other_route(): void
     {
@@ -969,9 +1141,19 @@ class BotCodeTest extends TestCase
         $this->verifySms(self::OTHER_DEVICE)->assertStatus(202)->assertJsonPath('data.reason', 'existing_account');
 
         $this->newProcess();
+        // The refused one was given back
         $this->telegramAnswer = null;
+        $this->botCode();
+        $this->newProcess();
         $this->ask()->assertOk()->assertExactJson(self::SMS_ANSWER);
-        $this->assertCount(2, $this->botCodes(), 'two an hour');
+        $this->assertCount(3, $this->botCodes(), 'two an hour, and the refused one');
+        $this->newProcess();
+        $this->telegramSays(502, 'Bad Gateway');
+        RateLimiter::clear('auth:bot-code:hour:' . User::sole()->id);
+        $this->ask()->assertOk();
+        $this->newProcess();
+        $this->ask()->assertOk();
+        $this->assertCount(4, $this->botCodes(), 'Telegram is known to be down');
         $this->minutes = true;
         $this->newProcess();
         $this->ask(channel: 'sms')->assertStatus(429);
@@ -992,6 +1174,7 @@ class BotCodeTest extends TestCase
             RateLimiter::clear('auth:bot-code:day:' . User::sole()->id);
             $this->telegramAnswer = $answer;
             $this->ask()->assertOk();
+            $this->travel(61)->seconds();
         }
         $codes = $this->botCodes('7355512345');
         $this->assertCount(count(self::telegramFailures()), $codes);

@@ -91,7 +91,7 @@ class PhoneLoginController extends Controller
             }
         }
         if ($request->has('channel')) {
-            OtpSendLimits::takeSmsMinute((string) $request->phone);
+            OtpSendLimits::takeSmsMinute((string) $request->phone, afterBot: $request->input('channel') === 'auto');
         }
 
         // The store reviewers of the staff apps: nobody reads an SMS there, whoever asks and in every mode below
@@ -155,6 +155,8 @@ class PhoneLoginController extends Controller
             $data['channel'] = $channel;
             if ($channel === BotCode::TELEGRAM) {
                 $data['bot_url'] = CustomerAppServiceProvider::botUrl();
+            } else {
+                app(BotCode::class)->smsGoes((string) $request->phone);
             }
         }
 

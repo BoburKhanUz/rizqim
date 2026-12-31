@@ -210,7 +210,7 @@ qilgan bo'lmasin) qurilma tanish emas. Demak "tanish"ning yagona ma'nosi: **o'sh
 - **Bot bloklangan**: Telegram'ning o'z so'zi bilan (403 yoki `chat not found`) to'g'ri SMS koddan keyin H2c o'rniga H2d. Narxi: botni bloklagan
   odamning raqamini olgan kishi H3 siz H2d ga yetadi (Telegram'siz hisobdagi kabi); H4 xabari boshqa qurilmalarga boradi. Egasi oxirgi
   24 soatda kirishni rad etgan bo'lsa istisno ishlamaydi.
-- Bitta raqamga daqiqasiga bitta SMS va bitta bot kodi; hisobga soatiga 5, kuniga 10 bot kodi. O'chirish: `CUSTOMER_BOT_CODE_ENABLED=false`.
+- Bitta raqamga daqiqasiga bitta SMS va bitta bot kodi; hisobga soatiga 5, kuniga 10, platformaga kuniga 3000 bot kodi. O'chirish: `CUSTOMER_BOT_CODE_ENABLED=false`.
 
 **"Meniki emas" va "Telegram'ga kira olmayman"** (bir xil oqibat; `claim` da `not_mine` yoki `approval/decline`):
 ogohlantirish "Yangi bo'sh hisob ochiladi. Eski buyurtmalar va keshbek unda bo'lmaydi."
@@ -742,7 +742,8 @@ testlari javoblarini shu fayllarga solishtiradi. `customer_app.enabled` o'chiq: 
 | `links.terms`, `links.privacy`, `links.delete_account`, `links.support` | sozlamada emas, hisoblanadi | `{services.site.url}/shartlar`, `/maxfiylik`, `/hisobni-ochirish` (sahifalar bor **[T]**: `infra/landing/site/`), `https://t.me/{services.telegram.bot_username}` |
 | `unknown_sms.per_day`, `.per_minute`, `.per_address_per_day`, `.per_phone_per_day` | `CUSTOMER_APP_UNKNOWN_SMS_*` | 300, 10, 40, 5 |
 | `bot_code.enabled` (H3a) | `CUSTOMER_BOT_CODE_ENABLED` | `true` |
-| `bot_code.per_hour`, `.per_day`, `.timeout` (H3a; muhitdan o'qilmaydi) | — | 5, 10, 4.0 s |
+| `bot_code.per_hour`, `.per_day`, `.platform_per_minute`, `.platform_per_day` (H3a; muhitdan o'qilmaydi) | — | 5, 10, 60, 3000 |
+| `bot_code.timeout`, `.down_for`, `.down_at_most` (H3a; muhitdan o'qilmaydi) | — | 2.5, 45, 60 s |
 | `approval.ttl`, `.per_hour`, `.per_day`, `.device_block_hours` | — | 600 s, 3, 5, 24 |
 | `claim.ttl`, `selection.ttl`, `phone_change.ttl` | — | 600 s, 300 s, 900 s |
 | `proof_max_age_days` | — | 180 |

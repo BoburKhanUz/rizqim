@@ -9,6 +9,7 @@ use App\Services\Auth\PhoneOtpService;
 use App\Services\Telegram\TelegramBotApi;
 use App\Support\RedisAway\StandIn;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -24,7 +25,8 @@ use Illuminate\Support\Facades\RateLimiter;
  * code is never one, nor the other way round.
  *
  * Telegram is asked while the app waits (the app must be told where the code went), for customer_app.bot_code.timeout
- * seconds at most, and the code is kept only once Telegram took it: one that the app was not told of opens nothing.
+ * seconds at most, and the code is kept only once Telegram took it: one that the app was not told of opens nothing. When
+ * Telegram does not answer, nobody asks it for a while (leaveAlone).
  */
 class BotCode
 {
@@ -39,6 +41,9 @@ class BotCode
 
     /** Telegram's own word that the bot cannot write to this person */
     private const UNREACHABLE = 3;
+
+    /** Telegram did not answer a moment ago: nobody waits for it now */
+    private const DOWN = 'auth:bot-code:telegram-down';
 
     public function __construct(
         protected PhoneOtpService $otp,
@@ -57,7 +62,7 @@ class BotCode
      */
     public function send(string $phone): bool
     {
-        if (!self::enabled() || !$this->api->isConfigured()) {
+        if (!self::enabled() || !$this->api->isConfigured() || StandIn::memory()->has(self::DOWN)) {
             return false;
         }
 
@@ -78,6 +83,9 @@ class BotCode
         // What Telegram said last is what counts for the SMS code that follows (takeUnreachable)
         if ($outcome === self::UNREACHABLE) {
             StandIn::memory()->put(self::unreachableKey($user, $phone), true, PhoneOtpService::CODE_TTL_SECONDS);
+            // No code went, so none counts: or a stranger who asks ten times leaves the holder of a blocked bot with a
+            // confirmation in that bot for the rest of the day
+            $this->giveBack($user);
         } else {
             StandIn::memory()->forget(self::unreachableKey($user, $phone));
         }
@@ -131,6 +139,18 @@ class BotCode
     }
 
     /**
+     * An SMS code goes to the phone and Telegram had no new word: what it said last (takeUnreachable) lives as long as
+     * this code does. Nothing is remembered that was not.
+     */
+    public function smsGoes(string $phone): void
+    {
+        $user = self::enabled() ? $this->addressee($phone) : null;
+        if ($user !== null && StandIn::memory()->has(self::unreachableKey($user, $phone))) {
+            StandIn::memory()->put(self::unreachableKey($user, $phone), true, PhoneOtpService::CODE_TTL_SECONDS);
+        }
+    }
+
+    /**
      * For a correct SMS code: Telegram said, when this code was asked for, that the bot cannot write to the account's
      * holder (they blocked it, or are gone), so a confirmation there would never come. Told once, and forgotten with the
      * code. Not when the holder has just refused a sign-in: then the SMS codes are likely in other hands, and it is the
@@ -152,14 +172,61 @@ class BotCode
     }
 
     /**
-     * An account's codes an hour and a day, whoever asks for them.
+     * An account's codes an hour and a day, whoever asks for them, and everybody's together.
      */
     private function withinLimits(User $user): bool
     {
         // Counted with an atomic increment, so parallel requests cannot go past the limit; the hour first, so what it
         // refuses takes nothing from the day
-        return RateLimiter::hit('auth:bot-code:hour:' . $user->id, 3600) <= max(0, (int) config('customer_app.bot_code.per_hour', 5))
-            && RateLimiter::hit('auth:bot-code:day:' . $user->id, 86400) <= max(0, (int) config('customer_app.bot_code.per_day', 10));
+        if (RateLimiter::hit(self::hourKey($user), 3600) > max(0, (int) config('customer_app.bot_code.per_hour', 5))
+            || RateLimiter::hit(self::dayKey($user), 86400) > max(0, (int) config('customer_app.bot_code.per_day', 10))) {
+            return false;
+        }
+        if ($this->withinCeiling()) {
+            return true;
+        }
+        $this->giveBack($user);
+
+        return false;
+    }
+
+    /**
+     * The platform's codes a minute and a day: the end of what guesses at everybody's codes together can come to. Nobody
+     * waits for a code because of it (it goes by SMS), so the log hears of it and not the people on call.
+     */
+    private function withinCeiling(): bool
+    {
+        $perMinute = max(0, (int) config('customer_app.bot_code.platform_per_minute', 60));
+        $perDay = max(0, (int) config('customer_app.bot_code.platform_per_day', 3000));
+
+        $now = RateLimiter::hit('auth:bot-code:platform-minute', 60);
+        if ($now > $perMinute) {
+            if ($now === $perMinute + 1) {
+                Log::warning('customer_app.bot_code: the codes of the minute are used up, SMS instead', ['per_minute' => $perMinute]);
+            }
+
+            return false;
+        }
+
+        $today = RateLimiter::hit('auth:bot-code:platform-day', 86400);
+        if ($today === (int) ceil($perDay * 0.8)) {
+            Log::warning('customer_app.bot_code: 80% of the daily codes of the bot are used', ['used' => $today, 'per_day' => $perDay]);
+        }
+        if ($today === $perDay + 1) {
+            Log::warning('customer_app.bot_code: the codes of the day are used up, SMS instead', ['per_day' => $perDay]);
+        }
+
+        return $today <= $perDay;
+    }
+
+    private function giveBack(User $user): void
+    {
+        foreach ([self::hourKey($user), self::dayKey($user)] as $key) {
+            // (Not when the window ended meanwhile)
+            if (RateLimiter::attempts($key) > 0) {
+                RateLimiter::decrement($key);
+            }
+        }
     }
 
     /**
@@ -168,10 +235,13 @@ class BotCode
     private function deliver(string $chatId, string $text): int
     {
         try {
-            $response = $this->api->call('sendMessage', ['chat_id' => $chatId, 'text' => $text], null, max(1.0, (float) config('customer_app.bot_code.timeout', 4.0)));
+            $response = $this->api->call('sendMessage', ['chat_id' => $chatId, 'text' => $text], null, max(1.0, (float) config('customer_app.bot_code.timeout', 2.5)));
         } catch (\Throwable $e) {
             // No chat, text or token in the log (a transport error quotes the URL with the token)
             Log::warning('A sign-in code could not be handed to Telegram: ' . $e::class);
+            if ($e instanceof ConnectionException) {
+                $this->leaveAlone(null);
+            }
 
             return self::FAILED;
         }
@@ -183,8 +253,22 @@ class BotCode
             return self::UNREACHABLE;
         }
         Log::warning('Telegram did not take a sign-in code', ['status' => $response->status()]);
+        if ($this->api->isRetryable($response)) {
+            $this->leaveAlone($response->status() === 429 ? $this->api->retryAfter($response) : null);
+        }
 
         return self::FAILED;
+    }
+
+    /**
+     * Telegram is down (or has had too much of the bot): for a while the codes go by SMS without asking it. That says
+     * nothing about any one holder, so what is known of them stays as it is.
+     */
+    private function leaveAlone(?int $seconds): void
+    {
+        $seconds = min($seconds ?? (int) config('customer_app.bot_code.down_for', 45), (int) config('customer_app.bot_code.down_at_most', 60));
+
+        StandIn::memory()->put(self::DOWN, true, max(1, $seconds));
     }
 
     /**
@@ -221,6 +305,16 @@ class BotCode
     private static function unreachableKey(User $user, string $phone): string
     {
         return 'auth:bot-code:unreachable:' . self::binding($user) . ':' . PhoneOtpService::phoneKey($phone);
+    }
+
+    private static function hourKey(User $user): string
+    {
+        return 'auth:bot-code:hour:' . $user->id;
+    }
+
+    private static function dayKey(User $user): string
+    {
+        return 'auth:bot-code:day:' . $user->id;
     }
 
     private static function refusedKey(int $userId): string
