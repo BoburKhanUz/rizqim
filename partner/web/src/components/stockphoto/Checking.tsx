@@ -155,10 +155,10 @@ export function Checking({ kind, current, arrived, onRequest, onDone, onDiscarde
   );
   const total = isMore(tally.total) && (
     <div className={cx(!wide && 'px-1')}>
-      <p className="flex flex-wrap items-baseline justify-between gap-x-2 text-headline font-bold text-fg">
+      <p className={cx('flex flex-wrap items-baseline gap-x-2 text-headline font-bold text-fg', !wide && 'justify-between')}>
         <span>{t('sph_total')}</span> <span className="tabular-nums">{formatMoney(tally.total, language)}</span>
       </p>
-      {reason && <p className="mt-1 text-body text-fg-muted">{reason}</p>}
+      {reason && <p className={cx('text-fg-muted', wide ? 'text-footnote' : 'mt-1 text-body')}>{reason}</p>}
     </div>
   );
   const rows = (

@@ -69,7 +69,7 @@ export function LineRow({ row, wide, errors, actions }: LineRowProps) {
   let fields: ReactNode = null;
   if (asks) {
     fields = (
-      <div className="relative z-1 col-span-full flex flex-wrap items-center justify-end gap-2 pt-2 @2xl:col-span-1 @2xl:pt-0">
+      <div className="relative z-1 col-span-full flex flex-wrap items-center justify-end gap-2 pt-2 @3xl:col-span-1 @3xl:pt-0">
         {row.asksQuantity && line.units.length > 1 && <UnitChoice units={line.units} value={row.unit.unit} name={name} onChoose={(unit) => actions.edit(line, { unit, each: null })} />}
         {row.asksQuantity && input(row.quantity, open.includes('quantity'), t('sph_ask_quantity'), (value) => actions.edit(line, { quantity: value }))}
         {row.asksEach && (
@@ -87,7 +87,7 @@ export function LineRow({ row, wide, errors, actions }: LineRowProps) {
       data-line={line.key}
       onFocusCapture={() => actions.look(line)}
       className={cx(
-        'relative grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 px-4 py-[11px] @2xl:min-h-[66px] @2xl:grid-cols-[210px_minmax(0,1fr)_auto_124px] @2xl:items-center',
+        'relative grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 px-4 py-[11px] @xl:min-h-[66px] @xl:grid-cols-[minmax(0,188px)_minmax(0,1fr)_auto_minmax(104px,auto)] @xl:items-center',
         yellow && 'bg-warning-soft/30',
       )}
     >
@@ -106,12 +106,12 @@ export function LineRow({ row, wide, errors, actions }: LineRowProps) {
         </p>
         {second && <p className="text-footnote text-fg-muted [overflow-wrap:anywhere]">{second}</p>}
       </div>
-      <div className="text-right tabular-nums @2xl:contents">
-        <p className={cx('text-body font-bold text-fg @2xl:order-3 @2xl:min-w-16', (asks || options.length > 0) && '@2xl:hidden')}>{quantity}</p>
-        <p className="text-footnote text-fg-muted @2xl:order-5 @2xl:text-body @2xl:font-bold @2xl:text-fg">{amount === null ? '' : formatMoney(amount, language)}</p>
+      <div className="text-right tabular-nums @xl:contents">
+        <p className={cx('text-body font-bold text-fg @xl:order-3 @xl:min-w-16', (asks || options.length > 0) && '@xl:hidden')}>{quantity}</p>
+        <p className="text-footnote text-fg-muted @xl:order-5 @xl:text-body @xl:font-bold @xl:text-fg">{amount === null ? '' : formatMoney(amount, language)}</p>
       </div>
       {reasons.length > 0 && (
-        <div className="col-span-full text-footnote font-bold text-warning-soft-fg @2xl:order-2 @2xl:col-span-1">
+        <div className="col-span-full text-footnote font-bold text-warning-soft-fg @xl:order-2 @xl:col-span-1">
           {reasons.map((reason) => (
             <p key={reason} className="[overflow-wrap:anywhere]">
               {reason}
@@ -119,10 +119,10 @@ export function LineRow({ row, wide, errors, actions }: LineRowProps) {
           ))}
         </div>
       )}
-      {reasons.length === 0 && <span aria-hidden="true" className="hidden @2xl:order-2 @2xl:block" />}
-      {fields && <div className="contents @2xl:order-3 @2xl:block">{fields}</div>}
+      {reasons.length === 0 && <span aria-hidden="true" className="hidden @xl:order-2 @xl:block" />}
+      {fields && <div className="contents @xl:order-6 @3xl:order-3 @3xl:block">{fields}</div>}
       {options.length > 0 && (
-        <div ref={choice} role="group" aria-label={name} className={cx('relative z-1 col-span-full grid-cols-2 gap-2 pt-2.5 @2xl:order-3 @2xl:col-span-1 @2xl:flex @2xl:pt-0', expanded ? 'grid' : 'hidden')}>
+        <div ref={choice} role="group" aria-label={name} className={cx('relative z-1 col-span-full grid-cols-2 gap-2 pt-2.5 @xl:order-3 @xl:col-span-1 @xl:flex @xl:pt-0', expanded ? 'grid' : 'hidden')}>
           {options.map((option, index) => (
             <button
               key={`${option.quantity}|${option.amount}`}
@@ -133,20 +133,20 @@ export function LineRow({ row, wide, errors, actions }: LineRowProps) {
                 setExpanded(false);
               }}
               className={cx(
-                'min-h-11.5 rounded-control border px-3 text-body font-bold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand @2xl:min-h-11',
+                'min-h-11.5 rounded-control border px-3 text-body font-bold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand @xl:min-h-11',
                 index === chosen ? 'border-fg bg-fg text-surface' : 'border-line bg-surface text-fg',
               )}
             >
               {optionText(row, index, words)}
             </button>
           ))}
-          <button type="button" onClick={() => actions.open(line)} className="col-span-2 min-h-11 rounded-control text-body font-bold text-brand focus-visible:outline-2 focus-visible:outline-brand @2xl:hidden">
+          <button type="button" onClick={() => actions.open(line)} className="col-span-2 min-h-11 rounded-control text-body font-bold text-brand focus-visible:outline-2 focus-visible:outline-brand @xl:hidden">
             {t('sph_other')}
           </button>
         </div>
       )}
       {errors && Object.keys(errors).length > 0 && (
-        <p role="alert" className="col-span-full pt-1 text-footnote font-bold text-danger-soft-fg @2xl:order-6">
+        <p role="alert" className="col-span-full pt-1 text-footnote font-bold text-danger-soft-fg @xl:order-6">
           {[...new Set(Object.values(errors))].join(' ')}
         </p>
       )}

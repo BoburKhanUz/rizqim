@@ -191,10 +191,11 @@ export interface Tally {
   total: string;
 }
 
+// What is asked stands first, as long as the list is open: nothing moves under the finger that answers it
 export function tally(lines: readonly StockLine[], edits: Edits): Tally {
   const result: Tally = { rows: [], skipped: [], open: 0, yellow: false, total: '0' };
   let total = 0n;
-  for (const line of lines) {
+  for (const line of [...lines.filter((one) => one.ask), ...lines.filter((one) => !one.ask)]) {
     const row = rowOf(line, edits);
     if (editOf(line, edits)?.skip) {
       result.skipped.push(row);
