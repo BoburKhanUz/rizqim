@@ -2966,7 +2966,7 @@ export interface paths {
          *     backup_stale, scheduler_stale; M3: db_connections, db_long_transaction, db_lock_waits, wal_archive,
          *     pitr_backup_stale, restore_drill_stale, disk_usage, redis_memory, queue_worker_stale, realtime_down, table_bloat,
          *     partitions, tls_expiry; M5: pos_sync_signature; review 17: sms_failures; Wave H: owner_reports; Wave P: client_errors;
-         *     wave S: sweep_queue_age, reports_queue_age; Phase 8: alerts_expired_spike, alerts_queue_age). `action`: what to do when it fires, one sentence. `severity` is the kind's highest (some
+         *     wave S: sweep_queue_age, reports_queue_age; Phase 8: alerts_expired_spike, alerts_queue_age; photos_queue_age). `action`: what to do when it fires, one sentence. `severity` is the kind's highest (some
          *     kinds' alerts start as a warning and become critical). `fields` says what each threshold means (label, unit, allowed range) and is null
          *     for a threshold the kind does not use; `defaults` are the built-in values. `telegram_configured`: whether an ops
          *     (or superadmin) chat is set, i.e. whether `telegram: true` reaches anyone.
@@ -10941,9 +10941,10 @@ export interface paths {
          * An import
          * @description `items`: the dishes of the photos read so far (`photos[].status` = `done`), in the order of the paper; empty once the
          *     import is applied or discarded. `box`: where the dish's line is on its photo, as parts of its width and height
-         *     (approximate; null: not known). `price` null with a `reason` waits for a person: `unreadable`; `corrected` by hand or
-         *     two prices for one thing (`options`: what was seen, the newest first); `zeros`, too many or too few of them (`options`: the likely
-         *     one, the one read). `existing`: the menu has a dish of this name; `variant_id` and `price` only when one variant stands against
+         *     (approximate; null: not known). `price` null with a `reason` waits for a person: `unreadable` (`options`: empty,
+         *     or the one number that was read and is hardly this price, such as a bare 2024); `corrected` by hand or two prices for one thing
+         *     (`options`: what was seen, the newest first; then their other readings, 800 000 for 800); `zeros`, too many or too few of them
+         *     (`options`: the likely one, the one read; or the printed 800, then 800 000). `existing`: the menu has a dish of this name; `variant_id` and `price` only when one variant stands against
          *     one. `photos[].reason`: `unreadable` (no menu can be read on it) or `unavailable` (nobody could read it).
          */
         get: operations["menuImport.show"];
@@ -20667,7 +20668,7 @@ export interface components {
          * @description Why a price read from a photo is left empty for a person to type.
          *     | |
          *     |---|
-         *     | `unreadable` <br/> Not legible |
+         *     | `unreadable` <br/> Not legible; or read, but hardly this size's price: a bare "2024", or "/kg" behind a size of another name |
          *     | `corrected` <br/> Corrected by hand, or two prices for one thing |
          *     | `zeros` <br/> Zeros too many or too few against its neighbours, or "25" on a photo that also writes prices in full |
          * @enum {string}
@@ -30219,7 +30220,7 @@ export interface operations {
         parameters: {
             query?: {
                 state?: "active" | "all" | "open" | "acknowledged" | "resolved" | null;
-                kind?: "failed_jobs_spike" | "queue_backlog" | "pos_device_offline" | "fiscal_failures" | "settlement_failures" | "backup_stale" | "scheduler_stale" | "db_connections" | "db_long_transaction" | "db_lock_waits" | "wal_archive" | "pitr_backup_stale" | "restore_drill_stale" | "disk_usage" | "redis_memory" | "queue_worker_stale" | "realtime_down" | "table_bloat" | "partitions" | "tls_expiry" | "pos_sync_signature" | "sms_failures" | "owner_reports" | "client_errors" | "statement_unbalanced" | "ofd_marketplace" | "sweep_queue_age" | "reports_queue_age" | "alerts_expired_spike" | "alerts_queue_age" | null;
+                kind?: "failed_jobs_spike" | "queue_backlog" | "pos_device_offline" | "fiscal_failures" | "settlement_failures" | "backup_stale" | "scheduler_stale" | "db_connections" | "db_long_transaction" | "db_lock_waits" | "wal_archive" | "pitr_backup_stale" | "restore_drill_stale" | "disk_usage" | "redis_memory" | "queue_worker_stale" | "realtime_down" | "table_bloat" | "partitions" | "tls_expiry" | "pos_sync_signature" | "sms_failures" | "owner_reports" | "client_errors" | "statement_unbalanced" | "ofd_marketplace" | "sweep_queue_age" | "reports_queue_age" | "alerts_expired_spike" | "alerts_queue_age" | "photos_queue_age" | null;
                 severity?: "critical" | "warning" | "info" | null;
                 store_id?: number | null;
                 per_page?: number | null;
