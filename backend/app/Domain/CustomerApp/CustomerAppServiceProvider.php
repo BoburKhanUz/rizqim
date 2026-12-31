@@ -78,13 +78,22 @@ class CustomerAppServiceProvider extends ServiceProvider
     public static function links(): array
     {
         $site = rtrim((string) config('services.site.url'), '/');
-        $bot = ltrim(trim((string) config('services.telegram.bot_username')), '@');
 
         return [
             'terms' => $site . '/shartlar',
             'privacy' => $site . '/maxfiylik',
             'delete_account' => $site . '/hisobni-ochirish',
-            'support' => $bot === '' ? '' : 'https://t.me/' . $bot,
+            'support' => self::botUrl() ?? '',
         ];
+    }
+
+    /**
+     * The platform's bot, or null while its name is not set.
+     */
+    public static function botUrl(): ?string
+    {
+        $bot = ltrim(trim((string) config('services.telegram.bot_username')), '@');
+
+        return $bot === '' ? null : 'https://t.me/' . $bot;
     }
 }

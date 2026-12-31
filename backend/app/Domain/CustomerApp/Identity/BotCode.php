@@ -1,0 +1,230 @@
+<?php
+
+namespace App\Domain\CustomerApp\Identity;
+
+use App\Domain\CustomerApp\CustomerAppServiceProvider;
+use App\Models\User;
+use App\Services\Auth\AccountLinkingService;
+use App\Services\Auth\PhoneOtpService;
+use App\Services\Telegram\TelegramBotApi;
+use App\Support\RedisAway\StandIn;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
+
+/**
+ * The owner's rule of 31.12.2026 (PHASE9 plan, H3a): the customer app's sign-in code goes through the Telegram bot when
+ * the phone has one account and that account's Telegram takes the message; otherwise by SMS, as ever.
+ *
+ * Such a code proves the account's Telegram, not the phone's SIM, and it opens the account whole, without the
+ * confirmation of H3. So it is a kind of its own among the codes (phone_verifications.purpose), and the kind names the
+ * account AND its Telegram: a code fits only while the phone still has that one account with that one Telegram. An SMS
+ * code is never one, nor the other way round.
+ *
+ * Telegram is asked while the app waits (the app must be told where the code went), for customer_app.bot_code.timeout
+ * seconds at most, and the code is kept only once Telegram took it: one that the app was not told of opens nothing.
+ */
+class BotCode
+{
+    /** POST /auth/phone/send-code `channel` in the answer, and POST /auth/phone/verify `channel` */
+    public const TELEGRAM = 'telegram';
+
+    public const SMS = 'sms';
+
+    private const SENT = 1;
+
+    private const FAILED = 2;
+
+    /** Telegram's own word that the bot cannot write to this person */
+    private const UNREACHABLE = 3;
+
+    public function __construct(
+        protected PhoneOtpService $otp,
+        protected AccountLinkingService $linking,
+        protected TelegramBotApi $api,
+    ) {}
+
+    public static function enabled(): bool
+    {
+        return CustomerAppServiceProvider::enabled() && config('customer_app.bot_code.enabled') === true;
+    }
+
+    /**
+     * Sends a code to the Telegram of the phone's one account. False: nothing usable was sent, for whatever reason, and
+     * the code goes by SMS.
+     */
+    public function send(string $phone): bool
+    {
+        if (!self::enabled() || !$this->api->isConfigured()) {
+            return false;
+        }
+
+        // Read only: whoever asks has proved nothing yet
+        $user = $this->addressee($phone);
+        if ($user === null || $user->blocked_at !== null) {
+            return false;
+        }
+        $purpose = self::purpose($user);
+        // (With the day's guesses used up the code could not fit: the SMS)
+        if (!$this->otp->guessesLeft($purpose, $phone) || !$this->withinLimits($user)) {
+            return false;
+        }
+
+        $code = PhoneOtpService::newCode();
+        $outcome = $this->deliver((string) $user->telegram_id, BotMessages::signInCode($code));
+
+        // What Telegram said last is what counts for the SMS code that follows (takeUnreachable)
+        if ($outcome === self::UNREACHABLE) {
+            StandIn::memory()->put(self::unreachableKey($user, $phone), true, PhoneOtpService::CODE_TTL_SECONDS);
+        } else {
+            StandIn::memory()->forget(self::unreachableKey($user, $phone));
+        }
+        if ($outcome !== self::SENT) {
+            return false;
+        }
+
+        $this->otp->keep($phone, $code, $purpose);
+        $this->otp->rememberAsk($phone, self::TELEGRAM);
+
+        return true;
+    }
+
+    /**
+     * The account a code from the bot is for: the only one that holds the phone's proof, with a Telegram of its own.
+     */
+    public function addressee(string $phone): ?User
+    {
+        /** @var Collection<int, User> $holders */
+        $holders = $this->linking->currentCandidates($phone);
+        $user = $holders->count() === 1 ? $holders->first() : null;
+
+        return $user !== null && AccountLinkingService::hasTelegram($user) && $user->getAttribute('erased_at') === null ? $user : null;
+    }
+
+    /**
+     * Whether $code is a live code the bot sent to $user (addressee()) for $phone; it is spent then. Every refusal is
+     * counted and costs the work of checking one code, whether or not there is an account.
+     */
+    public function fits(?User $user, string $phone, string $code): bool
+    {
+        if ($user !== null && self::enabled()) {
+            $fits = $this->otp->spend(self::purpose($user), $phone, $code);
+        } else {
+            Hash::make($code);
+            $fits = false;
+        }
+
+        $fits ? $this->otp->forgetAsk($phone, self::TELEGRAM) : $this->otp->countRefusal($phone, self::TELEGRAM);
+
+        return $fits;
+    }
+
+    /**
+     * Why the code was refused, for the app's screen (PhoneOtpService::refusalReason: from what the caller did, never
+     * from what is there). With the switch off no code of the bot can fit, whoever asks.
+     */
+    public function refusalReason(string $phone): string
+    {
+        return self::enabled() ? $this->otp->refusalReason($phone, self::TELEGRAM) : PhoneOtpService::CODE_EXPIRED;
+    }
+
+    /**
+     * For a correct SMS code: Telegram said, when this code was asked for, that the bot cannot write to the account's
+     * holder (they blocked it, or are gone), so a confirmation there would never come. Told once, and forgotten with the
+     * code. Not when the holder has just refused a sign-in: then the SMS codes are likely in other hands, and it is the
+     * holder who must be asked (SignInApproval, SignInNotices call holderRefused).
+     */
+    public function takeUnreachable(User $user, string $phone): bool
+    {
+        $unreachable = StandIn::memory()->pull(self::unreachableKey($user, $phone)) === true;
+
+        return $unreachable && self::enabled() && !StandIn::memory()->has(self::refusedKey((int) $user->id));
+    }
+
+    /**
+     * The account's holder said "this was not me" (in the bot or in the app).
+     */
+    public static function holderRefused(int $userId): void
+    {
+        StandIn::memory()->put(self::refusedKey($userId), true, max(1, (int) config('customer_app.approval.device_block_hours', 24)) * 3600);
+    }
+
+    /**
+     * An account's codes an hour and a day, whoever asks for them.
+     */
+    private function withinLimits(User $user): bool
+    {
+        // Counted with an atomic increment, so parallel requests cannot go past the limit; the hour first, so what it
+        // refuses takes nothing from the day
+        return RateLimiter::hit('auth:bot-code:hour:' . $user->id, 3600) <= max(0, (int) config('customer_app.bot_code.per_hour', 5))
+            && RateLimiter::hit('auth:bot-code:day:' . $user->id, 86400) <= max(0, (int) config('customer_app.bot_code.per_day', 10));
+    }
+
+    /**
+     * @return self::SENT|self::FAILED|self::UNREACHABLE
+     */
+    private function deliver(string $chatId, string $text): int
+    {
+        try {
+            $response = $this->api->call('sendMessage', ['chat_id' => $chatId, 'text' => $text], null, max(1.0, (float) config('customer_app.bot_code.timeout', 4.0)));
+        } catch (\Throwable $e) {
+            // No chat, text or token in the log (a transport error quotes the URL with the token)
+            Log::warning('A sign-in code could not be handed to Telegram: ' . $e::class);
+
+            return self::FAILED;
+        }
+
+        if ($response->successful() && $response->json('ok') === true) {
+            return self::SENT;
+        }
+        if (self::saysUnreachable($response)) {
+            return self::UNREACHABLE;
+        }
+        Log::warning('Telegram did not take a sign-in code', ['status' => $response->status()]);
+
+        return self::FAILED;
+    }
+
+    /**
+     * Only Telegram's own words, one by one: the Telegram confirmation of an account is given up for them, so neither a
+     * 403 of a proxy in between nor an error nobody has seen yet counts.
+     */
+    private static function saysUnreachable(Response $response): bool
+    {
+        if ($response->json('ok') !== false) {
+            return false;
+        }
+        $words = match ($response->status()) {
+            403 => "/bot was blocked by the user|user is deactivated|bot can.t initiate conversation with a user/i",
+            400 => '/chat not found/i',
+            default => null,
+        };
+
+        return $words !== null && preg_match($words, (string) $response->json('description')) === 1;
+    }
+
+    /**
+     * The kind of the code (phone_verifications.purpose, 32 characters): the account and its Telegram, as a keyed hash.
+     */
+    private static function purpose(User $user): string
+    {
+        return 'bot:' . substr(self::binding($user), 0, 28);
+    }
+
+    private static function binding(User $user): string
+    {
+        return hash_hmac('sha256', 'bot-code|' . $user->id . '|' . $user->telegram_id, (string) config('app.key'));
+    }
+
+    private static function unreachableKey(User $user, string $phone): string
+    {
+        return 'auth:bot-code:unreachable:' . self::binding($user) . ':' . PhoneOtpService::phoneKey($phone);
+    }
+
+    private static function refusedKey(int $userId): string
+    {
+        return 'auth:bot-code:refused:' . $userId;
+    }
+}

@@ -1336,7 +1336,8 @@ Oyna davomida xato bo'lmasa ogohlantirish o'zi yopiladi.
 
 | Chegara | Standart | Sozlama (`backend/.env`) | Tugasa |
 |---|---|---|---|
-| Bitta raqam, kim va qayerdan so'rasa ham | daqiqasiga 1, soatiga 5 | kodda (`OtpSendLimits`) | 429 |
+| Bitta raqam, kim va qayerdan so'rasa ham | daqiqasiga 1 SMS (va mijoz ilovasida 1 bot kodi), birga soatiga 5 | kodda (`OtpSendLimits`) | 429 |
+| Bitta hisobga bot orqali kod (mijoz ilovasi) | soatiga 5, kuniga 10 | kodda (`config/customer_app.php`, `bot_code`) | kod SMS bilan ketadi |
 | Kirgan odam | daqiqasiga 1, soatiga 5 | kodda | 429 |
 | Kirmagan odam, bitta manzildan (IPv6: /64 tarmog'i) | daqiqasiga 10, soatiga 60, kuniga 200 so'rov | `SMS_OTP_ADDRESS_PER_MINUTE`, `_PER_HOUR`, `_PER_DAY` | 429; kunlik chegarada jurnalga bitta `otp-send: an address used up...` |
 | Hisobi yo'q raqamlar (faqat mijoz ilovasi), bitta manzildan | kuniga 40 | `CUSTOMER_APP_UNKNOWN_SMS_PER_ADDRESS_PER_DAY` | javob o'sha 200, SMS ketmaydi |
@@ -3283,6 +3284,7 @@ migratsiyani qayta yurgizing (DEPLOY.md, 7-bo'lim).
 | `ACCOUNT_DELETION_WAIT_DAYS` | 14 | So'rovdan o'chirishgacha kutish |
 | `ACCOUNT_DELETION_MARKER_MONTHS` | 12 | Qarz yoki ishlatilgan promokod yozilgan belgi necha oy saqlanadi (faqat naqd taqiqi bo'lsa — taqiq tugaguncha) |
 | `ACCOUNT_DELETION_POSTPONE_DAYS` | 30 | Tugamagan (to'lanmagan) buyurtma yoki shikoyat o'chirishni ko'pi bilan necha kun ushlab turadi. Pul — cheksiz: mijozga qaytarilmagan pul (buyurtma qaysi holatda bo'lmasin, kim qaytarishi kerak bo'lmasin), hal qilinmagan qaytarish so'rovi, to'langan, lekin yakunlanmagan buyurtma. Keshbek pul hisoblanmaydi |
+| `CUSTOMER_BOT_CODE_ENABLED` | `true` | Mijoz ilovasining kirish kodi avval Telegram botdan, bo'lmasa SMS. `false` — faqat SMS: Telegram uzoq ishlamay qolsa (har `auto` so'rov 4 soniyagacha kutadi) yoki bot tokeni almashtirilsa |
 | `CUSTOMER_APP_ENABLED` va boshqa `CUSTOMER_APP_*` | `false` | Mijoz ilovasining yo'llari (`config/customer_app.php`; `backend/.env.example` da izohlari bilan) |
 
 Muhitdan o'qilmaydigan, kodda turgan qiymatlar: `account_deletion.run_seconds` (100: kunlik ishning vaqt byudjeti;

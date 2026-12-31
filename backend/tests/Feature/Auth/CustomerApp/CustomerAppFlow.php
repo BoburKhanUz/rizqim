@@ -25,6 +25,9 @@ trait CustomerAppFlow
     /** @var list<array{method: string, params: array<string, mixed>}> every Bot API call, in order */
     protected array $bot = [];
 
+    /** @var (\Closure(array<string, mixed>): mixed)|null what Telegram answers a sendMessage instead of "sent" */
+    protected ?\Closure $telegramAnswer = null;
+
     protected const PHONE = '+998901234567';
     protected const DEVICE = '0190a3b0-0000-7000-8000-0000000000d1';
     protected const OTHER_DEVICE = '0190a3b0-0000-7000-8000-0000000000d2';
@@ -56,6 +59,9 @@ trait CustomerAppFlow
                 $params['reply_markup'] = json_decode($params['reply_markup'], true);
             }
             $this->bot[] = ['method' => basename((string) parse_url($request->url(), PHP_URL_PATH)), 'params' => $params];
+            if ($this->telegramAnswer !== null && end($this->bot)['method'] === 'sendMessage') {
+                return ($this->telegramAnswer)($params);
+            }
 
             return Http::response(['ok' => true, 'result' => ['message_id' => ++$messageId]]);
         }]);
