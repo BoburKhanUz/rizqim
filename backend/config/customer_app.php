@@ -53,7 +53,7 @@ return [
         'per_hour' => 5,
         'per_day' => 10,
         'platform_per_minute' => 60,
-        'platform_per_day' => 3000,
+        'platform_per_day' => 1000,
         'timeout' => 2.5,
         'down_for' => 45,
         'down_at_most' => 60,

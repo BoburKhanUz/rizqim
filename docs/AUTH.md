@@ -145,12 +145,12 @@ qurilma yaratiladi.
 - Bot kodi **raqamga egalikni isbotlamaydi**: `phone_verified_at` yangilanmaydi (H5), o'chirilgan hisob belgisi faqat Telegram id
   bo'yicha qo'llanadi. Qurilma tanish bo'ladi, lekin tasdiqlangan (`vouched`) emas: yangi qurilmada 24 soat keshbek bilan to'lab
   bo'lmaydi. Hisobning Telegram'iga "Hisobingizga yangi qurilmadan kirildi" va **"Bu men emas"** boradi (H4).
-- Chegaralar: bitta hisobga soatiga 5, kuniga 10 bot kodi, butun platformaga daqiqasiga 60, kuniga 3000; undan keyin SMS (platformaniki
+- Chegaralar: bitta hisobga soatiga 5, kuniga 10 bot kodi, butun platformaga daqiqasiga 60, kuniga 1000; undan keyin SMS (platformaniki
   tugasa jurnalda `customer_app.bot_code`). Telegram "yozib bo'lmaydi" deb rad etgan urinish hisobning chegarasidan olinmaydi: aks holda
   begona odam ko'p so'rab, botni bloklagan egasini o'sha botdagi tasdiqda qoldirar edi. SMS byudjetlari sarflanmaydi.
 - **Kodni taxmin qilish ehtimoli.** 900 000 xil kod, har kodga 5 urinish, bitta hisobga sutkasiga 30 urinish (SMS kodlarinikidan alohida; tugasa
   `auto` SMS yuboradi). Bitta hisobga: kuniga ko'pi bilan 10 kod × 5 urinish = 50/900 000, ya'ni **18 000 dan 1**; egasi shu kuni 10 ta so'ralmagan
-  kod xabarini oladi. Hamma hisobga birga: 3000 kod × 5 urinish = 15 000/900 000, ya'ni kuniga **60 dan 1** ehtimol bilan qaysidir bitta
+  kod xabarini oladi. Hamma hisobga birga: 1000 kod × 5 urinish = 5000/900 000, ya'ni kuniga **180 dan 1** ehtimol bilan qaysidir bitta
   hisob; buning uchun kamida 300 ta Telegram'li raqam va 15 ta manzil kerak, jurnalda 80% va "used up" qatorlari chiqadi, egasiga H4
   xabari boradi. Shunday hujumda `platform_per_day` ni kamaytiring yoki kalitni o'chiring.
 - **Telegram ishlamay qolsa.** Javob bo'lmasa yoki 5xx bo'lsa 45 soniya, 429 da Telegram aytgan muddat (ko'pi 60 soniya) davomida bot umuman
