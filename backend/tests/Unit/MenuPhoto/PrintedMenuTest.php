@@ -98,6 +98,12 @@ class PrintedMenuTest extends TestCase
             'another count' => ['Manti (5 dona)', 'Manti (3 dona)', false],
             'a litre and a half' => ['Cola 1,5 l', 'Cola 1.5L', true],
             'not fifteen' => ['Cola 1.5 l', 'Cola 15 l', false],
+            'half a portion' => ['Osh 1/2', 'Osh 12', false],
+            'one for free' => ['Somsa 1+1', 'Somsa 11', false],
+            'half and one and two' => ['Osh 1/2', 'Osh 1-2', false],
+            'spaces round the stroke' => ['Osh 1 / 2', 'Osh 1/2', true],
+            'two numbers' => ['Set 1 5', 'Set 15', false],
+            'a dash of another length' => ['Set 1–5', 'Set 1-5', true],
             'another dish' => ["Ko'k choy", 'Qora choy', false],
             'a longer name' => ['Osh', "To'y oshi", false],
         ];
@@ -252,8 +258,8 @@ class PrintedMenuTest extends TestCase
             1 => [$this->read("Lag'mon", 35000), $this->read('Manti (5 dona)', 35000), $this->read("Lag'mon", 38000)],
             3 => [$this->read('ЛАҒМОН', 35000), $this->read('Norin', 30000)],
         ], [
-            NameKey::of('Manti, 5 dona') => ['product_id' => 7, 'variants' => [['id' => 9, 'unit' => 'piece', 'price' => 33000]]],
-            NameKey::of('Norin') => ['product_id' => 8, 'variants' => [['id' => 10, 'unit' => 'piece', 'price' => 30000], ['id' => 11, 'unit' => 'piece', 'price' => 40000]]],
+            NameKey::of('Manti, 5 dona') => ['product_id' => 7, 'variants' => [['id' => 9, 'name' => 'Standart', 'unit' => 'piece', 'price' => 33000]]],
+            NameKey::of('Norin') => ['product_id' => 8, 'variants' => [['id' => 10, 'name' => 'yarim', 'unit' => 'piece', 'price' => 30000], ['id' => 11, 'name' => "to'liq", 'unit' => 'piece', 'price' => 40000]]],
         ]);
 
         $this->assertSame(['1-1', '1-2', '1-3', '3-2'], array_column($items, 'key'), 'the twin of another photo is dropped, the one with another price stays');
@@ -265,9 +271,29 @@ class PrintedMenuTest extends TestCase
     /** A portion's price says nothing about a kilo's: which variant is meant is a person's to say. */
     public function test_an_existing_dish_of_another_unit(): void
     {
-        $menu = ['osh' => ['product_id' => 1, 'variants' => [['id' => 2, 'unit' => 'piece', 'price' => 30000]]]];
+        $menu = ['osh' => ['product_id' => 1, 'variants' => [['id' => 2, 'name' => 'Standart', 'unit' => 'piece', 'price' => 30000]]]];
         $items = ImportItems::of([1 => [$this->read('Osh', 190000, '', ['unit' => 'kg'])]], $menu);
         $this->assertSame(['product_id' => 1, 'variant_id' => null, 'price' => null], $items[0]['existing']);
+    }
+
+    /** One size on the menu and another on the paper: no price of the one for the other. */
+    public function test_an_existing_dish_in_another_size(): void
+    {
+        $variant = fn (?string $read, string $onMenu) => ImportItems::of([1 => [$this->read('Osh', 24000, '', ['name' => $read])]],
+            ['osh' => ['product_id' => 1, 'variants' => [['id' => 2, 'name' => $onMenu, 'unit' => 'piece', 'price' => 38000]]]])[0]['existing'];
+
+        $this->assertSame(['product_id' => 1, 'variant_id' => null, 'price' => null], $variant('yarim', "to'liq"));
+        foreach ([[null, 'Standart'], [null, "to'liq"], ['yarim', 'Standart'], ['Standart', "to'liq"], ['1 SIX', '1 six'], ["To'liq", 'Тўлиқ']] as [$read, $onMenu]) {
+            $this->assertSame(['product_id' => 1, 'variant_id' => 2, 'price' => 38000], $variant($read, $onMenu), "{$read} / {$onMenu}");
+        }
+    }
+
+    /** Names of signs alone have nothing in common but having no letters. */
+    public function test_a_name_without_letters_is_like_no_other(): void
+    {
+        $items = ImportItems::of([1 => [$this->read('***', 5000), $this->read('???', 5000)]], ['' => ['product_id' => 1, 'variants' => []]]);
+        $this->assertSame([null, null], array_column($items, 'existing'));
+        $this->assertCount(2, $items);
     }
 
     public function test_zeros_are_looked_at_under_one_heading(): void

@@ -114,13 +114,13 @@ final class MenuImports
     private function menu(int $storeId): array
     {
         $menu = [];
-        $products = Product::query()->where('store_id', $storeId)->with('variants:id,product_id,unit,price')
+        $products = Product::query()->where('store_id', $storeId)->with('variants:id,product_id,name,unit,price')
             ->orderByRaw("CASE WHEN status = 'active' THEN 0 ELSE 1 END")->orderBy('id')->get(['id', 'name']);
         foreach ($products as $product) {
             $menu[NameKey::of((string) $product->name)] ??= [
                 'product_id' => $product->id,
                 'variants' => array_values($product->variants->map(fn (ProductVariant $variant) => [
-                    'id' => $variant->id, 'unit' => $variant->unit->value, 'price' => self::som($variant),
+                    'id' => $variant->id, 'name' => $variant->name, 'unit' => $variant->unit->value, 'price' => self::som($variant),
                 ])->all()),
             ];
         }
