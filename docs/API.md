@@ -7726,6 +7726,10 @@ Qiymatlar `backend/database/data/reference_names_ru.php` dan (migratsiya va `Loc
 ruscha nom yo'q yoki qator panelda qo'shilgan; qator boshqa joy nomiga o'zgartirilsa `name_ru` tozalanadi (o'sha
 nomning boshqacha yozilishi uni saqlaydi).
 
+**Manzil matni.** Javobdagi `address` da viloyat va tuman nomi ruscha kelsa, server uni ro'yxatdagi o'zbekcha nomga almashtiradi
+("Алтынкульский район" → "Oltinko'l tumani"); ko'cha va ro'yxatda yo'q nomlar o'zgarmaydi. `district` va `region` provayder
+aytganicha qoladi: ilova ularni `/locations` bilan solishtiradi.
+
 **Xaritadan kelgan nom.** `GET /geocode/reverse` va `/geocode/search` tuman nomini Nominatim manzilining `county`,
 `city_district`, `district`, `city` maydonlaridan birinchi bo'sh bo'lmaganidan, viloyatni `state` dan oladi (so'ralgan
 til: standart `uz,ru`; `NominatimGeocoder`). Bu nom ro'yxat qatoriga quyidagi qoida bilan solishtiriladi (serverda
