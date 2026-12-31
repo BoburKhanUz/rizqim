@@ -52,17 +52,19 @@ class ReadMenuPhoto implements ShouldQueue
 
     public function handle(): void
     {
-        if (!MenuPhoto::onFor($this->storeId)) {
-            if ($this->waiting()->exists()) {
-                $this->finish(null, MenuImportPhotoFailure::UNAVAILABLE);
-            }
+        $photo = $this->wanted()->whereNull('started_at')->first();
+        if ($photo === null) {
+            return;
+        }
+        // Given up (MenuImportPhoto::state()): the person has been told, and it stays so now that the line moves again
+        if ($photo->state() === MenuImportPhotoStatus::FAILED || !MenuPhoto::onFor($this->storeId)) {
+            $this->finish(null, MenuImportPhotoFailure::UNAVAILABLE);
 
             return;
         }
-        if ($this->waiting()->update(['started_at' => now()]) !== 1) {
+        if ($this->wanted()->whereNull('started_at')->update(['started_at' => now()]) !== 1) {
             return;
         }
-        $photo = MenuImportPhoto::query()->where('store_id', $this->storeId)->findOrFail($this->photoId);
         $began = microtime(true);
 
         try {
@@ -96,17 +98,6 @@ class ReadMenuPhoto implements ShouldQueue
     {
         return Category::query()->where('is_active', true)->whereDoesntHave('children')->orderBy('sort_order')->pluck('name', 'id')
             ->mapWithKeys(fn (mixed $name, int|string $id) => [(int) $id => (string) $name])->all();
-    }
-
-    /**
-     * The photo while nobody has begun to read it. Past its time in the queue the person has been told that nobody could
-     * (MenuImportPhoto::state()): then it is left alone.
-     *
-     * @return Builder<MenuImportPhoto>
-     */
-    private function waiting(): Builder
-    {
-        return $this->wanted()->whereNull('started_at')->where('created_at', '>=', now()->subMinutes((int) config('menu.photo.queued_minutes')));
     }
 
     /**
