@@ -51,7 +51,7 @@ final class ClaudeMenuReader implements MenuReader
         private readonly string $model,
         private readonly string $effort,
         private readonly string $baseUrl,
-        private readonly int $seconds,
+        private readonly float $seconds,
         private readonly int $maxTokens,
         private readonly \Closure $http,
     ) {}
@@ -63,7 +63,7 @@ final class ClaudeMenuReader implements MenuReader
             (string) config('menu.photo.model'),
             (string) config('menu.photo.effort'),
             (string) config('menu.photo.base_url'),
-            (int) config('menu.photo.timeout'),
+            (float) config('menu.photo.timeout'),
             (int) config('menu.photo.max_tokens'),
             fn () => new HttpClient(['connect_timeout' => (int) config('menu.photo.connect_timeout')]),
         );

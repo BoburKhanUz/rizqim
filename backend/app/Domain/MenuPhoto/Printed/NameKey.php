@@ -24,6 +24,7 @@ final class NameKey
         // 1.5 and 1,5 are one number, and not 15
         $key = (string) preg_replace('/(?<=\d)[.,](?=\d)/', '.', $key);
 
-        return (string) preg_replace('/(?<!\d)\.|\.(?!\d)|[^\p{L}\p{N}.]+/u', '', $key);
+        // Letters and digits stay; ʻ and ʼ count as letters of their own kind (Lm) in Unicode, and go
+        return (string) preg_replace('/(?<!\d)\.|\.(?!\d)|[^\p{Ll}\p{Lo}\p{N}.]+/u', '', $key);
     }
 }
