@@ -44,6 +44,9 @@ Qoidalar:
 - **Miqdorni server hisoblaydi.** AI qog'ozdagini beradi: «2 мешок», «25 кг», «900 000». 2 × 25 = 50 kg ni server chiqaradi.
 - **Qator tekshiruvi:** miqdor × narx = summa chiqmasa, shu qator so'raladi. Qatorlar yig'indisi qog'ozdagi jamidan farq qilsa, farqi ko'rsatiladi.
 - **Qop og'irligi bir marta so'raladi** va shu masalliqning shu qog'ozdagi nomi uchun eslab qolinadi. Qog'ozda og'irlik yozilgan bo'lsa, qog'ozdagisi ustun.
+- **Har masalliq o'z o'lchovida so'raladi.** Ko'kat bog'lamda, tuxum donada, go'sht kiloda. Omborda bor masalliqda o'lchov ma'lum. Yangi masalliqda
+  o'lchov bir marta tanlanadi: kg, litr, dona yoki bog'lam. Bog'lam hisobda dona kabi yuradi, ekranda «bog'lam» deb yoziladi va retseptda
+  «0,5 bog'lam» deb yozsa bo'ladi. Bozorchi goh bog'lamda, goh kiloda olib kelsa, bir bog'lam necha gramm ekani bir marta so'raladi.
 - **Nomlar eslab qolinadi:** «Говядина б/к» bir marta «Go'sht (mol, suyaksiz)»ga bog'lansa, keyingi safar so'ralmaydi. Bu ro'yxat har restoranning o'ziniki.
 - **Yangi masalliqni** faqat masalliq qo'shish huquqi bor odam qo'sha oladi. Huquqi bo'lmasa, qator qolib turadi va buni kim qila olishi aytiladi.
 - **Narx tekshiruvi:** hozirgi «3 barobardan ko'p farq» tekshiruvi har qatorda alohida so'raladi. Birinchi marta kelgan masalliqda solishtirishga narx
