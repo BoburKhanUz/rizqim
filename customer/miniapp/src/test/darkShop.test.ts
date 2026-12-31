@@ -46,3 +46,9 @@ describe.each(DARK.map((block, index) => [['asked for', 'of the system'][index],
     expect(contrast(token('night-muted'), token('night'))).toBeGreaterThanOrEqual(7);
   });
 });
+
+it('the customer has no blue: what is only to know is said in the quiet grey', () => {
+  const shop = blocks(':root[data-look="shop"] {').join('');
+  expect(shop).toContain('--rz-info-soft: var(--rz-soft);');
+  expect(shop).toContain('--rz-info-soft-fg: var(--rz-fg);');
+});

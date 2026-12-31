@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { cx } from '@rizqim/ui';
+import { useLook } from '../../lib/look';
 
 // Everything fixed at the bottom of the screen, stacked in one place: the in-page main button, the cart bar, the
 // navigation. The dock measures itself and publishes its height as --rz-dock-height, which `pb-dock` (the app shell)
@@ -12,6 +13,7 @@ import { cx } from '@rizqim/ui';
 // `withNav`: the last child is a navigation bar that pads itself by the safe area; without one the dock does.
 export function BottomDock({ children, withNav }: { children: ReactNode; withNav: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
+  const shop = useLook() === 'shop';
 
   useLayoutEffect(() => {
     const element = ref.current;
@@ -35,6 +37,8 @@ export function BottomDock({ children, withNav }: { children: ReactNode; withNav
       className={cx(
         'pointer-events-none fixed inset-x-0 bottom-[var(--rz-keyboard,0px)] z-40 mx-auto flex max-w-md flex-col [&>*]:pointer-events-auto',
         !withNav && 'pb-[var(--rz-inset-bottom)]',
+        // Beside the home indicator nothing of the page is seen under its button; a dock that holds nothing covers nothing
+        !withNav && shop && 'not-empty:bg-page',
       )}
     >
       {children}

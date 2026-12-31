@@ -130,7 +130,7 @@ Mijoz ko'radigan ekranlar (Mini App'da mijoz roli, kirishdan oldingi ekran, o'rn
 Xodim ekranlari, hamkor paneli va admin sayt yuqoridagi umumiy ko'rinishda qoladi; `packages/ts/ui` o'zgarmaydi.
 
 `src/lib/look.ts` rolga qarab `<html data-look="shop">` yoki `"staff"` qo'yadi. `shop` da `src/index.css` paket tokenlarini
-qayta bog'laydi (sahifa = `surface`, `brand` = `ink`, `surface-2` va `brand-soft` = `soft`), shuning uchun paketning
+qayta bog'laydi (sahifa = `surface`, `brand` = `ink`, `surface-2`, `brand-soft` va `info-soft` = `soft`: mijoz ekranida ko'k rang yo'q), shuning uchun paketning
 `Button`, `Dialog`, `Field` kabi qismlari ham shu ko'rinishda chiqadi. Telegram bergan ranglar (`--rz-host-*`) avvalgidek ishlaydi.
 Qorong'i temada mijoz ekranining kulranglari tussiz (`fg-muted` `#aeaeb2`): Telegram'ning iPhone'dagi foni `#2c2c2e` oddiy kulrang,
 paketning ko'kimtir kulranglari unda ajralib qoladi. Yangi rang uchala fonda (`#17212b`, `#2c2c2e`, `#1c1c1e`) 4.5 dan past bo'lmasin (`src/test/darkShop.test.ts`).
@@ -174,7 +174,7 @@ bo'lsa, tugma `ink` bo'ladi.
 
 - `ShopButton` (`kind`: `main` 56px, `ink`, `soft`, `link`; `amount` — o'ngdagi summa), havola uchun `shopButtonClasses()`; `RoundButton` — 44px ikonka.
 - Sahifaning asosiy tugmasi: `useMainButton({ text, amount, onClick })`. Uni pastki dock chizadi va klaviatura ustida tutadi. Dock yo'q
-  ekranda yoki tugma yonida yana biror narsa kerak bo'lsa: `<ActionBar>`. O'zi joy qoldiradi, klaviatura ochilsa uning ustida turadi.
+  ekranda yoki tugma yonida yana biror narsa kerak bo'lsa: `<ActionBar>`. O'zi joy qoldiradi, klaviatura ochilsa uning ustida turadi. Uning foni ham, dokning foni ham (ichida biror narsa bo'lsa) ekran chetigacha tushadi: tugma ostidan sahifa yozuvi ko'rinib qolmaydi; bo'sh dok esa hech narsani yopmaydi.
 - `Segmented`, `Chip`, `ChoiceTile`, `ChoiceRow` — tanlovlar; `QuantityStepper` (`size`: `line`, `bar`, `weight`); `ListRow`; `SelectRow` — telefonning o'z ro'yxatidan tanlanadigan qator (filial, vaqt);
   `TextField`, `softFieldClass`. `Segmented` da `note` — bo'lak nega o'chiqligi, `reselect` — olinganini yana bosish ham aytiladi.
 - Bo'lim sahifasi ustida ochiladigan ekran (savatdagi to'lov, manzil, qabul qilingan buyurtma): `useSubPageOpen('step' | 'end')`

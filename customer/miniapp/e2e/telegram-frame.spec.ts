@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { addLavashToCart, addressRow, mainButton } from './cartFlow'
 import type { FakeApi } from './fakeApi'
 import { expect, test, userStorageKey } from './fixtures'
-import { hostedByTelegram, type TelegramHost } from './telegramHost'
+import { hostedByTelegram, HOME_INDICATOR, type TelegramHost } from './telegramHost'
 
 // Inside a Telegram that has a main button of its own (e2e/telegramHost.ts): under the page, below the tabs, in its own
 // letters. The customer's screens never show it: their button is the page's own, above the tabs, in the one orange.
@@ -118,6 +118,44 @@ test('the gift of the invitation is whole on its card, and not on the words', as
       expect.soft(found.size).toBeGreaterThanOrEqual(96)
     }
   }
+})
+
+test('under the button of a page without tabs, beside the home indicator, nothing of the page is seen', async ({ page, api }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 390, height: 600 })
+  await hostedByTelegram(page)
+  const unpaid = api.addOrder({ status: 'new', payment_status: 'pending', payment_method: 'click' })
+  const strip = async () => { await page.waitForTimeout(150); return (await page.screenshot({ clip: { x: 0, y: 600 - HOME_INDICATOR + 2, width: 390, height: HOME_INDICATOR - 2 }, animations: 'disabled' })).toString('base64') }
+  for (const path of ['/profile/addresses/new', `/orders/${unpaid.uuid}`, '/cart']) {
+    if (path === '/cart') {
+      await addLavashToCart(page)
+      await page.getByRole('button', { name: /^Promo-kod/ }).click()
+    } else await page.goto(path)
+    await expect(tabs(page)).toHaveCount(0)
+    await page.waitForLoadState('networkidle')
+    const seen = new Set<string>()
+    for (const y of [0, 40, 85, 130, 10_000]) {
+      await page.evaluate((to) => window.scrollTo(0, to), y)
+      seen.add(await strip())
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollHeight), `${path} scrolls`).toBeGreaterThan(640)
+    expect(seen.size, path).toBe(1)
+  }
+})
+
+test('a restaurant opened with an empty cart is seen down to the edge: no empty strip at the bottom', async ({ page, api }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await hostedByTelegram(page)
+  await page.goto(`/store/${api.store.uuid}`)
+  await expect(page.getByRole('heading', { name: 'Lavash', exact: true })).toBeVisible()
+  await expect(tabs(page)).toHaveCount(0)
+  await page.getByTestId('consent-notice').getByRole('button').click()
+  const edge = () => page.evaluate((y) => {
+    const paints = (element: Element) => element.closest('.fixed') !== null && getComputedStyle(element).backgroundColor !== 'rgba(0, 0, 0, 0)'
+    const all = [...document.querySelectorAll('.fixed')].filter((element) => { const box = element.getBoundingClientRect(); return box.height > 0 && box.top <= y && box.bottom >= y })
+    return all.filter(paints).length
+  }, 844 - HOME_INDICATOR / 2)
+  await expect.poll(edge).toBe(0)
 })
 
 const editProfile = async (page: Page, host: TelegramHost) => {

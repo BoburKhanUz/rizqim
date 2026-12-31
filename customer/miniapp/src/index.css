@@ -139,6 +139,9 @@
   --rz-on-brand: var(--rz-on-ink);
   --rz-brand-soft: var(--rz-soft);
   --rz-brand-soft-fg: var(--rz-fg);
+  /* No blue among the customer's colours: what is only to know is said in the quiet grey */
+  --rz-info-soft: var(--rz-soft);
+  --rz-info-soft-fg: var(--rz-fg);
   --radius-control: 14px;
   --radius-card: 18px;
   --radius-sheet: 28px;
