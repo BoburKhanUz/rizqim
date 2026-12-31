@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { unreadable } from './axe'
 import { OWNER, OWNER_PERMISSIONS, type FakeBackend } from './fake/backend'
-import { paperPicture } from './fake/stockphoto'
+import { paperPicture, SPENT } from './fake/stockphoto'
 import { expect, openSignedIn, test } from './fixtures'
 
 // A stock receipt from a photo of an invoice or of the market list (/stock/receipts/photo): the photo, ONE list in which only what is
@@ -17,7 +17,14 @@ const shot = async (page: Page, name: string, fullPage = false) => {
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' })
 const row = (page: Page, name: string) => page.locator('[data-line]').filter({ has: page.getByRole('button', { name: `${name}: tuzatish`, exact: true }) })
 const enter = (page: Page) => button(page, 'Omborga kirim qilish')
-const noSideways = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+// What sticks out at the side, by its class
+const noSideways = async (page: Page) =>
+  expect(
+    await page.evaluate(() => {
+      const width = document.documentElement.clientWidth
+      return document.documentElement.scrollWidth <= width ? [] : [...document.querySelectorAll('body *')].filter((one) => one.getBoundingClientRect().right > width + 0.5).map((one) => `${one.tagName} ${one.className}`)
+    }),
+  ).toEqual([])
 const applied = (api: FakeBackend) => api.callsTo('POST', /\/apply$/)
 type Body = { lines: Array<Record<string, unknown>>; seen_jumps: string[]; paper: Record<string, unknown> }
 
@@ -103,6 +110,8 @@ test('the market list: the one thing nobody wrote down is asked in its row, by t
   await expect(row(page, "Go'sht (mol, suyaksiz)")).toContainText(/95\s000\sso'mdan/)
   const greens = row(page, "Ko'kat")
   await expect(greens).toContainText('Qancha keldi?')
+  // Both units are read whole
+  expect(await greens.getByRole('button', { name: "bog'lam", exact: true }).evaluate((one) => one.scrollWidth <= one.clientWidth)).toBe(true)
   await shot(page, 'phone-market')
   expect(await unreadable(page)).toEqual([])
 
@@ -168,6 +177,7 @@ test('a yellow row opens its two choices in place; any other row its sheet', asy
   await onion.getByRole('button', { name: 'Boshqa' }).click()
   const sheet = page.getByRole('dialog', { name: 'Qatorni tuzatish' })
   await expect(sheet.getByRole('combobox', { name: 'Masalliq' })).toHaveValue('Piyoz')
+  await expect(sheet.getByLabel("Summasi, so'm")).toHaveValue(/^120\s000$/)
   await shot(page, 'phone-sheet')
   expect(await unreadable(page)).toEqual([])
   await sheet.getByLabel('Miqdori').fill('27,5')
@@ -325,7 +335,7 @@ test('a store of two branches: each has its own paper, and the page says whose i
   api.stockPhoto.ready()
   await openSignedIn(page, signIn, '/stock/receipts', STOREKEEPER)
   await expect(page.getByRole('link', { name: '7 ta masalliq omborga kirishni kutmoqda' })).toBeVisible()
-  await page.locator('main').getByLabel('Filial').selectOption({ label: 'Yunusobod' })
+  await page.locator('main').getByLabel('Filial').last().selectOption({ label: 'Yunusobod' })
   await expect(page.getByRole('link', { name: '7 ta masalliq omborga kirishni kutmoqda' })).toBeHidden()
   await shot(page, 'phone-two-branches')
   await page.getByRole('link', { name: 'Rasmdan kiritish' }).click()
@@ -338,8 +348,8 @@ test('a store of two branches: each has its own paper, and the page says whose i
   await enter(page).click()
   // Back on the page of that very branch
   await expect(page.getByText('7 ta masalliq omborga kirdi')).toBeVisible()
-  await expect(page.locator('main').getByLabel('Filial')).toHaveValue('2')
-  await expect(page.getByText(/^Bugun/)).toBeVisible()
+  await expect(page.locator('main').getByLabel('Filial').last()).toHaveValue('2')
+  await expect(button(page, /^Bugun, /)).toBeVisible()
   expect(api.stockPhoto.open(1)).not.toBeNull()
 })
 
@@ -352,6 +362,37 @@ test('a receipt that may be this very paper is one line, not a refusal', async (
   await shot(page, 'phone-same')
   expect(await unreadable(page)).toEqual([])
   await expect(enter(page)).toBeEnabled()
+})
+
+test('a limit is said in its own words, and the chosen photos stay', async ({ page, api, signIn }) => {
+  await page.setViewportSize(PHONE)
+  await openSignedIn(page, signIn, '/stock/receipts/photo', STOREKEEPER)
+  await page.getByTestId('photo-files').setInputFiles(paperPicture(1))
+  api.stockPhoto.spent = true
+  await button(page, "O'qishni boshlash").click()
+  await expect(page.getByText(SPENT)).toBeVisible()
+  // Too many in a minute has no reason and an English word: a sentence of ours
+  api.stockPhoto.uploadsLeft = 0
+  await button(page, "O'qishni boshlash").click()
+  await expect(page.getByText("So'rovlar juda ko'p. Birozdan keyin qayta urinib ko'ring.")).toBeVisible()
+  await expect(page.getByRole('img', { name: "Qog'ozning 1-rasmi" })).toBeVisible()
+  Object.assign(api.stockPhoto, { uploadsLeft: 1, spent: false })
+  await button(page, "O'qishni boshlash").click()
+  await expect(page.getByRole('heading', { name: "Qog'oz o'qilmoqda", level: 1 })).toBeVisible()
+})
+
+test('every photo that failed is named, and the rest is kept', async ({ page, api, signIn }) => {
+  await page.setViewportSize(PHONE)
+  api.stockPhoto.start(3)
+  api.stockPhoto.finish(1)
+  api.stockPhoto.finish(2, 'unreadable')
+  api.stockPhoto.finish(3, 'unreadable')
+  await openSignedIn(page, signIn, '/stock/receipts/photo', STOREKEEPER)
+  await expect(page.getByRole('heading', { name: "2- va 3-rasmlarni o'qib bo'lmadi", level: 1 })).toBeVisible()
+  await shot(page, 'phone-failed-two')
+  expect(await unreadable(page)).toEqual([])
+  await button(page, '1-rasm bilan davom etish').click()
+  await expect(page.getByRole('heading', { name: "7 ta masalliq o'qildi", level: 1 })).toBeVisible()
 })
 
 test('a paper that could not be read is taken again', async ({ page, api, signIn }) => {
@@ -386,6 +427,7 @@ test('without the feature the page is as it was; with it an expense leads to the
   api.stockPhoto.market()
   await page.goto('/stock/receipts')
   const expense = page.getByRole('row', { name: /Ali bozorga/ })
+  await expect(expense).toBeVisible()
   await shot(page, 'computer-expense')
   expect(await unreadable(page)).toEqual([])
   await expense.getByRole('link', { name: 'Rasmdan kiritish' }).click()
@@ -411,8 +453,8 @@ for (const [width, height] of [[320, 568], [360, 740], [768, 1024], [1024, 768]]
       await shot(page, `${width}-${paper}`, true)
       if (width >= 1024) continue
       const large = await page.addStyleTag({ content: 'html { font-size: 200% } :root { --text-footnote: 26px; --text-footnote--line-height: 36px; --text-body: 30px; --text-body--line-height: 40px; --text-headline: 34px; --text-headline--line-height: 44px }' })
-      await noSideways(page)
       await shot(page, `${width}-${paper}-large`, true)
+      await noSideways(page)
       await large.evaluate((style) => style.parentNode?.removeChild(style))
     }
   })
@@ -489,5 +531,11 @@ test('the main button, the field and the sheet stay above the keyboard of a phon
   await shot(page, 'phone-keyboard')
   await button(page, 'Tuz: tuzatish').click()
   await expect.poll(() => bottom('Saqlash')).toBeLessThanOrEqual(640 - 260)
+  for (const name of ['Masalliq', 'Miqdori', "Summasi, so'm"]) {
+    const typed = page.getByRole('dialog').getByRole(name === 'Masalliq' ? 'combobox' : 'textbox', { name })
+    await typed.focus()
+    // The whole field stands above the button
+    await expect.poll(async () => { const box = (await typed.boundingBox())!; return box.y + box.height }).toBeLessThanOrEqual((await button(page, 'Saqlash').boundingBox())!.y)
+  }
   await shot(page, 'phone-sheet-keyboard')
 })

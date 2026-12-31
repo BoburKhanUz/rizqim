@@ -7,7 +7,7 @@ import type { ImportPhoto } from '../photo/kind';
 import { LineCut } from '../photo/LineCut';
 import type { StockLine } from './api';
 import { NO_EDITS, plain, rowOf, withEdit, type LineEdit } from './check';
-import { isMore } from './decimal';
+import { isMore, parse, show } from './decimal';
 import { DecimalInput } from './DecimalInput';
 import { IngredientField } from './IngredientField';
 import type { LineActions } from './LineRow';
@@ -25,6 +25,9 @@ interface LineSheetProps {
   actions: LineActions;
   onClose: () => void;
 }
+
+// "120000.00" as a person would write it
+const tidy = (value: string | null) => (isMore(value) ? show(parse(value) as bigint) : value);
 
 const PLACED = /^(ingredient_id|new(\.name)?|quantity|amount|pack_each)$/;
 
@@ -60,7 +63,8 @@ export function LineSheet({ line, edit: before, branchId, photo, url, wide, erro
     <Dialog open onClose={leave} variant={wide ? 'center' : 'sheet'} title={t('sph_edit')} closeLabel={t('ph_close')}>
       <form
         noValidate
-        className="flex flex-col gap-4"
+        // A field that is typed in stands clear of the button and of the keyboard under it
+        className="flex flex-col gap-4 [&_input]:scroll-mb-[calc(var(--rz-inset-bottom)+100px)]"
         onSubmit={(event) => {
           event.preventDefault();
           save();
@@ -102,7 +106,7 @@ export function LineSheet({ line, edit: before, branchId, photo, url, wide, erro
           </Field>
         )}
         <Field label={t('sph_amount')} error={errors.amount}>
-          {(props) => <DecimalInput {...props} decimals={2} value={row.amount} enterKeyHint="done" onChange={(amount) => set({ amount })} className={cx(fieldClass, 'min-h-12 font-bold tabular-nums')} />}
+          {(props) => <DecimalInput {...props} decimals={2} value={change.amount === undefined ? tidy(row.amount) : change.amount} enterKeyHint="done" onChange={(amount) => set({ amount })} className={cx(fieldClass, 'min-h-12 font-bold tabular-nums')} />}
         </Field>
         <div className="sticky -bottom-5 -mx-5 -mb-5 flex flex-col gap-1 bg-surface px-5 pb-3 pt-2">
           <Button type="submit" size="lg" fullWidth className="min-h-13.5">
@@ -110,7 +114,7 @@ export function LineSheet({ line, edit: before, branchId, photo, url, wide, erro
           </Button>
           <Button
             variant="ghost"
-            className="text-fg-muted!"
+            className="text-fg-muted! [html[data-keyboard]_&]:hidden"
             onClick={() => {
               actions.edit(line, { ...change, skip: true });
               onClose();

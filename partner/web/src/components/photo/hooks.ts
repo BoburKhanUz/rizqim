@@ -183,7 +183,8 @@ export function useKeyboardRoom(dock: RefObject<HTMLElement | null>, docked: boo
       root.toggleAttribute('data-keyboard', covered > 0);
       room(covered);
       const field = document.activeElement;
-      if (covered > 0 && !open && field?.matches('input, select') && !field.closest('[role="dialog"]')) field.scrollIntoView({ block: 'center' });
+      // In a sheet no more than is needed: its fields say themselves how much room is under them
+      if (covered > 0 && !open && field?.matches('input, select')) field.scrollIntoView({ block: field.closest('[role="dialog"]') ? 'nearest' : 'center' });
       open = covered > 0;
     };
     measure();

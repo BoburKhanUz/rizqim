@@ -156,7 +156,7 @@ export function Checking({ kind, current, arrived, onRequest, onDone, onDiscarde
   const total = isMore(tally.total) && (
     <div className={cx(!wide && 'px-1')}>
       <p className={cx('flex flex-wrap items-baseline gap-x-2 text-headline font-bold text-fg', !wide && 'justify-between')}>
-        <span>{t('sph_total')}</span> <span className="tabular-nums">{formatMoney(tally.total, language)}</span>
+        <span>{t('sph_total')}</span> <span className="min-w-0 tabular-nums [overflow-wrap:anywhere]">{formatMoney(tally.total, language)}</span>
       </p>
       {reason && <p className={cx('text-fg-muted', wide ? 'text-footnote' : 'mt-1 text-body')}>{reason}</p>}
     </div>
@@ -239,7 +239,7 @@ export function Checking({ kind, current, arrived, onRequest, onDone, onDiscarde
         {tally.open > 0 ? mainWords(tally, t) : ''}
       </p>
       {wide ? (
-        <div className="grid grid-cols-[minmax(0,36fr)_minmax(0,64fr)] items-start gap-5">
+        <div className="grid grid-cols-[minmax(0,34fr)_minmax(0,66fr)] items-start gap-5">
           <SidePhoto kind={kind} photos={photos} urls={urls} n={side} marked={marked} onChoose={setTab} onOpen={() => setViewer({ line: marked, n: side })} />
           {content}
         </div>
