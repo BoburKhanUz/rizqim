@@ -4,6 +4,7 @@
 //   ANDROID_PACKAGE      default uz.rizqim.app
 //   MINIAPP_URL          default https://t.me/rizqimbot (the way on without the app)
 //   LINKS_TEST_MODE=1    allows an empty fingerprint (CI, local): assetlinks.json then associates nothing
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,8 +33,12 @@ const links = prints.length
 
 rmSync(join(out, 'site'), { recursive: true, force: true });
 mkdirSync(join(out, 'site', '.well-known'), { recursive: true });
-for (const f of ['index.html', 'p.html']) writeFileSync(join(out, 'site', f), fill(readFileSync(join(SITE, f), 'utf8')));
+for (const f of ['index.html', 'p.html', 'k.html']) writeFileSync(join(out, 'site', f), fill(readFileSync(join(SITE, f), 'utf8')));
 copyFileSync(join(SITE, 'style.css'), join(out, 'site', 'style.css'));
 writeFileSync(join(out, 'site', '.well-known', 'assetlinks.json'), JSON.stringify(links, null, 2) + '\n');
-copyFileSync(join(ROOT, 'nginx.conf'), join(out, 'nginx.conf'));
+// The Content-Security-Policy of /k/ allows its one script by hash (nginx.conf)
+const script = /<script>([^]*?)<\/script>/.exec(readFileSync(join(out, 'site', 'k.html'), 'utf8'));
+const conf = readFileSync(join(ROOT, 'nginx.conf'), 'utf8');
+if (!script || conf.split('__K_SCRIPT__').length !== 2) fail('k.html has no script, or nginx.conf no place for its hash');
+writeFileSync(join(out, 'nginx.conf'), conf.replace('__K_SCRIPT__', () => `sha256-${createHash('sha256').update(script[1]).digest('base64')}`));
 console.log(`links build: ${out} (${prints.length ? `${prints.length} fingerprint(s)` : 'TEST MODE, no app is associated'}, ${pkg})`);

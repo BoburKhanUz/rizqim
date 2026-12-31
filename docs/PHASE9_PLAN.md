@@ -494,13 +494,14 @@ Bugun hamma havola `t.me` ga boradi **[T]** (`CampaignLinks.php:78,85`); chop et
 | Havola | Ilova o'rnatilgan | O'rnatilmagan (sahifa) | Versiya |
 |---|---|---|---|
 | `/p/<buyurtma uuid>` | to'lovdan qaytish → `rizqim://pay/<uuid>` | "To'lov tekshirilmoqda", Mini App'ga qaytish | 1 |
+| `/k/#<kod>` (31.12.2026, H3a) | bot kodidan ilovaga qaytish → `rizqim://kod#<kod>`; kod faqat `#` dan keyin | "Kodni ilovaga yozing", bitta tugma | 1 |
 | `/s/<do'kon uuid>`, `/o/<buyurtma uuid>` | — | — | **qisqartirildi** (keyin) |
 | `/c/…`, `/r/…` | kampaniya, do'st taklifi | Telegram | keyin |
 
 Texnik: Android App Links (`/.well-known/assetlinks.json`, barmoq izlari egasidan), qobiqda intent filtri, Capacitor App
 `appUrlOpen` hodisasi → mavjud yo'naltirgich **[T]** (capacitorjs.com/docs/guides/deep-links). Sahifalar statik
 (`infra/links/`). `/p` sahifasi ilovani `intent:` havolasi bilan ochadi (bizning paket nomi ko'rsatilgan): `rizqim://` sxemasini boshqa
-ilova ham e'lon qila oladi, `intent:` esa faqat bizning ilovaga boradi. 1-versiyada yagona havola — to'lovdan qaytish.
+ilova ham e'lon qila oladi, `intent:` esa faqat bizning ilovaga boradi. 1-versiyada ikkita havola: to'lovdan va bot kodidan qaytish.
 
 ### 3.7. Google Play va App Store
 

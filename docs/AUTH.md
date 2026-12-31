@@ -139,6 +139,11 @@ qurilma yaratiladi.
 - `verify` da `channel: "telegram"`: to'g'ri kod → **200 sessiya darhol** (son tanlash va "Meniki" savoli yo'q: kod egasining
   Telegram'iga borgan). Noto'g'ri yoki eskirgan kod → o'sha 422 (`code_invalid`, `code_expired`). Bot kodi `channel` siz, SMS kod esa
   `channel: "telegram"` bilan o'tmaydi.
+- Xabarda kod bosilsa nusxalanadi (`code` belgisi), ostida bitta tugma **"Ilovaga qaytish"** → `LINKS_URL` + `/k/#<kod>` (`LINKS_URL` siz tugma
+  yo'q). Telegram tugmani rad etsa, matn o'sha 2,5 soniya ichida bir marta tugmasiz yuboriladi. **Nega kod havolada turishi mumkin**: u `#` dan
+  keyin, brauzer bu qismni hech bir serverga yubormaydi; havolada raqam yoki id yo'q; kod 5 daqiqa, bir marta, faqat so'ralgan raqam bilan va
+  uni kutib turgan ilovada ishlaydi. `/k/` sahifasi manzildan kodni darhol o'chiradi va faqat bizning paketga (`intent:`) beradi, chunki
+  `rizqim://` ni boshqa ilova ham e'lon qila oladi. Havolani birovga yuborish kodni aytish bilan teng.
 - Bot kodi **bitta hisob va uning o'sha paytdagi `telegram_id` siga** bog'langan. Kirish paytida (hisob qatori qulflanib) qayta
   tekshiriladi. Telegram almashgan, raqamda ikkinchi nomzod paydo bo'lgan yoki hisob o'chirilgan bo'lsa kod o'tmaydi: 422
   `code_invalid`, noto'g'ri kod bilan bir xil. Hisob bloklangan bo'lsa to'g'ri kodga 403 `account_blocked` (noto'g'risiga 422).

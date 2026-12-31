@@ -96,4 +96,15 @@ class CustomerAppServiceProvider extends ServiceProvider
 
         return $bot === '' ? null : 'https://t.me/' . $bot;
     }
+
+    /**
+     * The way back to the app's screen of the code (infra/links, /k/), on the host the payment returns by; null without one.
+     * The code is in the fragment, which a browser sends to nobody; no phone and no id goes with it.
+     */
+    public static function codeLink(string $code): ?string
+    {
+        $host = rtrim(trim((string) config('services.links.url')), '/');
+
+        return preg_match('~^https://[^\s/?#]+$~', $host) === 1 ? $host . '/k/#' . $code : null;
+    }
 }

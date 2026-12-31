@@ -2,6 +2,7 @@
 
 namespace App\Domain\CustomerApp\Identity;
 
+use App\Domain\CustomerApp\CustomerAppServiceProvider;
 use App\Services\Audit\AuditRedactor;
 use App\Services\Telegram\TelegramBotApi;
 use App\Services\Telegram\TelegramMessenger;
@@ -43,6 +44,29 @@ class BotMessages
     {
         return "RIZQIM kirish kodi: {$code}\n\nHech kimga aytmang, RIZQIM xodimiga ham. Kod 5 daqiqa amal qiladi."
             . "\n\nSo'ramagan bo'lsangiz, e'tibor bermang.";
+    }
+
+    /**
+     * The digits of signInCode() alone, as a `code` entity: a touch copies them. (No parse_mode: nothing to escape.)
+     *
+     * @return list<array{type: string, offset: int, length: int}>
+     */
+    public static function signInCodeEntities(string $code): array
+    {
+        // In UTF-16 units, as Telegram counts; what stands before the code is ASCII
+        return [['type' => 'code', 'offset' => (int) strpos(self::signInCode($code), $code), 'length' => strlen($code)]];
+    }
+
+    /**
+     * Under signInCode(): the way to the app with the code; no button without a link host.
+     *
+     * @return array<int, array<int, array<string, mixed>>> inline keyboard rows
+     */
+    public static function signInCodeButtons(string $code): array
+    {
+        $link = CustomerAppServiceProvider::codeLink($code);
+
+        return $link === null ? [] : [[['text' => 'Ilovaga qaytish', 'url' => $link]]];
     }
 
     public static function phoneChangeRequest(string $newPhone): string

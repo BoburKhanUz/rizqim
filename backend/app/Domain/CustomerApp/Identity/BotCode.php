@@ -82,7 +82,7 @@ class BotCode
         }
 
         $code = PhoneOtpService::newCode();
-        $outcome = $this->deliver((string) $user->telegram_id, BotMessages::signInCode($code));
+        $outcome = $this->deliver((string) $user->telegram_id, $code);
 
         // What Telegram said last is what counts for the SMS code that follows (takeUnreachable)
         if ($outcome === self::UNREACHABLE) {
@@ -236,16 +236,34 @@ class BotCode
     }
 
     /**
+     * The code with its button; when it is the button that Telegram refuses, the text alone once more, in what is left of
+     * the time.
+     *
      * @return self::SENT|self::FAILED|self::UNREACHABLE
      */
-    private function deliver(string $chatId, string $text): int
+    private function deliver(string $chatId, string $code): int
     {
+        $message = ['chat_id' => $chatId, 'text' => BotMessages::signInCode($code), 'entities' => json_encode(BotMessages::signInCodeEntities($code))];
+        $buttons = BotMessages::signInCodeButtons($code);
+        $timeout = max(1.0, (float) config('customer_app.bot_code.timeout', 2.5));
+        $began = microtime(true);
+        $plain = false;
+
         try {
-            $response = $this->api->call('sendMessage', ['chat_id' => $chatId, 'text' => $text], null, max(1.0, (float) config('customer_app.bot_code.timeout', 2.5)));
+            $response = $this->api->call('sendMessage', $message + ($buttons === [] ? [] : ['reply_markup' => json_encode(['inline_keyboard' => $buttons])]), null, $timeout);
+            $left = $timeout - (microtime(true) - $began);
+            // (In less than a second Telegram may well not answer)
+            if ($buttons !== [] && self::refusesTheButton($response) && $left >= 1.0) {
+                // Without Telegram's words: they may quote the button's link, which holds the code
+                Log::warning('Telegram refused the button under a sign-in code, sent again without it (is LINKS_URL a public address?)');
+                $plain = true;
+                $response = $this->api->call('sendMessage', $message, null, $left);
+            }
         } catch (\Throwable $e) {
             // No chat, text or token in the log (a transport error quotes the URL with the token)
             Log::warning('A sign-in code could not be handed to Telegram: ' . $e::class);
-            if ($e instanceof ConnectionException) {
+            // (The plain text had less than the whole time, and Telegram had answered just before)
+            if ($e instanceof ConnectionException && !$plain) {
                 $this->leaveAlone(null);
             }
 
@@ -264,6 +282,16 @@ class BotCode
         }
 
         return self::FAILED;
+    }
+
+    /**
+     * A 400 about the keyboard (BUTTON_URL_INVALID, "inline keyboard button URL ... is invalid", REPLY_MARKUP_INVALID):
+     * nothing was delivered, and it is no word about the holder.
+     */
+    private static function refusesTheButton(Response $response): bool
+    {
+        return $response->status() === 400 && $response->json('ok') === false
+            && preg_match('/button|keyboard|reply.?markup/i', (string) $response->json('description')) === 1;
     }
 
     /**
