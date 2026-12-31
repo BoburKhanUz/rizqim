@@ -579,15 +579,19 @@ class BotCodeTest extends TestCase
     {
         $this->customer(telegramId: self::CHAT);
 
-        // Blocked, then a timeout: nobody knows any more
-        $this->blockTheBot();
-        $this->ask()->assertOk();
-        $this->telegramSays(502, 'Bad Gateway');
-        $this->ask()->assertOk();
-        $this->verifySms()->assertStatus(202)->assertJsonPath('data.reason', 'approval_required');
+        // Blocked, then no answer, or one about something else: that is no word about the holder. What Telegram said before
+        // it still holds, or an outage would leave them with a confirmation in the bot they blocked
+        foreach ([fn () => throw new ConnectionException('cURL error 28'), fn () => Http::response('', 502), fn () => Http::response(['ok' => false, 'description' => 'Forbidden: something new'], 403)] as $noWord) {
+            $this->blockTheBot();
+            $this->ask()->assertOk();
+            $this->travel(61)->seconds();
+            $this->telegramAnswer = $noWord;
+            $this->ask()->assertOk();
+            $this->travel(61)->seconds();
+            $this->verifySms()->assertStatus(202)->assertJsonPath('data.reason', 'existing_account');
+        }
 
-        // Blocked, then let in again
-        $this->travel(61)->seconds();
+        // Blocked, then let in again: Telegram took a message, so the confirmation comes too
         $this->blockTheBot();
         $this->ask()->assertOk();
         $this->telegramAnswer = null;
@@ -939,14 +943,40 @@ class BotCodeTest extends TestCase
         $this->botCode();
     }
 
+    /** A stranger with a few phones whose holders blocked the bot must not take it from everybody else */
+    #[DataProvider('ceilings')]
+    public function test_what_telegram_refused_does_not_count_against_the_platform(string $limit): void
+    {
+        config(["customer_app.bot_code.{$limit}" => 2]);
+        $this->freezeTime();
+        $this->customer(telegramId: self::CHAT);
+        $this->customer(self::OTHER_PHONE, '7301');
+        $this->blockTheBot();
+        foreach (range(1, 6) as $i) {
+            $this->ask()->assertOk()->assertExactJson(self::SMS_ANSWER);
+        }
+        $this->assertCount(6, $this->bot, 'the bot was asked every time');
+
+        $this->telegramAnswer = null;
+        $this->botCode(self::OTHER_PHONE, '7301');
+        $this->botCode(self::OTHER_PHONE, '7301');
+        $this->ask(self::OTHER_PHONE)->assertOk()->assertExactJson(self::SMS_ANSWER);
+    }
+
     public function test_most_of_the_days_codes_used_is_said_once(): void
     {
         config(['customer_app.bot_code.platform_per_day' => 5]);
         Log::spy();
         $this->customer(telegramId: self::CHAT);
-        foreach (range(1, 5) as $i) {
+        foreach (range(1, 3) as $i) {
             $this->botCode();
         }
+        // The fourth, given back and taken again
+        $this->blockTheBot();
+        $this->ask()->assertOk();
+        $this->ask()->assertOk();
+        $this->telegramAnswer = null;
+        $this->botCode();
         Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message) => str_contains($message, '80%'));
     }
 

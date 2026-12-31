@@ -45,6 +45,10 @@ class BotCode
     /** Telegram did not answer a moment ago: nobody waits for it now */
     private const DOWN = 'auth:bot-code:telegram-down';
 
+    private const PLATFORM_MINUTE = 'auth:bot-code:platform-minute';
+
+    private const PLATFORM_DAY = 'auth:bot-code:platform-day';
+
     public function __construct(
         protected PhoneOtpService $otp,
         protected AccountLinkingService $linking,
@@ -83,10 +87,11 @@ class BotCode
         // What Telegram said last is what counts for the SMS code that follows (takeUnreachable)
         if ($outcome === self::UNREACHABLE) {
             StandIn::memory()->put(self::unreachableKey($user, $phone), true, PhoneOtpService::CODE_TTL_SECONDS);
-            // No code went, so none counts: or a stranger who asks ten times leaves the holder of a blocked bot with a
-            // confirmation in that bot for the rest of the day
-            $this->giveBack($user);
-        } else {
+            // No code went, so none counts: or a stranger who asks again and again leaves the holder of a blocked bot with
+            // a confirmation in that bot for the rest of the day, and everybody else without the bot
+            self::giveBack(self::hourKey($user), self::dayKey($user), self::PLATFORM_MINUTE, self::PLATFORM_DAY);
+        } elseif ($outcome === self::SENT) {
+            // (Only then: a timeout or an error is no word about the holder)
             StandIn::memory()->forget(self::unreachableKey($user, $phone));
         }
         if ($outcome !== self::SENT) {
@@ -185,7 +190,7 @@ class BotCode
         if ($this->withinCeiling()) {
             return true;
         }
-        $this->giveBack($user);
+        self::giveBack(self::hourKey($user), self::dayKey($user));
 
         return false;
     }
@@ -197,9 +202,9 @@ class BotCode
     private function withinCeiling(): bool
     {
         $perMinute = max(0, (int) config('customer_app.bot_code.platform_per_minute', 60));
-        $perDay = max(0, (int) config('customer_app.bot_code.platform_per_day', 3000));
+        $perDay = max(0, (int) config('customer_app.bot_code.platform_per_day', 1000));
 
-        $now = RateLimiter::hit('auth:bot-code:platform-minute', 60);
+        $now = RateLimiter::hit(self::PLATFORM_MINUTE, 60);
         if ($now > $perMinute) {
             if ($now === $perMinute + 1) {
                 Log::warning('customer_app.bot_code: the codes of the minute are used up, SMS instead', ['per_minute' => $perMinute]);
@@ -208,8 +213,9 @@ class BotCode
             return false;
         }
 
-        $today = RateLimiter::hit('auth:bot-code:platform-day', 86400);
-        if ($today === (int) ceil($perDay * 0.8)) {
+        $today = RateLimiter::hit(self::PLATFORM_DAY, 86400);
+        // (Once: a count given back comes here again)
+        if ($today === (int) ceil($perDay * 0.8) && StandIn::memory()->add('auth:bot-code:platform-day-warned', true, 86400)) {
             Log::warning('customer_app.bot_code: 80% of the daily codes of the bot are used', ['used' => $today, 'per_day' => $perDay]);
         }
         if ($today === $perDay + 1) {
@@ -219,9 +225,9 @@ class BotCode
         return $today <= $perDay;
     }
 
-    private function giveBack(User $user): void
+    private static function giveBack(string ...$keys): void
     {
-        foreach ([self::hourKey($user), self::dayKey($user)] as $key) {
+        foreach ($keys as $key) {
             // (Not when the window ended meanwhile)
             if (RateLimiter::attempts($key) > 0) {
                 RateLimiter::decrement($key);
