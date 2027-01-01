@@ -48,7 +48,7 @@ void main() {
 
       final StockDesk here = watched(a);
       await here.look();
-      await here.start(<Uint8List>[flatJpeg(800, 600)]);
+      await here.start(PaperAttempt(<Uint8List>[flatJpeg(800, 600)]));
       // By the desk's own timer: nobody presses anything
       await until('the list', () => here.step == StockStep.check);
       complete(here);
