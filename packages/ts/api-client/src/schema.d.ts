@@ -16356,8 +16356,9 @@ export interface paths {
          * Floor map of a branch
          * @description Halls in order with their tables, rooms and tapchans, each with a `status`: `free`, `reserved_soon` (a booking
          *     starts within the hour), `occupied`, `overdue` (open longer than the branch's alert, 6 hours by default) or
-         *     `bill_printed`, and the open orders on it (opened_at, guests, waiter, total, `unsent_count`: lines not sent to the
-         *     kitchen yet, `ready_count`: lines the kitchen marked ready and nobody served yet, `bill_requested`: a waiter asked
+         *     `bill_printed`, and the open orders on it (opened_at, guests, waiter, total,
+         *     `queue_number`: the day's number, as on its papers, `unsent_count`: lines not sent to the kitchen yet,
+         *     `ready_count`: lines the kitchen marked ready and nobody served yet, `bill_requested`: a waiter asked
          *     for the bill, "Schyot so'raldi"; the place's own `bill_requested` while no bill is printed yet). A place's
          *     `service_state` (P6-26): the hostess' mark, `cleaning` while a free place waits to be cleaned (a separate key,
          *     `status` is unchanged). `reservation` names the guest (`contact_name`, `contact_phone`) for staff with orders.manage or bookings.manage
@@ -76257,6 +76258,7 @@ export interface operations {
                                     orders: {
                                         uuid: string;
                                         short_code: string | null;
+                                        queue_number: number | null;
                                         status: string;
                                         channel: string;
                                         version: number;
@@ -76281,6 +76283,7 @@ export interface operations {
                             untabled_orders: {
                                 uuid: string;
                                 short_code: string | null;
+                                queue_number: number | null;
                                 status: string;
                                 channel: string;
                                 version: number;

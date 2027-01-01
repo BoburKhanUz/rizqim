@@ -201,6 +201,8 @@ class FloorState
         return [
             'uuid' => (string) $order->uuid,
             'short_code' => $order->short_code,
+            // The day's number: the order's papers carry it in the place of the code
+            'queue_number' => $order->queue_number !== null ? (int) $order->queue_number : null,
             'status' => $order->status->value,
             'channel' => $order->channel->value,
             'version' => (int) $order->version,

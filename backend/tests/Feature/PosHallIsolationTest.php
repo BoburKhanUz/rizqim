@@ -118,6 +118,10 @@ class PosHallIsolationTest extends TestCase
         $this->assertSame('free', $places['Stol 5']['status']);
         $this->assertSame($hasBillLock ? 'bill_printed' : 'occupied', $places['VIP-1']['status']);
         $this->assertSame([$takeaway->uuid], array_column($floor['untabled_orders'], 'uuid'));
+        // The number on the order's papers
+        $this->assertNotNull($takeaway->queue_number);
+        $this->assertSame((int) $takeaway->queue_number, $floor['untabled_orders'][0]['queue_number']);
+        $this->assertSame((int) $occupied->queue_number, $places['1-xona']['orders'][0]['queue_number']);
 
         // A closed seasonal hall leaves the map once nothing is open there
         $printed->forceFill(['status' => 'delivered'])->save();

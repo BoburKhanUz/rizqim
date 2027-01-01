@@ -2651,7 +2651,7 @@ yoki filial buyurtmasi — 404, boshqa filialda ochish — 403. Har o'zgartiruvc
 
 | Endpoint | Ruxsat | Nima qiladi |
 |---|---|---|
-| `GET /pos/floor?branch_id` | `orders.view` | zal xaritasi: zallar → joylar, har birida `status` va ochiq buyurtmalar; `untabled_orders` — stolsiz va olib ketish |
+| `GET /pos/floor?branch_id` | `orders.view` | zal xaritasi: zallar → joylar, har birida `status` va ochiq buyurtmalar (`queue_number` — qog'ozlardagi kunlik raqam); `untabled_orders` — stolsiz va olib ketish |
 | `GET /pos/orders?scope=open&branch_id` | `orders.view` | ochiq buyurtmalar navbati — barcha kanallar (pastda) |
 | `GET /pos/orders?scope=incoming&branch_id` | `orders.view` | P3-26: qabul qilinishini kutayotgan onlayn buyurtmalar (`new`; Telegram, ilova, agregator), eskisi birinchi. To'lovi hali kelmagan onlayn buyurtma bu yerda yo'q |
 | `GET /pos/orders?scope=by_number&q&branch_id` | `orders.view` | L ko'rigi: istalgan kunda kassada to'langan (schyoti `paid`) buyurtma chekdagi raqami bo'yicha, kanali va holatidan qat'i nazar: buyurtma raqami yoki boshi (`#`, `-1` bo'lsa ham), fiskal chek raqami, oxirgi 60 kun navbat raqami; ko'pi bilan 50. Topilmasa va chek boshqa filialniki bo'lsa — bo'sh ro'yxat va `message` |

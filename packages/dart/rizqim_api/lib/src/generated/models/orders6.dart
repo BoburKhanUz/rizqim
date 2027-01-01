@@ -13,6 +13,7 @@ class Orders6 {
   const Orders6({
     required this.uuid,
     required this.shortCode,
+    required this.queueNumber,
     required this.status,
     required this.channel,
     required this.version,
@@ -36,6 +37,8 @@ class Orders6 {
   final String uuid;
   @JsonKey(name: 'short_code')
   final String? shortCode;
+  @JsonKey(name: 'queue_number')
+  final int? queueNumber;
   final String status;
   final String channel;
   final int version;

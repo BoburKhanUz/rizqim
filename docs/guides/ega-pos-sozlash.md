@@ -180,7 +180,7 @@ Soliq sozlamalarini (shuningdek chekni qayta yuborishni) **faqat restoran egasi*
 3. **Fiskal rejim yoqilgan** — yoqish uchun STIR va soliq rejimi kerak.
    - **Yoqilgan:** MXIK kodi yo'q taom yoki xizmat **sotilmaydi** (kassa uni buyurtmaga qo'shmaydi va MXIK kodi yo'qligini aytadi).
    - **O'chiq:** MXIK'siz ham sotiladi, lekin cheklar fiskal bo'lmaydi.
-   Yoqishdan oldin hamma taomga kod kiriting.
+   Yoqishdan oldin hamma taomga kod kiriting. Kassa fiskal rejim yoqilganini (yoki o'chirilganini) keyingi safar PIN bilan kirilganda biladi.
 4. **Xizmatlar kodlari** — menyuda yo'q xizmatlar (xona puli, joy puli, minimal summaga qo'shimcha, xizmat haqi, bron zakladi, bron xizmati,
    qarz to'lovi, yetkazib berish) chekka shu kod bilan tushadi. Har biri uchun: **MXIK**, **Qadoq kodi**, **O'lchov birligi**,
    **Chekdagi nomi**. Maydonni bo'sh qoldirsangiz, standart kod qo'llanadi ("Standart kod: …"). "Rasmiy kod topilmagan" yozilgan

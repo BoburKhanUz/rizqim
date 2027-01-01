@@ -177986,7 +177986,7 @@
         "/v1/pos/floor": {
             "get": {
                 "operationId": "posFloor.show",
-                "description": "Halls in order with their tables, rooms and tapchans, each with a `status`: `free`, `reserved_soon` (a booking\nstarts within the hour), `occupied`, `overdue` (open longer than the branch's alert, 6 hours by default) or\n`bill_printed`, and the open orders on it (opened_at, guests, waiter, total, `unsent_count`: lines not sent to the\nkitchen yet, `ready_count`: lines the kitchen marked ready and nobody served yet, `bill_requested`: a waiter asked\nfor the bill, \"Schyot so'raldi\"; the place's own `bill_requested` while no bill is printed yet). A place's\n`service_state` (P6-26): the hostess' mark, `cleaning` while a free place waits to be cleaned (a separate key,\n`status` is unchanged). `reservation` names the guest (`contact_name`, `contact_phone`) for staff with orders.manage or bookings.manage\n(null for others, e.g. a kitchen screen). `layout`: grid cells of the floor plan (40 columns x 24 rows, x/y the\ntop-left cell, w/h the size in cells; null: not placed yet). Closed seasonal halls\nand inactive places are left out unless an order is still open there. `untabled_orders`: open POS orders without\na place. Refetch on `order.*` events of `pos-branch.{id}`. Needs orders.view; `branch_id` defaults to the\ncaller's (a terminal's) branch.",
+                "description": "Halls in order with their tables, rooms and tapchans, each with a `status`: `free`, `reserved_soon` (a booking\nstarts within the hour), `occupied`, `overdue` (open longer than the branch's alert, 6 hours by default) or\n`bill_printed`, and the open orders on it (opened_at, guests, waiter, total,\n`queue_number`: the day's number, as on its papers, `unsent_count`: lines not sent to the kitchen yet,\n`ready_count`: lines the kitchen marked ready and nobody served yet, `bill_requested`: a waiter asked\nfor the bill, \"Schyot so'raldi\"; the place's own `bill_requested` while no bill is printed yet). A place's\n`service_state` (P6-26): the hostess' mark, `cleaning` while a free place waits to be cleaned (a separate key,\n`status` is unchanged). `reservation` names the guest (`contact_name`, `contact_phone`) for staff with orders.manage or bookings.manage\n(null for others, e.g. a kitchen screen). `layout`: grid cells of the floor plan (40 columns x 24 rows, x/y the\ntop-left cell, w/h the size in cells; null: not placed yet). Closed seasonal halls\nand inactive places are left out unless an order is still open there. `untabled_orders`: open POS orders without\na place. Refetch on `order.*` events of `pos-branch.{id}`. Needs orders.view; `branch_id` defaults to the\ncaller's (a terminal's) branch.",
                 "summary": "Floor map of a branch",
                 "tags": [
                     "POS: orders"
@@ -178184,6 +178184,12 @@
                                                                                             "null"
                                                                                         ]
                                                                                     },
+                                                                                    "queue_number": {
+                                                                                        "type": [
+                                                                                            "integer",
+                                                                                            "null"
+                                                                                        ]
+                                                                                    },
                                                                                     "status": {
                                                                                         "type": "string"
                                                                                     },
@@ -178260,6 +178266,7 @@
                                                                                 "required": [
                                                                                     "uuid",
                                                                                     "short_code",
+                                                                                    "queue_number",
                                                                                     "status",
                                                                                     "channel",
                                                                                     "version",
@@ -178317,6 +178324,12 @@
                                                             "short_code": {
                                                                 "type": [
                                                                     "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "queue_number": {
+                                                                "type": [
+                                                                    "integer",
                                                                     "null"
                                                                 ]
                                                             },
@@ -178396,6 +178409,7 @@
                                                         "required": [
                                                             "uuid",
                                                             "short_code",
+                                                            "queue_number",
                                                             "status",
                                                             "channel",
                                                             "version",
