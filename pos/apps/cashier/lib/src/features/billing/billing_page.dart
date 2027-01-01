@@ -27,7 +27,7 @@ import 'tender_change_dialog.dart';
 import 'split_builder.dart';
 
 /// Schyot, hisobni bo'lish va to'lov (POS_SPEC 2.9, 13-ekranlar 7–8, 10): schyot (pre-check) ko'rinishi va chop etish
-/// ("Bu fiskal chek emas", qayta — "NUSXA" tasdiq bilan), bitta / teng N / taom bo'yicha bo'lish, har schyotni alohida
+/// (qayta — "NUSXA" tasdiq bilan), bitta / teng N / taom bo'yicha bo'lish, har schyotni alohida
 /// to'lash, "fiskal kutmoqda" va qayta urinish, qaytarish. Hamma schyot to'langach buyurtma yopiladi va kassa zalga
 /// qaytadi.
 class BillingPage extends StatefulWidget {
@@ -1468,7 +1468,7 @@ PosMoney depositShare(List<PosBill> bills, PosBill bill, PosMoney deposit) {
 };
 
 /// Schyot ko'rinishi (pre-check): qatorlar, xona puli, minimal summa, xizmat haqi, joy puli, chegirma, jami, to'langan,
-/// qoldiq, kishi boshiga va "Bu fiskal chek emas".
+/// qoldiq va kishi boshiga.
 class BillPreview extends StatelessWidget {
   const BillPreview({
     super.key,
@@ -1506,10 +1506,6 @@ class BillPreview extends StatelessWidget {
       title:
           (billsCount > 1 ? 'Schyot ${bill.number}/$billsCount' : 'Schyot') +
           (bill.seatNo == null ? '' : ' · ${bill.seatNo}-mehmon'),
-      trailing: Text(
-        'Bu fiskal chek emas',
-        style: RzType.footnote.copyWith(color: c.fgMuted),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[

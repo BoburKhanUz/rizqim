@@ -452,7 +452,7 @@ Internetsiz 2 soatdan keyin (yoki oldinroq qo'lda).
   **Faylga saqlash** tugmasi; shu paytda **qisqa hisobot** chop etildi (printer sozlangan bo'lsa).
 - [ ] **Sozlamalar → Zaxira → Qisqa hisobotni chop etish**: chekda **QISQA HISOBOT — Internetsiz rejim**, uzilgan vaqt, chop etilgan vaqt,
   Buyurtmalar, To'lovlar, **Naqd**, **Karta**, **Jami**, (choy puli bo'lsa) **Kassadagi naqd** va **Terminal (karta)**, buyurtmalar ro'yxati,
-  pastda "Bu fiskal chek emas. Internet qaytgach hamma yozuv serverga yuboriladi." Raqamlar **kassadagi pul va terminal jami bilan mos**.
+  pastda "Internet qaytgach hamma yozuv serverga yuboriladi." Raqamlar **kassadagi pul va terminal jami bilan mos**.
   O'zbek harflari to'g'ri. Printer sozlanmagan bo'lsa (sinov uchun printerni o'chirib ko'ring): "chek printeri sozlanmagan" xabari.
 - [ ] **Navbatni faylga saqlash**: "Navbat faylga saqlandi (N ta amal, shundan M ta to'lov)" va fayl joyi; fayl nomi `rizqim-navbat-....rzq`.
   Faylning joyi: Android — kartadagi papka; Windows — `Hujjatlar\RIZQIM\<kassa uuid>\`. Tekshiring: fayl papkada **bor**.

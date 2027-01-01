@@ -132,7 +132,7 @@ void main() {
       );
       expect(find.text('Schyotlar (3)'), findsOneWidget);
       expect(find.text('Schyot 1/3'), findsOneWidget);
-      expect(find.text('Bu fiskal chek emas'), findsOneWidget);
+      expect(find.text('Bu fiskal chek emas'), findsNothing);
       expect(find.text('Xona puli'), findsOneWidget);
       expect(find.text('Xizmat haqi'), findsOneWidget);
 

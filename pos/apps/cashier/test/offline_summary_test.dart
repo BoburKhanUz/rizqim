@@ -279,7 +279,11 @@ void main() {
       expect(t, contains('K-1'));
       expect(t, contains('45 000.50'));
       expect(t, contains("to'lanmagan"));
-      expect(t, contains('Bu fiskal chek emas'));
+      expect(
+        t.replaceAll(RegExp(r'\s+'), ' '),
+        contains('Internet qaytgach hamma yozuv serverga yuboriladi.'),
+      );
+      expect(t.toLowerCase(), isNot(contains('fiskal')));
     });
 
     test('nothing queued says so', () {

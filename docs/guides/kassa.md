@@ -1304,7 +1304,7 @@ uzoq chiqolmasa uchun. Kassani **uzishdan oldin** faylni oling.
 **Qisqa hisobot (chop etiladi).** **Sozlamalar** → **Zaxira** → **Qisqa hisobotni chop etish** (yoki kassa 2 soatdan keyin o'zi
 chiqaradi). Chekda: **QISQA HISOBOT — Internetsiz rejim**, uzilgan vaqt, chop etilgan vaqt, **Buyurtmalar** va **To'lovlar** soni,
 **Naqd**, **Karta**, **Jami**, choy puli (agar bor), **Kassadagi naqd** (naqd + naqd choy puli) va **Karta (bank terminali)**, hamda
-buyurtmalar ro'yxati (raqam va summa, "to'lanmagan" bo'lsa shunday). Pastda: "Bu fiskal chek emas. Internet qaytgach hamma yozuv
+buyurtmalar ro'yxati (raqam va summa, "to'lanmagan" bo'lsa shunday). Pastda: "Internet qaytgach hamma yozuv
 serverga yuboriladi." Uni kassadagi naqd va bank terminali jami bilan solishtiring, **menejerga bering va saqlang**: kassa butunlay
 o'chib qolsa, smenani shu qog'oz va kassadagi pul sanog'i bo'yicha tiklaydi. Printer sozlanmagan bo'lsa "chek printeri sozlanmagan"
 deydi: biznes egasiga ayting.
