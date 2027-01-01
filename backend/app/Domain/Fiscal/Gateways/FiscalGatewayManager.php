@@ -3,6 +3,7 @@
 namespace App\Domain\Fiscal\Gateways;
 
 use App\Domain\Fiscal\FiscalSettings;
+use App\Models\Device;
 use App\Models\Store;
 use Illuminate\Contracts\Container\Container;
 use InvalidArgumentException;
@@ -39,5 +40,16 @@ class FiscalGatewayManager
     public function driverNameFor(Store $store): string
     {
         return FiscalSettings::of($store)->driver();
+    }
+
+    /**
+     * Whether a sale paid now on $device (null: outside a terminal) gets a receipt with legal force: the driver
+     * FiscalService would send it to, in that driver's own word. Without such a driver no receipt is registered at all.
+     */
+    public function issuesFiscal(Store $store, ?Device $device): bool
+    {
+        $driver = FiscalSettings::of($store)->driverFor($device, $store);
+
+        return $this->has($driver) && $this->driver($driver)->hasLegalForce($store);
     }
 }

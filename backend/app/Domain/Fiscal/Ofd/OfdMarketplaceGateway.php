@@ -142,6 +142,11 @@ class OfdMarketplaceGateway implements FiscalGateway
         return $accepted !== null ? $this->response($accepted) : null;
     }
 
+    public function hasLegalForce(Store $store): bool
+    {
+        return OfdMarketplace::isFiscal(OfdMarketplace::environment());
+    }
+
     private function acceptedRow(FiscalReceipt $receipt): ?OfdMarketplaceReceipt
     {
         return OfdMarketplaceReceipt::where('store_id', $receipt->store_id)

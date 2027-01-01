@@ -6,8 +6,8 @@ use Carbon\CarbonImmutable;
 
 /**
  * The provider's answer for a registered receipt. Advance and credit receipts have no fiscal sign and no QR (VM 943,
- * 1-ilova, 7-band); `nonFiscal` marks a receipt that has no legal force (null and sandbox drivers): the printout
- * says "Bu fiskal chek emas".
+ * 1-ilova, 7-band); `nonFiscal` marks a receipt that has no legal force (null and sandbox drivers,
+ * FiscalGateway::hasLegalForce).
  */
 final readonly class FiscalProviderResponse
 {

@@ -266,6 +266,8 @@ class ApiDocsSpecTest extends TestCase
         $this->assertSame('integer', $bootstrap['tables']['items']['properties']['hall_id']['type']);
         $this->assertSame(['object', 'null'], $bootstrap['shift']['type']);
         $this->assertSame(['quick_add', 'auto_guest'], $bootstrap['quick_items']['items']['properties']['source']['enum']);
+        $this->assertSame('boolean', $bootstrap['receipt']['properties']['fiscal']['type']);
+        $this->assertSame(['fiscal', 'legal_name', 'tin'], $bootstrap['receipt']['required']);
 
         // Bodies the generator could not see before
         $this->assertSame(['reason', 'approval_token', 'cash_short_ok'], array_keys($body('/v1/pos/bookings/{uuid}/deposits/{payment}/refund')));
