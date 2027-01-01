@@ -68,4 +68,24 @@ describe('AuthProvider', () => {
     expect(await screen.findByText('Aziz#7', {}, { timeout: 5000 })).toBeInTheDocument();
     otherTab.setSession(null);
   });
+
+  it('follows another tab that signs in at the very moment the sign-in page is drawn', async () => {
+    mockFetch({
+      'POST /api/session/refresh': () => json({ message: 'Kirish talab qilinadi.', reason: 'no_session' }, 401),
+      'POST /api/session/login': () => restored({ id: 7, name: 'Aziz', role: 'owner' }, 'access-2'),
+      'GET /api/v1/me/permissions': () => json(permissions),
+    });
+    vi.resetModules();
+    const otherTab = await import('@/lib/session/client');
+    // Called as soon as the page is in the document, before React runs its effects
+    const drawn = new MutationObserver(() => {
+      if (document.body.textContent !== 'anonymous') return;
+      drawn.disconnect();
+      void otherTab.login('+998901234567', '123456');
+    });
+    drawn.observe(document.body, { childList: true, subtree: true, characterData: true });
+    renderProvider();
+    expect(await screen.findByText('Aziz#7')).toBeInTheDocument();
+    otherTab.setSession(null);
+  });
 });

@@ -37,15 +37,18 @@ const AuthContext = createContext<AuthValue | null>(null);
 export function AuthProvider({ apiBaseUrl, children }: { apiBaseUrl: string; children: ReactNode }) {
   const queryClient = useQueryClient();
   const [state, setState] = useState<AuthState>({ status: 'loading' });
+  // What the screen shows, known at once: kept by an effect it lagged behind the drawn sign-in page, and another tab's
+  // sign-in heard in that moment was passed over
+  const status = useRef<AuthState['status']>('loading');
+  const show = useCallback((next: AuthState) => {
+    status.current = next.status;
+    setState(next);
+  }, []);
   // A newer load wins over an older one still running
   const generation = useRef(0);
 
   // The signed-in user's id while the state is ready (to notice another tab signing in as someone else)
   const signedInUser = useRef<number | null | undefined>(undefined);
-  const status = useRef<AuthState['status']>('loading');
-  useEffect(() => {
-    status.current = state.status;
-  }, [state.status]);
 
   const loadAccess = useCallback(
     async (session: Session) => {
@@ -59,12 +62,12 @@ export function AuthProvider({ apiBaseUrl, children }: { apiBaseUrl: string; chi
       if (id !== generation.current) return;
       if (!data) {
         // A 401 here already ended the session (subscribeSession below); anything else is a failure to retry
-        setState((previous) => (previous.status === 'anonymous' ? previous : { status: error ? 'error' : 'anonymous' }));
+        if (status.current !== 'anonymous') show({ status: error ? 'error' : 'anonymous' });
         return;
       }
       signedInUser.current = named?.id ?? null;
       setPerson(named?.id ?? null, data.data.store_id ?? null);
-      setState({
+      show({
         status: 'ready',
         userName: named?.name ?? '',
         access: {
@@ -78,15 +81,15 @@ export function AuthProvider({ apiBaseUrl, children }: { apiBaseUrl: string; chi
         },
       });
     },
-    [apiBaseUrl],
+    [apiBaseUrl, show],
   );
 
   const restore = useCallback(async () => {
-    setState({ status: 'loading' });
+    show({ status: 'loading' });
     const outcome = await refreshSession();
     if (outcome.status === 'ok') await loadAccess(outcome.session);
-    else setState({ status: outcome.status === 'denied' ? 'anonymous' : 'error' });
-  }, [loadAccess]);
+    else show({ status: outcome.status === 'denied' ? 'anonymous' : 'error' });
+  }, [loadAccess, show]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- restoring the session is the effect's job
@@ -102,7 +105,7 @@ export function AuthProvider({ apiBaseUrl, children }: { apiBaseUrl: string; chi
           setPerson(null, null);
           // The next person to sign in on this screen must not see the previous one's orders
           queryClient.clear();
-          setState({ status: 'anonymous' });
+          show({ status: 'anonymous' });
           return;
         }
         // Another tab signed in (this one shows the sign-in page), or signed in as someone else: follow it
@@ -110,16 +113,16 @@ export function AuthProvider({ apiBaseUrl, children }: { apiBaseUrl: string; chi
         const known = signedInUser.current;
         if (known === undefined) {
           if (status.current === 'anonymous' || status.current === 'error') {
-            setState({ status: 'loading' });
+            show({ status: 'loading' });
             void loadAccess(session);
           }
         } else if (session.user && known !== null && session.user.id !== known) {
           queryClient.clear();
-          setState({ status: 'loading' });
+          show({ status: 'loading' });
           void loadAccess(session);
         }
       }),
-    [queryClient, loadAccess],
+    [queryClient, loadAccess, show],
   );
 
   const value = useMemo<AuthValue>(
@@ -128,17 +131,17 @@ export function AuthProvider({ apiBaseUrl, children }: { apiBaseUrl: string; chi
       start: () => {
         const session = getSession();
         if (!session) return;
-        setState({ status: 'loading' });
+        show({ status: 'loading' });
         void loadAccess(session);
       },
       retry: () => void restore(),
       logout: async () => {
         generation.current++;
         await endSession();
-        setState({ status: 'anonymous' });
+        show({ status: 'anonymous' });
       },
     }),
-    [state, loadAccess, restore],
+    [state, loadAccess, restore, show],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
