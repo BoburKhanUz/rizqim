@@ -1277,10 +1277,10 @@ serverScenarios = <String, Future<void> Function(CheckRun)>{
           expect(s.state, DayStoryState.noSales);
           expect(
             s.date,
+            // A business day begins at 05:00 in the store (UTC+5): its date is the UTC one
             run.server
                 .now()
                 .toUtc()
-                .add(const Duration(hours: 5))
                 .subtract(const Duration(days: 1))
                 .toIso8601String()
                 .substring(0, 10),
