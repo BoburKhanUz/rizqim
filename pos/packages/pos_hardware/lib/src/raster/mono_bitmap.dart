@@ -12,7 +12,8 @@ final class MonoBitmap {
   }
 
   /// RGBA piksellardan (`ui.Image.toByteData(format: rawRgba)`): yorqinligi [threshold] dan past va shaffof emas
-  /// piksel — qora. Shaffof fon oq hisoblanadi.
+  /// piksel — qora. Shaffof fon oq hisoblanadi; butun rasm shaffof bo'lsa — xato: u chizilmagan (fondagi ilovada shunday
+  /// bo'lishi mumkin), oq qog'oz chiqib ketmasin.
   factory MonoBitmap.fromRgba(
     Uint8List rgba,
     int width,
@@ -27,17 +28,25 @@ final class MonoBitmap {
     final Uint32List? words = rgba.offsetInBytes % 4 == 0
         ? rgba.buffer.asUint32List(rgba.offsetInBytes, width * height)
         : null;
+    var drawn = false;
     for (var y = 0; y < height; y++) {
       for (var x = 0; x < width; x++) {
-        if (words != null && words[y * width + x] == 0xFFFFFFFF) continue;
+        if (words != null && words[y * width + x] == 0xFFFFFFFF) {
+          drawn = true;
+          continue;
+        }
         final int i = (y * width + x) * 4;
         final int a = rgba[i + 3];
         if (a < 128) continue;
+        drawn = true;
         // ITU-R BT.601 yorqinlik, butun sonlarda
         final int lum =
             (rgba[i] * 299 + rgba[i + 1] * 587 + rgba[i + 2] * 114) ~/ 1000;
         if (lum < threshold) bitmap.setPixel(x, y);
       }
+    }
+    if (!drawn && height > 0) {
+      throw StateError('The picture is empty: nothing was drawn');
     }
     return bitmap;
   }

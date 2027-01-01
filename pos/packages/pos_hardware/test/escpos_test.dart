@@ -238,6 +238,16 @@ void main() {
       expect(m.data, <int>[0xA0]);
     });
 
+    test('a picture that was never drawn (all transparent) is an error', () {
+      expect(
+        () => MonoBitmap.fromRgba(Uint8List(4 * 4 * 2), 4, 2),
+        throwsStateError,
+      );
+      // White paper is a drawn picture
+      final Uint8List white = Uint8List(4 * 4 * 2)..fillRange(0, 32, 255);
+      expect(MonoBitmap.fromRgba(white, 4, 2).blackPixels, 0);
+    });
+
     test('stack and band', () {
       final MonoBitmap a = MonoBitmap(8, 1)..setPixel(0, 0);
       final MonoBitmap b = MonoBitmap(16, 2)..setPixel(15, 1);

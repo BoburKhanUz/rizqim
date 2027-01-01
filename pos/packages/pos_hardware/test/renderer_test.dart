@@ -343,9 +343,31 @@ void main() {
       );
       await job.done;
       expect(tester.takeException(), isStateError);
-      expect(out.documents, hasLength(1));
-      expect(out.documents.single.text, contains('SOTUV CHEKI'));
-      expect(out.documents.single.drawerKicks, 1);
+      expect(out.drawerOpens, 1);
+      expect(out.documents, hasLength(2), reason: 'the drawer and the paper');
+      expect(out.documents.last.text, contains('SOTUV CHEKI'));
+      expect(out.documents.last.drawerKicks, 0);
+    });
+
+    testWidgets('the cash drawer does not wait for the drawing', (
+      WidgetTester tester,
+    ) async {
+      final PosPrinters p = printers(_StuckRasterizer());
+      final Future<PrintJob> job = p.print(
+        pretty,
+        sample(PaperWidth.mm80),
+        openDrawer: true,
+      );
+      await tester.pump();
+      expect(out.drawerOpens, 1);
+      await tester.pump(const Duration(seconds: 4));
+      await (await job).done;
+      expect(tester.takeException(), isA<TimeoutException>());
+      expect(out.drawerOpens, 1);
+      expect(out.documents.map((EscPosDocument d) => d.drawerKicks), <int>[
+        1,
+        0,
+      ]);
     });
 
     testWidgets('too slow: plain letters, and the next papers do not wait', (

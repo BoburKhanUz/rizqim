@@ -57,15 +57,13 @@ class LayoutRenderer {
     return b.build();
   }
 
-  /// Rasm rejimi. [cancelled] `true` qaytarsa chizish to'xtaydi (natija endi kerak emas).
+  /// Rasm rejimi (kassa qutisi alohida ochiladi, [drawerKick]: chizishni kutmaydi). [cancelled] `true` qaytarsa chizish to'xtaydi (natija endi kerak emas).
   Future<Uint8List> renderImage(
     PrintLayout layout,
     PrinterConfig config, {
-    bool openDrawer = false,
     bool Function()? cancelled,
   }) async {
     final EscPosBuilder b = EscPosBuilder(codePage: config.codePage)..init();
-    if (openDrawer) _drawer(b, config);
     final List<PaperBlock> blocks = <PaperBlock>[];
 
     Future<void> flush() async {

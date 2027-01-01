@@ -43,19 +43,32 @@ class PosPrinters {
 
   /// Hujjatni chop etish navbatiga qo'yadi. [openDrawer] — naqd to'lovda chek bilan birga kassa qutisi ochiladi.
   ///
-  /// Rasm chizilmasa (xato yoki [drawLimit] dan uzoq) hujjat bir marta oddiy harflarda chiqadi.
+  /// Rasm rejimida quti chizishni kutmay, oldin ochiladi. Rasm chizilmasa (xato yoki [drawLimit] dan uzoq) hujjat bir
+  /// marta oddiy harflarda chiqadi.
   Future<PrintJob> print(
     PrinterConfig printer,
     PrintLayout layout, {
     bool openDrawer = false,
   }) async {
+    final bool kickFirst = openDrawer && renderer.usesImage(layout, printer);
+    if (kickFirst) this.openDrawer(printer);
     final Future<void>? before = _preparing[printer.id];
     final Completer<void> ready = Completer<void>();
     _preparing[printer.id] = ready.future;
     try {
       if (before != null) await before;
-      final Uint8List bytes = await _bytesOf(printer, layout, openDrawer);
-      return queue.submit(printer, bytes, title: layout.title);
+      final Uint8List? drawn = await _draw(printer, layout);
+      return queue.submit(
+        printer,
+        drawn ??
+            renderer.renderText(
+              layout,
+              printer,
+              openDrawer: openDrawer && !kickFirst,
+            ),
+        title: layout.title,
+        picture: drawn != null,
+      );
     } finally {
       if (identical(_preparing[printer.id], ready.future)) {
         unawaited(_preparing.remove(printer.id));
@@ -64,11 +77,8 @@ class PosPrinters {
     }
   }
 
-  Future<Uint8List> _bytesOf(
-    PrinterConfig printer,
-    PrintLayout layout,
-    bool openDrawer,
-  ) async {
+  /// `null` — oddiy harflarda chiqadi.
+  Future<Uint8List?> _draw(PrinterConfig printer, PrintLayout layout) async {
     final Stopwatch? late = _late;
     if (renderer.usesImage(layout, printer) &&
         (late == null || late.elapsed > _rest)) {
@@ -76,12 +86,7 @@ class PosPrinters {
       var given = false;
       try {
         return await renderer
-            .renderImage(
-              layout,
-              printer,
-              openDrawer: openDrawer,
-              cancelled: () => given,
-            )
+            .renderImage(layout, printer, cancelled: () => given)
             .timeout(drawLimit);
       } on Object catch (e, stack) {
         given = true;
@@ -98,7 +103,7 @@ class PosPrinters {
         );
       }
     }
-    return renderer.renderText(layout, printer, openDrawer: openDrawer);
+    return null;
   }
 
   /// Stiker yoki yorliqni label printerga chop etish navbatiga qo'yadi (TSPL, mavjud transportlar orqali). [copies] —

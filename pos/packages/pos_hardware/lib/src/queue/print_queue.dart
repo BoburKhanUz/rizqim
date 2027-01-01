@@ -34,6 +34,7 @@ class PrintJob {
     required this.title,
     required this.bytes,
     required this.createdAt,
+    this.picture = false,
   });
 
   final String id;
@@ -43,6 +44,9 @@ class PrintJob {
   /// "Chek 000123", "Marka: Osh sexi, Xona 3".
   final String title;
   final Uint8List bytes;
+
+  /// Hujjat rasm bo'lib yuboriladi (`GS v 0`).
+  final bool picture;
   final DateTime createdAt;
 
   PrintJobStatus status = PrintJobStatus.queued;
@@ -195,12 +199,21 @@ class PrintQueue {
       ...lane.jobs.where((PrintJob j) => j.status == PrintJobStatus.failed),
   ];
 
-  /// Hujjatni navbatga qo'yadi va darhol qaytaradi.
+  /// Hujjatni navbatga qo'yadi va darhol qaytaradi. [picture] — ESC/POS rasmi: o'rtasida uzilsa, shu printerga keyingi
+  /// yuborish tozalash baytlari bilan boshlanadi.
   PrintJob submit(
     PrinterConfig printer,
     Uint8List bytes, {
     String title = '',
-  }) => _add(printer, PrintJobKind.document, bytes, title, priority: false);
+    bool picture = false,
+  }) => _add(
+    printer,
+    PrintJobKind.document,
+    bytes,
+    title,
+    priority: false,
+    picture: picture,
+  );
 
   /// Kassa qutisini ochish: navbat boshiga (kutib turgan markalardan oldin).
   PrintJob openDrawer(PrinterConfig printer, Uint8List kickBytes) => _add(
@@ -217,6 +230,7 @@ class PrintQueue {
     Uint8List bytes,
     String title, {
     required bool priority,
+    bool picture = false,
   }) {
     if (_disposed) throw StateError('PrintQueue is disposed');
     final PrintJob job = PrintJob._(
@@ -225,6 +239,7 @@ class PrintQueue {
       kind: kind,
       title: title,
       bytes: bytes,
+      picture: picture,
       createdAt: _clock(),
     );
     final _PrinterLane lane = _laneFor(printer);
@@ -406,6 +421,38 @@ class _PrinterLane {
   bool running = false;
   bool disposed = false;
 
+  /// A picture broke off on the way: the printer may still be waiting for the rest of its block and would take the
+  /// start of the next job for it. Kept in memory only: at worst one paper after an app restart starts garbled.
+  bool _openBlock = false;
+
+  /// The largest block there is (72 bytes × 128 rows). A printer that waits for nothing skips zeros.
+  static final Uint8List _blockEnd = Uint8List(72 * 128);
+
+  Future<void> _send(PrintJob job) async {
+    final Uint8List bytes = _openBlock
+        ? (BytesBuilder(copy: false)
+                ..add(_blockEnd)
+                ..add(job.bytes))
+              .takeBytes()
+        : job.bytes;
+    try {
+      if (job.kind == PrintJobKind.drawer) {
+        await transport.openDrawer(bytes);
+      } else {
+        await transport.send(bytes);
+      }
+      _openBlock = false;
+    } on PrinterException catch (e) {
+      if (job.picture &&
+          (e.kind == PrinterErrorKind.interrupted ||
+              e.kind == PrinterErrorKind.timeout ||
+              e.kind == PrinterErrorKind.offline)) {
+        _openBlock = true;
+      }
+      rethrow;
+    }
+  }
+
   PrinterQueueState get state => PrinterQueueState(
     printerId: config.id,
     status: status,
@@ -505,7 +552,7 @@ class _PrinterLane {
           ..attempts += 1;
         queue._emitJob(job);
         try {
-          await transport.openDrawer(job.bytes);
+          await _send(job);
           jobs.remove(job);
           queue._finish(job, PrintJobStatus.done);
         } on Object catch (e) {
@@ -546,11 +593,7 @@ class _PrinterLane {
       queue._emitJob(job);
       queue._emitState(this);
       try {
-        if (job.kind == PrintJobKind.drawer) {
-          await transport.openDrawer(job.bytes);
-        } else {
-          await transport.send(job.bytes);
-        }
+        await _send(job);
         jobs.remove(job);
         status = PrinterStatus.ready;
         message = null;
