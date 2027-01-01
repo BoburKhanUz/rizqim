@@ -7,8 +7,8 @@ import 'package:json_annotation/json_annotation.dart';
 import 'type6.dart';
 import 'status6.dart';
 import 'payment_form.dart';
-import 'lines78.dart';
-import 'payments52.dart';
+import 'lines77.dart';
+import 'payments50.dart';
 import 'fiscal_failure_kind.dart';
 
 part 'receipt21.g.dart';
@@ -69,8 +69,8 @@ class Receipt21 {
   final int? branchId;
   @JsonKey(name: 'original_receipt_uuid')
   final String? originalReceiptUuid;
-  final List<Lines78> lines;
-  final List<Payments52> payments;
+  final List<Lines77> lines;
+  final List<Payments50> payments;
   @JsonKey(name: 'failure_kind')
   final FiscalFailureKind? failureKind;
   @JsonKey(name: 'may_be_registered')

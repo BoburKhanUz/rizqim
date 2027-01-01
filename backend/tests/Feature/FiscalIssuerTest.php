@@ -358,6 +358,11 @@ class FiscalIssuerTest extends TestCase
             {
                 return $this->known;
             }
+
+            public function hasLegalForce(Store $store): bool
+            {
+                return true;
+            }
         };
         $this->app->instance('fake-gateway', $gateway);
         config(['fiscal.drivers.fake' => 'fake-gateway']);

@@ -15735,6 +15735,9 @@ export interface paths {
          *     normal staff or owner sign-in and outside a terminal of the branch (pos/packages/pos_lan/README.md).
          *     `kitchen_output`: where each station's dishes come out: `screen` (a kitchen screen), `printer` and the `till` that
          *     prints on it (null: none), `station_id` null: the dishes without a station; GET /pos/kitchen-tickets.
+         *     `receipt`: what the sale receipt prints: `fiscal`, whether a sale paid now on this till gets a receipt with legal
+         *     force (false: fiscal mode off, or the sandbox or demo driver); the seller's `legal_name` and `tin` (the STIR, 9
+         *     digits; a sole proprietor's 14-digit personal number is never sent: null). Read at every bootstrap.
          *     P6-11: `format`, the branch's format profile: `profile`, `profile_label`, `mode`, `first_screen` one of hall_map,
          *     quick_counter, booking_calendar, online_orders; `modules`, the effective modules: the profile's with the owner's
          *     switches, minus the law's locks and what the plan lacks; the apps show screens and buttons from this list only;
@@ -74254,6 +74257,11 @@ export interface operations {
                                         name: string | null;
                                     } | null;
                                 }[];
+                            };
+                            receipt: {
+                                fiscal: boolean;
+                                legal_name: string | null;
+                                tin: string | null;
                             };
                         };
                     };

@@ -336,6 +336,11 @@ class UnreceiptedRefundTest extends TestCase
             {
                 return null;
             }
+
+            public function hasLegalForce(\App\Models\Store $store): bool
+            {
+                return true;
+            }
         };
         $this->app->instance('mute-gateway', $mute);
         config(['fiscal.drivers.mute' => 'mute-gateway']);

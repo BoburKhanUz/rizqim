@@ -49,6 +49,11 @@ class FiscalLeaseTest extends TestCase
             {
                 return null;
             }
+
+            public function hasLegalForce(Store $store): bool
+            {
+                return true;
+            }
         };
         $this->app->instance('lease-gateway', $this->gateway);
         config(['fiscal.drivers.lease' => 'lease-gateway']);

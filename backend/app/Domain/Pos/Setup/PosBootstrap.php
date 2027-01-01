@@ -36,6 +36,8 @@ final class PosBootstrap
     public function build(User $user, Branch $branch, ?Device $device): array
     {
         $store = Store::findOrFail($branch->store_id);
+        // The sections read the same row: none of them asks for it again
+        $branch->setRelation('store', $store);
         $timezone = StoreTimezone::of($store);
         $startsAt = PosSettings::timeOf($branch->business_day_starts_at);
         $now = now();

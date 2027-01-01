@@ -68,6 +68,7 @@ Data438 _$Data438FromJson(Map<String, dynamic> json) => Data438(
   kitchenOutput: KitchenOutput3.fromJson(
     json['kitchen_output'] as Map<String, dynamic>,
   ),
+  receipt: Receipt15.fromJson(json['receipt'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data438ToJson(Data438 instance) => <String, dynamic>{
@@ -98,4 +99,5 @@ Map<String, dynamic> _$Data438ToJson(Data438 instance) => <String, dynamic>{
   'lan': instance.lan,
   'banquet': instance.banquet,
   'kitchen_output': instance.kitchenOutput,
+  'receipt': instance.receipt,
 };

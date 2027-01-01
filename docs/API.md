@@ -1513,12 +1513,17 @@ Javob (`data`):
 | `station_routes` | `categories[]` va `products[]`: `{category_id\|product_id, station_id}` (faol sexlar) |
 | `printers` | filialning faol printerlari, **shu terminal ishlata oladiganlari**: LAN va Bluetooth hammaga, USB va ichki — faqat o'zi ulangan terminalga |
 | `kitchen_output` | har sex buyurtmani qayerdan bilishi (L sharhi): `stations[]` = `station_id`, `name`, `screen`, `printer`, `till` — `PUT /owner/branches/{id}/pos-settings` javobidagidek |
+| `receipt` | sotuv chekida nima yoziladi: `fiscal` — shu kassada hozir yopilgan sotuv huquqiy kuchga ega fiskal chek oladimi (fiskal rejim o'chiq yoki drayver `sandbox`/`null` bo'lsa `false`; javobni chek boradigan drayverning o'zi beradi, smart kassada — smart kassa drayveri); `legal_name` — do'konning yuridik nomi; `tin` — STIR (9 raqam: `stores.tin`, bo'lmasa eski `tax_number`). Yakka tadbirkorning 14 raqamli JShShIR i hech qachon berilmaydi (`null`). Filialning alohida yuridik ma'lumoti yo'q |
 | `staff` | filial va butun do'kon xodimlari: `id`, `name`, `role`, `photo_url` (ofitsiant tanlash uchun; PIN va kodlar yo'q — PIN klaviatura `GET /terminal/staff` dan) |
 | `halls`, `tables` | filialning ochiq zallari (`id`, `name`, `sort_order`) va ulardagi faol joylar: stol, xona, tapchan (`id`, `hall_id`, `name`, `kind`, `seats`, `layout` {x,y,w,h}, `sort_order`, `min_spend`, `min_spend_mode`). O'chirilgan mavsumiy zal va uning joylari yo'q. Xona bandligi bu yerda emas — buyurtma endpointlarida |
 | `shift` | **shu terminalda** ochiq smena: `uuid`, `status`, `business_date`, `opened_at`, `opened_by`, `opening_cash`, `device_id`; terminalsiz kirishda yoki smena ochiq bo'lmasa `null` (to'liq smena — smena endpointlarida) |
 | `format` | P6-11: filial formati — `profile`, `profile_label`, `mode`, `first_screen`, `modules[]` (samarali modullar: profil + ega o'zgarishi − qonun qulfi − tarifda yo'qlari), `locks.service_charge_zero`. Ilovalar ekran va tugmalarni faqat shunga qarab ko'rsatadi (yuqorida "Filial turi") |
 | `features` | K2: `{courier_app: bool}` — do'konda kuryer ilovasi yoqiqmi; `false` bo'lsa kassa `/pos/courier-cash*` ni so'ramaydi (403 `courier_app_off`) |
 | `quick_items` | P3-26: kassa va ofitsiantning bir bosishli tugmalari ("choy, non"), ko'pi bilan 24: avval menyuda `quick_add` belgilangan faol taomlar (birinchi faol varianti, `source: "quick_add"`), keyin filialning faol "choy-non" (mehmon boshiga) taomlari (`source: "auto_guest"`, `hall_id`, `quantity_per_guest`). Har birida `product_id`, `variant_id`, `variant_uuid`, `name`, `variant_name`, `sort_order`. Narx va mavjudlik — POS menyusidan |
+
+**Yangilanish.** Terminal bu javobni xodim PIN bilan kirganda (ekran qulfidan keyin ham) oladi; ish paytida sozlama
+o'zgarganini bildiradigan umumiy versiya yoki hodisa yo'q (`menu_version` faqat menyu uchun). Shuning uchun fiskal rejim, STIR yoki
+yuridik nom o'zgarsa, `receipt` kassaga keyingi kirishda yetadi.
 
 Spetsifikatsiyada `halls`, `tables`, `shift` va `quick_items` turlangan (P3-26). `tables[].layout` — zal xaritasi
 to'ridagi katakchalar (`x`, `y` — chap yuqori burchak, `w`, `h` — eni va bo'yi, katakda; web panel muharriri 40×24 to'r
@@ -2108,7 +2113,8 @@ qatorlar, avans ofseti (bir vaqtdagi ikki schyot), nasiya limiti va kredit cheki
 (VM 393). Shuning uchun Rizqim'da har bir sotuv, qaytarish, bo'nak (avans) va kredit (nasiya to'lovi) cheki
 `fiscal_receipts` jadvaliga yoziladi va provayderga (virtual kassa) yuboriladi. Provayder hali tanlanmagan: hozir
 ikki drayver bor — `sandbox` (soxta, lekin haqiqiyga o'xshash javob) va `null` (fiskal emas). Ikkalasining cheki ham
-`non_fiscal: true` — qog'ozda "Bu fiskal chek emas" yoziladi. Haqiqiy drayver P3-32 da qo'shiladi.
+`non_fiscal: true`. Buni drayverning o'zi aytadi (`FiscalGateway::hasLegalForce`); kassa sotuvdan oldin uni
+`GET /pos/bootstrap` dagi `receipt.fiscal` dan biladi. Haqiqiy drayver P3-32 da qo'shiladi.
 
 **Chek turlari** (VM 943, 1-ilova, 7-band): `sale` (sotuv), `refund` (qaytarish — asl sotuv yoki bo'nak chekiga
 bog'lanadi), `advance` (bo'nak: bron avansi; bitta "avans" qatori, fiskal belgi va QR yo'q), `credit` (nasiya

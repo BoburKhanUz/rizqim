@@ -8,7 +8,7 @@
 return [
 
     // The driver of a store that turned fiscal mode on without choosing one. Until a real virtual kassa provider is
-    // connected (P3-32) both drivers produce receipts marked non_fiscal ("Bu fiskal chek emas").
+    // connected (P3-32) both drivers produce receipts marked non_fiscal.
     'default_driver' => env('FISCAL_DRIVER', 'sandbox'),
 
     // name => class implementing App\Domain\Fiscal\Gateways\FiscalGateway
