@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// The partner app adds no external package (docs/PHASE8_PLAN.md section 3, "Paketlar"): whatever partner/mobile and
-/// partner_data declare, the courier app (courier/ and courier_data) declares too, with the same version constraint.
-/// A `path:` dependency is one of this repository's own packages and is not external.
+/// The partner app adds no external package but [_ombor] (docs/PHASE8_PLAN.md section 3, "Paketlar"): whatever else
+/// partner/mobile and partner_data declare, the courier app (courier/ and courier_data) declares too, with the same
+/// version constraint. A `path:` dependency is one of this repository's own packages and is not external.
 void main() {
   final Map<String, String> courier = <String, String>{
     ..._external(_read('../../courier/pubspec.yaml')),
@@ -23,7 +23,13 @@ void main() {
     'packages/partner_data/pubspec.yaml',
   ]) {
     test('$path declares nothing outside the courier set', () {
-      expect(_outside(_read(path), courier), isEmpty);
+      expect(
+        _outside(_read(path), <String, String>{
+          ...courier,
+          if (path == 'pubspec.yaml') ..._ombor,
+        }),
+        isEmpty,
+      );
     });
   }
 
@@ -53,6 +59,14 @@ dependency_overrides:
     ]);
   });
 }
+
+/// Photos of a paper: the Flutter team's own camera and photo picker, without its parts for other systems, and the
+/// encoder of the JPEG that is sent. None of them asks for a permission (docs/STOCK_PHOTO.md, the phone app).
+const Map<String, String> _ombor = <String, String>{
+  'image': '^4.15.1',
+  'image_picker_android': '^0.8.13+26',
+  'image_picker_platform_interface': '^2.11.0',
+};
 
 String _read(String path) => File(path).readAsStringSync();
 

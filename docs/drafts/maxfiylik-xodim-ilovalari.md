@@ -41,6 +41,9 @@ sozlamalarda ham bor. Mijozning **mobil** ilovasi ham hozirgi 1-bo'limda yo'q: u
 uzganda o'chadi. Hamkor ilovasida restoran egasi signal SMS'i uchun boshqa odamning (masalan, oshpazning) raqamini qo'shishi mumkin: raqam egasi kodni
 aytib tasdiqlaydi.
 
+**Yukxat rasmlari:** «Ombor» bo'limida (restoranda yoqilgan bo'lsa) xodim olgan yukxat rasmi serverda 30 kun turadi va uni tashqi sun'iy intellekt xizmati
+o'qiydi; rasmda yetkazib beruvchining nomi, telefoni yoki imzosi bo'lishi mumkin.
+
 **Savol 2.** Muddatlar (180, 30, 90 kun) yetarlicha asoslanganmi? SMS oladigan qo'shimcha raqam egasining roziligi uchun kodni aytishi kifoyami?
 
 **Savol 3.** Bir raqam ikki restoranda xodim bo'lsa, birinchi restoranning buyurtma raqami va nomi ikkinchisining ilovasi ochiq telefonga ham

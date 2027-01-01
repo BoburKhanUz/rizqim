@@ -81,6 +81,8 @@ finish() {
   if [ "$status" -eq 0 ]; then
     rm -rf "$RUN"
   else
+    # The configuration cache holds the keys of the run
+    rm -f "$RUN/config.php"
     log "FAILED (exit $status); the logs: $RUN"
   fi
   exit "$status"
@@ -96,7 +98,7 @@ export DB_CONNECTION=pgsql DB_HOST DB_PORT DB_DATABASE="$DB_NAME" DB_USERNAME="$
 export CACHE_STORE=database QUEUE_CONNECTION=sync SESSION_DRIVER=array REALTIME_REVISION_STORE=database
 export BROADCAST_CONNECTION=null SMS_DRIVER=log LOG_CHANNEL=stderr LOG_LEVEL=info TELEGRAM_ALLOW_MOCK_AUTH=false
 export APP_CONFIG_CACHE="$RUN/config.php" APP_ROUTES_CACHE="$RUN/routes.php" APP_EVENTS_CACHE="$RUN/events.php"
-export BCRYPT_ROUNDS=4 PARTNER_ALERTS_QUEUE=default
+export BCRYPT_ROUNDS=4 PARTNER_ALERTS_QUEUE=default STOCK_PHOTO_ENABLED=1 STOCK_PHOTO_READER=fake
 # A slow answer holds up nobody else
 export PHP_CLI_SERVER_WORKERS=2
 
@@ -118,6 +120,17 @@ connected="$(php -r '
 
 log "migrating $DB_NAME"
 php artisan migrate:fresh --force --no-interaction > "$RUN/migrate.log" 2>&1 || { tail -n 30 "$RUN/migrate.log" >&2; die "migrate:fresh failed"; }
+
+# The photos of papers lie in the run's directory, not in the checkout
+php artisan config:cache > "$RUN/config.log" 2>&1 || { tail -n 30 "$RUN/config.log" >&2; die "config:cache failed"; }
+# shellcheck disable=SC2016 # PHP code: the $ are PHP's
+php -r '
+  [, $file, $photos] = $argv;
+  require "vendor/autoload.php"; // the cache names classes
+  $config = require $file;
+  $config["filesystems"]["disks"]["local"]["root"] = $photos;
+  file_put_contents($file, "<?php return " . var_export($config, true) . ";\n");
+' "$RUN/config.php" "$RUN/private"
 
 log "starting $BACKEND on :$PORT"
 # As `php artisan serve` does it, but with the compiled code kept between requests: several times faster

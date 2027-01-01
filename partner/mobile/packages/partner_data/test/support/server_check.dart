@@ -101,6 +101,20 @@ abstract class CheckServer {
 
   /// Somebody else of the store takes [amount] from the courier (the till, the panel).
   Future<void> receiveCash(CheckPerson courier, String amount);
+
+  /// The store may enter stock-ins from photos, and has the ingredients of the two papers of the fake reader.
+  Future<void> stockPhotosOn(CheckStore store, {bool on = true});
+
+  /// The owner makes or changes an ingredient in the panel; [price]: of one [unit].
+  Future<void> ingredient(
+    CheckStore store,
+    String name,
+    String unit, {
+    String? price,
+  });
+
+  /// The owner takes a permission from the managers of the store.
+  Future<void> managersMayNot(CheckStore store, String permission);
 }
 
 /// The line between a phone and the server: it can be cut, or lose answers. Writes down what was answered.
@@ -156,7 +170,7 @@ class CheckLine implements HttpClientAdapter {
     if (r.statusCode == 304) {
       transcript.add((route: route, answer: _held[route] ?? '304'));
     } else {
-      final String text = utf8.decode(bytes);
+      final String text = utf8.decode(bytes, allowMalformed: true);
       Object? body;
       try {
         body = jsonDecode(text);
@@ -521,5 +535,39 @@ class FakeCheckServer implements CheckServer {
         (int owes) => owes - _tiyin(amount),
         ifAbsent: () => -_tiyin(amount),
       );
+  @override
+  Future<void> stockPhotosOn(CheckStore store, {bool on = true}) async {
+    fake.stores[store.id]!.stockPhoto = on;
+    if (!fake.stockPhotos.ingredients.values.any(
+      (FakeIngredient i) => i.storeId == store.id,
+    )) {
+      fake.stockPhotos.stockUp(storeId: store.id);
+    }
+  }
+
+  @override
+  Future<void> ingredient(
+    CheckStore store,
+    String name,
+    String unit, {
+    String? price,
+  }) async {
+    final FakeIngredient one = fake.stockPhotos.ingredients.values.firstWhere(
+      (FakeIngredient i) => i.storeId == store.id && i.name == name,
+      orElse: () =>
+          fake.stockPhotos.addIngredient(name, unit, storeId: store.id),
+    )..unit = unit;
+    if (price != null) one.price = price;
+  }
+
+  @override
+  Future<void> managersMayNot(CheckStore store, String permission) async {
+    for (final FakeStaff s in fake.staff.values) {
+      if (s.storeId == store.id && s.role == 'manager') {
+        s.permissions = <String>{...s.permissions}..remove(permission);
+      }
+    }
+  }
+
   static int _tiyin(String sum) => int.parse(sum.replaceFirst('.', ''));
 }

@@ -25,6 +25,7 @@ export 'src/models/order.dart';
 export 'src/models/phone.dart';
 export 'src/models/stop_list.dart';
 export 'src/models/sms_settings.dart';
+export 'src/models/stock_import.dart';
 export 'src/models/today.dart';
 export 'src/partner_data.dart';
 export 'src/refresh/partner_refresher.dart' show RefreshPlan;
@@ -35,12 +36,16 @@ export 'src/repository/branches_repository.dart';
 export 'src/repository/orders_repository.dart';
 export 'src/repository/session_repository.dart';
 export 'src/repository/settings_repositories.dart';
+export 'src/repository/stock_photo_repository.dart';
 export 'src/repository/stop_list_repository.dart';
 export 'src/repository/sms_settings_repository.dart';
 export 'src/repository/today_repository.dart';
 export 'src/server/demo_partner_server.dart';
 export 'src/server/http_partner_server.dart';
 export 'src/server/partner_server.dart';
+export 'src/stock/decimals.dart';
+export 'src/stock/stock_check.dart';
+export 'src/stock/stock_desk.dart';
 
 /// The package's name.
 const String partnerDataPackage = 'partner_data';

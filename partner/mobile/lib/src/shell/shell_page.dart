@@ -5,6 +5,7 @@ import 'package:partner_data/partner_data.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../features/hours/pause_bar.dart';
+import '../features/orders/order_widgets.dart' show isTight;
 import '../features/settings/routes.dart';
 import '../l10n/l10n.dart';
 import '../registry.dart';
@@ -33,20 +34,35 @@ class ShellPage extends StatelessWidget {
         final Bootstrap? store = session.bootstrap;
         final List<ShellTab> tabs = <ShellTab>[
           for (final ShellTab t in this.tabs)
-            if (t.permission == null || session.can(t.permission!)) t,
+            if ((t.permission == null || session.can(t.permission!)) &&
+                (t.shown?.call(services.data) ?? true))
+              t,
         ];
         return ValueListenableBuilder<String>(
           valueListenable: services.tab,
           builder: (BuildContext context, String route, Widget? _) {
-            final int at = tabs
-                .indexWhere((ShellTab t) => t.route == route)
-                .clamp(0, tabs.length - 1);
+            final int found = tabs.indexWhere((ShellTab t) => t.route == route);
+            final int at = math.max(0, found);
+            if (found < 0 && store != null) {
+              // The section was taken away: when it comes back nobody is pulled to it
+              WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+                if (services.tab.value == route) {
+                  services.tab.value = tabs[at].route;
+                }
+              });
+            }
             return Scaffold(
               appBar: AppBar(
                 title: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(tr.t(tabs[at].titleKey)),
+                    Text(
+                      tr.t(
+                        // Large letters leave room for one word
+                        (isTight(context) ? tabs[at].labelKey : null) ??
+                            tabs[at].titleKey,
+                      ),
+                    ),
                     if (store != null)
                       Text(
                         store.storeName,
@@ -116,19 +132,25 @@ class ShellPage extends StatelessWidget {
               ),
               bottomNavigationBar: tabs.length < 2
                   ? null
-                  : NavigationBar(
-                      indicatorColor: context.rz.brandSoft,
-                      selectedIndex: at,
-                      onDestinationSelected: (int i) =>
-                          services.tab.value = tabs[i].route,
-                      destinations: <Widget>[
-                        for (final ShellTab tab in tabs)
-                          NavigationDestination(
-                            key: Key('nav-${tab.route}'),
-                            icon: Icon(tab.icon),
-                            label: tr.t(tab.titleKey),
-                          ),
-                      ],
+                  : MediaQuery.withClampedTextScaling(
+                      // Four tabs on a narrow phone: "Buyurtmalar" (78 wide) stays in one piece
+                      maxScaleFactor:
+                          (MediaQuery.sizeOf(context).width / tabs.length / 78)
+                              .clamp(1, 1.3),
+                      child: NavigationBar(
+                        indicatorColor: context.rz.brandSoft,
+                        selectedIndex: at,
+                        onDestinationSelected: (int i) =>
+                            services.tab.value = tabs[i].route,
+                        destinations: <Widget>[
+                          for (final ShellTab tab in tabs)
+                            NavigationDestination(
+                              key: Key('nav-${tab.route}'),
+                              icon: Icon(tab.icon),
+                              label: tr.t(tab.labelKey ?? tab.titleKey),
+                            ),
+                        ],
+                      ),
                     ),
             );
           },

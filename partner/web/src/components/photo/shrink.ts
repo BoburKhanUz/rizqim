@@ -86,8 +86,9 @@ export const makePreview = (photo: Blob): Promise<Blob> => withPhoto(photo, prev
 
 // An image element is drawn the way up its camera data says, and measured so too
 export const shrinkPhoto = (file: Blob): Promise<ReadyPhoto> =>
-  withPhoto(file, async (image, canvas) => ({
-    blob: await encodeUnder((side, quality) => draw(canvas, image, side, quality)),
-    preview: await previewOf(image, canvas),
-    small: Math.min(image.naturalWidth, image.naturalHeight) < SMALL_SIDE,
-  }));
+  withPhoto(file, async (image, canvas) => {
+    const blob = await encodeUnder((side, quality) => draw(canvas, image, side, quality));
+    // Of what is sent, which the canvas still holds: a long receipt becomes a narrow picture
+    const small = Math.min(canvas.width, canvas.height) < SMALL_SIDE;
+    return { blob, preview: await previewOf(image, canvas), small };
+  });

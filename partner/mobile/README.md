@@ -74,6 +74,17 @@ CI ishi: `partner-app`.
   o'qilmasa "noma'lum" deyiladi.
 - Rasmlar: `PARTNER_SHOTS=<papka> flutter test test/today_sms_layout_test.dart`.
 
+## "Ombor" (kirimni rasmdan kiritish)
+
+- `features/stock`, bo'lim `stock.manage` huquqi va restoranning `stock_photo` bayrog'i bilan (`ShellTab.shown`); eski server yoki yetib
+  kelmagan javobda bo'lim yo'q. Qoidalar ekransiz `partner_data` da: `stock/` (sonlar, qatorlar, tuzatishlar) va `StockDesk` (bitta filialning
+  ishi: rasmlar, o'qish, tekshirish, kirim, yo'qolgan javob). Ular va so'zlar paneldagi `components/stockphoto` bilan bir xil; so'zlar
+  farq qilsa `test/stock_l10n_test.dart` ushlaydi.
+- Rasm `features/stock/photos` da: `PhotoSource` (kamera, galereya), kichraytirish, `PaperPhotos` (filialning kirimga
+  aylanmagan bitta qog'ozi: tanlash, yuborish, kutish) va u ilova yopilganda turadigan `PhotoTray`.
+- Ruxsatlar, telefonda nima qolishi va **haqiqiy telefonda tekshiriladiganlar**: [docs/STOCK_PHOTO.md](../../docs/STOCK_PHOTO.md), 7-bo'lim.
+- Rasmlar: `PARTNER_SHOTS=<papka> flutter test test/stock_layout_test.dart`.
+
 ## Yig'ish
 
 ```

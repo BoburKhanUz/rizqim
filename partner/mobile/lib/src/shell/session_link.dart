@@ -39,6 +39,9 @@ class SessionLink {
 
   /// ... and taken back from a refused one.
   bool _taken = false;
+
+  /// The store does not have them, or the person may not: nothing of them is on the phone.
+  bool _noPhotos = false;
   bool _signedInHere = false;
   bool _tokensStarted = false;
   bool _disposed = false;
@@ -54,7 +57,9 @@ class SessionLink {
     _changes = _session.changes.listen((void _) => _look());
     _answers = _session.answered.listen((void _) => unawaited(_answered()));
     // A kept session: also when the app was closed in the middle of a sign-out that never began
-    if (_stage != SessionStage.signedOut) _ring(true);
+    _stage == SessionStage.signedOut
+        ? unawaited(_services.photos.forget())
+        : _ring(true);
     started.value = true;
     // This phone knows the account: a bootstrap that fails must not keep the new token from the server
     if (_stage == SessionStage.starting && await _session.wasAdmitted) {
@@ -100,6 +105,7 @@ class SessionLink {
         _services.tokens.signedOut();
         _ring(false);
         unawaited(_services.alerts.forget());
+        unawaited(_services.photos.forget());
         ended();
       } else if (before == SessionStage.signedOut) {
         _given = false;
@@ -107,10 +113,13 @@ class SessionLink {
         _signedInHere = true;
         _services.checksDue = true;
         unawaited(_services.alerts.forget());
+        // Also somebody's who never signed out
+        unawaited(_services.photos.forget());
         _ring(true);
       }
       if (now == SessionStage.refused) {
         unawaited(_services.alerts.forget());
+        unawaited(_services.photos.forget());
         ended();
       }
       // Let in after a refusal
@@ -119,6 +128,13 @@ class SessionLink {
       }
     }
     if (now == SessionStage.ready) {
+      final bool off = _data.stockPhotos.isOff;
+      if (!off) {
+        unawaited(_services.photos.recover());
+      } else if (!_noPhotos) {
+        unawaited(_services.photos.forget());
+      }
+      _noPhotos = off;
       _taken = false;
       if (!_given) _give();
     }

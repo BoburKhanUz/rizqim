@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show HttpDate;
 import 'dart:math' show max;
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:rizqim_api/rizqim_api.dart'
@@ -17,6 +18,7 @@ import '../partner_data.dart';
 import 'fake_day_story.dart';
 import 'fake_partner_live.dart';
 import 'fake_sms_settings.dart';
+import 'fake_stock_photos.dart';
 import 'fake_today.dart';
 import 'partner_fixtures.dart';
 
@@ -89,6 +91,9 @@ class FakeStore {
   /// The `partner_app` flag.
   bool appOn = true;
   bool courierApp = false;
+
+  /// The `stock_photo` flag.
+  bool stockPhoto = false;
 
   /// The `self_delivery` flag: whoever sends off a ready order without a courier carries it.
   bool selfDelivery = false;
@@ -390,6 +395,9 @@ class FakePartnerServer {
   /// `/partner/alert-settings*`.
   late final FakeSmsSettings smsSettings = FakeSmsSettings(this);
 
+  /// `/owner/stock/imports*`, the receipts, and `/features`.
+  late final FakeStockPhotos stockPhotos = FakeStockPhotos(this);
+
   /// `app` of the bootstrap.
   int? minBuild;
   int? latestBuild;
@@ -514,6 +522,7 @@ class FakePartnerServer {
     'stoplist.manage',
     'branches.manage',
     'reports.view',
+    'stock.manage',
   };
 
   FakeStore addStore({int? id, String name = 'Osh Markazi'}) {
@@ -557,7 +566,9 @@ class FakePartnerServer {
       permissions:
           permissions ??
           switch (role) {
-            'owner' => const <String>{...managerPermissions, 'settings.manage'},
+            'owner' => const <String>{
+              ...managerPermissions, 'settings.manage', 'costs.view', //
+            },
             'manager' => managerPermissions,
             // A till takes orders too, but the app is not for it
             'cashier' => const <String>{'orders.view', 'orders.manage'},
@@ -907,7 +918,8 @@ class FakePartnerServer {
           : _refuse(hit.status, 'fault ${hit.status}');
       return FakeResponse(base.status, base.body, headers: hit.headers);
     }
-    final FakeResponse response = override?.call(o) ?? _route(o);
+    final FakeResponse response =
+        override?.call(o) ?? _route(o, await _filesOf(o.data));
     if (hit?.kind == FaultKind.stale) await hit?.gate?.future;
     if (hit?.kind == FaultKind.lostAnswer) {
       throw DioException.receiveTimeout(
@@ -921,9 +933,26 @@ class FakePartnerServer {
   static String? _bearer(RequestOptions o) =>
       (o.headers['Authorization'] as String?)?.replaceFirst('Bearer ', '');
 
-  FakeResponse _route(RequestOptions o) {
+  /// The files of a multipart request, by field.
+  static Future<List<(String, Uint8List)>> _filesOf(Object? data) async =>
+      <(String, Uint8List)>[
+        if (data is FormData)
+          for (final MapEntry<String, MultipartFile> f in data.files)
+            (
+              f.key,
+              Uint8List.fromList(<int>[
+                await for (final List<int> part in f.value.clone().finalize())
+                  ...part,
+              ]),
+            ),
+      ];
+
+  FakeResponse _route(RequestOptions o, List<(String, Uint8List)> files) {
     final String path = o.uri.path.replaceFirst(RegExp(r'^.*/api/v1'), '');
-    final Json body = jsonOf(o.data) ?? <String, Object?>{};
+    final Object? data = o.data;
+    final Json body = data is FormData
+        ? Map<String, Object?>.fromEntries(data.fields)
+        : jsonOf(data) ?? <String, Object?>{};
     final String route = '${o.method} $path';
     switch (route) {
       case 'POST /auth/phone/send-code':
@@ -971,7 +1000,8 @@ class FakePartnerServer {
       }
       return _partner(o, me, phone, path, body);
     }
-    return dayStory.answer(o, me, path) ??
+    return stockPhotos.answer(o, me, path, body, files) ??
+        dayStory.answer(o, me, path) ??
         _branchRoute(o, me, path, body) ??
         _orders(o, me, path, body);
   }
@@ -2260,6 +2290,15 @@ class FakePartnerAdapter implements HttpClientAdapter {
   ) async {
     final FakeResponse r = await server.handle(options);
     final Object? body = r.body;
+    if (body is Uint8List) {
+      return ResponseBody.fromBytes(
+        body,
+        r.status,
+        headers: <String, List<String>>{
+          Headers.contentTypeHeader: <String>['image/jpeg'],
+        },
+      );
+    }
     return ResponseBody.fromString(
       r.status == 304 || body == null
           ? ''

@@ -12,6 +12,7 @@ use App\Domain\Courier\Models\CourierSettings;
 use App\Domain\Partner\Models\BranchPause;
 use App\Domain\Partner\Models\OrderAlert;
 use App\Domain\Partner\Models\OrderAlertDelivery;
+use App\Domain\Pos\Costing\IngredientPrices;
 use App\Enums\BranchStatus;
 use App\Enums\DeviceType;
 use App\Enums\PlatformRole;
@@ -20,6 +21,7 @@ use App\Features\Features;
 use App\Models\Branch;
 use App\Models\Category;
 use App\Models\Device;
+use App\Models\Ingredient;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\Product;
@@ -101,6 +103,17 @@ $commands = [
         $store = Store::findOrFail($c['store']);
         CourierSettings::forStore((int) $store->id)->fill(['cash_limit' => $c['limit']])->save();
         Feature::for($store)->activate(Features::COURIER_APP);
+
+        return [];
+    },
+    // Stock-ins from photos, and what the market list of FakeStockReader has, but for the greens, the tomatoes and the salt
+    'photos_on' => function (array $c) {
+        Feature::for(Store::findOrFail($c['store']))->activate(Features::STOCK_PHOTO);
+        foreach (["Go'sht (mol, suyaksiz)" => '95000', 'Sabzi' => '5000'] as $name => $price) {
+            $ingredient = Ingredient::create(['store_id' => $c['store'], 'name' => $name]);
+            $ingredient->forceFill(['base_unit' => 'kg'])->save();
+            app(IngredientPrices::class)->set($ingredient, $price);
+        }
 
         return [];
     },

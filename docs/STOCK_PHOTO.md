@@ -120,3 +120,38 @@ nomi `stock_import_photos`.
 - Boshqa xizmatga o'tish: `Reader\StockReader` ning yangi sinfi; javob shakli `ClaudeStockReader::schema()`, uni `Printed\Paper` tekshiradi.
 - Mahalliy sinov va e2e: `STOCK_PHOTO_ENABLED=1`, `STOCK_PHOTO_READER=fake` (production'da ishlamaydi): tik rasm — № 418 nakladnoy (7 qator),
   yotiq rasm — bozor ro'yxati (5 qator, ko'katning miqdori yozilmagan), eni 300 px dan tor rasm — o'qilmaydi.
+
+## 7. Telefondagi ilova
+
+Hamkor ilovasidagi «Ombor» bo'limi (`partner/mobile/lib/src/features/stock`) shu API bilan ishlaydi, qoidalari va so'zlari paneldagi
+bilan bir xil (faqat paneldagi «Kirim» sahifasi, bekor qilish va qo'lda kiritish haqidagi gaplari boshqa; hali kirimga aylanmagan
+qog'ozning qatori faqat ilovada bor).
+Bo'lim faqat `stock.manage` huquqi bor odamga va `GET /features` da `stock_photo` yoqiq restoranda ko'rinadi.
+
+- **Ruxsat so'ralmaydi.** Rasmni telefonning o'z kamera ilovasi oladi, galereyadan tizimning rasm tanlash oynasi beradi
+  (`image_picker_android`): `CAMERA`, xotira va media ruxsatlari manifestda yo'q va qo'shilmasin: `CAMERA` e'lon qilinsa, Android uni
+  so'rashga majbur qiladi. Play'dagi Data safety shaklida «Photos» bor ([PLAY_CONSOLE.md](PLAY_CONSOLE.md), 5-bo'lim).
+- Rasm yuborilishidan oldin telefonda kichraytiriladi, GPS va boshqa belgilari olib tashlanadi (paneldagi o'lchamlar).
+- **Telefonda nima qoladi:** yuborilmagan rasmlar va ro'yxatga kiritilgan tuzatishlar faqat ilovaning yopiq papkasida, ilova yopilib
+  qolsa ham davom etish uchun.
+- **Bir filialda bir vaqtda bitta qog'oz.** Server ham bir odamga bir filialda bitta ochiq kirim beradi. Kirimga aylanmagan qog'oz
+  (rasmlari tanlanyapti, yo'lda yoki o'tmagan) sahifadan chiqilsa ham, ilova yopilsa ham 12 soat saqlanadi. «Ombor» da rasmga olish
+  tugmalari o'rnida uning qatori turadi: «Rasmlar yuborilmoqda», «Rasmlar yuborilmadi» yoki «yetib borgani noma'lum». Bosilsa
+  rasmlari ochiladi; yo'lda bo'lmasa, voz kechish mumkin. «Hamma filiallar» da filial qatorida shu so'z yoziladi.
+- Javobi yo'qolgan rasmlar o'sha kalit bilan qayta ketadi. Kirimi shu orada boshqa joyda bekor qilingan bo'lsa, rasmlar yangi kalit
+  bilan yuboriladi. Ularning kirimi ochiq yoki omborga kirgan bo'lsa, qator yo'qoladi.
+- Rasmlar yetib borishi, tashlanishi yoki 12 soat o'tishi bilan, ular va tuzatishlar hisobdan chiqilganda yoki ustiga boshqa odam
+  kirganda o'chadi. Bayroq yoki huquq olinsa, rasmlar o'chadi. Ilova yopiq turganda muddati o'tganlari keyingi ochilishda, server
+  javob berishi bilan o'chadi.
+
+**Haqiqiy telefonda qo'lda tekshiriladi** (sinovlar buni ko'rmaydi), Samsung va Xiaomi'da:
+
+1. «Rasmga olish»: kamera darhol ochiladi, rasm olingach sahifada tik turadi; telefon galereyasida nusxasi qolmaydi.
+2. «Galereyadan tanlash»: ruxsat so'ralmaydi; Telegram'dan saqlangan rasm va HEIC ochiladi.
+3. Telefonning rasm tanlash oynasi o'chirib qo'yilsa: «Ilovani yopib, qaytadan oching» deb aytiladi, yoqib ilova qayta ochilgach ishlaydi.
+4. Kamera ochiq turganda ilova o'ldirilsa (Developer options → «Don't keep activities»), qaytganda rasm joyida.
+   Xuddi shu sekin aloqada, rasmlar yuborilayotganda: qaytganda «Ombor» da qatori turadi, qayta yuborilsa kirim bitta.
+5. Kamera ochiqligida va ro'yxat tekshirilayotganda buyurtma keladi: signal chaladi, javob berilgach yozilgan sonlar turibdi.
+6. Sonlar klaviaturasida vergul bor, «Omborga kirim qilish» klaviatura ustida turadi.
+7. Ro'yxat to'ldirilayotganda ilova yopib ochiladi: yozilganlari turibdi. Aloqa o'chirilib «Omborga kirim qilish» bosiladi, yoqilib yana
+   bosiladi: kirim bitta.

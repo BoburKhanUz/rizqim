@@ -31,6 +31,7 @@ yurgizmang: manzillarni skript beradi. Yiqilsa skript loglar turgan papkani saql
 | `pause_test.dart` | «Pauza»: ilovadan pauza → Mini App do'konni kartada, menyuda va checkout'da yopiq ko'rsatadi, eski buyurtma davom etadi → vaqti kelgach `scheduler` buyrug'i ochadi, yoki qo'lda, yoki holat o'zgarsa; ikki filialdan biri pauzada bo'lsa do'kon ochiq |
 | `sms_settings_test.dart` | javobsiz buyurtma SMS'i egaga va kod bilan tasdiqlangan qo'shimcha raqamga; o'chirilsa hech kimga |
 | `today_test.dart` | «Bugun» senariydagi buyurtmalar va panelning sotuv hisoboti bilan bir xil; «Kechagi kun» ham panelniki bilan |
+| `stock_photo_test.dart` | «Ombor»: rasm `photos` navbatida o'qiladi, tekshirish paytida kelgan buyurtma baribir chaladi, ikki kishi bir vaqtda «Omborga kirim» bossa ham bitta kirim |
 | `real_time_test.dart` | vaqt surilmaydi: takror 30 soniyada, sinov signali 15 soniyada |
 
 Fayllar **parallel** yuradi: har senariy o'z do'koni, odamlari va telefonlarini yaratadi (`server/stage.php`). Vaqt kutilmaydi:

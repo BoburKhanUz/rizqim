@@ -21,6 +21,8 @@ import 'features/orders/l10n.dart';
 import 'features/orders/routes.dart';
 import 'features/settings/l10n.dart';
 import 'features/settings/routes.dart';
+import 'features/stock/l10n.dart';
+import 'features/stock/routes.dart';
 import 'features/stoplist/l10n.dart';
 import 'features/stoplist/routes.dart';
 import 'features/today/l10n.dart';
@@ -62,6 +64,7 @@ const List<PartnerFeature> partnerFeatures = <PartnerFeature>[
     routes: onboardingRoutes,
   ),
   PartnerFeature(name: 'stoplist', l10n: stoplistL10n, routes: stoplistRoutes),
+  PartnerFeature(name: 'stock', l10n: stockL10n, routes: stockRoutes),
   PartnerFeature(name: 'hours', l10n: hoursL10n, routes: hoursRoutes),
   PartnerFeature(name: 'today', l10n: todayL10n, routes: todayRoutes),
   PartnerFeature(

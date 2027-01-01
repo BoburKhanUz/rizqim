@@ -130,10 +130,11 @@ Umumiy: ma'lumot yig'iladimi — **Yes**; uzatishda shifrlanadimi — **Yes**; o
 | Phone number | Kirish raqami; ega qo'shsa, SMS boradigan boshqa raqam | ha | App functionality, Account management, Security |
 | User IDs | Hisob raqami | ha | Account management |
 | Other actions | Qaysi buyurtmaga kim va qachon javob berdi, stop-list, «Pauza», ish vaqti | ha | App functionality |
+| Photos | «Ombor»: nakladnoy yoki bozor ro'yxatining rasmi, odam o'zi olib yuborganda (30 kunda o'chadi; restoranda bo'lim yoqilmagan bo'lsa yuborilmaydi) | yo'q (Optional) | App functionality |
 | Diagnostics | Signal keldimi, ko'rsatildimi, «Bezovta qilmang» yoqiqmi, telefon chala oladimi | ha | App functionality |
 | Device or other IDs | O'rnatish raqami, push tokeni, telefon modeli bilan | ha | App functionality, Security |
 
-**Yig'ilmaydi**: joylashuv, rasm, fayl, kontakt, SMS, karta ma'lumoti, nosozlik hisoboti, foydalanish statistikasi, reklama raqami. Ekranda mijozning ismi,
+**Yig'ilmaydi**: joylashuv, fayl, kontakt, SMS, karta ma'lumoti, nosozlik hisoboti, foydalanish statistikasi, reklama raqami. Ekranda mijozning ismi,
 telefoni va manzili **ko'rinadi**, lekin u serverdan keladi, shu telefondan yig'ilmaydi.
 
 ## 6. Data safety: kuryer

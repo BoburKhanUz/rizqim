@@ -81,6 +81,7 @@ enum PartnerPermission {
   ordersCancel('orders.cancel'),
   ordersAssignCourier('orders.assign_courier'),
   stoplistManage('stoplist.manage'),
+  stockManage('stock.manage'),
 
   /// The pause and the working hours.
   branchesManage('branches.manage'),

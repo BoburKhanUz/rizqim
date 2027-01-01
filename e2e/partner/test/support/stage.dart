@@ -227,6 +227,10 @@ class Stack {
   Future<void> couriersOn(Shop shop, {required String limit}) =>
       _do('couriers_on', <String, Object?>{'store': shop.id, 'limit': limit});
 
+  /// The shop enters stock-ins from photos.
+  Future<void> photosOn(Shop shop) =>
+      _do('photos_on', <String, Object?>{'store': shop.id});
+
   /// The order's alarm (and its jobs in the queue) as if [d] had gone by, with everything that was due then done by the
   /// real worker.
   Future<void> pass(String order, Duration d) =>

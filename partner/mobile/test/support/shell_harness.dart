@@ -6,10 +6,12 @@ import 'package:partner_data/partner_data.dart';
 import 'package:partner_data/testing.dart';
 import 'package:rizqim_api/rizqim_api.dart' show MemoryKeyValueStore;
 import 'package:rizqim_partner/src/app.dart';
+import 'package:rizqim_partner/src/features/stock/photos/paper_photos.dart';
 import 'package:rizqim_partner/src/l10n/l10n.dart';
 import 'package:rizqim_partner/src/platform/fake_alert_platform.dart';
 import 'package:rizqim_partner/src/services.dart';
 
+import 'fake_photos.dart';
 import 'harness.dart';
 
 /// The whole app on a phone against [FakePartnerServer]: the sign-in, the shell and every screen above it.
@@ -21,7 +23,9 @@ class ShellWorld {
     this.appVersion = '1.0.0+15',
     bool push = true,
     PartnerLive? live,
-  }) : server = server ?? FakePartnerServer(),
+    MemoryPhotoTray? tray,
+  }) : tray = tray ?? MemoryPhotoTray(),
+       server = server ?? FakePartnerServer(),
        disk = disk ?? MemoryKeyValueStore(),
        push = push ? FakePush() : null {
     data = this.server.data(
@@ -38,6 +42,7 @@ class ShellWorld {
       language: LanguageController(initial: language),
       clock: () => this.server.now,
       buildName: appVersion,
+      photos: PaperPhotos(source: photos, tray: this.tray),
       openLink: (Uri link) async {
         opened.add(link);
         return linkOpens;
@@ -49,6 +54,10 @@ class ShellWorld {
   final MemoryKeyValueStore disk;
   final String appVersion;
   final FakePush? push;
+
+  /// The camera and the gallery, and what the phone keeps of their photos.
+  final FakePhotoSource photos = FakePhotoSource();
+  final MemoryPhotoTray tray;
   final FakeAlertPlatform alerts = FakeAlertPlatform(status: healthyPhone);
   late final PartnerData data;
   late final PartnerServices services;
@@ -69,6 +78,7 @@ class ShellWorld {
     disk: disk,
     language: services.language.language,
     appVersion: appVersion,
+    tray: tray,
   );
 }
 
@@ -143,6 +153,28 @@ Future<void> goBack(WidgetTester tester) async {
 
 Future<void> typeIn(WidgetTester tester, String key, String text) async {
   await tester.enterText(find.byKey(Key(key)), text);
+  await settle(tester);
+}
+
+/// Key by key at the end, as the keyboard of a phone sends them: after what the field made of those before.
+Future<void> typeKeys(WidgetTester tester, String key, String keys) async {
+  final Finder field = find.byKey(Key(key));
+  await tester.showKeyboard(field);
+  final TextEditingController shown = tester
+      .widget<EditableText>(
+        find.descendant(of: field, matching: find.byType(EditableText)),
+      )
+      .controller;
+  for (final String one in keys.split('')) {
+    final String text = '${shown.text}$one';
+    tester.testTextInput.updateEditingValue(
+      TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      ),
+    );
+    await tester.pump();
+  }
   await settle(tester);
 }
 
