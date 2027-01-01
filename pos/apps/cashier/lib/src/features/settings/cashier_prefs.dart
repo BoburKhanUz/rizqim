@@ -49,8 +49,9 @@ class CashierPrefs extends ChangeNotifier {
   /// "Oddiy" harflar: printerning o'ziniki (eski va sekin printerlar uchun); aks holda "Chiroyli" — rasm.
   bool get printerLetters => _printerLetters ?? printerLettersByDefault;
 
-  /// Restoran ([store]) fiskal chek beradimi: oxirgi ro'yxatdan o'tgan chekdan; `null` — hali noma'lum.
-  bool? fiscalModeOf(String store) => _fiscal[store];
+  /// Restoran ([store]) fiskal chek beradimi: oxirgi ro'yxatdan o'tgan chekdan. Hali noma'lum — beradi: kutilayotgan
+  /// chek yashirilmasin.
+  bool fiscalModeOf(String store) => _fiscal[store] ?? true;
 
   /// Yangi onlayn buyurtma kelganda ovoz.
   bool get sound => _sound;
@@ -154,6 +155,7 @@ class CashierPrefs extends ChangeNotifier {
   Future<void> setFiscalMode(String store, bool on) async {
     if (_fiscal[store] == on) return;
     _fiscal[store] = on;
+    notifyListeners();
     await _write((SharedPreferences p) => p.setBool('$_fiscalKey$store', on));
   }
 

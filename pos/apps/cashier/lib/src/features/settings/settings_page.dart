@@ -219,8 +219,7 @@ class _SettingsPageState extends State<SettingsPage> {
       now: scope.services.now().toStoreTime(),
       receiptPaper: paperOf(scope.printing.receiptPrinter),
       kitchenPaper: paperOf(kitchen),
-      fiscalMode:
-          boot != null && (_prefs.fiscalModeOf('${boot.store.id}') ?? false),
+      fiscalMode: boot == null || _prefs.fiscalModeOf('${boot.store.id}'),
     );
   }
 

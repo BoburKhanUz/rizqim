@@ -17,7 +17,7 @@ class PaperLookCard extends StatelessWidget {
     required this.now,
     this.receiptPaper = PaperWidth.mm80,
     this.kitchenPaper = PaperWidth.mm80,
-    this.fiscalMode = false,
+    required this.fiscalMode,
   });
 
   final ReceiptHeader header;
@@ -124,8 +124,9 @@ class PaperLookCard extends StatelessWidget {
     return FiscalReceipt(
       type: FiscalReceiptType.sale,
       header: header,
-      number: '21-1',
-      orderCode: '#21',
+      number: 'POSK7M2QX-1',
+      orderCode: '#POSK7M2QX',
+      orderNumber: 21,
       issuedAt: now,
       lines: lines,
       payments: <ReceiptPayment>[
@@ -144,7 +145,8 @@ class PaperLookCard extends StatelessWidget {
     stationName: 'Oshxona',
     sentAt: now,
     tableLabel: 'Xona 2',
-    orderCode: '#21',
+    orderCode: 'POSK7M2QX',
+    orderNumber: 21,
     waiter: 'Bekzod',
     round: 1,
     items: const <StationTicketItem>[

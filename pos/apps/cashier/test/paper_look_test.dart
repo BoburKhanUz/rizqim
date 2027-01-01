@@ -39,9 +39,12 @@ void main() {
   });
 
   /// A quick sale of one table, paid by QR; the paper of the sale.
-  Future<String> sell(WidgetTester tester, P22 p) async {
+  Future<String> sell(WidgetTester tester, P22 p, {int? number}) async {
     p.state.openShift();
     final String uuid = p.state.seedOrder(tableId: 1, guests: 2);
+    if (number != null) {
+      p.state.orders[uuid]!['queue'] = <String, Object?>{'number': number};
+    }
     await pumpHome(tester, p.h);
     await openBilling(tester, uuid);
     await tapButton(tester, 'Schyot tuzish');
@@ -68,6 +71,15 @@ void main() {
       expect(paper, contains('JAMI:'));
       expect(paper, isNot(contains(fiscalWords)));
       expect(p.h.printerFor('server-1').documents.last.qrCodes, isEmpty);
+    });
+
+    testWidgets('the number of the day, with the code small under it', (
+      WidgetTester tester,
+    ) async {
+      final P22 p = P22();
+      final String paper = await sell(tester, p, number: 21);
+      expect(paper, matches(RegExp(r'Chek #21\s')));
+      expect(paper, contains('Buyurtma: POS'));
     });
 
     testWidgets(
@@ -200,16 +212,20 @@ void main() {
       'sent_at': '2027-01-01T09:56:00Z',
     };
 
-    PosOrder order(List<Map<String, Object?>> items) => PosOrder.fromJson(
+    PosOrder order(
+      List<Map<String, Object?>> items, {
+      Map<String, Object?> more = const <String, Object?>{},
+    }) => PosOrder.fromJson(
       PosJson.of(<String, Object?>{
         'uuid': 'o-1',
-        'short_code': '21',
+        'short_code': 'POSK7M2QX',
         'status': 'accepted',
         'channel': 'pos_takeaway',
         'type': 'pickup',
         'version': 1,
         'total_price': '20000.00',
         'items': items,
+        ...more,
       }),
     );
 
@@ -224,6 +240,39 @@ void main() {
         order(<Map<String, Object?>>[line(1, 'Osh', 1)]),
       );
       expect(papers().single, allOf(contains('Sex 1'), contains('1-yuborish')));
+    });
+
+    test('the number of the day stands on the paper, else the code', () async {
+      make();
+      final List<Map<String, Object?>> osh = <Map<String, Object?>>[
+        line(1, 'Osh', 1),
+      ];
+      await tickets.printSent(
+        null,
+        order(
+          osh,
+          more: <String, Object?>{
+            'queue': <String, Object?>{'number': 21},
+          },
+        ),
+      );
+      // Taken with no internet: the number its talon was printed with
+      await tickets.printSent(
+        null,
+        order(
+          osh,
+          more: <String, Object?>{
+            'offline': <String, Object?>{
+              'local_number': 'K1-0007',
+              'queue_number': 22,
+            },
+          },
+        ),
+      );
+      await tickets.printSent(null, order(osh));
+      expect(papers()[0], allOf(contains('#21'), isNot(contains('POSK7M2QX'))));
+      expect(papers()[1], contains('#22'));
+      expect(papers()[2], contains('Buyurtma: POSK7M2QX'));
     });
 
     test('"Sodda": neither; a later sending is always told', () async {
@@ -347,6 +396,11 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    // Not known yet whether the restaurant gives fiscal receipts: shown as it would be printed
+    expect(textOf('receipt'), contains('SOTUV CHEKI'));
+    expect(find.textContaining("har doim to'liq"), findsOneWidget);
+    await CashierPrefs.instance.setFiscalMode('1', false);
+    await tester.pumpAndSettle();
     expect(textOf('receipt'), isNot(contains('SOTUV CHEKI')));
     expect(textOf('kitchen'), contains('1-yuborish'));
     await choose('receipt-look', "To'liq");
