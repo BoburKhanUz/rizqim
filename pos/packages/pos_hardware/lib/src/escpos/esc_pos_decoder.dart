@@ -235,12 +235,19 @@ final class EscPosDocument {
 
   final List<EscPosOp> ops;
 
-  /// Qog'ozdagi matn qatorlari (rasm va QR o'rnida `[RASM 576x312]`, `[QR ...]`).
+  /// Qog'ozdagi matn qatorlari (rasm va QR o'rnida `[RASM 576x312]`, `[QR ...]`). Ketma-ket bo'laklar — bitta rasm.
   List<String> get lines {
     final List<String> out = <String>[];
     final StringBuffer line = StringBuffer();
     var dirty = false;
+    var width = 0, height = 0;
+    void endImage() {
+      if (height > 0) out.add('[RASM ${width}x$height]');
+      width = height = 0;
+    }
+
     for (final EscPosOp op in ops) {
+      if (op is! OpRaster) endImage();
       switch (op) {
         case OpText():
           line.write(op.text);
@@ -252,11 +259,13 @@ final class EscPosDocument {
         case OpQrCode():
           out.add('[QR ${op.data}]');
         case OpRaster():
-          out.add('[RASM ${op.image.width}x${op.image.height}]');
+          if (op.image.width > width) width = op.image.width;
+          height += op.image.height;
         default:
           break;
       }
     }
+    endImage();
     if (dirty) out.add(line.toString());
     return out;
   }
@@ -271,4 +280,7 @@ final class EscPosDocument {
 
   List<MonoBitmap> get images =>
       ops.whereType<OpRaster>().map((OpRaster r) => r.image).toList();
+
+  /// Qog'ozga chiqqan butun rasm: hamma bo'laklar ustma-ust; rasm bo'lmasa `null`.
+  MonoBitmap? get picture => images.isEmpty ? null : MonoBitmap.stack(images);
 }

@@ -114,6 +114,28 @@ void main() {
       expect(doc.images.map((MonoBitmap m) => m.height), <int>[2, 2, 1]);
     });
 
+    test('raster image: white rows are short, white margins are not sent', () {
+      final MonoBitmap img = MonoBitmap(576, 300);
+      for (var x = 0; x < 20; x++) {
+        img
+          ..setPixel(x, 2)
+          ..setPixel(x, 280);
+      }
+      for (var y = 100; y < 250; y++) {
+        img.setPixel(575, y);
+      }
+      final List<int> bytes = bytesOf((EscPosBuilder b) => b.rasterImage(img));
+      final EscPosDocument doc = EscPosDocument.parse(bytes);
+      final MonoBitmap back = doc.picture!;
+      expect(back.width, 576);
+      expect(back.data, img.data);
+      expect(doc.lines, <String>['[RASM 576x300]']);
+      expect(bytes.length, lessThan(img.data.length * 0.6));
+      for (final MonoBitmap band in doc.images) {
+        expect(band.height, lessThanOrEqualTo(128));
+      }
+    });
+
     test('status request', () {
       expect(bytesOf((EscPosBuilder b) => b.statusRequest(4)), <int>[
         0x10,

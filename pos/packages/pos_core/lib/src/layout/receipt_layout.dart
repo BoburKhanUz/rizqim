@@ -86,6 +86,7 @@ PrintLayout layoutFiscalReceipt(
     w.divider('=');
     if (r.type != FiscalReceiptType.sale) {
       w.center(r.type.title, bold: true, size: PrintTextSize.tall);
+      w.divider();
     }
     if (r.isCopy) writeCopyMark(w);
     w.pair(r.tableLabel ?? '', 'Chek $number', leftBold: true);

@@ -44,3 +44,11 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # Letters of the printed papers (pos_hardware PaperRasterizer.defaultFontFamily), see assets/fonts/README.md
+  fonts:
+    - family: Montserrat
+      fonts:
+        - asset: assets/fonts/Montserrat-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Montserrat-ExtraBold.ttf
+          weight: 800

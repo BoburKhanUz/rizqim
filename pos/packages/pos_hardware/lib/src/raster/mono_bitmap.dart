@@ -23,8 +23,13 @@ final class MonoBitmap {
       throw ArgumentError('RGBA buffer is smaller than width * height * 4');
     }
     final MonoBitmap bitmap = MonoBitmap(width, height);
+    // Most of a paper is white: whole pixels are compared first
+    final Uint32List? words = rgba.offsetInBytes % 4 == 0
+        ? rgba.buffer.asUint32List(rgba.offsetInBytes, width * height)
+        : null;
     for (var y = 0; y < height; y++) {
       for (var x = 0; x < width; x++) {
+        if (words != null && words[y * width + x] == 0xFFFFFFFF) continue;
         final int i = (y * width + x) * 4;
         final int a = rgba[i + 3];
         if (a < 128) continue;
@@ -65,14 +70,36 @@ final class MonoBitmap {
     return n;
   }
 
+  /// Qatordagi oxirgi qora nuqtali baytgacha bo'lgan kenglik, baytda; oq qatorda 0.
+  int inkBytes(int y) {
+    final int start = y * bytesPerRow;
+    for (var i = bytesPerRow; i > 0; i--) {
+      if (data[start + i - 1] != 0) return i;
+    }
+    return 0;
+  }
+
   /// `[top, top + rows)` qatorlari (printerga bo'laklab yuborish uchun).
-  MonoBitmap band(int top, int rows) {
+  /// [bytes] berilsa faqat chapdagi shuncha bayt ustuni.
+  MonoBitmap band(int top, int rows, {int? bytes}) {
     final int end = (top + rows).clamp(0, height);
-    return MonoBitmap(
-      width,
-      end - top,
-      Uint8List.fromList(data.sublist(top * bytesPerRow, end * bytesPerRow)),
-    );
+    if (bytes == null || bytes >= bytesPerRow) {
+      return MonoBitmap(
+        width,
+        end - top,
+        data.sublist(top * bytesPerRow, end * bytesPerRow),
+      );
+    }
+    final MonoBitmap out = MonoBitmap(bytes * 8, end - top);
+    for (var y = top; y < end; y++) {
+      out.data.setRange(
+        (y - top) * bytes,
+        (y - top + 1) * bytes,
+        data,
+        y * bytesPerRow,
+      );
+    }
+    return out;
   }
 
   /// Bir nechta rasmni ustma-ust qo'shadi (kenglik eng kattasi).

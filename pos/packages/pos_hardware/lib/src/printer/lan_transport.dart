@@ -69,7 +69,10 @@ class LanPrinterTransport implements PrinterTransport {
         }
       }
       socket.add(bytes);
-      await socket.flush().timeout(writeTimeout);
+      // A paper sent as a picture is taken by the printer at the speed it prints: a long one is not a silent printer
+      await socket.flush().timeout(
+        writeTimeout + Duration(seconds: bytes.length ~/ 10000),
+      );
     } on TimeoutException {
       throw const PrinterException(
         PrinterErrorKind.timeout,

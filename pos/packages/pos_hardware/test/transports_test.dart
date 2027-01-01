@@ -167,7 +167,7 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 20));
       }
       final String text = emu.prints.last.document.text;
-      expect(text, contains('MANGAL'));
+      expect(text, contains('Mangal'));
       expect(text, contains('Tapchan 2'));
       expect(text, contains("10 x Shashlik (qo'y)"));
       await queue.dispose();
