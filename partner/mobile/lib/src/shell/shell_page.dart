@@ -125,19 +125,25 @@ class ShellPage extends StatelessWidget {
               ),
               bottomNavigationBar: tabs.length < 2
                   ? null
-                  : NavigationBar(
-                      indicatorColor: context.rz.brandSoft,
-                      selectedIndex: at,
-                      onDestinationSelected: (int i) =>
-                          services.tab.value = tabs[i].route,
-                      destinations: <Widget>[
-                        for (final ShellTab tab in tabs)
-                          NavigationDestination(
-                            key: Key('nav-${tab.route}'),
-                            icon: Icon(tab.icon),
-                            label: tr.t(tab.labelKey ?? tab.titleKey),
-                          ),
-                      ],
+                  : MediaQuery.withClampedTextScaling(
+                      // Four tabs on a narrow phone: "Buyurtmalar" (78 wide) stays in one piece
+                      maxScaleFactor:
+                          (MediaQuery.sizeOf(context).width / tabs.length / 78)
+                              .clamp(1, 1.3),
+                      child: NavigationBar(
+                        indicatorColor: context.rz.brandSoft,
+                        selectedIndex: at,
+                        onDestinationSelected: (int i) =>
+                            services.tab.value = tabs[i].route,
+                        destinations: <Widget>[
+                          for (final ShellTab tab in tabs)
+                            NavigationDestination(
+                              key: Key('nav-${tab.route}'),
+                              icon: Icon(tab.icon),
+                              label: tr.t(tab.labelKey ?? tab.titleKey),
+                            ),
+                        ],
+                      ),
                     ),
             );
           },

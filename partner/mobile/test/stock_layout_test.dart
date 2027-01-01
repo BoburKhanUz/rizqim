@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rizqim_partner/src/l10n/l10n.dart';
 
@@ -58,4 +59,32 @@ void main() {
       });
     }
   }
+
+  testWidgets('four tabs on a narrow phone: no name is broken in two', (
+    WidgetTester tester,
+  ) async {
+    for (final double width in <double>[320, 360]) {
+      final ShellWorld w = sceneWorld(AppLanguage.uz);
+      await stockScenes['stock_tab']!(
+        tester,
+        w,
+        SceneLook(size: Size(width, 640), textScale: 2),
+      );
+      for (final Element e
+          in find
+              .descendant(
+                of: find.byType(NavigationBar),
+                matching: find.byType(RichText),
+              )
+              .evaluate()) {
+        final RenderParagraph text = e.renderObject! as RenderParagraph;
+        expect(
+          text.getMaxIntrinsicWidth(double.infinity),
+          lessThanOrEqualTo(text.size.width),
+          reason: '${text.text.toPlainText()} at $width',
+        );
+      }
+      await closeApp(tester, w);
+    }
+  });
 }
