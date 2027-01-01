@@ -214,12 +214,13 @@ class _SettingsPageState extends State<SettingsPage> {
     for (final PosPrinterInfo p in boot?.printers ?? const <PosPrinterInfo>[]) {
       if (p.isKitchen) kitchen ??= scope.printing.configFor(p.id);
     }
+    final ReceiptPrinter receipts = ReceiptPrinter(scope);
     return PaperLookCard(
-      header: ReceiptPrinter(scope).header,
+      header: receipts.header,
       now: scope.services.now().toStoreTime(),
       receiptPaper: paperOf(scope.printing.receiptPrinter),
       kitchenPaper: paperOf(kitchen),
-      fiscalMode: boot == null || _prefs.fiscalModeOf('${boot.store.id}'),
+      fiscalMode: receipts.fiscalMode,
     );
   }
 

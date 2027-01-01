@@ -36,18 +36,27 @@ class ReceiptPrinter {
       storeName: b?.store.name ?? scope.session.storeName ?? 'Kassa',
       address: b?.branch.address,
       phone: b?.branch.phone,
+      legalName: b?.receipt?.legalName,
+      tin: b?.receipt?.tin,
     );
   }
 
   String? get cashier => scope.session.staffName;
 
-  /// Restoran shu chekda fiskal chek beradimi. Serverda alohida belgi yo'q, javob chekning o'zida:
+  /// Restoran hozir fiskal chek beradimi: serverning so'zi (bootstrap `receipt`), eski serverda — shu kassa oxirgi
+  /// chekda bilgani.
+  bool get fiscalMode {
+    final PosBootstrap? b = scope.session.bootstrap;
+    return b?.receipt?.fiscal ??
+        (b == null || CashierPrefs.instance.fiscalModeOf('${b.store.id}'));
+  }
+
+  /// Shu chek fiskalmi:
   ///
-  /// * chek bor — `non_fiscal` (fiskal rejim o'chiq yoki sinov) bo'lmasa fiskal: kutilayotgani, rad etilgani va boshqa
-  ///   kassada chiqarilgani ham;
+  /// * chiqarilgan chek o'zi aytadi (`non_fiscal` — fiskal rejim o'chiq yoki sinov), boshqa kassada chiqarilgani ham;
+  /// * chek hali chiqmagan — [fiscalMode]; eski serverda kutilayotgani va rad etilgani fiskal;
   /// * chek yozilmagan, lekin xato aytilgan ([status] `failed`) — fiskal rejim uni rad etgan;
-  /// * chek yo'q (internetsiz sotuv, o'qib bo'lmadi, to'lovsiz schyot) — shu kassa oxirgi chekda bilgani; hali
-  ///   bilmasa — fiskal: qog'oz kutilayotgan chekni yashirmasin.
+  /// * chek yo'q (internetsiz sotuv, o'qib bo'lmadi, to'lovsiz schyot) — [fiscalMode].
   ///
   /// [copy] — eski chekning nusxasi: bugungi rejimni bildirmaydi.
   Future<bool> fiscalModeOf(
@@ -57,13 +66,12 @@ class ReceiptPrinter {
   }) async {
     final CashierPrefs prefs = CashierPrefs.instance;
     await prefs.load();
-    final String? store = scope.session.bootstrap?.store.id.toString();
-    if (detail == null) {
-      return status == 'failed' || (store == null || prefs.fiscalModeOf(store));
-    }
-    final bool on = !detail.nonFiscal;
-    if (store != null && !copy && !madeElsewhere(detail)) {
-      unawaited(prefs.setFiscalMode(store, on));
+    if (detail == null) return status == 'failed' || fiscalMode;
+    final PosBootstrap? b = scope.session.bootstrap;
+    final bool on =
+        !detail.nonFiscal && (detail.isIssued || (b?.receipt?.fiscal ?? true));
+    if (b != null && !copy && !madeElsewhere(detail)) {
+      unawaited(prefs.setFiscalMode('${b.store.id}', on));
     }
     return on;
   }

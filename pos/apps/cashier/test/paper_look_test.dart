@@ -161,6 +161,80 @@ void main() {
     });
   });
 
+  group('the server says what the receipt is (bootstrap `receipt`)', () {
+    P22 till({required bool fiscal, String? legalName, String? tin}) {
+      final P22 p = P22();
+      p.state.bootstrapExtras['receipt'] = <String, Object?>{
+        'fiscal': fiscal,
+        'legal_name': legalName,
+        'tin': tin,
+      };
+      return p;
+    }
+
+    testWidgets(
+      'before what the till remembers; an issued receipt\'s own mark first',
+      (WidgetTester tester) async {
+        final P22 p = till(fiscal: false);
+        await CashierPrefs.instance.setFiscalMode('1', true);
+        await pumpHome(tester, p.h);
+        final ReceiptPrinter printer = ReceiptPrinter(
+          PosScope.of(tester.element(find.byType(NavigationRail))),
+        );
+        Future<bool> mode(String? status, {bool nonFiscal = false}) => settle(
+          tester,
+          printer.fiscalModeOf(
+            status == null
+                ? null
+                : PosFiscalReceiptDetail(
+                    uuid: 'r',
+                    type: 'sale',
+                    status: status,
+                    nonFiscal: nonFiscal,
+                  ),
+          ),
+        );
+        expect(await mode(null), isFalse);
+        expect(await mode('pending'), isFalse);
+        expect(await mode('issued'), isTrue);
+        // ... and that one receipt does not change the server's word
+        expect(await mode(null), isFalse);
+
+        p.state.bootstrapExtras['receipt'] = <String, Object?>{'fiscal': true};
+        await settle(tester, p.h.services.session.loadBootstrap());
+        expect(await mode(null), isTrue);
+        expect(await mode('pending'), isTrue);
+        expect(await mode('issued', nonFiscal: true), isFalse);
+      },
+    );
+
+    testWidgets("\"To'liq\" names the seller, with what is known of them", (
+      WidgetTester tester,
+    ) async {
+      final P22 p = till(
+        fiscal: false,
+        legalName: 'Rohat MCHJ',
+        tin: '301234567',
+      );
+      await CashierPrefs.instance.setReceiptLook(PaperLook.full);
+      final String paper = await sell(tester, p);
+      expect(paper, contains('Rohat MCHJ, STIR 301234567'));
+    });
+
+    testWidgets('no STIR: no empty place for it', (WidgetTester tester) async {
+      final P22 p = till(fiscal: false, legalName: 'Rohat MCHJ');
+      await CashierPrefs.instance.setReceiptLook(PaperLook.full);
+      final String paper = await sell(tester, p);
+      expect(paper, matches(RegExp(r'^ *Rohat MCHJ *$', multiLine: true)));
+      expect(paper, isNot(contains('STIR')));
+    });
+
+    testWidgets('"Sodda" names no seller', (WidgetTester tester) async {
+      final P22 p = till(fiscal: false, legalName: 'Rohat MCHJ');
+      expect(await sell(tester, p), isNot(contains('MCHJ')));
+    });
+  });
+
   group('kitchen ticket', () {
     late Map<String, MemoryPrinterTransport> out;
     late KitchenTickets tickets;
