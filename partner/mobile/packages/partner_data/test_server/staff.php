@@ -30,6 +30,7 @@ use App\Models\OrderStatusHistory;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\RolePermissionOverride;
 use App\Models\StopListEntry;
 use App\Models\Store;
 use App\Models\User;
@@ -57,6 +58,14 @@ $phone = function () use (&$serial): string {
     return '+99890' . str_pad((string) (7000000 + ++$serial), 7, '0', STR_PAD_LEFT);
 };
 $order = fn (array $c): Order => Order::query()->where('uuid', $c['order'])->firstOrFail();
+// Made or changed by the owner
+$ingredient = function (int $store, string $name, string $unit, ?string $price): void {
+    $one = Ingredient::firstOrCreate(['store_id' => $store, 'name' => $name]);
+    $one->forceFill(['base_unit' => $unit])->save();
+    if ($price !== null) {
+        app(IngredientPrices::class)->set($one, $price, null, User::query()->where('store_id', $store)->where('role', UserRole::OWNER->value)->firstOrFail());
+    }
+};
 
 $commands = [
     // A store with its branches and one dish; the app on
@@ -93,15 +102,26 @@ $commands = [
         return [];
     },
     // "Ombor": stock-ins from photos, and the ingredients of the two papers of FakeStockReader
-    'stock_photos_on' => function (array $c) {
-        Feature::for(Store::findOrFail($c['store']))->activate(Features::STOCK_PHOTO);
-        $owner = User::query()->where('store_id', $c['store'])->where('role', UserRole::OWNER->value)->firstOrFail();
+    'stock_photos_on' => function (array $c) use ($ingredient) {
+        $feature = Feature::for(Store::findOrFail($c['store']));
+        $c['on'] ? $feature->activate(Features::STOCK_PHOTO) : $feature->deactivate(Features::STOCK_PHOTO);
+        if (Ingredient::where('store_id', $c['store'])->exists()) {
+            return [];
+        }
         foreach ([["Go'sht (mol, suyaksiz)", 'kg', '95000'], ['Guruch (lazer)', 'kg', '17500'], ["O'simlik yog'i", 'l', '16800'],
             ['Piyoz', 'kg', '3900'], ['Sabzi', 'kg', '5000'], ['Un (oliy nav)', 'kg', '6100']] as [$name, $unit, $price]) {
-            $ingredient = Ingredient::create(['store_id' => $c['store'], 'name' => $name]);
-            $ingredient->forceFill(['base_unit' => $unit])->save();
-            app(IngredientPrices::class)->set($ingredient, $price, null, $owner);
+            $ingredient($c['store'], $name, $unit, $price);
         }
+
+        return [];
+    },
+    'ingredient' => function (array $c) use ($ingredient) {
+        $ingredient($c['store'], $c['name'], $c['unit'], $c['price']);
+
+        return [];
+    },
+    'managers_may_not' => function (array $c) {
+        RolePermissionOverride::create(['store_id' => $c['store'], 'role' => UserRole::MANAGER->value, 'permission' => $c['permission'], 'allowed' => false]);
 
         return [];
     },

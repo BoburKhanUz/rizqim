@@ -6,6 +6,7 @@ import 'package:dio/dio.dart' show RequestOptions;
 import '../models/json.dart';
 import '../stock/decimals.dart';
 import 'fake_partner_server.dart';
+import 'name_key.dart';
 
 /// An ingredient of a store; [unit]: kg, l or piece. [price]: what one unit costs, `null` before the first receipt.
 class FakeIngredient {
@@ -69,6 +70,9 @@ class FakeStockPhotos {
   final Map<int, _Import> _imports = <int, _Import>{};
   final Map<String, int> _starts = <String, int>{};
   final List<Json> _receipts = <Json>[];
+
+  /// By person, branch and ingredient: what they typed last, all that somebody is compared with who sees no costs.
+  final Map<(int, int, int), String> _typed = <(int, int, int), String>{};
   final Map<int, FakeIngredient> ingredients = <int, FakeIngredient>{};
 
   /// What the next photos have on them.
@@ -78,6 +82,9 @@ class FakeStockPhotos {
   bool readsAtOnce = true;
   bool subscriptionLocked = false;
   static const int perDay = 10;
+
+  /// Of one photo, and of one stock-in.
+  static const int linesMax = 100;
 
   static const String _path = '/owner/stock/imports';
 
@@ -225,7 +232,7 @@ class FakeStockPhotos {
     if (!store.stockPhoto) {
       return _refuse(
         403,
-        "Kirimni rasmdan kiritish bu do'konda yoqilmagan.",
+        'Kirimni rasmdan kiritish restoraningiz uchun yoqilmagan.',
         reason: 'stock_photo_off',
       );
     }
@@ -412,7 +419,7 @@ class FakeStockPhotos {
                 ? 'done'
                 : 'failed',
             'reason': p.value.read ? p.value.paper.failure : null,
-            'lines': p.value.read ? p.value.paper.lines.length : 0,
+            'lines': p.value.read ? _taken(p.value).length : 0,
             'width': p.value.size.w,
             'height': p.value.size.h,
           },
@@ -426,26 +433,52 @@ class FakeStockPhotos {
           ? null
           : _sameAs(i, stringOf(head['number'])),
       'lines': lines,
-      'lines_max': 100,
-      'lines_cut': 0,
+      'lines_max': linesMax,
+      'lines_cut': i.closed != null
+          ? 0
+          : read.fold<int>(
+              0,
+              (int cut, _Photo p) =>
+                  cut + p.paper.lines.length - _taken(p).length,
+            ),
       'result': i.result,
     };
   }
 
+  static Iterable<Json> _taken(_Photo p) => p.paper.lines.take(linesMax);
+
   List<Json> _lines(_Import i, FakeStaff me) => <Json>[
     for (final MapEntry<int, _Photo> p in i.photos.entries)
       if (p.value.read)
-        for (final (int at, Json l) in p.value.paper.lines.indexed)
+        for (final (int at, Json l) in _taken(p.value).indexed)
           _line(i, me, l, '${p.value.id}-${at + 1}', p.key),
   ];
 
-  /// The names of the store's own ingredients are found again, and their last prices.
+  /// The names of the store's own ingredients are found again, and what follows from their last prices.
   Json _line(_Import i, FakeStaff me, Json line, String key, int photo) {
     final Json l = <String, Object?>{'key': key, 'photo': photo, ...line};
     final FakeIngredient? ours = _named(
       i.by.storeId,
       stringOf(jsonOf(l['new'])?['name']) ?? '',
     );
+    final String? known = ours == null ? null : _known(ours, me, i.branchId);
+    final List<String> marks = stringsOf(l['marks']);
+    if (known == null && marks.contains('pack_from_price')) {
+      // Without a price nobody can tell how much the sack holds
+      l
+        ..['marks'] = <String>[...marks]
+        ..remove('pack_from_price')
+        ..['options'] = const <Json>[]
+        ..['quantity'] = null
+        ..['unit_price'] = null
+        ..['ask'] = 'pack'
+        ..['pack'] = <String, Object?>{...jsonOf(l['pack'])!, 'each': null};
+    }
+    if (known != null &&
+        l['unit_price'] != null &&
+        _jumps(known, '${l['unit_price']}')) {
+      l['marks'] = <String>[...marks, 'price'];
+    }
     if (ours != null) {
       l
         ..['ingredient'] = <String, Object?>{'id': ours.id, 'name': ours.name}
@@ -492,6 +525,11 @@ class FakeStockPhotos {
     if (sent.isEmpty) {
       return _invalid(<String, String>{
         'lines': 'Kamida bitta masalliq qoldiring.',
+      });
+    }
+    if (sent.length > linesMax) {
+      return _invalid(<String, String>{
+        'lines': "Bitta kirimda ko'pi bilan $linesMax ta qator bo'ladi.",
       });
     }
     if (i.closed != null) return _closed;
@@ -575,17 +613,19 @@ class FakeStockPhotos {
     final List<String> seen = stringsOf(body['seen_jumps']);
     final List<Json> jumps = <Json>[
       for (final (FakeIngredient? ours, Json l, String stock) in rows)
-        if (ours?.price != null &&
-            l['amount'] != null &&
-            !seen.contains(l['key']))
-          if (Decimals.over('${l['amount']}', stock) case final String now
-              when _jumps(ours!.price!, now))
+        if (ours != null && l['amount'] != null && !seen.contains(l['key']))
+          if ((
+                _known(ours, me, i.branchId),
+                Decimals.over('${l['amount']}', stock),
+              )
+              case (final String known, final String now)
+              when _jumps(known, now))
             <String, Object?>{
               'key': l['key'],
               'ingredient_id': ours.id,
               'name': ours.name,
               if (_seesMoney(me)) ...<String, Object?>{
-                'current_price': _fixed(ours.price!, 4),
+                'current_price': _fixed(known, 4),
                 'new_price': _fixed(now, 4),
               },
             },
@@ -627,10 +667,13 @@ class FakeStockPhotos {
     );
     for (final Json l in jsonListOf(receipt['lines'])) {
       if (l['amount'] == null) continue;
-      ingredients[intOf(l['ingredient_id'])]!.price = Decimals.over(
-        '${l['amount']}',
-        '${l['quantity']}',
-      );
+      final FakeIngredient one = ingredients[intOf(l['ingredient_id'])]!;
+      final String now = Decimals.over('${l['amount']}', '${l['quantity']}')!;
+      _typed[(me.id, i.branchId, one.id)] = now;
+      // A price far from the one in force, of somebody who is shown none, is not taken over
+      if (_seesMoney(me) || one.price == null || !_jumps(one.price!, now)) {
+        one.price = now;
+      }
     }
     i
       ..closed = 'applied'
@@ -741,9 +784,13 @@ class FakeStockPhotos {
         (String p) => p == 'costs.view' || p == 'costs.manage',
       );
 
+  String? _known(FakeIngredient one, FakeStaff me, int branch) =>
+      _seesMoney(me) ? one.price : _typed[(me.id, branch, one.id)];
+
   FakeIngredient? _named(int store, String name) {
+    final String key = nameKey(name);
     for (final FakeIngredient i in ingredients.values) {
-      if (i.storeId == store && i.name.toLowerCase() == name.toLowerCase()) {
+      if (i.storeId == store && key.isNotEmpty && nameKey(i.name) == key) {
         return i;
       }
     }

@@ -621,6 +621,8 @@ void main() {
       await openStock(t, w);
       await readPaper(t, w);
       expect(find.textContaining('avval'), findsNothing);
+      // How much the sack holds is guessed from the price, which is not theirs to know
+      await typeIn(t, fieldOf(rowOf(w, 'Un (oliy nav)'), OpenPlace.each), '50');
       await tapKey(t, 'check-main');
       expect(_receipts(w), 1);
       expect(

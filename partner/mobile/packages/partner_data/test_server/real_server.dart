@@ -196,8 +196,25 @@ class RealCheckServer implements CheckServer {
   Future<void> passRefreshRepeat(CheckPerson person) =>
       _do('pass_refresh_repeat', <String, Object?>{'person': person.id});
   @override
-  Future<void> stockPhotosOn(CheckStore store) =>
-      _do('stock_photos_on', <String, Object?>{'store': store.id});
+  Future<void> stockPhotosOn(CheckStore store, {bool on = true}) =>
+      _do('stock_photos_on', <String, Object?>{'store': store.id, 'on': on});
+  @override
+  Future<void> ingredient(
+    CheckStore store,
+    String name,
+    String unit, {
+    String? price,
+  }) => _do('ingredient', <String, Object?>{
+    'store': store.id,
+    'name': name,
+    'unit': unit,
+    'price': price,
+  });
+  @override
+  Future<void> managersMayNot(CheckStore store, String permission) => _do(
+    'managers_may_not',
+    <String, Object?>{'store': store.id, 'permission': permission},
+  );
   @override
   Future<void> appOn(CheckStore store, {required bool on}) =>
       _do('app_on', <String, Object?>{'store': store.id, 'on': on});

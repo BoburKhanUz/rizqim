@@ -1570,6 +1570,151 @@ serverScenarios = <String, Future<void> Function(CheckRun)>{
     expect(page.receipts, hasLength(2));
   },
 
+  'the store room changed meanwhile, a price is far from the usual one, and '
+      'two phones: one receipt': (CheckRun run) async {
+    final CheckStore store = await run.server.store();
+    final CheckPerson vali = await run.server.person(
+      store,
+      'Vali',
+      role: 'owner',
+    );
+    await run.server.stockPhotosOn(store);
+    await run.server.ingredient(store, 'Tuxum', 'piece');
+    final CheckPhone phone = await run.phone();
+    await phone.signIn(vali);
+    final CheckPhone other = await run.phone();
+    await other.signIn(vali);
+    final StockDesk desk = phone.data.stockPhotos.desk(store.branch);
+    await desk.start(<Uint8List>[flatJpeg(600, 800)]);
+    await desk.look();
+    final StockDesk there = other.data.stockPhotos.desk(store.branch);
+    await there.look();
+    expect(there.current!.id, desk.current!.id);
+    final void Function() over = there.watch(page: true);
+
+    // Twenty kilos of eggs at half a kilo each; then the store room counts eggs in kilos
+    final StockRow carrots = desk.tally.rows.firstWhere(
+      (StockRow r) => r.target.name == 'Sabzi',
+    );
+    desk.edit(
+      carrots.line,
+      LineEdit(
+        target: (await desk.ingredients()).firstWhere(
+          (StockTarget i) => i.name == 'Tuxum',
+        ),
+        each: const Typed('500'),
+      ),
+    );
+    await run.server.ingredient(store, 'Tuxum', 'kg');
+    await desk.apply();
+    expect(desk.trouble?.kind, StockTroubleKind.otherQuantity);
+    await run.server.ingredient(store, 'Guruch (lazer)', 'kg', price: '1750');
+    await desk.apply();
+    expect(desk.trouble?.kind, StockTroubleKind.jump);
+    final String? first = desk.takeFirst();
+    final PriceJump? jump = desk.tally.rows
+        .firstWhere((StockRow r) => r.line.key == first)
+        .jump;
+    expect((jump?.before, jump?.now), ('1750.0000', '18000.0000'));
+    await desk.apply();
+    expect(desk.done?.lines, 7);
+
+    // The other phone still has the list: nothing is sent; and what it would have sent makes no second receipt
+    final StockImport old = there.current!;
+    final Map<String, Object?> body = applyBody(old, there.tally);
+    await there.apply();
+    expect((there.step, there.differs), (StockStep.closed, false));
+    over();
+    final ({StockResult result, bool already}) again = await other.data.api
+        .applyStockImport(old.id, body, 'another-phone-1');
+    expect(again.already, isTrue);
+    expect(
+      (await other.data.stockPhotos.receipts(store.branch)).receipts,
+      hasLength(1),
+    );
+  },
+
+  'somebody who sees no costs takes goods in without a word about '
+      'money': (CheckRun run) async {
+    final CheckStore store = await run.server.store();
+    await run.server.person(store, 'Vali', role: 'owner');
+    await run.server.stockPhotosOn(store);
+    await run.server.ingredient(store, 'Guruch (lazer)', 'kg', price: '1750');
+    final CheckPhone phone = await run.manager(store);
+    final StockDesk desk = phone.data.stockPhotos.desk(store.branch);
+    Future<void> paper(int width, int height) async {
+      await desk.start(<Uint8List>[flatJpeg(width, height)]);
+      await desk.look();
+      expect(desk.step, StockStep.check);
+      expect(desk.current!.seesMoney, isFalse);
+      expect(
+        desk.current!.lines.map((StockLine l) => l.lastPrice).nonNulls,
+        isEmpty,
+      );
+    }
+
+    // Far from the owner's price: that is not said to somebody who may not know it
+    await paper(600, 800);
+    // Nor is the size of the sack guessed from it
+    final StockRow flour = desk.tally.rows.firstWhere(
+      (StockRow r) => r.open.isNotEmpty,
+    );
+    expect(flour.target.name, 'Un (oliy nav)');
+    desk.edit(flour.line, const LineEdit(each: Typed('50')));
+    await desk.apply();
+    expect(desk.trouble, isNull);
+    expect(desk.done?.lines, 7);
+    final StockReceipt first = (await phone.data.stockPhotos.receipts(
+      store.branch,
+    )).receipts.single;
+    expect(first.total, isNull);
+
+    // Far from what they typed themselves: said, without the prices
+    await paper(800, 600);
+    StockRow row(String name) =>
+        desk.tally.rows.firstWhere((StockRow r) => r.target.name == name);
+    desk
+      ..edit(row("Ko'kat").line, const LineEdit(quantity: Typed('3')))
+      ..edit(row('Sabzi').line, const LineEdit(amount: Typed('500000')));
+    await desk.apply();
+    expect(desk.trouble?.kind, StockTroubleKind.jump);
+    final PriceJump? jump = row('Sabzi').jump;
+    expect((jump != null, jump?.before, jump?.now), (true, null, null));
+    await desk.apply();
+    expect(desk.done?.lines, 5);
+  },
+
+  'the feature is switched off, then the right taken away, while a paper is '
+      'checked': (CheckRun run) async {
+    final CheckStore store = await run.server.store();
+    await run.server.person(store, 'Vali', role: 'owner');
+    await run.server.stockPhotosOn(store);
+    final CheckPhone phone = await run.manager(store);
+    final StockPhotoRepository stock = phone.data.stockPhotos;
+    final StockDesk desk = stock.desk(store.branch);
+    await desk.start(<Uint8List>[flatJpeg(800, 600)]);
+    await desk.look();
+    desk.edit(
+      desk.tally.rows.firstWhere((StockRow r) => r.open.isNotEmpty).line,
+      const LineEdit(quantity: Typed('3')),
+    );
+    expect(desk.tally.open, 0);
+
+    await run.server.stockPhotosOn(store, on: false);
+    await desk.apply();
+    expect(desk.trouble?.error?.reasonCode, 'stock_photo_off');
+    expect(stock.on, isFalse);
+    await run.server.stockPhotosOn(store);
+    await phone.data.refresh();
+    await _until(() => stock.on);
+
+    await run.server.managersMayNot(store, 'stock.manage');
+    await desk.apply();
+    expect(desk.trouble?.error?.isForbidden, isTrue);
+    await _until(() => !stock.on);
+    expect(phone.data.session.stage, SessionStage.ready);
+  },
+
   'the server tells how to connect and how often to read':
       (CheckRun run) async {
         final CheckPhone phone = await run.manager(await run.server.store());

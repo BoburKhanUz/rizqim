@@ -337,6 +337,31 @@ void main() {
       expect(desk().done!.lines, 5);
     });
 
+    test('a hundred lines at most, of a photo and of a stock-in', () async {
+      FakePaper long(int lines) => FakePaper(<Map<String, Object?>>[
+        for (int i = 0; i < lines; i++)
+          FakeStockPhotos.line('Mahsulot $i', 'Mahsulot $i', '1', '1000'),
+      ]);
+      await photographed(papers: <FakePaper>[long(104)]);
+      expect(desk().current!.lines, hasLength(100));
+      expect(desk().current!.linesCut, 4);
+      await photographed(papers: <FakePaper>[long(60), long(60)], pages: 2);
+      await desk().apply();
+      expect(desk().trouble!.kind, StockTroubleKind.tooMany);
+      expect(server.requestsTo('/apply'), isEmpty);
+      final StockImport all = desk().current!;
+      await expectLater(
+        data.api.applyStockImport(all.id, applyBody(all, desk().tally), 'k'),
+        throwsA(
+          isA<PartnerException>().having(
+            (PartnerException e) => e.errors.keys,
+            'errors',
+            <String>['lines'],
+          ),
+        ),
+      );
+    });
+
     test('two presses are one request', () async {
       await photographed();
       await (desk().apply(), desk().apply()).wait;
@@ -908,6 +933,8 @@ void main() {
       desk().current!.lines.map((StockLine l) => l.lastPrice).nonNulls,
       isEmpty,
     );
+    // How much the sack holds is guessed from the price, which is not theirs to know
+    desk().edit(line('Un (oliy nav)'), const LineEdit(each: Typed('50')));
     server.faults.add(FakeFault(path: '/apply', kind: FaultKind.lostAnswer));
     await desk().apply();
     expect(desk().done!.lines, 7);
