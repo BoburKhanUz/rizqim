@@ -139,9 +139,10 @@ class Typing extends InheritedWidget {
   bool updateShouldNotify(Typing old) => old.isOn != isOn;
 }
 
-/// Lower than this (a phone on its side, half a screen) there is no room for a field and a button under it: the button
-/// scrolls with the rest.
-const double lowView = 200;
+/// A phone on its side, half a screen: of this [height] no room is left for a field above the buttons, and they scroll
+/// with the rest. Without a keyboard there are more of them, and large letters make them higher.
+bool isLowView(BuildContext context, double height, {required bool typing}) =>
+    height < (typing ? 200 : MediaQuery.textScalerOf(context).scale(200));
 
 /// One step of the way from the photos into the stock: what scrolls, and under it, always in reach of the thumb and
 /// above the keyboard, the way on.
@@ -168,7 +169,7 @@ class StepFrame extends StatelessWidget {
     final bool typing = Typing.of(context);
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints box) {
-        final bool low = box.maxHeight < lowView;
+        final bool low = isLowView(context, box.maxHeight, typing: typing);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[

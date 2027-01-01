@@ -45,15 +45,14 @@ class _PhotoViewerState extends State<_PhotoViewer> {
   late final StreamSubscription<void> _changes;
   late int _n = widget.start;
   Offset _tap = Offset.zero;
+  bool _closed = false;
 
   @override
   void initState() {
     super.initState();
     _changes = widget.desk.changes.listen((void _) {
       // The photos went with their import
-      if (mounted && widget.desk.step != StockStep.check) {
-        Navigator.of(context).pop();
-      }
+      if (!_closed && widget.desk.step != StockStep.check) _close();
     });
   }
 
@@ -62,6 +61,11 @@ class _PhotoViewerState extends State<_PhotoViewer> {
     unawaited(_changes.cancel());
     _view.dispose();
     super.dispose();
+  }
+
+  void _close() {
+    _closed = true;
+    Navigator.of(context).pop();
   }
 
   void _zoom() {
@@ -180,7 +184,7 @@ class _PhotoViewerState extends State<_PhotoViewer> {
                   child: IconButton(
                     key: const Key('photo-close'),
                     tooltip: tr.t('common.close'),
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: _close,
                     style: IconButton.styleFrom(
                       backgroundColor: Colors.white,
                       foregroundColor: Colors.black,

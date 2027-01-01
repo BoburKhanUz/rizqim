@@ -77,10 +77,7 @@ class _LineSheetState extends State<_LineSheet> {
     _life = AppLifecycleListener(onHide: _keep);
     _changes = _desk.changes.listen((void _) {
       // Another phone finished the list, or the photos are gone
-      if (mounted && _desk.step != StockStep.check) {
-        _done = true;
-        Navigator.of(context).pop();
-      }
+      if (!_done && _desk.step != StockStep.check) _close();
     });
     unawaited(
       _desk.ingredients().then((List<StockTarget> all) {
@@ -140,11 +137,11 @@ class _LineSheetState extends State<_LineSheet> {
     final Map<String, String> errors =
         _desk.byLine[_line.key] ?? const <String, String>{};
     final double keyboard = MediaQuery.viewInsetsOf(context).bottom;
-    final bool low =
-        MediaQuery.sizeOf(context).height -
-            keyboard -
-            kMinInteractiveDimension <
-        lowView;
+    final bool low = isLowView(
+      context,
+      MediaQuery.sizeOf(context).height - keyboard - kMinInteractiveDimension,
+      typing: keyboard > 0,
+    );
     String? needed(bool isOpen) =>
         _checked && isOpen ? tr.t('stock.quantityNeeded') : null;
     return PopScope<Object?>(

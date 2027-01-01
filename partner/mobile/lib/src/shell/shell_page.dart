@@ -41,9 +41,16 @@ class ShellPage extends StatelessWidget {
         return ValueListenableBuilder<String>(
           valueListenable: services.tab,
           builder: (BuildContext context, String route, Widget? _) {
-            final int at = tabs
-                .indexWhere((ShellTab t) => t.route == route)
-                .clamp(0, tabs.length - 1);
+            final int found = tabs.indexWhere((ShellTab t) => t.route == route);
+            final int at = math.max(0, found);
+            if (found < 0 && store != null) {
+              // The section was taken away: when it comes back nobody is pulled to it
+              WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+                if (services.tab.value == route) {
+                  services.tab.value = tabs[at].route;
+                }
+              });
+            }
             return Scaffold(
               appBar: AppBar(
                 title: Column(

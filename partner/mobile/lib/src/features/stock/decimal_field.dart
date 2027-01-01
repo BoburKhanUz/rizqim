@@ -4,6 +4,7 @@ import 'package:partner_data/partner_data.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../../l10n/l10n.dart';
+import '../orders/order_widgets.dart' show isTight;
 import 'stock_words.dart';
 
 /// A number with a comma or a dot, whichever is typed, thinly grouped, with the keyboard of numbers. [value] is the
@@ -83,7 +84,7 @@ class _DecimalFieldState extends State<DecimalField> {
       fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
     ),
     // The question above it stays in sight too, where there is room for both
-    scrollPadding: MediaQuery.sizeOf(context).height < 480
+    scrollPadding: isTight(context) || MediaQuery.sizeOf(context).height < 480
         ? const EdgeInsets.all(20)
         : const EdgeInsets.fromLTRB(20, 96, 20, 40),
     onChanged: (String text) => widget.onChanged(
