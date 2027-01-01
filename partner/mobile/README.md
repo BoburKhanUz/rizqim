@@ -65,6 +65,10 @@ CI ishi: `partner-app`.
 
 - **"Bugun"** (`features/today`): qobiqning ikkinchi bo'limi. `ShellTab.permission` = `reports.view`: huquqsiz odamda bo'lim yo'q. Bo'lim
   ochilgandagina o'qiydi, bir daqiqadan keyin qaytilsa yangilaydi. Pul `exactMoney` bilan, tiyinigacha (`Money` yaxlitlaydi).
+- **"Kechagi kun"** (`features/today/yesterday_*.dart`): "Bugun" tepasidagi karta va sahifasi (`/today/yesterday`), `GET /owner/reports/day-story`.
+  Karta o'zi yuklanadi: xatosi ko'rsatilmaydi, "Bugun" uni kutmaydi; 403 va 404 da karta yo'q. Ilova bilmaydigan sabab puli "Boshqa sabablar" da,
+  yig'indi farqqa teng qoladi. Matnlar panelniki: `day_story_l10n.dart` ni `test/fixtures/day_story_words.json` tekshiradi, uni
+  `partner/web` yozadi (`npx vitest run phoneWords -u`). Rasmlar: `test/yesterday_shots_test.dart`.
 - **SMS** (`features/alert_settings/sms_*.dart`): Sozlamalar, "Signal" ostida; yo'li `/alert_settings/sms`, filial bo'yicha. O'qish `orders.manage`,
   o'zgartirish `settings.manage`. Raqam qo'shish qoidalari ekransiz `SmsPhoneFlow` da: `confirm` javobi yo'qolsa sozlama qayta o'qiladi,
   o'qilmasa "noma'lum" deyiladi.

@@ -47,7 +47,8 @@ sotuvsiz kunga bu xabar kelmaydi. Retsept va narxlar haqida: [tannarx.md](tannar
 
 ## 3a. Kechagi kun: nega ko'p yoki kam
 
-Kecha necha pul foyda qoldi va nega o'zgardi, bitta sahifada: Hamkor panelida **Bosh sahifa** → **Kechagi kun** kartasi.
+Kecha necha pul foyda qoldi va nega o'zgardi, bitta sahifada: Hamkor panelida **Bosh sahifa** → **Kechagi kun** kartasi;
+Hamkor ilovasida **Bugun** bo'limining tepasida.
 Kecha o'tgan haftaning shu kuniga solishtiriladi (chorshanba chorshanbaga). O'sha kuni (hamma filialda) bayram bo'lgan, sotuv bo'lmagan yoki odatdagidan juda kam
 bo'lgan bo'lsa, undan oldingi shu hafta kuni olinadi (ko'pi bilan to'rt hafta orqaga) va sahifada sanasi yoziladi.
 

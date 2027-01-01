@@ -6,7 +6,35 @@ import 'package:test/test.dart';
 
 import 'support/stage.dart';
 
-/// "Bugun" is the orders of the day, and the same figures as the panel's report.
+Future<String> _accepted(
+  Stack stack,
+  Shop shop,
+  AppPhone by,
+  int? branch,
+) async {
+  final String order = await stack.order(shop, branch: branch);
+  await by.data.orders.accept(order).result;
+  return order;
+}
+
+Future<String> _delivered(
+  Stack stack,
+  Shop shop,
+  AppPhone by,
+  int? branch,
+) async {
+  final String order = await _accepted(stack, shop, by, branch);
+  for (final OrderStatus s in <OrderStatus>[
+    OrderStatus.preparing,
+    OrderStatus.ready,
+    OrderStatus.delivered,
+  ]) {
+    await by.data.orders.setStatus(order, s);
+  }
+  return order;
+}
+
+/// "Bugun" is the orders of the day, and the same figures as the panel's report; "Kechagi kun" is the panel's too.
 void main() {
   late Stack stack;
   setUpAll(() async => stack = await Stack.open());
@@ -17,24 +45,9 @@ void main() {
     final <int>[first, second] = shop.branches;
     final Person karim = await stack.person(shop, 'Karim', role: 'owner');
     final AppPhone o = await stack.phone(karim);
-    final OrdersRepository orders = o.data.orders;
-
-    Future<String> accepted({int? branch}) async {
-      final String order = await stack.order(shop, branch: branch);
-      await orders.accept(order).result;
-      return order;
-    }
-
-    Future<void> delivered({int? branch}) async {
-      final String order = await accepted(branch: branch);
-      for (final OrderStatus s in <OrderStatus>[
-        OrderStatus.preparing,
-        OrderStatus.ready,
-        OrderStatus.delivered,
-      ]) {
-        await orders.setStatus(order, s);
-      }
-    }
+    Future<String> accepted({int? branch}) => _accepted(stack, shop, o, branch);
+    Future<String> delivered({int? branch}) =>
+        _delivered(stack, shop, o, branch);
 
     // 100 000 so'm each
     await delivered();
@@ -109,5 +122,49 @@ void main() {
     expect((there.ordersCount, there.revenue), (2, '100000.00'));
     expect((there.answeredAlarms, there.missedAlarms), (1, missedToday));
     expect((await agrees(branch: first)).ordersCount, 4);
+  });
+
+  test('yesterday sold half of what the same weekday before did', () async {
+    final Shop shop = await stack.shop(branches: 2);
+    final Person karim = await stack.person(shop, 'Karim', role: 'owner');
+    final AppPhone o = await stack.phone(karim);
+    Future<DayStory> agrees({int? branch}) async {
+      final DayStory s = await o.data.today.yesterday(branchId: branch);
+      final Json panel = await stack.call(
+        'GET',
+        'owner/reports/day-story${branch == null ? '' : '?branch_id=$branch'}',
+        token: await stack.miniApp(karim),
+      );
+      final DayStory theirs = DayStory.tryParse(panel)!;
+      expect(
+        (s.date, s.state, s.value, s.baseDate, s.difference, s.other),
+        (
+          theirs.date,
+          theirs.state,
+          theirs.value,
+          theirs.baseDate,
+          theirs.difference,
+          theirs.other,
+        ),
+      );
+      return s;
+    }
+
+    final int first = shop.branches.first;
+    for (final int days in <int>[1, 8, 8]) {
+      await stack.daysAgo(await _delivered(stack, shop, o, first), days);
+    }
+    final DayStory all = await agrees();
+    expect(all.state, DayStoryState.compared);
+    expect(all.direction, DayStoryDirection.down);
+    // No dish of it has a cost
+    expect(all.isProfit, isFalse);
+    expect((all.value, all.difference), ('100000.00', '-100000.00'));
+    expect(all.reasons, isNotEmpty);
+    expect(all.hasNewerReasons, isFalse);
+    expect(
+      (await agrees(branch: shop.branches.last)).state,
+      DayStoryState.noSales,
+    );
   });
 }
