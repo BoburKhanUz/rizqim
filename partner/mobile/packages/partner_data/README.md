@@ -171,6 +171,10 @@ final TodaySummary t = await data.today.load(branchId: 12); // null: hamma filia
 t.revenue;     // "2975000.00": serverning satri, hisoblamang
 t.answerTime;  // null: hali hech kim javob bermagan
 
+final DayStory y = await data.today.yesterday(branchId: 12); // "Kechagi kun": kunni server tanlaydi
+y.value;           // null: smena ochiq yoki sotuv bo'lmagan (y.state)
+y.reasons;         // y.other bilan y.difference ga teng; notanish sabab shu y.other ichida (y.hasNewerReasons)
+
 final SmsSettings s = await data.smsSettings.load(12);
 await data.smsSettings.setEnabled(12, value: false);        // hech kimga SMS yo'q, egaga ham
 final SmsCode code = await data.smsSettings.sendCode(12, '+998930000009');   // hali hech narsa saqlanmadi
@@ -179,7 +183,7 @@ await data.smsSettings.remove(12, s.phones.first);          // o'rnida boshqa ra
 ```
 
 `PartnerException.leavesUnsure`: o'zgarish bo'lgan-bo'lmagani noma'lum, qayta o'qing. `SmsSettings.gained(raqam, since: avvalgisi)` raqam
-qo'shilganini aytadi. Testda: `server.today`, `server.smsSettings.add(12, raqam)`.
+qo'shilganini aytadi. Testda: `server.today`, `server.dayStory.tell(kun, branchId: 12)`, `server.smsSettings.add(12, raqam)`.
 
 ## Testlarda
 

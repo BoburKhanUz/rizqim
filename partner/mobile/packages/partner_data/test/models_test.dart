@@ -171,6 +171,11 @@ void main() {
             );
           }
         },
+        _ when name.startsWith('day_story') => (d) {
+          final DayStory s = DayStory.tryParse(d)!;
+          expect(s.state, isNot(DayStoryState.unknown));
+          expect(s.hasNewerReasons, isFalse);
+        },
         'today' || 'today.all_branches' || 'today.empty' => (d) {
           final TodaySummary t = TodaySummary.tryParse(d)!;
           final Map<String, Object?> alarm =

@@ -14,6 +14,7 @@ import '../models/enums.dart';
 import '../models/json.dart';
 import '../models/stop_list.dart' show StopSubject;
 import '../partner_data.dart';
+import 'fake_day_story.dart';
 import 'fake_partner_live.dart';
 import 'fake_sms_settings.dart';
 import 'fake_today.dart';
@@ -382,6 +383,9 @@ class FakePartnerServer {
 
   /// `GET /partner/today`.
   late final FakeToday today = FakeToday(this);
+
+  /// `GET /owner/reports/day-story`.
+  late final FakeDayStory dayStory = FakeDayStory(this);
 
   /// `/partner/alert-settings*`.
   late final FakeSmsSettings smsSettings = FakeSmsSettings(this);
@@ -967,7 +971,9 @@ class FakePartnerServer {
       }
       return _partner(o, me, phone, path, body);
     }
-    return _branchRoute(o, me, path, body) ?? _orders(o, me, path, body);
+    return dayStory.answer(o, me, path) ??
+        _branchRoute(o, me, path, body) ??
+        _orders(o, me, path, body);
   }
 
   // --- the sign-in ---------------------------------------------------------------------------------------------------
