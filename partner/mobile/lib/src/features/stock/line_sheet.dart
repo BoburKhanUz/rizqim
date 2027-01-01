@@ -140,6 +140,11 @@ class _LineSheetState extends State<_LineSheet> {
     final Map<String, String> errors =
         _desk.byLine[_line.key] ?? const <String, String>{};
     final double keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final bool low =
+        MediaQuery.sizeOf(context).height -
+            keyboard -
+            kMinInteractiveDimension <
+        lowView;
     String? needed(bool isOpen) =>
         _checked && isOpen ? tr.t('stock.quantityNeeded') : null;
     return PopScope<Object?>(
@@ -279,38 +284,42 @@ class _LineSheetState extends State<_LineSheet> {
                       ),
                     ),
                     const SizedBox(height: 16),
+                    if (low) _buttons(tr, skip: keyboard == 0),
                   ],
                 ),
               ),
             ),
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 6, 20, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 4,
-                  children: <Widget>[
-                    BusyButton(
-                      key: const Key('sheet-save'),
-                      label: tr.t('stock.photo.save'),
-                      onPressed: _save,
-                    ),
-                    if (keyboard == 0)
-                      QuietButton(
-                        key: const Key('sheet-skip'),
-                        label: tr.t('stock.skip'),
-                        onPressed: _skip,
-                      ),
-                  ],
+            if (!low)
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 8),
+                  child: _buttons(tr, skip: keyboard == 0),
                 ),
               ),
-            ),
           ],
         ),
       ),
     );
   }
+
+  Widget _buttons(AppL10n tr, {required bool skip}) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 4,
+    children: <Widget>[
+      BusyButton(
+        key: const Key('sheet-save'),
+        label: tr.t('stock.photo.save'),
+        onPressed: _save,
+      ),
+      if (skip)
+        QuietButton(
+          key: const Key('sheet-skip'),
+          label: tr.t('stock.skip'),
+          onPressed: _skip,
+        ),
+    ],
+  );
 
   /// The ingredients of the store with what is typed in their name, and a new one of that name.
   List<Widget> _found(AppL10n tr, RzColors c, StockRow row) {

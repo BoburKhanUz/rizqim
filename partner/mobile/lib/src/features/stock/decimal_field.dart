@@ -82,8 +82,10 @@ class _DecimalFieldState extends State<DecimalField> {
       color: context.rz.fg,
       fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
     ),
-    // The question above it stays in sight too
-    scrollPadding: const EdgeInsets.fromLTRB(20, 96, 20, 40),
+    // The question above it stays in sight too, where there is room for both
+    scrollPadding: MediaQuery.sizeOf(context).height < 480
+        ? const EdgeInsets.all(20)
+        : const EdgeInsets.fromLTRB(20, 96, 20, 40),
     onChanged: (String text) => widget.onChanged(
       _mine = Decimals.typed(text, decimals: widget.decimals),
     ),

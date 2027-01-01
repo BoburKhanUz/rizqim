@@ -122,13 +122,16 @@ class _ImportPageState extends State<ImportPage> {
       final bool isOff = !PartnerScope.of(context).data.stockPhotos.on;
       final StockStep step = _desk.step;
       final bool checking = step == StockStep.check && !isOff;
-      return Scaffold(
-        appBar: AppBar(
-          title: Text(tr.t(checking ? 'stock.checkTitle' : 'stock.papers')),
+      return Typing(
+        context: context,
+        child: Scaffold(
+          appBar: AppBar(
+            title: Text(tr.t(checking ? 'stock.checkTitle' : 'stock.papers')),
+          ),
+          body: isOff
+              ? _message(Icons.lock_outline, tr.t('stock.offTitle'), null)
+              : _step(context, step),
         ),
-        body: isOff
-            ? _message(Icons.lock_outline, tr.t('stock.offTitle'), null)
-            : _step(context, step),
       );
     },
   );

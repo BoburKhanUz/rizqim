@@ -341,7 +341,7 @@ class _MainButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final RzColors c = context.rz;
-    final bool typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final bool typing = Typing.of(context);
     return FilledButton(
       key: const Key('check-main'),
       onPressed: isBusy ? null : onPressed,

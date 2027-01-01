@@ -2,14 +2,17 @@ import 'dart:async';
 
 import 'package:dio/dio.dart' show RequestOptions;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:partner_data/partner_data.dart';
 import 'package:partner_data/testing.dart';
 import 'package:rizqim_api/rizqim_api.dart' show MemoryKeyValueStore;
 import 'package:rizqim_partner/src/features/stock/photos/photo_tray.dart';
+import 'package:rizqim_partner/src/shell/notice.dart';
 
 import 'support/fake_photos.dart';
 import 'support/shell_harness.dart';
+import 'support/shell_scenes.dart';
 import 'support/stock_scenes.dart';
 
 const Key _tab = Key('nav-/stock');
@@ -451,6 +454,72 @@ void main() {
       );
       await closeApp(t, w);
     });
+
+    // A field of the list with a refusal standing there, and the fields of the sheet: none is covered
+    for (final (Size size, double scale, double keyboard)
+        in const <(Size, double, double)>[
+          (Size(320, 640), 1.3, 260),
+          (Size(320, 640), 2, 260),
+          (Size(640, 360), 1, 200),
+          (Size(800, 360), 1, 200),
+          (Size(360, 380), 1, 200),
+          (Size(640, 320), 2, 180),
+        ]) {
+      testWidgets('what is typed is in sight at ${size.width.toInt()}x'
+          '${size.height.toInt()}, letters x$scale', (t) async {
+        final ShellWorld w = ShellWorld();
+        stockOn(w);
+        w.server.stockPhotos.next.add(invoiceAsking());
+        await openStock(t, w, SceneLook(size: size, textScale: scale));
+        // The empty list of orders is higher than a phone on its side: not of this section
+        t.takeException();
+        await readPaper(t, w);
+        final StockRow flour = rowOf(w, 'Un (oliy nav)');
+        final String each = fieldOf(flour, OpenPlace.each);
+        await typeIn(t, each, '50');
+        t.testTextInput.hide();
+        FocusManager.instance.primaryFocus?.unfocus();
+        w.server.faults.add(
+          FakeFault(path: '/apply', kind: FaultKind.noAnswer),
+        );
+        await tapKey(t, 'check-main');
+        expect(find.byType(Notice), findsWidgets);
+        Future<void> typed(String field) async {
+          await t.ensureVisible(_key(field));
+          await t.pump(const Duration(milliseconds: 300));
+          await t.tap(_key(field));
+          await settle(t);
+          await showKeyboard(t, height: keyboard);
+          expect(t.takeException(), isNull);
+          final Rect r = t.getRect(_key(field));
+          expect(r.bottom, lessThanOrEqualTo(size.height - keyboard + 1));
+          for (final Offset at in <Offset>[
+            r.topLeft + const Offset(20, 4),
+            r.bottomLeft + const Offset(20, -4),
+          ]) {
+            expect(
+              t.hitTestOnBinding(at).path.map((HitTestEntry e) => e.target),
+              contains(t.renderObject(_key(field))),
+              reason: '$field is covered at $at',
+            );
+          }
+          FocusManager.instance.primaryFocus?.unfocus();
+          await hideKeyboard(t);
+        }
+
+        await typed(each);
+        await openLine(t, rowOf(w, 'Un (oliy nav)'));
+        await typed('sheet-quantity');
+        await typed('sheet-amount');
+        // The way on is there, pinned or at the end
+        await t.showKeyboard(_key('sheet-amount'));
+        await showKeyboard(t, height: keyboard);
+        await tapKey(t, 'sheet-save');
+        await hideKeyboard(t);
+        expect(_key('sheet-save'), findsNothing);
+        await closeApp(t, w);
+      });
+    }
 
     testWidgets('an alarm goes over it and takes nothing away', (t) async {
       final ShellWorld w = ShellWorld();

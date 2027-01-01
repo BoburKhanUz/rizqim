@@ -125,6 +125,24 @@ List<Widget> problemNotices(Iterable<String> texts) => <Widget>[
     Notice(tone: NoticeTone.danger, text: text),
 ];
 
+/// Whether the keyboard is open. A Scaffold keeps that from what is inside it, so this stands above.
+class Typing extends InheritedWidget {
+  Typing({super.key, required BuildContext context, required super.child})
+    : isOn = MediaQuery.viewInsetsOf(context).bottom > 0;
+
+  final bool isOn;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<Typing>()?.isOn ?? false;
+
+  @override
+  bool updateShouldNotify(Typing old) => old.isOn != isOn;
+}
+
+/// Lower than this (a phone on its side, half a screen) there is no room for a field and a button under it: the button
+/// scrolls with the rest.
+const double lowView = 200;
+
 /// One step of the way from the photos into the stock: what scrolls, and under it, always in reach of the thumb and
 /// above the keyboard, the way on.
 class StepFrame extends StatelessWidget {
@@ -147,60 +165,74 @@ class StepFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final RzColors c = context.rz;
     // While something is typed the keyboard leaves no room for more than the button
-    final bool typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final bool typing = Typing.of(context);
     return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints box) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Expanded(
-            child: SingleChildScrollView(
-              controller: scroll,
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: children,
-              ),
-            ),
-          ),
-          if (actions.isNotEmpty || problems.isNotEmpty)
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: c.surface,
-                border: Border(top: BorderSide(color: c.line)),
-              ),
-              child: SafeArea(
-                top: false,
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: typing ? 6 : 12,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 10,
-                    children: <Widget>[
-                      if (!typing && problems.isNotEmpty)
-                        ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxHeight: box.maxHeight * 0.35,
-                          ),
-                          child: SingleChildScrollView(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              spacing: 8,
-                              children: problemNotices(problems),
-                            ),
-                          ),
+      builder: (BuildContext context, BoxConstraints box) {
+        final bool low = box.maxHeight < lowView;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Expanded(
+              child: SingleChildScrollView(
+                controller: scroll,
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    ...children,
+                    if (low)
+                      for (final Widget one in <Widget>[
+                        ...problemNotices(problems),
+                        ...actions,
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: one,
                         ),
-                      ...actions,
-                    ],
-                  ),
+                  ],
                 ),
               ),
             ),
-        ],
-      ),
+            if (!low && (actions.isNotEmpty || problems.isNotEmpty))
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: c.surface,
+                  border: Border(top: BorderSide(color: c.line)),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: typing ? 6 : 12,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 10,
+                      children: <Widget>[
+                        if (!typing && problems.isNotEmpty)
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxHeight: box.maxHeight * 0.35,
+                            ),
+                            child: SingleChildScrollView(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                spacing: 8,
+                                children: problemNotices(problems),
+                              ),
+                            ),
+                          ),
+                        ...actions,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
