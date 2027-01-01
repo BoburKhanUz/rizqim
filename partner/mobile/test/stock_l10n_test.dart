@@ -17,6 +17,17 @@ const Set<String> _own = <String>{
   'stock.papersText',
   'stock.noCamera',
   'stock.photoName',
+  'stock.byHand',
+};
+
+/// What the panel says of its page "Kirim" or of what is done only there (voiding, entering by hand): here it is the
+/// section "Ombor", and the panel is named.
+const Set<String> _otherwise = <String>{
+  'stock.back',
+  'stock.readingText',
+  'stock.linesCut',
+  'stock.appliedText',
+  'stock.appliedOther',
 };
 
 /// `sph_mark_sum_plain` → `stock.markSumPlain`.
@@ -78,13 +89,27 @@ void main() {
     stockL10n.forEach((String key, L10nText text) {
       if (_own.contains(key)) return;
       for (final AppLanguage language in AppLanguage.values) {
+        final String? theirs = panel[key]?[language.code];
+        expect(theirs, isNotNull, reason: key);
         expect(
           text.of(language),
-          panel[key]?[language.code],
+          _otherwise.contains(key) ? isNot(theirs) : theirs,
           reason: '$key (${language.code})',
         );
       }
     });
-    expect(_own.difference(stockL10n.keys.toSet()), isEmpty);
+    expect(_own.union(_otherwise).difference(stockL10n.keys.toSet()), isEmpty);
+  });
+
+  test('no text sends to a page the app does not have', () {
+    final RegExp page = RegExp(
+      'kirim sahifa|kirimga qayt|страниц[аеу] .?приход|к приходу|stock-in page',
+      caseSensitive: false,
+    );
+    stockL10n.forEach((String key, L10nText text) {
+      for (final AppLanguage language in AppLanguage.values) {
+        expect(text.of(language), isNot(contains(page)), reason: key);
+      }
+    });
   });
 }

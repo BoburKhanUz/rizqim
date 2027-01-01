@@ -343,4 +343,18 @@ void main() {
     );
     expect(paperOf(uz, const StockPaper(), now: now), '');
   });
+
+  test('a limit of the server: its words, and where it is written by hand', () {
+    const PartnerException limit = PartnerException(
+      failure: ApiFailure.refused,
+      statusCode: 429,
+      message: "Ertaga yana mumkin, hozir kirimni qo'lda yozing.",
+      reasonCode: 'stock_photo_limit',
+    );
+    expect(
+      photoErrorText(uz, limit),
+      "Ertaga yana mumkin, hozir kirimni qo'lda yozing. "
+      "Qo'lda kirim Hamkor panelida yoziladi.",
+    );
+  });
 }

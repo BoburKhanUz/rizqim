@@ -3,7 +3,8 @@ import '../../l10n/l10n.dart';
 /// Texts of the `stock` feature ("Ombor"). Every key starts with `stock.`, every text has all three languages.
 ///
 /// After the app's own ones come the panel's, word for word (partner/web/src/i18n/sections): `stock.x` is its `sph_x`,
-/// `stock.photo.x` its `ph_x`, `stock.receipt.x` its `rcpt_x`. test/stock_l10n_test.dart compares them.
+/// `stock.photo.x` its `ph_x`, `stock.receipt.x` its `rcpt_x`. test/stock_l10n_test.dart compares them,
+/// and names the few that differ: they speak of a page or an action that only the panel has.
 const L10nTable stockL10n = <String, L10nText>{
   'stock.tab': L10nText(uz: 'Ombor', ru: 'Склад', en: 'Stock'),
   'stock.title': L10nText(
@@ -42,11 +43,16 @@ const L10nTable stockL10n = <String, L10nText>{
     en: 'The camera did not open. Choose a photo from the gallery.',
   ),
   'stock.photoName': L10nText(uz: 'Rasm', ru: 'фото', en: 'The photo'),
+  'stock.byHand': L10nText(
+    uz: "Qo'lda kirim Hamkor panelida yoziladi.",
+    ru: 'Вручную приход вводят в панели партнёра.',
+    en: 'A stock-in is entered by hand in the partner panel.',
+  ),
 
   'stock.back': L10nText(
-    uz: 'Kirimga qaytish',
-    ru: 'Вернуться к приходу',
-    en: 'Back to stock-in',
+    uz: 'Omborga qaytish',
+    ru: 'Вернуться в «Склад»',
+    en: 'Back to Stock',
   ),
   'stock.offTitle': L10nText(
     uz: 'Kirimni rasmdan kiritish hozircha ochilmagan',
@@ -105,9 +111,9 @@ const L10nTable stockL10n = <String, L10nText>{
     en: 'The paper is being read',
   ),
   'stock.readingText': L10nText(
-    uz: "Kutib turish shart emas. Tayyor bo'lganda Kirim sahifasida ko'rinadi.",
-    ru: 'Ждать не обязательно. Когда всё будет готово, это появится на странице «Приход».',
-    en: 'You do not have to wait. When it is ready, the Stock-in page will show it.',
+    uz: "Kutib turish shart emas. Tayyor bo'lganda Ombor bo'limida ko'rinadi.",
+    ru: 'Ждать не обязательно. Когда всё будет готово, это появится в разделе «Склад».',
+    en: 'You do not have to wait. When it is ready, the Stock section will show it.',
   ),
   'stock.photoDone': L10nText(
     uz: "{n} ta masalliq o'qildi",
@@ -392,9 +398,9 @@ const L10nTable stockL10n = <String, L10nText>{
     en: 'Entered as received for free',
   ),
   'stock.linesCut': L10nText(
-    uz: "Qog'ozda yana {n} ta qator bor, ular sig'madi. Qolganini alohida kirim qiling.",
-    ru: 'На бумаге есть ещё строки ({n}), они не поместились. Введите их отдельным приходом.',
-    en: 'The paper has more lines ({n}) that did not fit. Enter them as another stock-in.',
+    uz: "Qog'ozda yana {n} ta qator bor, ular sig'madi. Qolganini alohida rasmga oling yoki Hamkor panelida kiriting.",
+    ru: 'На бумаге есть ещё строки ({n}), они не поместились. Сфотографируйте их отдельно или введите в панели партнёра.',
+    en: 'The paper has more lines ({n}) that did not fit. Take a separate photo of them or enter them in the partner panel.',
   ),
 
   'stock.total': L10nText(uz: 'Jami', ru: 'Итого', en: 'Total'),
@@ -475,14 +481,14 @@ const L10nTable stockL10n = <String, L10nText>{
     en: 'This stock-in is written down already',
   ),
   'stock.appliedText': L10nText(
-    uz: "Qayta kiritish kerak emas. Uni Kirim sahifasida ko'rasiz.",
-    ru: 'Вводить ещё раз не нужно. Он есть на странице прихода.',
-    en: 'There is no need to enter it again. You will find it on the Stock-in page.',
+    uz: "Qayta kiritish kerak emas. Uni Ombor bo'limida ko'rasiz.",
+    ru: 'Вводить ещё раз не нужно. Он есть в разделе «Склад».',
+    en: 'There is no need to enter it again. You will find it in the Stock section.',
   ),
   'stock.appliedOther': L10nText(
-    uz: "Lekin omborga yozilgan raqamlar sizning ro'yxatingizdagidan farq qiladi. Kirim sahifasida tekshiring: noto'g'ri bo'lsa, bekor qilib, qaytadan kiriting.",
-    ru: 'Но на склад записаны другие числа, не те, что в вашем списке. Проверьте на странице прихода: если они неверны, отмените его и введите заново.',
-    en: 'But the numbers written down are not those of your list. Check them on the stock-in page: if they are wrong, void it and enter it again.',
+    uz: "Lekin omborga yozilgan raqamlar sizning ro'yxatingizdagidan farq qiladi. Ombor bo'limida tekshiring: noto'g'ri bo'lsa, Hamkor panelida bekor qilib, qaytadan kiriting.",
+    ru: 'Но на склад записаны другие числа, не те, что в вашем списке. Проверьте в разделе «Склад»: если они неверны, отмените приход в панели партнёра и введите заново.',
+    en: 'But the numbers written down are not those of your list. Check them in the Stock section: if they are wrong, void it in the partner panel and enter it again.',
   ),
 
   'stock.photo.lineReading': L10nText(

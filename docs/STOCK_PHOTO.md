@@ -124,7 +124,8 @@ nomi `stock_import_photos`.
 ## 7. Telefondagi ilova
 
 Hamkor ilovasidagi «Ombor» bo'limi (`partner/mobile/lib/src/features/stock`) shu API bilan ishlaydi, qoidalari va so'zlari paneldagi
-bilan bir xil. Bo'lim faqat `stock.manage` huquqi bor odamga va `GET /features` da `stock_photo` yoqiq restoranda ko'rinadi.
+bilan bir xil (faqat paneldagi «Kirim» sahifasi, bekor qilish va qo'lda kiritish haqidagi gaplari boshqa).
+Bo'lim faqat `stock.manage` huquqi bor odamga va `GET /features` da `stock_photo` yoqiq restoranda ko'rinadi.
 
 - **Ruxsat so'ralmaydi.** Rasmni telefonning o'z kamera ilovasi oladi, galereyadan tizimning rasm tanlash oynasi beradi
   (`image_picker_android`): `CAMERA`, xotira va media ruxsatlari manifestda yo'q va qo'shilmasin: `CAMERA` e'lon qilinsa, Android uni

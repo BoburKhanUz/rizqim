@@ -272,10 +272,11 @@ String paperOf(AppL10n tr, StockPaper paper, {required DateTime now}) {
 
 // --- What went wrong ----------------------------------------------------------------------------------------------
 
-/// What a failed request about the photos says. A limit (of the day, of one import) is said in the server's own words.
+/// What a failed request about the photos says. A limit (of the day, of one import) is said in the server's own words,
+/// which send to writing by hand: the app has none.
 String photoErrorText(AppL10n tr, PartnerException e) {
   if (e.reasonCode == 'stock_photo_limit' && e.message.isNotEmpty) {
-    return e.message;
+    return '${e.message} ${tr.t('stock.byHand')}';
   }
   final Set<String> about = <String>{
     for (final MapEntry<String, List<String>> f in e.errors.entries)
