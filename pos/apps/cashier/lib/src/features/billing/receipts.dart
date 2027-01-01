@@ -59,8 +59,7 @@ class ReceiptPrinter {
     await prefs.load();
     final String? store = scope.session.bootstrap?.store.id.toString();
     if (detail == null) {
-      return status == 'failed' ||
-          (store == null || (prefs.fiscalModeOf(store) ?? true));
+      return status == 'failed' || (store == null || prefs.fiscalModeOf(store));
     }
     final bool on = !detail.nonFiscal;
     if (store != null && !copy && !madeElsewhere(detail)) {
@@ -195,6 +194,7 @@ PreCheck preCheckOf({
   waiter: order?.waiter?.name,
   guests: order?.guestsCount,
   orderCode: order?.shortCode == null ? null : '#${order!.shortCode}',
+  orderNumber: order?.dailyNumber,
   billLabel: billsCount > 1 ? '${bill.number}/$billsCount' : null,
   items: <PreCheckItem>[
     for (final PosBillItem i in bill.items)
@@ -516,6 +516,7 @@ FiscalReceipt saleReceiptOf({
     cashier: cashier,
     tableLabel: placeLabel(order) ?? listedPlaceLabel(listed),
     orderCode: code == null ? null : '#$code',
+    orderNumber: order?.dailyNumber ?? listed?.queueNumber,
     guests: order?.guestsCount ?? listed?.guestsCount,
     change: PosMoney.sum(
       payments.map((PosPayment p) => p.changeAmount ?? PosMoney.zero),
@@ -566,6 +567,7 @@ FiscalReceipt refundReceiptOf({
   cashier: cashier,
   tableLabel: placeLabel(order),
   orderCode: order?.shortCode == null ? null : '#${order!.shortCode}',
+  orderNumber: order?.dailyNumber,
   fiscal: fiscalMode ? _fiscalOf(detail) : null,
   fiscalMode: fiscalMode,
   note: refund.reason == null ? null : 'Sabab: ${refund.reason}',

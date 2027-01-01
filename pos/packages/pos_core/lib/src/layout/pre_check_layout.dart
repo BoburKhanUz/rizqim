@@ -15,7 +15,7 @@ PrintLayout layoutPreCheck(PreCheck c, PaperWidth paper) {
     c.tableLabel ?? '',
     <String>[
       'Hisob',
-      ?c.orderCode,
+      ?(c.orderNumber == null ? c.orderCode : '#${c.orderNumber}'),
       if (c.billLabel != null) '(${c.billLabel})',
     ].join(' '),
     leftBold: true,

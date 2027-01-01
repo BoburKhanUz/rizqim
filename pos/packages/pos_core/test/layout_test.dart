@@ -87,6 +87,100 @@ void main() {
         expect(preCheck().perPerson, const PosMoney.som(162500));
       });
 
+      group('the order\'s number of the day', () {
+        FiscalReceipt sale({String number = 'POSK7M2QX-1', int? daily}) =>
+            FiscalReceipt(
+              type: FiscalReceiptType.sale,
+              header: header,
+              number: number,
+              orderCode: '#POSK7M2QX',
+              orderNumber: daily,
+              issuedAt: DateTime(2026, 10, 22, 21, 30),
+              lines: saleReceipt().lines,
+              payments: saleReceipt().payments,
+              tableLabel: 'VIP zal stol 12',
+              fiscalMode: false,
+            );
+
+        test('stands on the receipt, the code stays small under it', () {
+          for (final PaperLook look in PaperLook.values) {
+            final String t = texts(
+              layoutFiscalReceipt(sale(daily: 21), paper, look: look),
+            );
+            expect(t, matches(RegExp(r'Chek:? +#21\n')));
+            expect(t, matches(RegExp(r'Buyurtma: +POSK7M2QX\n')));
+            final String none = texts(
+              layoutFiscalReceipt(sale(), paper, look: look),
+            );
+            expect(none, contains('#POSK7M2QX'));
+            expect(none, isNot(contains('Buyurtma:')));
+          }
+          expect(
+            texts(
+              layoutFiscalReceipt(
+                sale(daily: 21, number: 'POSK7M2QX-2'),
+                paper,
+              ),
+            ),
+            contains('#21-2'),
+          );
+        });
+
+        test('with the cash register\'s own receipt number: both are told', () {
+          final String t = texts(
+            layoutFiscalReceipt(sale(daily: 21, number: '000121'), paper),
+          );
+          expect(t, contains('000121'));
+          expect(t, contains('#21, POSK7M2QX'));
+        });
+
+        test('stands on the bill', () {
+          final PreCheck c = PreCheck(
+            header: header,
+            printedAt: DateTime(2026, 10, 22, 21, 30),
+            items: preCheck().items,
+            tableLabel: 'VIP zal stol 12',
+            orderCode: '#POSK7M2QX',
+            orderNumber: 21,
+            billLabel: '1/3',
+          );
+          final String t = texts(layoutPreCheck(c, paper));
+          expect(t, contains('Hisob #21 (1/3)'));
+          expect(t, isNot(contains('POSK7M2QX')));
+        });
+
+        test('stands on the kitchen paper; the long code is small', () {
+          StationTicket ticket({int? daily}) => StationTicket(
+            stationName: 'Oshxona',
+            sentAt: DateTime(2026, 10, 22, 20, 5),
+            tableLabel: 'VIP zal stol 12',
+            orderCode: 'POSK7M2QX',
+            orderNumber: daily,
+            items: kitchenTicket().items,
+          );
+          final PrintLayout daily = layoutStationTicket(
+            ticket(daily: 21),
+            paper,
+          );
+          expect(texts(daily), contains('#21'));
+          expect(texts(daily), isNot(contains('POSK7M2QX')));
+
+          final PrintLayout coded = layoutStationTicket(ticket(), paper);
+          expect(
+            coded.lines
+                .whereType<PrintText>()
+                .firstWhere((PrintText l) => l.text.contains('POSK7M2QX'))
+                .size,
+            PrintTextSize.normal,
+          );
+          expect(
+            coded.lines.whereType<PrintText>().first.text.trim(),
+            'VIP zal stol 12',
+            reason: 'the table is not broken by the code',
+          );
+        });
+      });
+
       test('pre-check reprint is marked NUSXA', () {
         final PrintLayout l = layoutPreCheck(
           preCheck(copy: true, split: 5),

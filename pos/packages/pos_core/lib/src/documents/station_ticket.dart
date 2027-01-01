@@ -41,6 +41,7 @@ final class StationTicket {
     this.tableLabel,
     this.orderLabel,
     this.orderCode,
+    this.orderNumber,
     this.waiter,
     this.round,
     this.guests,
@@ -66,6 +67,9 @@ final class StationTicket {
   /// Buyurtma turi: "Olib ketish", "Yetkazish", "Telegram".
   final String? orderLabel;
   final String? orderCode;
+
+  /// Buyurtmaning kunlik raqami (21). Bor bo'lsa qog'ozda kod o'rnida "#21" turadi.
+  final int? orderNumber;
   final String? waiter;
 
   /// Bosqich (`round_no`).

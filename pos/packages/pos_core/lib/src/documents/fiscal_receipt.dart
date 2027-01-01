@@ -99,6 +99,7 @@ final class FiscalReceipt {
     this.cashier,
     this.tableLabel,
     this.orderCode,
+    this.orderNumber,
     this.guests,
     this.change = PosMoney.zero,
     this.fiscal,
@@ -126,8 +127,11 @@ final class FiscalReceipt {
   /// "Xona 3", "Tapchan 2", "Stol 5".
   final String? tableLabel;
 
-  /// Buyurtma kodi ("#E101").
+  /// Buyurtma kodi ("#POSK7M2QX").
   final String? orderCode;
+
+  /// Buyurtmaning kunlik raqami (21). Bor bo'lsa qog'ozda kod o'rnida "#21" turadi, kod pastda mayda.
+  final int? orderNumber;
   final int? guests;
 
   /// Qaytim (naqd).

@@ -38,18 +38,33 @@ void writeThanks(PrintWriter w, String thanks, {String? phone}) {
   if (phone != null) w.center(phone);
 }
 
-/// Chek raqami qog'ozda: buyurtmaning birinchi cheki — uning kodi ("#21"), keyingisi "#21-2", boshqasi o'zi.
-String _receiptNumber(FiscalReceipt r) {
-  final String? code = r.orderCode;
-  if (code == null) return r.number;
-  final String bare = code.startsWith('#') ? code.substring(1) : code;
-  final int? number = int.tryParse(r.number);
-  if (r.number == bare ||
-      r.number == '$bare-1' ||
-      (number != null && number == int.tryParse(bare))) {
-    return code;
+/// Chek raqami va "Buyurtma" qatori qog'ozda. Buyurtmaning birinchi cheki — uning raqami ("#21"; kunlik raqam
+/// bo'lmasa kodi), keyingisi "#21-2"; kassaning o'z chek raqami bo'lsa — o'sha. Buyurtma qatori chek raqami aytmagan
+/// narsani aytadi: kod (qayta chop etish va qaytarish uchun topiladi) va raqam.
+({String number, String? order}) _numbersOf(FiscalReceipt r) {
+  final String? orderCode = r.orderCode;
+  if (orderCode == null) return (number: r.number, order: null);
+  final String code = orderCode.startsWith('#')
+      ? orderCode.substring(1)
+      : orderCode;
+  final int? daily = r.orderNumber;
+  final String name = daily == null ? orderCode : '#$daily';
+  final int? own = int.tryParse(r.number);
+  final bool first =
+      r.number == code ||
+      r.number == '$code-1' ||
+      (own != null && own == int.tryParse(code));
+  if (first || r.number.startsWith('$code-')) {
+    return (
+      number: first ? name : '$name${r.number.substring(code.length)}',
+      order: daily == null ? null : code,
+    );
   }
-  return r.number.startsWith('$bare-') ? '#${r.number}' : r.number;
+  final List<String> order = <String>[
+    if (daily != null) name,
+    if (!r.number.contains(code)) daily == null ? orderCode : code,
+  ];
+  return (number: r.number, order: order.isEmpty ? null : order.join(', '));
 }
 
 /// Chek (sotuv, qaytarish, bo'nak, kredit) → qatorlar. Fiskal rejim yoqiq bo'lsa ([FiscalReceipt.fiscalMode]) har
@@ -61,11 +76,7 @@ PrintLayout layoutFiscalReceipt(
 }) {
   final bool full = r.fiscalMode || look == PaperLook.full;
   final PrintWriter w = PrintWriter(paper);
-  final String number = _receiptNumber(r);
-  final String? order =
-      r.orderCode != null && !number.contains(r.orderCode!.replaceAll('#', ''))
-      ? r.orderCode
-      : null;
+  final (:String number, :String? order) = _numbersOf(r);
   if (full) {
     writeHeader(w, r.header);
     w.divider('=');
@@ -79,7 +90,7 @@ PrintLayout layoutFiscalReceipt(
       w.pair('Joy:', r.tableLabel!, rightBold: true);
     }
     if (r.guests != null) w.pair('Mehmonlar:', '${r.guests}');
-    if (order != null) w.pair('Buyurtma:', order);
+    if (order != null) w.pair('Buyurtma:', order, font: PaperFont.note);
     if (r.customerName != null) w.pair('Mijoz:', r.customerName!);
   } else {
     writeStoreName(w, r.header);
@@ -94,7 +105,7 @@ PrintLayout layoutFiscalReceipt(
       r.cashier == null ? '' : 'Kassir: ${r.cashier}',
       formatReceiptDateTime(r.issuedAt),
     );
-    if (order != null) w.text('Buyurtma: $order');
+    if (order != null) w.text('Buyurtma: $order', font: PaperFont.note);
     if (r.customerName != null) w.text('Mijoz: ${r.customerName}');
   }
   w.divider();

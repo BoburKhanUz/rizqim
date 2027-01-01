@@ -404,6 +404,9 @@ birida kanal belgisi, turi (zal, olib ketish, yetkazish), holati va vaqti.
   summa farqi, xizmat haqi va joy narxi alohida qatorlarda, chegirma, olingan avans, to'lanadigan qoldiq, jami,
   **kishi boshiga summa** (jami ÷ mehmonlar soni). Qog'ozda sarlavha o'rnida **"Hisob #21"**; "Bu fiskal chek emas" yozuvi
    egasining qarori bilan olib tashlangan (01.01.2027).
+- **Qog'ozdagi raqam**: buyurtmaning kunlik raqami ("#21", `queue.number`) hisobda, sotuv va oshxona chekida turadi;
+  sotuv va qaytarish chekida buyurtma kodi ham ("Buyurtma: POSK7M2QX") mayda yoziladi. Kunlik raqamsiz buyurtmada
+  (internetsiz ochilgan, onlayn) uning o'rnida kod turadi.
 - Birinchi schyot chiqqandan keyin buyurtma **qulflanadi**: taom qo'shish mumkin (yangi schyot kerak bo'ladi), lekin
   o'chirish va chegirma faqat menejer tasdig'i bilan (kassirning o'z chegirma chegarasi ham endi ishlamaydi).
   Schyotni qayta chiqarish — `pos.reprint_bill`, "NUSXA" belgisi bilan (P3-37: kassir ham, menejersiz). Buyurtma

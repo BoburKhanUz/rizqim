@@ -82,6 +82,7 @@ final class PreCheck {
     this.waiter,
     this.guests,
     this.orderCode,
+    this.orderNumber,
     this.billLabel,
     this.charges = const <BillCharge>[],
     this.prepaid = PosMoney.zero,
@@ -98,6 +99,9 @@ final class PreCheck {
   final String? waiter;
   final int? guests;
   final String? orderCode;
+
+  /// Buyurtmaning kunlik raqami (21). Bor bo'lsa qog'ozda kod o'rnida "#21" turadi.
+  final int? orderNumber;
 
   /// Bo'lingan schyot: "2/3".
   final String? billLabel;

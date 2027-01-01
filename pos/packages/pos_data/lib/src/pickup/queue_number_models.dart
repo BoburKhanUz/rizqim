@@ -225,6 +225,15 @@ class PosQueueBoard {
 extension PosOrderQueueX on PosOrder {
   /// Navbat raqami va olib ketish holati; raqamsiz buyurtmada `null`.
   PosOrderQueue? get queue => PosOrderQueue.maybe(raw['queue']);
+
+  /// Filialdagi kunlik raqam (qog'ozlarda "#21"): serverniki, internetsiz buyurtmada — kassa talonga chiqargani.
+  /// `null` — raqamsiz: qog'ozda buyurtma kodi.
+  int? get dailyNumber =>
+      queue?.number ??
+      switch (raw['offline']) {
+        {'queue_number': final num n} => n.toInt(),
+        _ => null,
+      };
 }
 
 extension PosBillTicketX on PosBill {

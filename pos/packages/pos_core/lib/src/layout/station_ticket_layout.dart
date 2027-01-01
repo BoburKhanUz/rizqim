@@ -7,8 +7,8 @@ import '../print/print_writer.dart';
 /// Oshxona cheki → qatorlar. Uzoqdan o'qilishi uchun joy va taomlar katta harfda; narx yo'q.
 ///
 /// "To'liq" ko'rinishda sex nomi va "1-yuborish" bor. "Sodda" da ikkalasi yo'q, lekin ikkinchi va keyingi yuborish har
-/// doim aytiladi (oshpaz uni birinchisining nusxasi deb o'ylamasin), sex nomi esa [tellStation] bo'lsa — buyurtma bir
-/// necha sexga ketsa yoki bitta printer bir necha sexniki bo'lsa — qoladi.
+/// doim aytiladi (oshpaz uni birinchisining nusxasi deb o'ylamasin), sex nomi esa [tellStation] bo'lsa (buyurtma bir
+/// necha sexga ketgan) qoladi.
 PrintLayout layoutStationTicket(
   StationTicket t,
   PaperWidth paper, {
@@ -38,14 +38,19 @@ PrintLayout layoutStationTicket(
     w.text('Oldin: $movedFrom', font: PaperFont.strong);
   }
   final String place = t.tableLabel ?? t.orderLabel ?? '';
+  final String? code = t.orderCode;
+  // The code is long: beside the place it would break the place's name into two lines
+  final bool codeBelow =
+      t.orderNumber == null && code != null && place.isNotEmpty;
   w.pair(
     movedFrom == null || place.isEmpty ? place : 'Endi: $place',
-    t.orderCode ?? '',
+    t.orderNumber != null ? '#${t.orderNumber}' : (codeBelow ? '' : code ?? ''),
     bold: true,
     size: PrintTextSize.large,
     rightFont: PaperFont.code,
   );
   if (t.tableLabel != null && t.orderLabel != null) w.text(t.orderLabel!);
+  if (codeBelow) w.text('Buyurtma: $code', font: PaperFont.note);
 
   final bool full = look == PaperLook.full;
   final String station = full || tellStation ? t.stationName : '';

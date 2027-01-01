@@ -226,6 +226,7 @@ StationTicket buildStationTicket(
         : null,
     dishMoved: request?.dishMoved ?? false,
     orderCode: order.shortCode,
+    orderNumber: order.dailyNumber,
     waiter: order.waiter?.name,
     round: first.roundNo,
     guests: order.guestsCount == null || order.guestsCount == 0
