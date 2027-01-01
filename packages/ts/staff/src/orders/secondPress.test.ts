@@ -21,7 +21,9 @@ beforeEach(() => {
   strip.addEventListener('click', pressed);
 });
 afterEach(() => {
-  vi.runAllTimers();
+  // The press that takes the guard away
+  vi.advanceTimersByTime(600);
+  press(document.body, 0, 0);
   vi.useRealTimers();
 });
 
@@ -49,8 +51,17 @@ it('a key press has no spot: nothing is ignored after it', () => {
   expect(pressed).toHaveBeenCalledTimes(1);
 });
 
-it('ends quietly when the page has gone before the moment is over', () => {
+it('the first press after the moment takes the guard away', () => {
+  const taken = vi.spyOn(window, 'removeEventListener');
   ignoreSecondPress(press(strip.querySelector('button')!, 100, 200), strip);
-  vi.stubGlobal('window', undefined);
-  expect(() => vi.runAllTimers()).not.toThrow();
+  press(next, 100, 200);
+  expect(taken).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(600);
+  press(next, 100, 200);
+  expect(taken).toHaveBeenCalledTimes(1);
+});
+
+it('leaves nothing running that would go off after the page has gone', () => {
+  ignoreSecondPress(press(strip.querySelector('button')!, 100, 200), strip);
+  expect(vi.getTimerCount()).toBe(0);
 });
