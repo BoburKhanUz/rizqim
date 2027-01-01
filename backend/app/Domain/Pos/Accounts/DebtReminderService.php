@@ -335,7 +335,7 @@ class DebtReminderService
     private function message(DebtReminderRefusal $refusal, Store $store, ?CarbonImmutable $next = null): string
     {
         return match ($refusal) {
-            DebtReminderRefusal::DISABLED => "Nasiya eslatmasi bu filialda yoqilmagan. Ega uni POS sozlamalarida yoqadi; matnni nusxalab o'zingiz yuborishingiz mumkin.",
+            DebtReminderRefusal::DISABLED => "Nasiya eslatmasi bu filialda yoqilmagan. Biznes egasi uni POS sozlamalarida yoqadi; matnni nusxalab o'zingiz yuborishingiz mumkin.",
             DebtReminderRefusal::CORPORATE => 'Korxona hisobiga eslatma yuborilmaydi: unga oylik hisobot beriladi.',
             DebtReminderRefusal::NO_DEBT => "Bu hisobda qarz yo'q.",
             DebtReminderRefusal::NO_PHONE => "Hisobda telefon raqami yo'q.",

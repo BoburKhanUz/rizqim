@@ -79,7 +79,7 @@ export const uz = {
 
   // Kirish huquqi yo'q
   noAccessTitle: "Bu hisob uchun panelga kirish yo'q",
-  noAccessText: "Panel restoran egasi va menejerlari uchun. Boshqa hisob bilan kiring yoki ega bilan bog'laning.",
+  noAccessText: "Panel restoran egasi va menejerlari uchun. Boshqa hisob bilan kiring yoki biznes egasi bilan bog'laning.",
 
   // Hali tayyor emas
   placeholderTitle: "Bu bo'lim tez orada",
@@ -108,7 +108,7 @@ export const uz = {
   updatedAt: 'Yangilandi: {{time}}',
 
   // Rollar
-  role_owner: 'Ega',
+  role_owner: 'Biznes egasi',
   role_manager: 'Menejer',
   role_super_admin: 'Superadmin',
   role_platform: 'Platforma',

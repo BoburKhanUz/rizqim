@@ -357,7 +357,7 @@ abstract final class PosReasons {
         "Chek hozir yuborilmoqda. Bir daqiqadan so'ng natijasini ko'ring.",
     // R3: "Qayta urinish" of a receipt whose sale or tax regime is not what it was
     'tax_regime_changed':
-        "Soliq rejimi o'zgargan. Egasi panelda tasdiqlashi kerak.",
+        "Soliq rejimi o'zgargan. Restoran egasi panelda tasdiqlashi kerak.",
     'sale_changed': "Schyot summasi chekdagidan boshqa: chek yuborilmadi. Menejerga ayting.",
     'platform_receipt':
         "Bu chekni RIZQIM chiqaradi: uni bu yerda o'zgartirib bo'lmaydi.",

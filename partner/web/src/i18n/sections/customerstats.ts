@@ -8,7 +8,7 @@ export const customerstats = defineSection({
     cs_tabFunnel: "Buyurtmagacha yo'l",
     cs_off_title: "Statistika hali yig'ilmayapti",
     cs_off_text: "Mijozlar va buyurtmagacha yo'l statistikasi maxfiylik siyosatining yangi tahriri kuchga kirgach yoqiladi. Hozircha ko'rsatadigan ma'lumot yo'q.",
-    cs_storeWide: "Bu hisobot butun restoran uchun: uni faqat egasi yoki butun restoran menejeri ko'ra oladi.",
+    cs_storeWide: "Bu hisobot butun restoran uchun: uni faqat restoran egasi yoki butun restoran menejeri ko'ra oladi.",
     cs_pinSession: "Kassaga PIN bilan kirilganda bu hisobot ko'rinmaydi. Panelga o'z hisobingiz bilan kiring.",
     cs_forbidden: "Bu hisobotni ko'rishga ruxsatingiz yo'q.",
     cs_loadError: "Ma'lumot yuklanmadi",

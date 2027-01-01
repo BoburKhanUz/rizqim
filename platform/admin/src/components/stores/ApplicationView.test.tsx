@@ -26,14 +26,14 @@ describe('ApplicationView', () => {
       [`POST /store-applications/${UUID}/checklist`]: () => ok(ticked),
       [`POST /store-applications/${UUID}/stage`]: () =>
         ++move === 1
-          ? refusal(422, "«Ariza» bosqichining ro'yxati tugallanmagan: Egasi bilan bog'lanildi.", { reason: 'checklist_incomplete', stage: 'application', missing: ['contacted'] })
+          ? refusal(422, "«Ariza» bosqichining ro'yxati tugallanmagan: Restoran egasi bilan bog'lanildi.", { reason: 'checklist_incomplete', stage: 'application', missing: ['contacted'] })
           : ok(applicationCard({ stage: 'review', stage_label: 'Tekshiruv' })),
     });
 
     await user.click(await screen.findByRole('button', { name: 'Keyingi bosqich: Tekshiruv' }));
-    expect(await screen.findByText("«Ariza» bosqichining ro'yxati tugallanmagan: Egasi bilan bog'lanildi.")).toBeInTheDocument();
+    expect(await screen.findByText("«Ariza» bosqichining ro'yxati tugallanmagan: Restoran egasi bilan bog'lanildi.")).toBeInTheDocument();
 
-    await user.click(within(screen.getByRole('list', { name: 'Ariza' })).getByRole('checkbox', { name: /Egasi bilan bog'lanildi/ }));
+    await user.click(within(screen.getByRole('list', { name: 'Ariza' })).getByRole('checkbox', { name: /Restoran egasi bilan bog'lanildi/ }));
     expect(callsTo('POST', `/store-applications/${UUID}/checklist`)[0]?.body).toEqual({ item: 'contacted', done: true });
     await user.click(screen.getByRole('button', { name: 'Keyingi bosqich: Tekshiruv' }));
     expect(await screen.findByText("Ariza «Tekshiruv» bosqichiga o'tdi.")).toBeInTheDocument();
@@ -96,7 +96,7 @@ describe('ApplicationView', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Restoranni yaratish' }));
     const link = await screen.findByRole('dialog', { name: 'Havola tayyor' });
     expect(within(link).queryByText(/xodim ekan ochilmaydi/)).toBeNull();
-    expect(screen.getByText('Restoran yaratildi. Telegram havolani egasiga yuboring.')).toBeInTheDocument();
+    expect(screen.getByText('Restoran yaratildi. Telegram havolani restoran egasiga yuboring.')).toBeInTheDocument();
   });
 
   it('rejects with a reason', async () => {

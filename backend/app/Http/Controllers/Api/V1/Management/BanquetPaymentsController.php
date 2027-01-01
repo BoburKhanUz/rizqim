@@ -71,7 +71,7 @@ class BanquetPaymentsController extends ManagementController
             'version' => 'nullable|integer|min:0',
         ], UzValidation::messages());
         $this->authorizeFor($request, Permission::BANQUETS_MANAGE, null);
-        $this->assertStoreWide($request, "To'lov qoidalari butun restoran uchun: ularni faqat egasi yoki butun restoran menejeri o'zgartiradi.");
+        $this->assertStoreWide($request, "To'lov qoidalari butun restoran uchun: ularni faqat restoran egasi yoki butun restoran menejeri o'zgartiradi.");
 
         return $this->success(app(BanquetPaymentSettings::class)->update($this->currentStore($request), $data, $request->user()), "Sozlamalar saqlandi.");
     }

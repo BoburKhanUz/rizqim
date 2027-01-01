@@ -342,7 +342,7 @@ describe('the orders board', () => {
       const { calls } = mockFetch({
         ...signIn(OWNER),
         'GET /api/v1/dispatch/issues': OFF, 'GET /api/v1/dispatch/couriers/live': OFF,
-        'GET /api/v1/couriers': couriers('Aziz (Ega / Owner)'),
+        'GET /api/v1/couriers': couriers('Aziz (Biznes egasi / Owner)'),
         'GET /api/v1/staff/orders': (request) => serveOrders([gone ? { ...order, can_send_out: false, status: 'on_the_way', courier: { id: 1, name: 'Aziz', phone: null } } : order])(request),
         [`POST /api/v1/staff/orders/${order.uuid}/status`]: () => {
           gone = true;

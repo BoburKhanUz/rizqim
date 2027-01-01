@@ -65,7 +65,7 @@ const DEFAULTS: Record<string, string[]> = {
   courier: ['deliveries.manage'],
 }
 
-const ROLE_LABELS: Record<string, string> = { owner: 'Ega', manager: 'Menejer', cashier: 'Kassir', waiter: 'Ofitsiant', cook: 'Oshpaz', courier: 'Kuryer' }
+const ROLE_LABELS: Record<string, string> = { owner: 'Biznes egasi', manager: 'Menejer', cashier: 'Kassir', waiter: 'Ofitsiant', cook: 'Oshpaz', courier: 'Kuryer' }
 
 const matrixOf = (granted: (role: string, key: string) => boolean) =>
   Object.fromEntries(Object.keys(DEFAULTS).map((role) => [role, Object.fromEntries(KEYS.map((key) => [key, granted(role, key)]))]))

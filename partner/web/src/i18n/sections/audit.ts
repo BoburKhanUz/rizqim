@@ -5,7 +5,7 @@ import { defineSection } from './define';
 export const audit = defineSection({
   uz: {
     audit_subtitle: "Restorandagi muhim harakatlar: kim, qachon, nima qildi. Telefon raqamlari yashirilgan.",
-    audit_forbidden: "Jurnalni ko'rish uchun ruxsat yo'q (odatda faqat egasi ko'radi).",
+    audit_forbidden: "Jurnalni ko'rish uchun ruxsat yo'q (odatda faqat restoran egasi ko'radi).",
     audit_group: 'Harakat turi',
     audit_allGroups: 'Hammasi',
     audit_empty: "Yozuv yo'q",

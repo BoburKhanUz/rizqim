@@ -67,7 +67,7 @@ export const salesinsight = defineSection({
     si_q_ratingValue: '{{avg}} ({{n}} ta baho)',
     si_q_closed: 'Restoran yopiq turgan vaqt',
     si_q_closedNone: "Ma'lumot yo'q",
-    si_q_closedOwner: 'shundan egasi tomonidan (tugma, filial pauzasi)',
+    si_q_closedOwner: 'shundan restoran egasi tomonidan (tugma, filial pauzasi)',
     si_q_closedPlatform: 'shundan platforma tomonidan (to‘xtatish, qarz bloki)',
     si_q_closedFrom: 'Hisob shu kundan boshlab: {{date}}',
     si_qualityNote: "Faqat Telegram va mobil buyurtmalar. «Tayyor bo'lguncha» — qabul qilingandan tayyor bo'lgunga qadar.",

@@ -104,7 +104,7 @@ class _NotEnabled extends StatelessWidget {
           : "Bu ekran hozircha o'chirilgan",
       message:
           error ??
-          "$reason Egasi hamkor panelida Sozlamalar → Filial turi sahifasidan yoqadi.",
+          "$reason Restoran egasi hamkor panelida Sozlamalar → Filial turi sahifasidan yoqadi.",
     );
   }
 }

@@ -16,8 +16,7 @@ String describeError(Object error) {
   }
   if (error is PosApprovalRejected) {
     return switch (error.reason) {
-      PosReasons.approverNotAllowed =>
-        "Bu xodim tasdiqlay olmaydi. Menejer yoki ega o'z PIN'ini kiritsin.",
+      PosReasons.approverNotAllowed => "Bu xodim tasdiqlay olmaydi. Menejer yoki biznes egasi o'z PIN'ini kiritsin.",
       PosReasons.approvalExpired =>
         "Tasdiq muddati o'tdi. Menejer PIN'ini qayta kiriting.",
       PosReasons.approvalUsed =>

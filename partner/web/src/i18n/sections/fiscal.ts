@@ -228,7 +228,7 @@ export const fiscal = defineSection({
     fiscal_rc_mark_approvedBy: 'Kim tasdiqlagan',
     fiscal_rc_mark_at: 'Belgilangan vaqti',
     fiscal_rc_mark_mayBe: "Belgilashda ogohlantirilgan: Rizqim yuborgan chek ham soliqqa tushgan bo'lishi mumkin. Unda summa ikki marta hisoblangan.",
-    fiscal_rc_mark_photoHidden: "Qo'shilgan, uni egasi yoki menejer ko'ra oladi",
+    fiscal_rc_mark_photoHidden: "Qo'shilgan, uni restoran egasi yoki menejer ko'ra oladi",
     fiscal_rc_mark_photoOpen: 'Chek rasmini kattalashtirish (yangi oynada)',
     fiscal_rc_mark_photoLoading: 'Chek rasmi yuklanmoqda',
     fiscal_rc_mark_photoFailed: "Chek rasmini ko'rsatib bo'lmadi",

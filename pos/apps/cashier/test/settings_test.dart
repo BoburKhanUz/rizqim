@@ -40,7 +40,7 @@ void main() {
 
       expect(find.text('Kassa 1'), findsOneWidget);
       expect(
-        find.text('Kassani faqat menejer yoki ega uza oladi.'),
+        find.text('Kassani faqat menejer yoki biznes egasi uza oladi.'),
         findsOneWidget,
       );
     },

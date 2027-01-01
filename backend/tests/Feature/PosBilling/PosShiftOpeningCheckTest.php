@@ -76,12 +76,12 @@ class PosShiftOpeningCheckTest extends TestCase
             ->assertJsonPath('data.summary.cash.opening_check.previous_close', '200000.00');
         $shift->refresh();
 
-        $line = "Oldingi yopishda 200 000 so'm sanalgan edi, smena boshida farq -50 000 so'm: egasiga berilgan";
+        $line = "Oldingi yopishda 200 000 so'm sanalgan edi, smena boshida farq -50 000 so'm: restoran egasiga berilgan";
         $this->assertStringContainsString($line, app(ShiftOwnerSummary::class)->text($shift, (array) $shift->summary));
 
         $day = app(DayReport::class)->build($this->store->refresh(), [$this->branch->refresh()], $shift->business_date->toDateString(), true);
         $this->assertSame(['previous_close' => '200000.00', 'difference' => '-50000.00', 'reason' => 'owner', 'note' => null], collect($day['shifts'])->firstWhere('uuid', $shift->uuid)['opening_check'] ?? null);
-        $this->assertStringContainsString('Smena boshidagi farq (' . $this->till['device']->name . "): -50 000 so'm, egasiga berilgan", app(DayReportText::class)->render($day));
+        $this->assertStringContainsString('Smena boshidagi farq (' . $this->till['device']->name . "): -50 000 so'm, restoran egasiga berilgan", app(DayReportText::class)->render($day));
     }
 
     public function test_an_older_till_opens_without_a_reason_and_an_unknown_one_is_no_reason_to_refuse(): void

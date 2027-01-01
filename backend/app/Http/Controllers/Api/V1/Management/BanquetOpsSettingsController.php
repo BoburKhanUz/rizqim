@@ -39,7 +39,7 @@ class BanquetOpsSettingsController extends ManagementController
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . BanquetOpsSettings::SHAPE . '}')]
     public function update(Request $request): JsonResponse
     {
-        $this->assertStoreWide($request, "Banket sozlamalari butun restoran uchun: ularni faqat egasi yoki butun restoran menejeri o'zgartiradi.");
+        $this->assertStoreWide($request, "Banket sozlamalari butun restoran uchun: ularni faqat restoran egasi yoki butun restoran menejeri o'zgartiradi.");
         $data = $request->validate([
             'version' => 'nullable|integer|min:0',
             'reserve_percent' => 'sometimes|numeric|min:0|max:50|decimal:0,2',

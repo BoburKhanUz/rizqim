@@ -95,7 +95,7 @@ enum StoreApplicationStage: string
 
         return match ($this) {
             self::APPLICATION => [
-                $item('contacted', "Egasi bilan bog'lanildi"),
+                $item('contacted', "Restoran egasi bilan bog'lanildi"),
             ],
             self::REVIEW => [
                 $item('tin_checked', 'STIR tekshirildi'),
@@ -118,11 +118,11 @@ enum StoreApplicationStage: string
             ],
             self::TRAINING => [
                 $item('staff_trained', "Xodimlar o'qitildi"),
-                $item('owner_panel', 'Egasi hamkor paneliga kirdi', true, true),
+                $item('owner_panel', 'Restoran egasi hamkor paneliga kirdi', true, true),
             ],
             self::TRIAL => [
                 $item('first_order', 'Birinchi buyurtma', $till, true),
-                $item('owner_confirmed', 'Egasi ishga tushirishni tasdiqladi'),
+                $item('owner_confirmed', 'Restoran egasi ishga tushirishni tasdiqladi'),
             ],
             self::ACTIVE, self::REJECTED => [],
         };

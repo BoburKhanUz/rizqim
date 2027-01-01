@@ -8,7 +8,7 @@ export const banquets = defineSection({
     bq_title: 'Tadbirlar taqvimi',
     bq_subtitle: 'Zal × sana × vaqt: to\'y, osh va boshqa tadbirlar. Bo\'sh vaqtdagi "+" zalni vaqtincha band qiladi; zaklad olingach tadbir tasdiqlanadi.',
     bq_noAccess: "Tadbirlarni ko'rishga ruxsatingiz yo'q.",
-    bq_storeWideOnly: "Bu sozlamalar butun restoran uchun: ularni faqat egasi yoki butun restoran menejeri o'zgartiradi. Siz faqat ko'rasiz.",
+    bq_storeWideOnly: "Bu sozlamalar butun restoran uchun: ularni faqat restoran egasi yoki butun restoran menejeri o'zgartiradi. Siz faqat ko'rasiz.",
     bq_setupNav: 'Paketlar va narxlar',
     bq_add: 'Yangi tadbir',
     bq_noBranch: "Filial yo'q",

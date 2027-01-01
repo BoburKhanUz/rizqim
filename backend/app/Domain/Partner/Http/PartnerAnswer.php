@@ -34,7 +34,7 @@ final class PartnerAnswer
     /** The app is the owner's and the managers' (AppBootstrap::supports). */
     public static function roleNotSupported(): JsonResponse
     {
-        return self::refuse(403, 'role_not_supported', 'Bu ilova ega va menejer uchun.');
+        return self::refuse(403, 'role_not_supported', 'Bu ilova biznes egasi va menejer uchun.');
     }
 
     public static function noSuchAlert(): JsonResponse

@@ -307,7 +307,7 @@ class TerminalFlowController extends ManagementController
         return $this->success(
             // Review P6 S#5: without finance.manage, the comparison only once final (as the till sees it)
             BankTerminalPresenter::present($report, $shift, hideUntilFinal: !$finance),
-            $report->over_threshold ? "Saqlandi. Bank terminali va Z mos emas: egasiga xabar yuborildi." : 'Saqlandi.',
+            $report->over_threshold ? "Saqlandi. Bank terminali va Z mos emas: restoran egasiga xabar yuborildi." : 'Saqlandi.',
         );
     }
 

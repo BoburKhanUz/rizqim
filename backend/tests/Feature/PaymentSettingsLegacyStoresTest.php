@@ -149,8 +149,8 @@ class PaymentSettingsLegacyStoresTest extends TestCase
         Queue::assertPushed(SendTelegramRequest::class, fn (SendTelegramRequest $job) => $job->params === [
             'chat_id' => '777001',
             'text' => "🏢 <b>Yangi restoran qo'shildi!</b>\n\nNomi: <b>Wizard Two</b>\nKomissiya: <b>10%</b>\n"
-                . "Egasi: <b>Wizard Owner</b> (+998901110003)\nFilial: <b>Bunyodkor 1</b>\n\n"
-                . "🔗 <b>Egasi uchun taklif havolasi:</b>\nhttps://t.me/rizqim_test_bot?start=invite_{$token}",
+                . "Restoran egasi: <b>Wizard Owner</b> (+998901110003)\nFilial: <b>Bunyodkor 1</b>\n\n"
+                . "🔗 <b>Restoran egasi uchun taklif havolasi:</b>\nhttps://t.me/rizqim_test_bot?start=invite_{$token}",
             'parse_mode' => 'HTML',
         ]);
         Queue::assertPushed(SendTelegramRequest::class, 1);

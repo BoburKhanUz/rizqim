@@ -69,7 +69,7 @@ String? _reasonFor(PosException cause) {
   if (cause is PosApprovalRejected) return describeError(cause);
   if (cause is PosApprovalRequired &&
       cause.permission == PosPermissions.ordersManage) {
-    return "Bu buyurtma boshqa ofitsiantniki. Menejer yoki ega o'z PIN'ini terib tasdiqlaydi.";
+    return "Bu buyurtma boshqa ofitsiantniki. Menejer yoki biznes egasi o'z PIN'ini terib tasdiqlaydi.";
   }
   return null;
 }
@@ -155,7 +155,7 @@ class _ManagerApprovalDialogState extends State<ManagerApprovalDialog> {
     } on ApiException catch (e) {
       final PinFailure failure = e.reason == PosReasons.approverNotAllowed
           ? const PinFailure(
-              "Bu xodim tasdiqlay olmaydi. Menejer yoki ega PIN'ini kiriting.",
+              "Bu xodim tasdiqlay olmaydi. Menejer yoki biznes egasi PIN'ini kiriting.",
             )
           : approvalFailure(e);
       if (!mounted) return false;
@@ -195,8 +195,7 @@ class _ManagerApprovalDialogState extends State<ManagerApprovalDialog> {
               ),
               const SizedBox(height: 4),
               Text(
-                widget.reason ??
-                    "Bu amalni menejer yoki ega o'z PIN'i bilan tasdiqlaydi.",
+                widget.reason ?? "Bu amalni menejer yoki biznes egasi o'z PIN'i bilan tasdiqlaydi.",
                 style: RzType.body.copyWith(color: c.fgMuted),
               ),
               const SizedBox(height: 16),

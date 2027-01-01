@@ -46,7 +46,7 @@ export const banquetpay = defineSection({
     bqp_voidTransfer: 'Bekor qilish',
     bqp_voidTransferAria: "{{reference}} o'tkazmasini bekor qilish",
     bqp_voidTitle: "Bank o'tkazmasini bekor qilish",
-    bqp_voidText: "Xato yozilgan o'tkazma bekor qilinadi: qator yana to'lanmagan bo'ladi, egasiga xabar boradi. Boshqa hech narsa to'lanmagan bo'lsa, tadbir yana bron holatiga qaytadi.",
+    bqp_voidText: "Xato yozilgan o'tkazma bekor qilinadi: qator yana to'lanmagan bo'ladi, restoran egasiga xabar boradi. Boshqa hech narsa to'lanmagan bo'lsa, tadbir yana bron holatiga qaytadi.",
     bqp_voidReason: 'Sabab',
     bqp_voidConfirm: "O'tkazmani bekor qilish",
     bqp_voided: "Bank o'tkazmasi bekor qilindi.",

@@ -52,7 +52,7 @@ final class ApplicationsExport extends ExportDataset
 
     public function headers(): array
     {
-        return ['ID', 'Nomi', 'Format', 'Viloyat', 'Shahar', 'Egasi', 'Telefon', 'STIR', 'Manba', 'Bosqich', "Bosqichga o'tgan", "Mas'ul", 'Muddat', 'Kechikkan', 'Restoran', 'Yaratilgan'];
+        return ['ID', 'Nomi', 'Format', 'Viloyat', 'Shahar', 'Restoran egasi', 'Telefon', 'STIR', 'Manba', 'Bosqich', "Bosqichga o'tgan", "Mas'ul", 'Muddat', 'Kechikkan', 'Restoran', 'Yaratilgan'];
     }
 
     public function query(array $filters, User $viewer): Builder

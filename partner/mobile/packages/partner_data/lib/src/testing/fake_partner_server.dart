@@ -1043,7 +1043,7 @@ class FakePartnerServer {
                 'name': s.name,
                 'role': s.role,
                 'role_label': switch (s.role) {
-                  'owner' => 'Ega',
+                  'owner' => 'Biznes egasi',
                   'manager' => 'Menejer',
                   _ => 'Xodim',
                 },
@@ -1686,7 +1686,7 @@ class FakePartnerServer {
                   '${s.name} (${switch (s.role) {
                     'courier' => 'Kuryer',
                     'manager' => 'Menejer',
-                    _ => 'Ega / Owner',
+                    _ => 'Biznes egasi / Owner',
                   }})',
               'role': s.role,
               'phone': s.phone,

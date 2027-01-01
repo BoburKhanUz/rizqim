@@ -7,7 +7,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const TABLE = {
   roles: [
-    { role: 'owner', label: 'Ega', editable: false },
+    { role: 'owner', label: 'Biznes egasi', editable: false },
     { role: 'cashier', label: 'Kassir', editable: true },
   ],
   permissions: [

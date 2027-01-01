@@ -65,7 +65,7 @@ describe('FinanceView balances', () => {
   it('keeps the history for someone who may see money but is not the owner', async () => {
     mockFetch(routes({ 'GET /api/v1/owner/finance': () => json({ success: false, message: 'Ruxsat etilmagan', data: [] }, 403) }));
     renderPage(<FinanceView />);
-    expect(await screen.findByText(/faqat ega uchun/)).toBeInTheDocument();
+    expect(await screen.findByText(/faqat biznes egasi uchun/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Pul yechish' })).not.toBeInTheDocument();
     expect(await screen.findByRole('table', { name: 'Qarz hisobi' })).toBeInTheDocument();
   });

@@ -10,7 +10,7 @@ const STAGE_LABEL: Record<string, string> = {
   application: 'Ariza', review: 'Tekshiruv', menu: 'Menyu', devices: 'Qurilmalar', training: "O'qitish", trial: 'Sinov', active: 'Faol', rejected: 'Rad etildi',
 }
 const CHECKLIST: Record<string, Array<{ key: string; label: string; required: boolean }>> = {
-  application: [{ key: 'contacted', label: "Egasi bilan bog'lanildi", required: true }],
+  application: [{ key: 'contacted', label: "Restoran egasi bilan bog'lanildi", required: true }],
   review: [{ key: 'tin_checked', label: 'STIR tekshirildi', required: true }, { key: 'documents', label: 'Hujjatlar olindi', required: false }],
   menu: [{ key: 'menu_entered', label: 'Menyu kiritildi', required: true }],
   devices: [{ key: 'pos_paired', label: 'Kassa ulandi', required: true }],
@@ -175,7 +175,7 @@ export class FakeStores {
         return ok(this.card(store, can))
       }
       if (req.method === 'POST' && sub === 'telegram-link') {
-        if (store.owner?.telegram) return fail(409, "Egasi Telegramga allaqachon ulangan.", { reason: 'owner_already_linked' })
+        if (store.owner?.telegram) return fail(409, "Restoran egasi Telegramga allaqachon ulangan.", { reason: 'owner_already_linked' })
         return ok(can('admin.stores.impersonate')
           ? { invite_link: `https://t.me/rizqim_test_bot?start=invite_e2e-${++this.nextId}`, delivered_via: null, owner_linked: false }
           : { invite_link: null, delivered_via: 'sms', owner_linked: false })
@@ -363,7 +363,7 @@ export class FakeStores {
         owner_login_phone: { set: store.owner !== null, via: store.owner ? 'vouched' : null },
       },
       application: application ? this.applicationRow(application) : null,
-      contacts: store.owner ? [{ kind: 'staff', user_id: store.id + 1000, name: store.owner.name, role: 'owner', role_label: 'Ega', phone: mask(store.owner.phone), telegram_linked: store.owner.telegram, branch_id: null }] : [],
+      contacts: store.owner ? [{ kind: 'staff', user_id: store.id + 1000, name: store.owner.name, role: 'owner', role_label: 'Biznes egasi', phone: mask(store.owner.phone), telegram_linked: store.owner.telegram, branch_id: null }] : [],
       branches: [{ id: store.id + 500, name: 'Asosiy Filial', address: 'Chilonzor 1', phone: null, region: store.region, district: null, is_active: true, open_time: '09:00:00', close_time: '23:00:00' }],
       status_history: store.history.map((row) => ({ from_status: row.from, from_label: row.from ? (STATUS_LABEL[row.from] ?? row.from) : null, to_status: row.to, to_label: STATUS_LABEL[row.to] ?? row.to, by: row.by ? { id: 1, name: row.by } : null, comment: row.comment, created_at: row.at })),
       plan: {

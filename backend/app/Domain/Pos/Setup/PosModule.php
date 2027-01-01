@@ -121,7 +121,7 @@ enum PosModule: string
     {
         return match ($this) {
             self::QUICK_COUNTER => "Kassa menyu panjarasidan boshlanadi: 1–3 bosishda buyurtma, \"To'lash\" va \"Keyingi mijoz\".",
-            self::PHONE_MODE => "Ega o'zi kassir: Android telefon uchun ixcham ekran, printer ixtiyoriy.",
+            self::PHONE_MODE => "Biznes egasi o'zi kassir: Android telefon uchun ixcham ekran, printer ixtiyoriy.",
             self::QUEUE_NUMBERS => 'Har bir kassa buyurtmasiga raqam va talon (internetsiz ham takrorlanmaydi).',
             self::QUEUE_CALLING => "Buyurtma tayyor bo'lganda raqamni ovoz va ekranda chaqirish.",
             self::CUSTOMER_DISPLAY => "Mijozga ko'rinadigan ikkinchi ekran yoki \"Tayyor\" raqamlar ekrani (qurilmalar soniga kirmaydi).",

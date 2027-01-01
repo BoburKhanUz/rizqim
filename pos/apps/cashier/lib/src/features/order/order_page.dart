@@ -551,7 +551,7 @@ class _OrderPageState extends State<OrderPage> {
     final ReasonResult? r = await showReasonDialog(
       context,
       title: '${kind.label}: olib tashlash',
-      message: "Sabab jurnalga yoziladi va egaga xabar boradi. Menejer tasdig'i kerak bo'lishi mumkin.",
+      message: "Sabab jurnalga yoziladi va biznes egasiga xabar boradi. Menejer tasdig'i kerak bo'lishi mumkin.",
       presets: const <String>[
         "Mehmon e'tirozi",
         "Xizmat ko'rsatilmadi",

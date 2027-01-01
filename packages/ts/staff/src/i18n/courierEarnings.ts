@@ -32,7 +32,7 @@ export const EARNINGS_TEXT = {
     en: '{{amount}} of it are delivery fees: settled in the courier’s cash account already, not to be paid again.',
   },
   withoutPay: {
-    uz: "{{count}} ta yetkazishga haq yozilmagan: o'sha paytda haq belgilanmagan yoki kuryer ilovasi o'chiq bo'lgan, yetkazish bepul bo'lgan yoki uni ega yoki menejer yetkazgan.",
+    uz: "{{count}} ta yetkazishga haq yozilmagan: o'sha paytda haq belgilanmagan yoki kuryer ilovasi o'chiq bo'lgan, yetkazish bepul bo'lgan yoki uni biznes egasi yoki menejer yetkazgan.",
     ru: 'Без начисления: {{count}}. Тогда плата не была задана или приложение курьера было выключено, доставка была бесплатной или её вёз владелец или менеджер.',
     en: 'Without pay: {{count}}. No pay was set then or the courier app was off, the delivery was free, or an owner or a manager delivered it.',
   },

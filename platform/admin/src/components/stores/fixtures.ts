@@ -68,7 +68,7 @@ export function storeCard(overrides: Partial<StoreCard> = {}): StoreCard {
       telegram: { store_chat_linked: true, owner_linked: true, owner_invite_pending: false },
     },
     application: null,
-    contacts: [{ kind: 'staff', user_id: 40, name: 'Aziz', role: 'owner', role_label: 'Ega', phone: '+998 90 *** ** 21', telegram_linked: true, branch_id: null }],
+    contacts: [{ kind: 'staff', user_id: 40, name: 'Aziz', role: 'owner', role_label: 'Biznes egasi', phone: '+998 90 *** ** 21', telegram_linked: true, branch_id: null }],
     branches: [{ id: 5, name: 'Asosiy Filial', address: 'Chilonzor 1', phone: null, region: { id: 1, name: 'Toshkent shahri' }, district: null, is_active: true, open_time: '09:00:00', close_time: '23:00:00' }],
     status_history: [{ from_status: 'pending', from_label: 'Ulanmoqda', to_status: 'active', to_label: 'Faol', by: { id: 1, name: 'Aziza Karimova' }, comment: 'Ulash jarayoni yakunlandi', created_at: '2026-09-02T10:00:00+05:00' }],
     plan: {
@@ -142,7 +142,7 @@ export function applicationCard(overrides: Partial<ApplicationCard> = {}): Appli
     converted_at: null,
     activated_at: null,
     checklist: [
-      { stage: 'application', label: 'Ariza', current: true, passed: false, items: [{ key: 'contacted', label: "Egasi bilan bog'lanildi", required: true, detect: false, done: false, ticked: false, detected: false, done_at: null, done_by: null }] },
+      { stage: 'application', label: 'Ariza', current: true, passed: false, items: [{ key: 'contacted', label: "Restoran egasi bilan bog'lanildi", required: true, detect: false, done: false, ticked: false, detected: false, done_at: null, done_by: null }] },
       {
         stage: 'review',
         label: 'Tekshiruv',

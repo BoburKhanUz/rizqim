@@ -92,7 +92,7 @@ test('the bank terminal total of a closed shift is entered, compared with the Z 
   // The terminal says 50 000 more than Rizqim's card money: a mismatch, and the owner is told it was reported
   await form.getByLabel("Bank terminalining kunlik jami (so'm)").fill('1 250 000')
   await form.getByRole('button', { name: 'Solishtirish' }).click()
-  await expect(form.getByText(/Saqlandi\. Farq .*50.000.* egaga xabar yuborildi\./)).toBeVisible()
+  await expect(form.getByText(/Saqlandi\. Farq .*50.000.* biznes egasiga xabar yuborildi\./)).toBeVisible()
   expect(api.callsTo('PUT', `/v1/owner/fiscal/bank-reports/${SHIFT}`)[0].body).toEqual({ source: 'manual', bank_total: '1250000' })
   const table = page.getByRole('table', { name: 'Bank terminali va Z' })
   await expect(table.getByText('Z #12')).toBeVisible()

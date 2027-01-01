@@ -89,7 +89,7 @@ final class AccountingExport
         "Kun — savdo kuni (filialning kun boshi bo'yicha); asos — smenalar: tushum smena hisobotlari (Z) bilan bir xil.",
         "MXIK, qadoq kodi va QQS stavkasi — kod buyurtma vaqtidagi (sotuv qatoriga yozib qo'yiladi); chekdagi kod to'lov paytida olinadi, oraliqda o'zgartirilgan bo'lsa farq qilishi mumkin. Kod o'zgargan taom davr ichida ikki qatorda chiqadi. Kodsiz sotilgan qator kodsiz ko'rsatiladi; bu yozuv kiritilishidan oldingi qatorlarda — taomning bugungi qiymati.",
         "Chegirma schyot darajasida: taom qatoriga taqsimlanmagan, shuning uchun jami blokida alohida qator.",
-        "Chiqimlar — faqat kassadan naqd chiqqani (xarid, chiqim, ish haqi), miqdorsiz; kartadan yoki o'tkazma bilan xarid tizimda yo'q. Egasiga berilgan, inkassatsiya qilingan va kuryerlarga qaytarilgan pul ham shu varaqda, lekin xarajat emas: kategoriyasida yozilgan.",
+        "Chiqimlar — faqat kassadan naqd chiqqani (xarid, chiqim, ish haqi), miqdorsiz; kartadan yoki o'tkazma bilan xarid tizimda yo'q. Restoran egasiga berilgan, inkassatsiya qilingan va kuryerlarga qaytarilgan pul ham shu varaqda, lekin xarajat emas: kategoriyasida yozilgan.",
         "Tushum — kassada olingan pul (qaytarishdan oldin): shu kunning smena hisobotlari (Z) yig'indisi; qaytarish alohida ustunda.",
         "Onlayn tushum — kassadan o'tmagan yetkazilgan buyurtmalar; Tushum ustuniga kirmaydi. Filiali yo'q onlayn buyurtmalar \"Filialsiz\" qatorida.",
         "Kechikkan to'lov — kassa internetsiz olgan, lekin serverga smenasi yopilgandan keyin yetib kelgan pul: kassaning keyingi smenasi kunida ko'rsatiladi, Tushum, Naqd va Karta ustunlariga kirmaydi (o'sha smenaning kutilgan naqdiga ham). Kunning umumiy daromadi = Tushum + Onlayn tushum + Kechikkan to'lov.",

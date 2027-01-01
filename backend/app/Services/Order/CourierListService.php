@@ -32,7 +32,7 @@ class CourierListService
 
         return $query->get(['id', 'name', 'phone', 'telegram_username', 'role', 'branch_id', 'courier_type'])->map(function ($u) {
             $roleLabel = match($u->role->value ?? $u->role) {
-                'owner' => 'Ega / Owner',
+                'owner' => 'Biznes egasi / Owner',
                 'manager' => 'Menejer',
                 default => 'Kuryer'
             };

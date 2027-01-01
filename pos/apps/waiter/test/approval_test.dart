@@ -121,7 +121,7 @@ void main() {
     expect(find.byType(ManagerApprovalDialog), findsOneWidget);
     expect(
       find.text(
-        "Bu xodim tasdiqlay olmaydi. Menejer yoki ega PIN'ini kiriting.",
+        "Bu xodim tasdiqlay olmaydi. Menejer yoki biznes egasi PIN'ini kiriting.",
       ),
       findsOneWidget,
     );

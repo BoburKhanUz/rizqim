@@ -16,7 +16,7 @@ String? planRefusalText(ApiException e) {
   if (e.statusCode != 403) return null;
   switch (e.reason) {
     case 'plan_feature_missing':
-      return "Oshxona ekrani hozirgi tarifda yo'q: u Asosiy tarifda bor. Ega panelda «Tarif va to'lov» sahifasini ko'rsin. "
+      return "Oshxona ekrani hozirgi tarifda yo'q: u Asosiy tarifda bor. Biznes egasi panelda «Tarif va to'lov» sahifasini ko'rsin. "
           'Bu ekran ulanmadi, kassa va boshqa qurilmalar ishlashda davom etadi.';
     case 'device_limit':
       return "To'lanmagan hisob-faktura sababli tarifdagidan ortiq qurilma ulab bo'lmaydi. "

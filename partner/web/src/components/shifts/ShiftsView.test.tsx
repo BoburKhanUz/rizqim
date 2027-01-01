@@ -121,7 +121,7 @@ describe('the Z report', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Z 12/ }));
     const article = await screen.findByRole('article');
     const value = (label: string) => within(article).getByText(label).nextElementSibling?.textContent?.replace(/\s/g, ' ');
-    expect(value('Egasiga berildi, xarajat emas')).toBe("− 250 000 so'm");
+    expect(value('Restoran egasiga berildi, xarajat emas')).toBe("− 250 000 so'm");
     expect(value('Inkassatsiya, xarajat emas')).toBe("− 100 000 so'm");
     expect(value('Kuryerlarga qaytarildi (xarajat emas)')).toBe("− 15 000 so'm");
     let sum = 0;

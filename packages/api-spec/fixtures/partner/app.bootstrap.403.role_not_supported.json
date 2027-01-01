@@ -10,7 +10,7 @@
   "status": 403,
   "response": {
     "success": false,
-    "message": "Bu ilova ega va menejer uchun.",
+    "message": "Bu ilova biznes egasi va menejer uchun.",
     "data": {
       "reason": "role_not_supported"
     }

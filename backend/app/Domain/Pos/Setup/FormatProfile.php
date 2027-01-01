@@ -62,7 +62,7 @@ enum FormatProfile: string
             self::OSH_MARKAZI => "Mijoz kassada buyurtma beradi va to'laydi; qozon qoldig'i, ulushlar (1 / 0,7 / 2), raqam.",
             self::LAGMONXONA => "Zal yoki kassa: porsiya taomlar, oshxona cheki, buyurtma raqami.",
             self::SOMSAXONA => "Kassa yoki telefon: dona va kg savdo, tandirdan chiqqani, «yangisi qachon chiqadi», oldindan buyurtma.",
-            self::TAMADDIXONA => "Ega o'zi kassir, telefonda ishlaydi: tayyor taom, qozon qoldig'i va hisobdan chiqarish.",
+            self::TAMADDIXONA => "Biznes egasi o'zi kassir, telefonda ishlaydi: tayyor taom, qozon qoldig'i va hisobdan chiqarish.",
             self::STOLOVAYA => "O'z-o'ziga xizmat liniyasi, oxirida kassa: bugungi menyu, kompleks. Xizmat haqi qonun bo'yicha 0%.",
             self::KAFE => "Zal va kassa yonma-yon: ofitsiant, stolga olib kelish, buyurtma raqami, xizmat haqi.",
             self::RESTORAN => "Zal xaritasi, ofitsiantlar, sexlar, bron va xizmat haqi.",

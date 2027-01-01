@@ -256,7 +256,7 @@ List<String> limitedModeLines(OfflineStatus s, DateTime now) {
     switch (s.fiscalLevel) {
       FiscalQueueLevel.notice =>
         "Fiskal cheklar 24 soatdan beri serverga yetmagan: internetni tiklang.",
-      FiscalQueueLevel.urgent => "Diqqat: fiskal cheklar 40 soatdan beri yuborilmagan — virtual kassa 48 soatda bloklanadi. Menejer va egaga xabar bering!",
+      FiscalQueueLevel.urgent => "Diqqat: fiskal cheklar 40 soatdan beri yuborilmagan — virtual kassa 48 soatda bloklanadi. Menejer va biznes egasiga xabar bering!",
       FiscalQueueLevel.limit =>
         "48 soatlik fiskal chegara o'tdi: kassani darhol internetga ulang.",
       FiscalQueueLevel.none => '',

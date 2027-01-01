@@ -49,7 +49,7 @@ class LanSettingsCard extends StatelessWidget {
           _status(c, StatusTone.neutral, "O'chiq: bu kassa asosiy emas"),
           const SizedBox(height: 8),
           Text(
-            'Filialning asosiy kassasi: ${hub.hubName ?? "tanlanmagan"}. Asosiy kassani ega hamkor panelida tanlaydi '
+            'Filialning asosiy kassasi: ${hub.hubName ?? "tanlanmagan"}. Asosiy kassani biznes egasi hamkor panelida tanlaydi '
             "(Kassa sozlamalari → Ichki Wi-Fi).",
             style: muted,
           ),

@@ -85,7 +85,7 @@ export const monitoring = defineSection({
     monitoring_pitr_walFailing: "O'zgarishlarni omborga yuborib bo'lmayapti: istalgan daqiqaga tiklash uzilmoqda.",
     monitoring_pitr_walRetrying: "Oxirgi yuborishda xato bo'ldi, qayta urinilmoqda ({{age}}).",
     monitoring_pitr_walIdle: "Yangi o'zgarish bo'lmasa bu normal: bo'sh turgan server hech narsa yubormaydi.",
-    monitoring_notify_noTelegram: "Telegram ogohlantirish manzili sozlanmagan: muammo bo'lsa hech kimga xabar ketmaydi. backend/.env ga TELEGRAM_OPS_CHAT_ID (egasi va texnik yordamchi bor guruh) yozing.",
+    monitoring_notify_noTelegram: "Telegram ogohlantirish manzili sozlanmagan: muammo bo'lsa hech kimga xabar ketmaydi. backend/.env ga TELEGRAM_OPS_CHAT_ID (RIZQIM egasi va texnik yordamchi bor guruh) yozing.",
     monitoring_notify_noDeadMan: "Tashqi kuzatuvchi sozlanmagan: server yoki scheduler butunlay to'xtasa, hech kim xabar bermaydi. healthchecks.io da bepul tekshiruv ochib, HEALTHCHECKS_PING_URL ni yozing (OPERATIONS.md, 21-bo'lim).",
     monitoring_pitr_walWaiting: "Yuborilishini kutayotgan fayllar: {{count}} ta",
     monitoring_pitr_offsite_on: 'Tashqi nusxa (S3): yoqiq',

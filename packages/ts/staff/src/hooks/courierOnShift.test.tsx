@@ -27,10 +27,10 @@ describe('useCourierOnShift', () => {
   });
 
   it('counts the couriers of a store without the app, never its manager or owner', async () => {
-    mockFetch({ [LIVE]: OFF, [LIST]: () => ok([person('Ali (Ega / Owner)', 'owner'), person('Bobur (Kuryer)', 'courier')]) });
+    mockFetch({ [LIVE]: OFF, [LIST]: () => ok([person('Ali (Biznes egasi / Owner)', 'owner'), person('Bobur (Kuryer)', 'courier')]) });
     const couriers = setup(ASSIGN);
     await waitFor(() => expect(couriers.result.current).toBe(true));
-    const { calls } = mockFetch({ [LIVE]: OFF, [LIST]: () => ok([person('Ali (Ega / Owner)', 'owner'), person('Vali (Kuryer)', 'manager')]) });
+    const { calls } = mockFetch({ [LIVE]: OFF, [LIST]: () => ok([person('Ali (Biznes egasi / Owner)', 'owner'), person('Vali (Kuryer)', 'manager')]) });
     const alone = setup(ASSIGN);
     await waitFor(() => expect(calls).toHaveLength(2));
     expect(alone.result.current).toBe(false);

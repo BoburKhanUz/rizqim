@@ -162,7 +162,7 @@ class AdminStoreActionController extends AdminController
             $audit->skip();
         }
 
-        return $this->success($this->presenter->card($store->refresh(), $this->member($request)), "Egasining kirish raqami saqlandi. U endi shu raqamga keladigan SMS kod bilan kiradi.");
+        return $this->success($this->presenter->card($store->refresh(), $this->member($request)), "Restoran egasining kirish raqami saqlandi. U endi shu raqamga keladigan SMS kod bilan kiradi.");
     }
 
     /**
@@ -201,7 +201,7 @@ class AdminStoreActionController extends AdminController
 
         return $this->success(
             ['invite_link' => $result['invite_link'], 'delivered_via' => $result['delivered_via'], 'owner_linked' => false],
-            $result['delivered_via'] === 'sms' ? "Yangi Telegram havola egasining telefoniga SMS bilan yuborildi." : 'Yangi Telegram havola tayyor. Uni egasiga yuboring.',
+            $result['delivered_via'] === 'sms' ? "Yangi Telegram havola restoran egasining telefoniga SMS bilan yuborildi." : 'Yangi Telegram havola tayyor. Uni restoran egasiga yuboring.',
         );
     }
 

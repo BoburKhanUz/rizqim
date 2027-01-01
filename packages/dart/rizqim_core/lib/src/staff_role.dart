@@ -1,6 +1,6 @@
 /// `users.role` (docs/AUTH.md, 6-bo'lim) va xodim ekranlaridagi o'zbekcha nomi.
 enum StaffRole {
-  owner('owner', 'Ega'),
+  owner('owner', 'Biznes egasi'),
   manager('manager', 'Menejer'),
   cashier('cashier', 'Kassir'),
   waiter('waiter', 'Ofitsiant'),

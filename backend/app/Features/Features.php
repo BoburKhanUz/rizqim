@@ -94,7 +94,7 @@ final class Features
         ],
         self::PARTNER_APP => [
             'label' => 'Hamkor ilovasi',
-            'description' => "Ega va menejer telefonidagi ilova: yangi buyurtma signali (takroriy qo'ng'iroq, Telegram va SMS eslatma). O'chiq bo'lsa ilovaning yo'llari yopiq, buyurtma xabarlari avvalgidek keladi.",
+            'description' => "Biznes egasi va menejer telefonidagi ilova: yangi buyurtma signali (takroriy qo'ng'iroq, Telegram va SMS eslatma). O'chiq bo'lsa ilovaning yo'llari yopiq, buyurtma xabarlari avvalgidek keladi.",
             'default' => false,
             // As courier_app: no answer of a store without the app changes, GET /features included
             'client' => false,
@@ -108,7 +108,7 @@ final class Features
         ],
         self::SELF_DELIVERY => [
             'label' => "Restoran o'zi yetkazadi",
-            'description' => "Kuryer biriktirilmagan yetkazish buyurtmasini kim \"Yo'lga chiqdi\" qilsa, o'sha xodim yetkazadi. Tayyor buyurtma 5 daqiqa kutib qolsa menejer va egaga bitta xabar boradi. O'chiq bo'lsa avval kuryer biriktiriladi.",
+            'description' => "Kuryer biriktirilmagan yetkazish buyurtmasini kim \"Yo'lga chiqdi\" qilsa, o'sha xodim yetkazadi. Tayyor buyurtma 5 daqiqa kutib qolsa menejer va biznes egasiga bitta xabar boradi. O'chiq bo'lsa avval kuryer biriktiriladi.",
             'default' => false,
             // The apps see it in the answers about an order and the store's settings
             'client' => false,

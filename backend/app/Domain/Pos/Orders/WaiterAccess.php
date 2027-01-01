@@ -72,7 +72,7 @@ class WaiterAccess
         }
 
         if (!$this->isManager($managerId)) {
-            throw PosActionException::forbidden('approver_not_allowed', "Boshqa ofitsiantning buyurtmasini faqat ega yoki menejer tasdiqlaydi.", ['permission' => Permission::ORDERS_MANAGE->value]);
+            throw PosActionException::forbidden('approver_not_allowed', "Boshqa ofitsiantning buyurtmasini faqat biznes egasi yoki menejer tasdiqlaydi.", ['permission' => Permission::ORDERS_MANAGE->value]);
         }
 
         return $managerId;

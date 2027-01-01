@@ -89,7 +89,7 @@ class CheckProductionConfigCommand extends Command
         if (trim((string) config('services.telegram.ops_chat_id')) === '') {
             $this->warn(trim((string) config('services.telegram.superadmin_chat_id')) === ''
                 ? "OGOHLANTIRISH: TELEGRAM_OPS_CHAT_ID (va TELEGRAM_SUPERADMIN_CHAT_ID) bo'sh: monitoring ogohlantirishlari hech kimga yuborilmaydi. Guruh ID sini backend/.env ga yozing."
-                : "OGOHLANTIRISH: TELEGRAM_OPS_CHAT_ID bo'sh: monitoring ogohlantirishlari superadmin chatiga ketadi. Egasi va texnik yordamchi bor guruh ID sini yozing.");
+                : "OGOHLANTIRISH: TELEGRAM_OPS_CHAT_ID bo'sh: monitoring ogohlantirishlari superadmin chatiga ketadi. RIZQIM egasi va texnik yordamchi bor guruh ID sini yozing.");
         }
         if (trim((string) config('monitoring.healthchecks_ping_url')) === '') {
             $this->warn("OGOHLANTIRISH: HEALTHCHECKS_PING_URL bo'sh: server yoki scheduler to'xtasa hech kim xabar bermaydi. healthchecks.io da bepul tekshiruv ochib, manzilini ildizdagi .env ga yozing (docs/OPERATIONS.md, 21-bo'lim).");

@@ -74,9 +74,9 @@ describe('Kunlik', () => {
     expect(apart).toHaveTextContent("Qarz qaytarildi2 ta · 360 000 so'm (shundan naqd: 300 000 so'm)");
     expect(apart).toHaveTextContent("Bron zakladlari olindi3 ta · 280 000 so'm (shundan naqd: 190 000 so'm)");
     const block = report.getByRole('region', { name: 'Naqd pul hisobi' });
-    expect(block).toHaveTextContent("Egasiga berildi, xarajat emas− 250 000 so'm");
+    expect(block).toHaveTextContent("Restoran egasiga berildi, xarajat emas− 250 000 so'm");
     expect(block).toHaveTextContent("Boshqa chiqim: 8 000 so'm");
-    expect(block).toHaveTextContent("smena boshida farq −50 000 so'm. Sababi: egasiga berilgan");
+    expect(block).toHaveTextContent("smena boshida farq −50 000 so'm. Sababi: restoran egasiga berilgan");
     // By hand: every line of the block, as it is written
     const rows = within(block).getAllByRole('listitem').map((row) => row.lastElementChild?.textContent ?? '');
     const values = rows.map((text) => (text.startsWith('−') ? -1 : 1) * Number(text.replace(/\D/g, '')));
@@ -179,7 +179,7 @@ describe('Kunlik', () => {
     const card = within(await screen.findByRole('region', { name: 'Kunlik hisobot Telegramga' }));
     const toggle = card.getByRole('switch', { name: 'Foyda xabarini ham yuborish' });
     expect(toggle).not.toBeChecked();
-    expect(card.getByText(/Faqat shaxsiy chatga yuboriladi: egalarga va tannarxni ko'rish ruxsati berilgan menejerlarga/)).toBeInTheDocument();
+    expect(card.getByText(/Faqat shaxsiy chatga yuboriladi: biznes egalariga va tannarxni ko'rish ruxsati berilgan menejerlarga/)).toBeInTheDocument();
 
     await userEvent.click(toggle);
     await userEvent.click(card.getByRole('button', { name: 'Saqlash' }));

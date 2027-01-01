@@ -19,7 +19,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), refres
 beforeEach(signIn);
 afterEach(() => setSession(null));
 
-const NOTE = "Bu sozlamalar butun restoran uchun: ularni faqat egasi yoki butun restoran menejeri o'zgartiradi. Siz faqat ko'rasiz.";
+const NOTE = "Bu sozlamalar butun restoran uchun: ularni faqat restoran egasi yoki butun restoran menejeri o'zgartiradi. Siz faqat ko'rasiz.";
 const SLOTS = { morning: { start: '06:00', end: '11:00' }, day: { start: '12:00', end: '16:00' }, evening: { start: '18:00', end: '23:00' } };
 const pkg: Package = { id: 3, uuid: 'p', name: 'Standart', per_person_price: '150000.00', minimum_guests: 200, included: ['Osh'], description: null, is_active: true, sort_order: 0, items: [] };
 const settings: Settings = { slots: SLOTS, hold_hours: 72, guest_warning_thresholds: [200, 250, 300], window_start: '06:00', window_end: '23:00', advance_mxik: null, advance_package_code: null, cancellation_mxik: null, cancellation_package_code: null, quote_currency: null, version: 1 };

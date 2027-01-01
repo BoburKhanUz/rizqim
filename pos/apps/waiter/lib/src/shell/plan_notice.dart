@@ -24,8 +24,8 @@ class PlanNoticeBanner extends StatelessWidget {
         title: notice.title(now()),
         // The invoice number and the debt are the owner's, not the waiter's
         text: notice.locked
-            ? "Buyurtma olish davom etadi. To'lovni ega qiladi."
-            : "Kassa ishlashda davom etadi. To'lovni ega qiladi.",
+            ? "Buyurtma olish davom etadi. To'lovni biznes egasi qiladi."
+            : "Kassa ishlashda davom etadi. To'lovni biznes egasi qiladi.",
         locked: notice.locked,
       );
     },

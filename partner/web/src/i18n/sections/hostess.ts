@@ -20,7 +20,7 @@ export const hostess = defineSection({
     hst_rules_tapchanSlot: 'Tapchan (daqiqa)',
     hst_rules_slotEmptyHint: "Bo'sh: filialning bron muddati (standart 5 soat).",
     hst_rules_advanceTitle: 'Qancha oldin bron qilinadi',
-    hst_rules_advanceHint: "Bron boshlanishigacha eng kamida shuncha vaqt qolgan bo'lishi kerak. 0 — cheklov yo'q. Choyxonada xona uchun odatda 180 daqiqa (3 soat). Ega yoki menejer yo'lga chiqib kelayotgan mehmonni bu qoidadan tashqari yozishi mumkin.",
+    hst_rules_advanceHint: "Bron boshlanishigacha eng kamida shuncha vaqt qolgan bo'lishi kerak. 0 — cheklov yo'q. Choyxonada xona uchun odatda 180 daqiqa (3 soat). Biznes egasi yoki menejer yo'lga chiqib kelayotgan mehmonni bu qoidadan tashqari yozishi mumkin.",
     hst_rules_tableAdvance: 'Stol uchun (daqiqa)',
     hst_rules_roomAdvance: 'Xona uchun (daqiqa)',
     hst_rules_tapchanAdvance: 'Tapchan uchun (daqiqa)',

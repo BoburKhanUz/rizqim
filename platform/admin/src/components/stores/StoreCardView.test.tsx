@@ -139,12 +139,12 @@ describe('StoreCardView', () => {
   });
 
   it('says why when the link cannot be made', async () => {
-    const { user } = setup({ 'POST /stores/12/telegram-link': () => refusal(409, 'Egasi Telegramga allaqachon ulangan.', { reason: 'owner_already_linked' }) });
+    const { user } = setup({ 'POST /stores/12/telegram-link': () => refusal(409, 'Restoran egasi Telegramga allaqachon ulangan.', { reason: 'owner_already_linked' }) });
     await user.click(await screen.findByRole('button', { name: 'Telegram havola' }));
     const dialog = screen.getByRole('dialog', { name: 'Yangi Telegram havola' });
     await user.type(within(dialog).getByLabelText('Sabab'), "Egasi havolani yo'qotdi");
     await user.click(within(dialog).getByRole('button', { name: 'Havola yaratish' }));
-    expect(await within(dialog).findAllByText('Egasi Telegramga allaqachon ulangan.')).not.toHaveLength(0);
+    expect(await within(dialog).findAllByText('Restoran egasi Telegramga allaqachon ulangan.')).not.toHaveLength(0);
   });
 
   it('changes the payment account and the payout reserve with a reason', async () => {
@@ -161,7 +161,7 @@ describe('StoreCardView', () => {
     // Nothing changed yet
     expect(save).toBeDisabled();
     await user.selectOptions(within(dialog).getByLabelText("To'lov hisobi"), 'own_account');
-    expect(within(dialog).getByText(/Kalitlarni egasi hamkor panelida kiritadi/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Kalitlarni restoran egasi hamkor panelida kiritadi/)).toBeInTheDocument();
     await user.clear(within(dialog).getByLabelText("Pul yechilgandan keyin hamyonda qoladigan summa (so'm)"));
     await user.type(within(dialog).getByLabelText("Pul yechilgandan keyin hamyonda qoladigan summa (so'm)"), '50 000');
     await user.click(save);
@@ -188,7 +188,7 @@ describe('StoreCardView', () => {
       'PUT /stores/12/owner-login-phone': () => ok(storeCard()),
     });
     await user.click(await screen.findByRole('button', { name: 'Kirish raqami' }));
-    const dialog = screen.getByRole('dialog', { name: 'Egasining kirish raqami' });
+    const dialog = screen.getByRole('dialog', { name: 'Restoran egasining kirish raqami' });
     expect(within(dialog).getByText(/eski raqamdagi barcha sessiyalar yopiladi/)).toBeInTheDocument();
     const save = within(dialog).getByRole('button', { name: 'Saqlash' });
     await user.type(within(dialog).getByLabelText('Yangi raqam'), '90 12');
@@ -197,7 +197,7 @@ describe('StoreCardView', () => {
     expect(save).toBeDisabled();
     await user.type(within(dialog).getByLabelText('Yangi raqam'), '3 45 67');
     await user.click(save);
-    expect(await screen.findByText('Egasining kirish raqami saqlandi.')).toBeInTheDocument();
+    expect(await screen.findByText('Restoran egasining kirish raqami saqlandi.')).toBeInTheDocument();
     expect(callsTo('PUT', '/stores/12/owner-login-phone')[0]?.body).toEqual({ phone: '+998901234567', reason: "Egasi raqamini yo'qotdi" });
   });
 

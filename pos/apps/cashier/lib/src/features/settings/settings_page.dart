@@ -412,7 +412,7 @@ class _SettingsPageState extends State<SettingsPage> {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                'Kassani faqat menejer yoki ega uza oladi.',
+                'Kassani faqat menejer yoki biznes egasi uza oladi.',
                 style: RzType.footnote.copyWith(color: c.fgMuted),
               ),
             ),

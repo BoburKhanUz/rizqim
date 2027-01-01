@@ -81,7 +81,7 @@ test('a phone held by two stores asks which account to enter', async ({ page, ap
 
   const list = page.getByRole('list', { name: 'Qaysi hisobga kirasiz?' })
   await expect(list.getByRole('button')).toHaveCount(2)
-  await expect(list.getByRole('button', { name: /Lazzat Oshxona/ })).toContainText('Ega')
+  await expect(list.getByRole('button', { name: /Lazzat Oshxona/ })).toContainText('Biznes egasi')
   await expect(list.getByRole('button', { name: /Shirin Qandolat/ })).toContainText('Menejer · Yunusobod')
 
   await list.getByRole('button', { name: /Shirin Qandolat/ }).click()
