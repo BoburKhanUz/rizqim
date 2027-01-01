@@ -44,6 +44,7 @@ class _TodayPageState extends State<TodayPage> with EverySecond<TodayPage> {
   final Set<(int, int, int?, bool)> _cardless = <(int, int, int?, bool)>{};
   bool _opened = false;
   DateTime? _askedAt;
+  int _asks = 0;
 
   /// The server says that these figures are not (any more) the person's to see; the key of the text.
   String? _refused;
@@ -78,7 +79,10 @@ class _TodayPageState extends State<TodayPage> with EverySecond<TodayPage> {
   bool get _onScreen => _services!.tab.value == todayRoute;
 
   @override
-  void second() => _yesterday?.loadAgain();
+  void second() {
+    final bool covered = !(ModalRoute.isCurrentOf(context) ?? true);
+    if (_refused == null && !covered) _yesterday?.loadAgain();
+  }
 
   void _look() {
     if (!mounted || !_onScreen) return;
@@ -93,12 +97,14 @@ class _TodayPageState extends State<TodayPage> with EverySecond<TodayPage> {
   Future<TodaySummary> _load(int? branch) async {
     final PartnerData data = _services!.data;
     _askedAt = data.clock.now();
+    final int ask = ++_asks;
     unawaited(_yesterday?.load());
     try {
       return await data.today.load(branchId: branch);
     } on PartnerException catch (e) {
       final bool noBranch = e.reason == PartnerRefusal.notFound;
-      if (mounted && _scope?.$3 == branch && (e.isForbidden || noBranch)) {
+      final bool last = ask == _asks && _scope?.$3 == branch;
+      if (mounted && last && (e.isForbidden || noBranch)) {
         setState(() => _refused = noBranch ? 'noBranch' : 'noRight');
         // The section goes, or the branch does, with the next bootstrap
         unawaited(data.refresh());
@@ -124,8 +130,8 @@ class _TodayPageState extends State<TodayPage> with EverySecond<TodayPage> {
         seesCosts(me),
       );
       if (scope != _scope) {
-        if (_yesterday case final YesterdayTeller left when !left.waiting) {
-          left.hasCard ? _cardless.remove(_scope) : _cardless.add(_scope!);
+        if (_yesterday?.hadCard case final bool had) {
+          had ? _cardless.remove(_scope) : _cardless.add(_scope!);
         }
         _scope = scope;
         _yesterday?.dispose();
@@ -133,7 +139,7 @@ class _TodayPageState extends State<TodayPage> with EverySecond<TodayPage> {
           _services!.data,
           branchId: scope.$3,
           timezone: me.timezone,
-          waiting: !_cardless.contains(scope),
+          keepsPlace: !_cardless.contains(scope),
         );
         _view = GlobalKey<LoadViewState<TodaySummary>>();
         _refused = null;

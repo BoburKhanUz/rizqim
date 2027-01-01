@@ -425,6 +425,98 @@ void main() {
       await closeApp(tester, w);
     });
 
+    testWidgets('back in the morning: today\'s figures stay where they are '
+        'while the new day is asked for', (WidgetTester tester) async {
+      final ShellWorld w = _at(22);
+      await _open(tester, w);
+      final double at = tester.getTopLeft(_key('today-scope')).dy;
+      final Completer<void> gate = Completer<void>();
+      w.server.fault(_route, kind: FaultKind.slow, gate: gate);
+      await _away(tester, w, const Duration(hours: 11));
+      expect(_key('yesterday-card'), findsNothing);
+      expect(tester.getTopLeft(_key('today-scope')).dy, closeTo(at, 1));
+      gate.complete();
+      await settle(tester);
+      expect(_textIn(tester, 'yesterday-card'), contains("3 000 000 so'm"));
+      expect(tester.getTopLeft(_key('today-scope')).dy, closeTo(at, 1));
+      // Nothing came: no empty place stays
+      w.server.fault(_route);
+      await _away(tester, w, const Duration(hours: 24));
+      expect(_cardHeight(tester), 0);
+      await closeApp(tester, w);
+    });
+
+    testWidgets('a lost request is asked again after a minute, a few times', (
+      WidgetTester tester,
+    ) async {
+      final ShellWorld w = _at(1);
+      await _open(tester, w);
+      w.server.fault(_route);
+      await _later(tester, w, const Duration(minutes: 10));
+      expect(_asked(w), 2);
+      expect(_key('yesterday-card'), findsOneWidget);
+      await _later(tester, w, const Duration(minutes: 1));
+      expect(_asked(w), 3);
+      expect(_key('yesterday-card'), findsOneWidget);
+      await _later(tester, w, const Duration(minutes: 9));
+      expect(_asked(w), 3);
+      w.server.fault(_route, times: -1);
+      for (int i = 0; i < 9; i++) {
+        await _later(tester, w, const Duration(minutes: 1));
+      }
+      // At once, and three times more; then every ten minutes again
+      expect(_asked(w), 7);
+      await closeApp(tester, w);
+    });
+
+    testWidgets('not asked for under another page, nor when today is refused', (
+      WidgetTester tester,
+    ) async {
+      final ShellWorld w = ShellWorld();
+      w.server.dayStory.tell(_day(w));
+      await _open(tester, w);
+      await tapKey(tester, 'yesterday-card');
+      final int asked = _asked(w);
+      await _later(tester, w, const Duration(minutes: 10));
+      // The page alone
+      expect(_asked(w), asked + 1);
+      await goBack(tester);
+      w.server.fault(
+        '/partner/today',
+        kind: FaultKind.status,
+        status: 403,
+        times: -1,
+      );
+      await _pull(tester, 'today-computed');
+      expect(_key('today-refused'), findsOneWidget);
+      final int before = _asked(w);
+      await _later(tester, w, const Duration(minutes: 30));
+      expect(_asked(w), before);
+      await closeApp(tester, w);
+    });
+
+    testWidgets('a failed request does not say that a branch has no card', (
+      WidgetTester tester,
+    ) async {
+      final ShellWorld w = ShellWorld();
+      w.server
+        ..addBranch(id: 13)
+        ..dayStory.tell(_day(w))
+        ..fault(_route);
+      await _open(tester, w);
+      expect(_cardHeight(tester), 0);
+      w.session.selectBranch(13);
+      await settle(tester);
+      final Completer<void> gate = Completer<void>();
+      w.server.fault(_route, kind: FaultKind.slow, gate: gate);
+      w.session.selectBranch(null);
+      await settle(tester);
+      expect(_cardHeight(tester), greaterThan(0));
+      gate.complete();
+      await settle(tester);
+      await closeApp(tester, w);
+    });
+
     testWidgets('a manager without costs is told of the takings', (
       WidgetTester tester,
     ) async {
@@ -683,6 +775,23 @@ void main() {
       w.server.faults.clear();
       await _later(tester, w, const Duration(minutes: 10));
       expect(day(), '15-yanvar, juma');
+      await closeApp(tester, w);
+    });
+
+    testWidgets('a lost request at night does not take the right day away', (
+      WidgetTester tester,
+    ) async {
+      final ShellWorld w = _at(1);
+      await open(tester, w);
+      w.server.fault(_route);
+      await _later(tester, w, const Duration(minutes: 10));
+      expect(_key('load-problem'), findsOneWidget);
+      await _later(tester, w, const Duration(minutes: 1));
+      expect(_key('load-problem'), findsNothing);
+      expect(
+        tester.widget<Text>(_key('yesterday-day')).data,
+        '14-yanvar, payshanba',
+      );
       await closeApp(tester, w);
     });
 

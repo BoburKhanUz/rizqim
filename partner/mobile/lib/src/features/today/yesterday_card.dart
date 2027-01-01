@@ -11,12 +11,14 @@ import '../orders/order_widgets.dart' show TimeBuilder;
 import 'day_story_words.dart';
 
 /// A phone left open over the night has a new yesterday, and an open shift gets closed: asked again so often, as the
-/// panel does.
-const Duration yesterdayAgain = Duration(minutes: 10);
+/// panel does; sooner, a few times, after requests that got no answer ([lost] in a row).
+Duration yesterdayAgain(int lost) =>
+    Duration(minutes: lost > 0 && lost <= 3 ? 1 : 10);
 
 /// Whether [story], asked for at [asked], may still be called yesterday. The server's yesterday changes when the
 /// branch's business day begins (at five, if it chose no other hour; the app is not told), not at midnight: a day that is
-/// not the calendar's yesterday is taken from a fresh answer only. The minute is for the next answer to come.
+/// not the calendar's yesterday is taken from a fresh answer only: of the last ten minutes, and two more for the next
+/// answer to come, or the one after a lost one.
 bool isYesterday(
   DayStory story, {
   required DateTime asked,
@@ -28,7 +30,7 @@ bool isYesterday(
     timezone,
   ).subtract(const Duration(days: 1));
   return story.date == before.toIso8601String().substring(0, 10) ||
-      now.difference(asked) < yesterdayAgain + const Duration(minutes: 1);
+      now.difference(asked) < const Duration(minutes: 12);
 }
 
 /// Whether the person is shown profits: an answer for one who was must not stay when they no longer are.
@@ -43,8 +45,8 @@ class YesterdayTeller extends ChangeNotifier {
     this._data, {
     required this.branchId,
     required this.timezone,
-    this.waiting = true,
-  });
+    bool keepsPlace = true,
+  }) : _waiting = keepsPlace;
 
   final PartnerData _data;
   final int? branchId;
@@ -59,10 +61,18 @@ class YesterdayTeller extends ChangeNotifier {
   int _asks = 0;
   DateTime? _askedAt;
   bool _asking = false;
+  int _lost = 0;
   bool _gone = false;
 
   /// Nothing is known of it yet, and its place is kept.
-  bool waiting;
+  bool _waiting;
+
+  /// What the last answer said, a refusal too; `null`: there was none.
+  bool? hadCard;
+
+  /// The card's place is kept: for the first answer, and for the next one when the day of the card is over.
+  bool get waiting =>
+      _waiting || _story != null && hadCard == true && story == null;
 
   DayStory? get story {
     final DayStory? s = _story;
@@ -77,14 +87,11 @@ class YesterdayTeller extends ChangeNotifier {
         : null;
   }
 
-  bool get hasCard =>
-      (story?.state ?? DayStoryState.noSales) != DayStoryState.noSales;
-
   /// Once [yesterdayAgain] has gone by since the last request.
   void loadAgain() {
     final DateTime? asked = _askedAt;
     if (asked != null &&
-        _data.clock.now().difference(asked) >= yesterdayAgain) {
+        _data.clock.now().difference(asked) >= yesterdayAgain(_lost)) {
       unawaited(load());
     }
   }
@@ -103,12 +110,21 @@ class YesterdayTeller extends ChangeNotifier {
       if (_gone || ask != _asks) return;
       _story = s;
       _storyAt = now;
+      _lost = 0;
+      hadCard = s.state != DayStoryState.noSales;
     } on PartnerException catch (e) {
       if (_gone || ask != _asks) return;
       // Not the person's to see, or a server that does not know the question. Without an answer the card stays
-      if (e.failure == ApiFailure.refused) _story = null;
+      if (e.failure == ApiFailure.refused) {
+        _lost = 0;
+        hadCard = false;
+        _story = null;
+      } else {
+        _lost++;
+        _story = story;
+      }
     }
-    _asking = waiting = false;
+    _asking = _waiting = false;
     notifyListeners();
   }
 
@@ -134,7 +150,7 @@ class YesterdayCard extends StatelessWidget {
       builder: (BuildContext context, DayStory? story) {
         // Its place is kept, or today's figures would jump down under the reader's eyes
         if (teller.waiting) return const _Frame(child: _Waiting());
-        if (story == null || !teller.hasCard) {
+        if (story == null || story.state == DayStoryState.noSales) {
           return const SizedBox.shrink();
         }
         final AppL10n tr = context.tr;

@@ -34,8 +34,10 @@ class LoadViewState<T> extends State<LoadView<T>> {
   DateTime? _until;
   bool _loading = true;
 
-  /// Only the last request is listened to: an earlier one may be answered after it.
+  /// An earlier request may be answered after a later one: of the failures only the last request's counts, of the
+  /// values any that is newer than the one shown ([_applied]).
   int _asks = 0;
+  int _applied = 0;
 
   @override
   void initState() {
@@ -53,9 +55,11 @@ class LoadViewState<T> extends State<LoadView<T>> {
     setState(() => _loading = true);
     try {
       final T value = await widget.load();
-      if (!mounted || ask != _asks) return;
+      if (!mounted || ask < _applied) return;
       setState(() {
+        _applied = ask;
         _value = value;
+        if (ask != _asks) return;
         _problem = null;
         _until = null;
       });
