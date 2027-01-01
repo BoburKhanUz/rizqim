@@ -52,6 +52,11 @@ const L10nTable stockL10n = <String, L10nText>{
     ru: 'Фото не отправлены.',
     en: 'The photos were not sent.',
   ),
+  'stock.unsure': L10nText(
+    uz: "Rasmlar yetib borgani noma'lum.",
+    ru: 'Неизвестно, дошли ли фото.',
+    en: 'It is not known whether the photos arrived.',
+  ),
   'stock.noCamera': L10nText(
     uz: 'Kamera ochilmadi. Rasmni galereyadan tanlang.',
     ru: 'Камера не открылась. Выберите фото из галереи.',

@@ -132,8 +132,10 @@ Bo'lim faqat `stock.manage` huquqi bor odamga va `GET /features` da `stock_photo
   so'rashga majbur qiladi. Play'dagi Data safety shaklida «Photos» bor ([PLAY_CONSOLE.md](PLAY_CONSOLE.md), 5-bo'lim).
 - Rasm yuborilishidan oldin telefonda kichraytiriladi, GPS va boshqa belgilari olib tashlanadi (paneldagi o'lchamlar).
 - **Telefonda nima qoladi:** yuborilmagan rasmlar va ro'yxatga kiritilgan tuzatishlar faqat ilovaning yopiq papkasida, ilova yopilib
-  qolsa ham davom etish uchun. Rasmlar yuborilayotganda orqaga qaytsa bo'ladi: yuborish davom etadi, o'tmasa
-  ilovaning qaysi joyida bo'lsa ham aytiladi. Rasm yuborilishi yoki tashlanishi bilan, ikkisi ham hisobdan chiqilganda o'chadi.
+  qolsa ham davom etish uchun. Rasmlar yuborilayotganda orqaga qaytsa bo'ladi: yuborish davom etadi. O'tmasa,
+  rasmlar 15 daqiqa saqlanadi va «Ombor» bo'limining tepasida har bir qog'oz uchun bitta qator turadi: yuborilmagani (javob yo'qolgan
+  bo'lsa, yetib borgani noma'lumligi) aytiladi, rasmlarni ochish yoki voz kechish mumkin. Rasm yuborilishi yoki tashlanishi bilan,
+  ikkisi ham hisobdan chiqilganda o'chadi.
 
 **Haqiqiy telefonda qo'lda tekshiriladi** (sinovlar buni ko'rmaydi), Samsung va Xiaomi'da:
 

@@ -85,6 +85,18 @@ class StockTrouble {
 const String _otherQuantity =
     'Miqdor ekrandagidan boshqacha chiqdi. Sahifani yangilang.';
 
+/// The photos of one paper, sent to be read. While nobody knows whether they arrived they go again with the same [key]:
+/// the server then opens what it has under it, and does not compare the photos. Other photos are another attempt.
+class PaperAttempt {
+  PaperAttempt(this.photos, {this._key});
+
+  final List<Uint8List> photos;
+  String? _key;
+
+  /// `null`: the server surely has nothing of them.
+  String? get key => _key;
+}
+
 /// The photos of one branch on their way into its stock: what is open, the corrections, and taking it in once, whatever
 /// gets lost on the way. The step follows from what the server says, so another phone, an hour later or a restart go on
 /// where the work is. The panel's `PhotoFlow.tsx` and `useApply.ts` in Dart.
@@ -130,6 +142,9 @@ class StockDesk {
   /// Kept on the phone until somebody has read it ([newsRead]).
   StockNews? news;
 
+  /// The paper [news] is about.
+  StockPaper newsPaper = const StockPaper();
+
   /// Goes up whenever the stock may have changed.
   int stockVersion = 0;
 
@@ -173,7 +188,6 @@ class StockDesk {
 
   final StockPictures _pictures = <int, Uint8List>{};
   bool _replaced = false;
-  ({String key, bool sent})? _attempt;
   Future<List<StockTarget>>? _ingredients;
   DateTime? _ingredientsAt;
   List<StockTarget> _known = const <StockTarget>[];
@@ -359,6 +373,11 @@ class StockDesk {
     stockVersion++;
     final StockResult? result = applied.result;
     if (_sent == null) return;
+    void tell(StockNews what) {
+      news = what;
+      newsPaper = applied.paper;
+    }
+
     final Json? list =
         _list ?? (_touched ? null : jsonOf(jsonDecode(_sent!.body)));
     settling = true;
@@ -372,12 +391,12 @@ class StockDesk {
       if (ours) return _finish(result);
       _sent = null;
       differs = true;
-      news = StockNews.differs;
+      tell(StockNews.differs);
       unawaited(_keep());
     } on PartnerException {
       // Not to be found out: nothing is called done, the receipts show what there is
       if (_disposed) return;
-      news = StockNews.unread;
+      tell(StockNews.unread);
       _finish(null);
     } finally {
       settling = false;
@@ -452,13 +471,23 @@ class StockDesk {
     }
   }
 
-  void _restoreNews(Json? draft) =>
-      news ??= StockNews.values.asNameMap()[draft?['news']];
+  void _restoreNews(Json? draft) {
+    if (news != null) return;
+    news = StockNews.values.asNameMap()[draft?['news']];
+    newsPaper = StockPaper.fromJson(jsonOf(draft?['news_paper']));
+  }
 
   Future<void> _keep() {
     final StockImport? c = _current;
     final Json draft = <String, Object?>{
-      'news': ?news?.name,
+      if (news != null) ...<String, Object?>{
+        'news': news!.name,
+        'news_paper': <String, Object?>{
+          'number': newsPaper.number,
+          'date': newsPaper.date,
+          'supplier': newsPaper.supplier,
+        },
+      },
       if (c != null && (!c.isClosed || _sent != null)) ...<String, Object?>{
         'import': c.id,
         'edits': _edits.toJson(),
@@ -475,43 +504,33 @@ class StockDesk {
 
   // --- the photos ---------------------------------------------------------------------------------------------------
 
-  /// Other photos are another request.
-  void photosChanged() => _attempt = null;
-
-  /// The app was closed while these photos were on their way with [key]: the same request again.
-  void resume(String key) => _attempt = (key: key, sent: true);
-
   /// Starts the reading. Completes with the import that is open already and would be thrown away by this: it is asked
-  /// first, unless [anyway]. [onSend] is told the key before anything leaves. Throws `PartnerException`.
+  /// first, unless [anyway]. [onSend] is called before anything leaves, with the key set. Throws `PartnerException`.
   Future<StockImport?> start(
-    List<Uint8List> photos, {
+    PaperAttempt paper, {
     bool anyway = false,
-    Future<void> Function(String key)? onSend,
+    Future<void> Function()? onSend,
   }) async {
-    final ({String key, bool sent}) mine = _attempt ??= (
-      key: _repo.newKey(),
-      sent: false,
-    );
     try {
-      if (!anyway && !mine.sent) {
+      if (!anyway && paper._key == null) {
         final StockImport? open = await _api.openStockImport(branchId);
         if (open != null) return open;
       }
-      _attempt = (key: mine.key, sent: true);
-      await onSend?.call(mine.key);
+      final String key = paper._key ??= _repo.newKey();
+      await onSend?.call();
       final StockImport opened = await _api.startStockImport(
         branchId,
-        photos,
-        mine.key,
+        paper.photos,
+        key,
       );
       await openWith(opened);
       _pictures.addAll(<int, Uint8List>{
-        for (final (int i, Uint8List p) in photos.indexed) i + 1: p,
+        for (final (int i, Uint8List p) in paper.photos.indexed) i + 1: p,
       });
       return null;
     } on PartnerException catch (e) {
       // An answer that says no is an end: the next press is a new request
-      if (!e.leavesUnsure) _attempt = null;
+      if (!e.leavesUnsure) paper._key = null;
       _repo.heard(e);
       rethrow;
     }
@@ -520,7 +539,6 @@ class StockDesk {
   /// Goes on with this one.
   Future<void> openWith(StockImport open) async {
     _act();
-    _attempt = null;
     if (_current?.id != open.id) {
       final Json? draft = await _repo.draft(branchId);
       _restoreNews(draft);

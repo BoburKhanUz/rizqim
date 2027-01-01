@@ -132,14 +132,24 @@ class FakePhotoSource implements PhotoSource {
 }
 
 class MemoryPhotoTray implements PhotoTray {
-  TrayState? state;
+  final Map<String, TrayState> states = <String, TrayState>{};
+
+  /// The one that was begun last.
+  TrayState? get state => states.values.lastOrNull;
+  set state(TrayState? s) {
+    states.clear();
+    if (s != null) states[s.id] = s;
+  }
 
   @override
-  Future<TrayState?> read() async => state;
+  Future<List<TrayState>> read() async => states.values.toList();
 
   @override
-  Future<void> keep(TrayState s) async => state = s;
+  Future<void> keep(TrayState s) async => states[s.id] = s;
 
   @override
-  Future<void> drop() async => state = null;
+  Future<void> drop(String id) async => states.remove(id);
+
+  @override
+  Future<void> clear() async => states.clear();
 }

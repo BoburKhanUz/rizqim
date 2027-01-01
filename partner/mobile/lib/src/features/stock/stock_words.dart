@@ -5,6 +5,7 @@ import '../../l10n/l10n.dart';
 import '../../shell/error_text.dart';
 import '../../shell/store_time.dart';
 import 'photos/paper_photos.dart';
+import 'photos/photo_tray.dart';
 
 // The sentences of "Ombor", made from what a line is: the panel's `stockphoto/words.ts` in Dart.
 
@@ -298,6 +299,10 @@ String pickTroubleText(AppL10n tr, PickTrouble trouble) => switch (trouble) {
   }),
   PickTrouble.stuck => tr.t('stock.pickStuck'),
 };
+
+/// Of a paper that did not go through.
+String unsentText(AppL10n tr, TrayState paper) =>
+    tr.t(paper.key == null ? 'stock.notSent' : 'stock.unsure');
 
 /// Why the last press took nothing into the stock.
 List<String> troubleTexts(

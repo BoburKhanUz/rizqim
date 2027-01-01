@@ -71,6 +71,7 @@ class _PartnerAppState extends State<PartnerApp> {
   void dispose() {
     _lifecycle?.dispose();
     _alarm?.dispose();
+    widget.services.photos.dispose();
     super.dispose();
   }
 

@@ -58,7 +58,7 @@ class _StockPageState extends State<StockPage> {
     for (final PickedPhoto photo in found.$2) {
       unawaited(photo.drop());
     }
-    unawaited(_services!.photos.tray.drop());
+    unawaited(_services!.photos.drop(found.$1.id));
   }
 
   @override
@@ -93,7 +93,7 @@ class _StockPageState extends State<StockPage> {
     services.tab.value = stockRoute;
     final ({int import, int n})? retake = was.retake;
     if (retake != null) {
-      unawaited(services.photos.tray.drop());
+      unawaited(services.photos.drop(was.id));
       unawaited(
         Navigator.of(context).pushNamed<Object?>(
           importRoute,
@@ -108,12 +108,7 @@ class _StockPageState extends State<StockPage> {
     unawaited(
       Navigator.of(context).pushNamed<Object?>(
         papersRoute,
-        arguments: PapersArgs(
-          was.branch,
-          pages: was.pages,
-          picked: lost,
-          sentKey: was.key,
-        ),
+        arguments: PapersArgs(was, picked: lost),
       ),
     );
   }
@@ -223,6 +218,7 @@ class _BranchState extends State<_Branch> {
   Future<void> _add({required bool camera}) async {
     final PaperPhotos photos = _services!.photos;
     final NavigatorState navigator = Navigator.of(context);
+    final TrayState paper = PaperPhotos.state(_services!.data, widget.id);
     _desk.told();
     final (
       photos: List<PickedPhoto> picked,
@@ -230,27 +226,74 @@ class _BranchState extends State<_Branch> {
     ) = await photos.pick(
       camera: camera,
       max: StockDesk.photosMax,
-      before: PaperPhotos.state(_services!.data, widget.id),
+      before: paper,
     );
     if (picked.isEmpty || !mounted) {
       for (final PickedPhoto photo in picked) {
         unawaited(photo.drop());
       }
-      unawaited(photos.tray.drop());
+      unawaited(photos.drop(paper.id));
       if (mounted) setState(() => _trouble = trouble);
       return;
     }
     _trouble = null;
     await navigator.pushNamed<Object?>(
       papersRoute,
-      arguments: PapersArgs(widget.id, picked: picked),
+      arguments: PapersArgs(paper, picked: picked),
     );
   }
+
+  void _reopen(TrayState paper) {
+    _services!.photos.take(paper.id);
+    unawaited(
+      Navigator.of(context)
+          .pushNamed<Object?>(papersRoute, arguments: PapersArgs(paper)),
+    );
+  }
+
+  Future<void> _discard(TrayState paper) async {
+    final PaperPhotos photos = _services!.photos;
+    if (await askDiscard(context)) await photos.drop(paper.id);
+  }
+
+  Widget _unsent(BuildContext context) =>
+      ValueListenableBuilder<List<TrayState>>(
+        valueListenable: _services!.photos.waiting,
+        builder: (BuildContext context, List<TrayState> papers, Widget? _) {
+          final AppL10n tr = context.tr;
+          return Column(
+            children: <Widget>[
+              for (final TrayState paper in papers)
+                if (paper.branch == widget.id)
+                  Padding(
+                    key: ValueKey<String>(paper.id),
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Notice(
+                      tone: NoticeTone.warning,
+                      text: unsentText(tr, paper),
+                      otherKey: const Key('unsent-drop'),
+                      otherLabel: tr.t('stock.photo.discardYes'),
+                      onOther: () => unawaited(_discard(paper)),
+                      actionKey: const Key('unsent-open'),
+                      actionLabel: tr.t('stock.papers'),
+                      onAction: () => _reopen(paper),
+                    ),
+                  ),
+            ],
+          );
+        },
+      );
 
   @override
   Widget build(BuildContext context) {
     final AppL10n tr = context.tr;
     final StockResult? done = _desk.done;
+    final String of = paperOf(
+      tr,
+      _desk.newsPaper,
+      now: _services!.data.clock.now(),
+    );
+    final String paper = of.isEmpty ? '' : ' ($of)';
     return RefreshIndicator(
       onRefresh: _refresh,
       child: ListView(
@@ -261,12 +304,13 @@ class _BranchState extends State<_Branch> {
             _Done(result: done),
             const SizedBox(height: 12),
           ],
+          _unsent(context),
           if (_desk.news case final StockNews news?) ...<Widget>[
             Notice(
               key: const Key('stock-news'),
               tone: NoticeTone.warning,
               text:
-                  '${tr.t('stock.appliedTitle')}. '
+                  '${tr.t('stock.appliedTitle')}$paper. '
                   '${tr.t(switch (news) {
                     StockNews.differs => 'stock.appliedOther',
                     StockNews.unread => 'stock.appliedText',

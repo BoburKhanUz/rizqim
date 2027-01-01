@@ -34,6 +34,43 @@ bool _focused(WidgetTester t, String key) => t
     .focusNode
     .hasFocus;
 
+/// The keys the photos were sent with.
+List<String> _starts(ShellWorld w) => <String>[
+  for (final RequestOptions o in w.server.requests)
+    if (o.method == 'POST' && o.path.endsWith('/stock/imports'))
+      '${o.headers['Idempotency-Key']}',
+];
+
+/// What happens to the next photos on their way, once the gate is open.
+Completer<void> _onStart(ShellWorld w, FaultKind kind) {
+  final Completer<void> gate = Completer<void>();
+  w.server.faults.add(
+    FakeFault(
+      path: RegExp(r'/stock/imports$'),
+      method: 'POST',
+      kind: kind,
+      status: 422,
+      gate: gate,
+    ),
+  );
+  return gate;
+}
+
+/// The photos of the page are sent, the page is left, and they do not go through.
+Future<void> _failLeft(WidgetTester t, ShellWorld w, FaultKind kind) async {
+  final Completer<void> gate = _onStart(w, kind);
+  await tapKey(t, 'papers-read');
+  await _back(t);
+  gate.complete();
+  await settle(t);
+}
+
+/// With the phone's own button.
+Future<void> _back(WidgetTester t) async {
+  await t.binding.handlePopRoute();
+  await settle(t);
+}
+
 /// Above the keyboard, and not under the bar with the button.
 void _inSight(WidgetTester t, Finder what, {required double above}) {
   final Rect r = t.getRect(what);
@@ -261,22 +298,16 @@ void main() {
       await openStock(t, w);
       for (final bool arrives in const <bool>[false, true]) {
         await tapKey(t, 'stock-take');
-        final Completer<void> gate = Completer<void>();
-        w.server.faults.addAll(<FakeFault>[
-          FakeFault(
-            path: RegExp(r'/stock/imports$'),
-            method: 'POST',
-            kind: arrives ? FaultKind.slow : FaultKind.noAnswer,
-            gate: gate,
-          ),
-        ]);
+        final Completer<void> gate = _onStart(
+          w,
+          arrives ? FaultKind.slow : FaultKind.noAnswer,
+        );
         await tapKey(t, 'papers-read');
         expect(
           find.textContaining('Orqaga qaytsangiz ham yuborish davom etadi'),
           findsOneWidget,
         );
-        await t.binding.handlePopRoute();
-        await settle(t);
+        await _back(t);
         expect(_key('stock-take'), findsOneWidget);
         expect(w.tray.state!.pages, hasLength(1));
         gate.complete();
@@ -286,18 +317,146 @@ void main() {
           expect(_key('stock-open'), findsOneWidget);
           continue;
         }
-        // Not lost without a word
-        expect(find.textContaining('Rasmlar yuborilmadi.'), findsOneWidget);
-        await t.tap(
-          find.descendant(
-            of: find.byType(SnackBar),
-            matching: find.text("Qog'oz rasmlari"),
-          ),
-        );
-        await settle(t);
+        // Not lost without a word, and nobody knows whether they arrived
+        expect(find.text("Rasmlar yetib borgani noma'lum."), findsOneWidget);
+        expect(find.byType(SnackBar), findsNothing);
+        await tapKey(t, 'unsent-open');
         expect(_key('paper-remove-1'), findsOneWidget);
-        await goBack(t);
+        await _back(t);
+        await tapKey(t, 'sure-yes');
+        expect(_key('unsent-open'), findsNothing);
+        expect(w.tray.state, isNull);
       }
+      await closeApp(t, w);
+    });
+
+    testWidgets('a slow answer of a page that was left: the next paper does '
+        'not go as the one before', (t) async {
+      final ShellWorld w = ShellWorld();
+      stockOn(w);
+      await openStock(t, w);
+      await tapKey(t, 'stock-take');
+      final Completer<void> gate = Completer<void>();
+      w.server.faults.add(
+        FakeFault(path: '/imports/open', kind: FaultKind.slow, gate: gate),
+      );
+      await tapKey(t, 'papers-read');
+      await _back(t);
+      await tapKey(t, 'stock-take');
+      // The first one arrives, and its answer is lost
+      _onStart(w, FaultKind.lostAnswer).complete();
+      gate.complete();
+      await settle(t);
+      await tapKey(t, 'papers-read');
+      await tapKey(t, 'other-new');
+      await untilRead(t);
+      expect(_starts(w).toSet(), hasLength(2));
+      await closeApp(t, w);
+    });
+
+    testWidgets('a paper that was opened again and thrown away leaves nothing '
+        'to the next one', (t) async {
+      final ShellWorld w = ShellWorld();
+      stockOn(w);
+      await openStock(t, w);
+      await tapKey(t, 'stock-take');
+      await _failLeft(t, w, FaultKind.lostAnswer);
+      await tapKey(t, 'unsent-open');
+      await _back(t);
+      await tapKey(t, 'sure-yes');
+      await tapKey(t, 'stock-take');
+      await tapKey(t, 'papers-read');
+      await tapKey(t, 'other-new');
+      await untilRead(t);
+      expect(_starts(w).toSet(), hasLength(2));
+      await closeApp(t, w);
+    });
+
+    testWidgets('after a failed try the same photos go as the same request, '
+        'other photos as another one', (t) async {
+      final ShellWorld w = ShellWorld();
+      stockOn(w);
+      await openStock(t, w);
+      await tapKey(t, 'stock-take');
+      for (int i = 0; i < 2; i++) {
+        _onStart(w, FaultKind.noAnswer).complete();
+        await tapKey(t, 'papers-read');
+      }
+      await tapKey(t, 'papers-add');
+      await tapKey(t, 'papers-read');
+      await untilRead(t);
+      final List<String> keys = _starts(w);
+      expect(keys, hasLength(3));
+      expect(keys[1], keys[0]);
+      expect(keys[2], isNot(keys[0]));
+      await closeApp(t, w);
+    });
+
+    testWidgets('two papers that did not go through: each stays and is sent or '
+        'thrown away by itself', (t) async {
+      final ShellWorld w = ShellWorld();
+      stockOn(w);
+      await openStock(t, w);
+      await tapKey(t, 'stock-take');
+      await _failLeft(t, w, FaultKind.noAnswer);
+      await tapKey(t, 'stock-choose');
+      await tapKey(t, 'papers-add');
+      await _failLeft(t, w, FaultKind.status);
+      // Nothing chosen: they wait on
+      w.photos.next.add(<FakePickedPhoto>[]);
+      await tapKey(t, 'stock-take');
+      expect(_key('unsent-open'), findsNWidgets(2));
+      expect(w.tray.states, hasLength(2));
+      // The newest is on top: the server said no
+      expect(find.text('Rasmlar yuborilmadi.'), findsOneWidget);
+      await t.ensureVisible(_key('unsent-open').first);
+      await t.pump(const Duration(milliseconds: 300));
+      await t.tap(_key('unsent-open').first);
+      await settle(t);
+      expect(_key('paper-remove-2'), findsOneWidget);
+      await tapKey(t, 'papers-read');
+      await untilRead(t);
+      expect(_key('check-main'), findsOneWidget);
+      await goBack(t);
+      expect(_key('unsent-open'), findsOneWidget);
+      expect(w.tray.state!.pages, hasLength(1));
+      await tapKey(t, 'unsent-drop');
+      await tapKey(t, 'sure-no');
+      expect(_key('unsent-open'), findsOneWidget);
+      await tapKey(t, 'unsent-drop');
+      await tapKey(t, 'sure-yes');
+      expect(_key('unsent-open'), findsNothing);
+      expect(w.tray.state, isNull);
+      await closeApp(t, w);
+    });
+
+    testWidgets('that did not go through are said in another section too, and '
+        'wait a quarter of an hour', (t) async {
+      final ShellWorld w = ShellWorld();
+      stockOn(w);
+      await openStock(t, w);
+      await tapKey(t, 'stock-take');
+      final Completer<void> gate = _onStart(w, FaultKind.noAnswer);
+      await tapKey(t, 'papers-read');
+      await _back(t);
+      await tapKey(t, 'nav-/today');
+      gate.complete();
+      await settle(t);
+      expect(
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.textContaining("Rasmlar yetib borgani noma'lum."),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(SnackBarAction), findsNothing);
+      await t.pump(const Duration(minutes: 14));
+      await tapKey(t, 'nav-/stock');
+      expect(_key('unsent-open'), findsOneWidget);
+      await t.pump(const Duration(minutes: 1));
+      await settle(t);
+      expect(_key('unsent-open'), findsNothing);
+      expect(w.tray.state, isNull);
       await closeApp(t, w);
     });
 
@@ -462,6 +621,24 @@ void main() {
       await closeApp(t, next);
     });
 
+    testWidgets('by the camera, after a try nobody heard of: with one more '
+        'photo it is another request', (t) async {
+      final ShellWorld w = ShellWorld();
+      stockOn(w);
+      await openStock(t, w);
+      await tapKey(t, 'stock-take');
+      _onStart(w, FaultKind.lostAnswer).complete();
+      await tapKey(t, 'papers-read');
+      final ShellWorld next = await killed(t, w, 'papers-add');
+      await openApp(t, next);
+      expect(_key('paper-remove-2'), findsOneWidget);
+      await tapKey(t, 'papers-read');
+      await tapKey(t, 'other-new');
+      await untilRead(t);
+      expect(_starts(next).toSet(), hasLength(2));
+      await closeApp(t, next);
+    });
+
     testWidgets('by the camera, for a photo that is taken again', (t) async {
       final ShellWorld w = ShellWorld();
       stockOn(w);
@@ -473,6 +650,50 @@ void main() {
       await untilRead(t);
       expect(_key('check-main'), findsOneWidget);
       expect(next.photos.given.single.gone, isTrue);
+      await closeApp(t, next);
+    });
+
+    testWidgets('by the camera, for a photo that is taken again and cannot '
+        'be opened: said', (t) async {
+      final ShellWorld w = ShellWorld();
+      stockOn(w);
+      w.server.stockPhotos.next.add(const FakePaper.failed('unreadable'));
+      await openStock(t, w);
+      await readPaper(t, w);
+      final ShellWorld next = await killed(t, w, 'failed-again');
+      next.photos.lostPhotos = <FakePickedPhoto>[FakePickedPhoto.bad()];
+      await openApp(t, next);
+      expect(find.textContaining('Rasm ochilmadi'), findsOneWidget);
+      expect(_key('failed-again'), findsOneWidget);
+      await closeApp(t, next);
+    });
+
+    testWidgets('by the camera: a paper that did not go through before waits '
+        'on, for the rest of its time', (t) async {
+      final ShellWorld w = ShellWorld();
+      stockOn(w);
+      await openStock(t, w);
+      await tapKey(t, 'stock-take');
+      await _failLeft(t, w, FaultKind.lostAnswer);
+      w.server.advance(const Duration(minutes: 5));
+      w.photos.whileOpen = () => Completer<void>().future;
+      await tapKey(t, 'stock-take');
+      final Map<String, TrayState> kept = <String, TrayState>{...w.tray.states};
+      await closeApp(t, w);
+      w.tray.states.addAll(kept);
+      final ShellWorld next = w.again();
+      next.photos.lostPhotos = <FakePickedPhoto>[FakePickedPhoto(9)];
+      await openApp(t, next);
+      expect(_key('paper-remove-1'), findsOneWidget);
+      await _back(t);
+      await tapKey(t, 'sure-yes');
+      await tapKey(t, 'unsent-open');
+      await tapKey(t, 'papers-read');
+      await untilRead(t);
+      // The same request: the server had them
+      expect(_key('check-main'), findsOneWidget);
+      expect(_starts(next).toSet(), hasLength(1));
+      expect(next.tray.state, isNull);
       await closeApp(t, next);
     });
 
@@ -524,6 +745,7 @@ void main() {
         final ShellWorld next = await killed(t, w, 'stock-take');
         final TrayState was = next.tray.state!;
         next.tray.state = TrayState(
+          id: was.id,
           user: other ? 99 : was.user,
           store: was.store,
           branch: was.branch,
@@ -962,7 +1184,9 @@ void main() {
       expect(
         find.descendant(
           of: _key('stock-news'),
-          matching: find.textContaining('farq qiladi'),
+          matching: find.textContaining(
+            RegExp(r'yozilgan \(№ 418, .*\)\. .*farq qiladi'),
+          ),
         ),
         findsOneWidget,
       );

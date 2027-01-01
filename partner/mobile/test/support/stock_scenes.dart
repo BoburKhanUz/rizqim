@@ -274,6 +274,25 @@ final Map<String, SceneOpener> stockScenes = <String, SceneOpener>{
     await tapKey(t, 'stock-take');
     await tapKey(t, 'papers-read');
   },
+  'stock_unsent': (WidgetTester t, ShellWorld w, SceneLook l) async {
+    _before(w);
+    final Completer<void> gate = Completer<void>();
+    w.server.faults.add(
+      FakeFault(
+        path: RegExp(r'/stock/imports$'),
+        method: 'POST',
+        kind: FaultKind.noAnswer,
+        gate: gate,
+      ),
+    );
+    await openStock(t, w, l);
+    await tapKey(t, 'stock-take');
+    await tapKey(t, 'papers-read');
+    await t.binding.handlePopRoute();
+    await settle(t);
+    gate.complete();
+    await settle(t);
+  },
   'stock_failed': (WidgetTester t, ShellWorld w, SceneLook l) async {
     _before(w);
     w.server.stockPhotos.next

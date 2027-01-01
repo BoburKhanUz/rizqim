@@ -1521,7 +1521,7 @@ serverScenarios = <String, Future<void> Function(CheckRun)>{
     expect(desk.step, StockStep.none);
 
     // A photo too narrow to be read, and the invoice in its place
-    await desk.start(<Uint8List>[flatJpeg(280, 400)]);
+    await desk.start(PaperAttempt(<Uint8List>[flatJpeg(280, 400)]));
     await desk.look();
     expect(desk.step, StockStep.failed);
     await desk.replacePhoto(1, flatJpeg(600, 800));
@@ -1547,14 +1547,14 @@ serverScenarios = <String, Future<void> Function(CheckRun)>{
     desk.told();
 
     // The same paper again: said from the start, and thrown away
-    await desk.start(<Uint8List>[flatJpeg(600, 808)]);
+    await desk.start(PaperAttempt(<Uint8List>[flatJpeg(600, 808)]));
     await desk.look();
     expect(desk.current!.sameAs?.uuid, page.receipts.single.uuid);
     await desk.discard();
     expect(desk.step, StockStep.none);
 
     // The list from the market: nobody wrote how much of the greens there is
-    await desk.start(<Uint8List>[flatJpeg(800, 600)]);
+    await desk.start(PaperAttempt(<Uint8List>[flatJpeg(800, 600)]));
     await desk.look();
     expect(desk.tally.open, 1);
     final StockRow greens = desk.tally.rows.firstWhere(
@@ -1585,7 +1585,7 @@ serverScenarios = <String, Future<void> Function(CheckRun)>{
     final CheckPhone other = await run.phone();
     await other.signIn(vali);
     final StockDesk desk = phone.data.stockPhotos.desk(store.branch);
-    await desk.start(<Uint8List>[flatJpeg(600, 800)]);
+    await desk.start(PaperAttempt(<Uint8List>[flatJpeg(600, 800)]));
     await desk.look();
     final StockDesk there = other.data.stockPhotos.desk(store.branch);
     await there.look();
@@ -1643,7 +1643,7 @@ serverScenarios = <String, Future<void> Function(CheckRun)>{
     final CheckPhone phone = await run.manager(store);
     final StockDesk desk = phone.data.stockPhotos.desk(store.branch);
     Future<void> paper(int width, int height) async {
-      await desk.start(<Uint8List>[flatJpeg(width, height)]);
+      await desk.start(PaperAttempt(<Uint8List>[flatJpeg(width, height)]));
       await desk.look();
       expect(desk.step, StockStep.check);
       expect(desk.current!.seesMoney, isFalse);
@@ -1692,7 +1692,7 @@ serverScenarios = <String, Future<void> Function(CheckRun)>{
     final CheckPhone phone = await run.manager(store);
     final StockPhotoRepository stock = phone.data.stockPhotos;
     final StockDesk desk = stock.desk(store.branch);
-    await desk.start(<Uint8List>[flatJpeg(800, 600)]);
+    await desk.start(PaperAttempt(<Uint8List>[flatJpeg(800, 600)]));
     await desk.look();
     desk.edit(
       desk.tally.rows.firstWhere((StockRow r) => r.open.isNotEmpty).line,

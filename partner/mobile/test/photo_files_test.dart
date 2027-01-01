@@ -251,42 +251,52 @@ void main() {
       );
       TrayState state(
         List<PaperPhoto> pages, {
+        String id = 'one',
         String? key,
+        bool waits = false,
         ({int import, int n})? retake,
       }) => TrayState(
+        id: id,
         user: 30,
         store: 7,
         branch: 12,
         at: at,
         pages: pages,
         key: key,
+        waits: waits,
         retake: retake,
       );
       DiskPhotoTray tray() => DiskPhotoTray(folder: () async => cache);
       final DiskPhotoTray first = tray();
-      expect(await first.read(), isNull);
+      expect(await first.read(), isEmpty);
       await Future.wait(<Future<void>>[
         first.keep(state(<PaperPhoto>[a])),
         first.keep(state(<PaperPhoto>[a, b])),
-        first.keep(state(<PaperPhoto>[b], key: 'k')),
+        first.keep(state(<PaperPhoto>[b], key: 'k', waits: true)),
       ]);
       // One page and the list
       expect(left(), hasLength(2));
       final DiskPhotoTray second = tray();
-      final TrayState back = (await second.read())!;
+      final TrayState back = (await second.read()).single;
       expect((back.user, back.store, back.branch, back.at), (30, 7, 12, at));
       expect(back.pages.single.jpeg, <int>[3]);
       expect(back.pages.single.isSmall, isTrue);
-      expect(back.key, 'k');
+      expect((back.id, back.key, back.waits), ('one', 'k', true));
+      // The end of one paper leaves the other alone
+      await second.keep(state(<PaperPhoto>[a], id: 'two'));
+      await second.drop('two');
+      expect(left(), hasLength(2));
       // Pages that were read are not written again, and can be taken away
       await second.keep(state(<PaperPhoto>[], retake: (import: 5, n: 2)));
-      expect(left(), <String>['stock_photos/list.json']);
-      expect((await tray().read())!.retake, (import: 5, n: 2));
-      await second.drop();
+      expect(left(), <String>['stock_photos/one/list.json']);
+      expect((await tray().read()).single.retake, (import: 5, n: 2));
+      // Half written or changed: nothing was going on, and the others are there
+      await second.keep(state(<PaperPhoto>[b], id: 'two'));
+      file('stock_photos/one/list.json', <int>[123]);
+      expect((await tray().read()).single.id, 'two');
+      expect(left(), hasLength(2));
+      await second.clear();
       expect(left(), isEmpty);
-      // Half written or changed: nothing was going on
-      file('stock_photos/list.json', <int>[123]);
-      expect(await tray().read(), isNull);
     });
   });
 }

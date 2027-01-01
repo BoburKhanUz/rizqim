@@ -1,37 +1,41 @@
 import 'dart:async';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:partner_data/partner_data.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../../services.dart';
+import '../hours/hours_words.dart' show tellUnderScreen;
 import '../orders/order_widgets.dart' show BusyButton, askSure;
 import 'import_page.dart';
 import 'photos/paper_photos.dart';
 import 'photos/photo_shrink.dart';
 import 'photos/photo_source.dart';
+import 'photos/photo_tray.dart';
 import 'routes.dart';
 import 'stock_widgets.dart';
 import 'stock_words.dart';
 
 class PapersArgs {
-  const PapersArgs(
-    this.branchId, {
-    this.pages = const <PaperPhoto>[],
-    this.picked = const <PickedPhoto>[],
-    this.sentKey,
-  });
+  const PapersArgs(this.paper, {this.picked = const <PickedPhoto>[]});
 
-  final int branchId;
-
-  /// Ready already: they came back after the app had been closed.
-  final List<PaperPhoto> pages;
+  /// Its place in the tray; with photos already when the work goes on.
+  final TrayState paper;
   final List<PickedPhoto> picked;
+}
 
-  /// They were on their way with this key then.
-  final String? sentKey;
+/// Photos that are ready are not thrown away by one wrong press.
+Future<bool> askDiscard(BuildContext context) {
+  final AppL10n tr = context.tr;
+  return askSure(
+    context,
+    title: tr.t('stock.photo.discardTitle'),
+    yes: tr.t('stock.photo.discardYes'),
+    no: tr.t('stock.photo.discardNo'),
+    danger: true,
+  );
 }
 
 /// "Qog'oz rasmlari": the one to four photos of a paper, before they are read.
@@ -52,10 +56,14 @@ class _Place {
 
 class _PapersPageState extends State<PapersPage> {
   late final List<_Place> _places = <_Place>[
-    for (final PaperPhoto page in widget.args.pages) _Place(page),
+    for (final PaperPhoto page in _paper.pages) _Place(page),
   ];
+  late PaperAttempt _last = PaperAttempt(<Uint8List>[
+    for (final PaperPhoto page in _paper.pages) page.jpeg,
+  ], key: _paper.key);
   PartnerServices? _services;
   late StockDesk _desk;
+  ({int user, int store})? _owner;
   List<String> _problems = const <String>[];
   bool _sending = false;
 
@@ -66,8 +74,27 @@ class _PapersPageState extends State<PapersPage> {
   bool _over = false;
 
   PartnerData get _data => _services!.data;
-  int get _branch => widget.args.branchId;
+  TrayState get _paper => widget.args.paper;
+  int get _branch => _paper.branch;
   bool get _preparing => _places.any((_Place p) => p.photo == null);
+  List<Uint8List> get _jpegs => <Uint8List>[
+    for (final _Place p in _places) ?p.photo?.jpeg,
+  ];
+
+  /// Other photos than those of the last try are another try.
+  PaperAttempt get _attempt {
+    final List<Uint8List> now = _jpegs;
+    return listEquals(now, _last.photos) ? _last : _last = PaperAttempt(now);
+  }
+
+  TrayState _state({bool waits = false}) => PaperPhotos.state(
+    _data,
+    _branch,
+    id: _paper.id,
+    pages: <PaperPhoto>[for (final _Place p in _places) ?p.photo],
+    key: _attempt.key,
+    waits: waits,
+  );
 
   @override
   void didChangeDependencies() {
@@ -75,8 +102,7 @@ class _PapersPageState extends State<PapersPage> {
     if (_services != null) return;
     _services = PartnerScope.of(context);
     _desk = _data.stockPhotos.desk(_branch);
-    _desk.photosChanged();
-    if (widget.args.sentKey case final String key) _desk.resume(key);
+    _owner = _data.stockPhotos.owner;
     if (widget.args.picked.isNotEmpty) unawaited(_take(widget.args.picked));
   }
 
@@ -90,19 +116,13 @@ class _PapersPageState extends State<PapersPage> {
   void _finish() {
     if (_over) return;
     _over = true;
-    unawaited(_services!.photos.tray.drop());
+    unawaited(_services!.photos.drop(_paper.id));
   }
 
-  Future<void> _keep({String? key}) async {
-    if (_over) return;
-    await _services!.photos.tray.keep(
-      PaperPhotos.state(
-        _data,
-        _branch,
-        pages: <PaperPhoto>[for (final _Place p in _places) ?p.photo],
-        key: key,
-      ),
-    );
+  Future<void> _keep() async {
+    // Nothing is kept for somebody who signed out meanwhile
+    if (_over || _data.stockPhotos.owner != _owner) return;
+    await _services!.photos.tray.keep(_state());
   }
 
   Future<void> _add() async {
@@ -113,17 +133,13 @@ class _PapersPageState extends State<PapersPage> {
     ) = await photos.pick(
       camera: !photos.noCamera,
       max: StockDesk.photosMax - _places.length,
-      before: PaperPhotos.state(
-        _data,
-        _branch,
-        pages: <PaperPhoto>[for (final _Place p in _places) ?p.photo],
-      ),
+      before: _state(),
     );
     if (mounted) return _take(picked, trouble: trouble);
     for (final PickedPhoto photo in picked) {
       unawaited(photo.drop());
     }
-    unawaited(photos.tray.drop());
+    unawaited(photos.drop(_paper.id));
   }
 
   Future<void> _take(List<PickedPhoto> picked, {PickTrouble? trouble}) async {
@@ -134,7 +150,6 @@ class _PapersPageState extends State<PapersPage> {
     for (final PickedPhoto photo in picked.skip(room)) {
       unawaited(photo.drop());
     }
-    if (mine.isNotEmpty) _desk.photosChanged();
     setState(() {
       _opening = true;
       _places.addAll(mine.map(((_Place, PickedPhoto) m) => m.$1));
@@ -175,7 +190,6 @@ class _PapersPageState extends State<PapersPage> {
   }
 
   void _remove(_Place place) {
-    _desk.photosChanged();
     setState(() {
       _places.remove(place);
       _problems = const <String>[];
@@ -191,28 +205,12 @@ class _PapersPageState extends State<PapersPage> {
     });
     final AppL10n tr = context.tr;
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    final NavigatorState navigator = Navigator.of(context);
-    final ({int user, int store})? owner = _data.stockPhotos.owner;
-    String? sent;
     StockImport? open;
     try {
-      open = await _desk.start(
-        <Uint8List>[for (final _Place p in _places) p.photo!.jpeg],
-        anyway: anyway,
-        onSend: (String key) => _keep(key: sent = key),
-      );
+      open = await _desk.start(_attempt, anyway: anyway, onSend: _keep);
     } on PartnerException catch (e) {
       final String problem = photoErrorText(tr, e);
-      if (!mounted) {
-        if (_data.stockPhotos.owner != owner) return _finish();
-        return _left(
-          messenger,
-          navigator,
-          tr,
-          problem,
-          sent: e.leavesUnsure ? sent : null,
-        );
-      }
+      if (!mounted) return _left(messenger, tr, problem);
       return setState(() {
         _sending = false;
         _problems = <String>[problem];
@@ -221,7 +219,7 @@ class _PapersPageState extends State<PapersPage> {
     if (!mounted) {
       return open == null
           ? _finish()
-          : _left(messenger, navigator, tr, tr.t('stock.photo.otherTitle'));
+          : _left(messenger, tr, tr.t('stock.photo.otherTitle'));
     }
     if (open == null) return _go();
     final bool? fresh = await _askOther();
@@ -233,58 +231,22 @@ class _PapersPageState extends State<PapersPage> {
     mounted ? _go() : _finish();
   }
 
-  /// The page was left and the photos did not go through: said wherever the person is, with the way back to them.
-  void _left(
-    ScaffoldMessengerState messenger,
-    NavigatorState navigator,
-    AppL10n tr,
-    String problem, {
-    String? sent,
-  }) {
-    if (!messenger.mounted) return _finish();
-    messenger.hideCurrentSnackBar();
-    unawaited(
-      messenger
-          .showSnackBar(
-            SnackBar(
-              duration: const Duration(seconds: 12),
-              persist: false,
-              content: Text('${tr.t('stock.notSent')} $problem'),
-              action: SnackBarAction(
-                label: tr.t('stock.papers'),
-                onPressed: () => unawaited(
-                  navigator.pushNamed<Object?>(
-                    papersRoute,
-                    arguments: PapersArgs(
-                      _branch,
-                      pages: <PaperPhoto>[
-                        for (final _Place p in _places) ?p.photo,
-                      ],
-                      sentKey: sent,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          )
-          .closed
-          .then((SnackBarClosedReason why) {
-            if (why != SnackBarClosedReason.action) _finish();
-          }),
-    );
+  /// The page was left and the photos did not go through: they wait in the section, and somebody who is in another one is
+  /// told.
+  void _left(ScaffoldMessengerState messenger, AppL10n tr, String problem) {
+    if (_data.stockPhotos.owner != _owner) return _finish();
+    final TrayState paper = _state(waits: true);
+    unawaited(_services!.photos.wait(paper));
+    final bool here =
+        _services!.tab.value == stockRoute &&
+        (_data.session.branchId ?? _branch) == _branch;
+    if (!here && messenger.mounted) {
+      tellUnderScreen(messenger, '${unsentText(tr, paper)} $problem');
+    }
   }
 
-  /// Photos that are ready are not thrown away by one wrong press.
   Future<void> _askLeave() async {
-    final AppL10n tr = context.tr;
-    final bool sure = await askSure(
-      context,
-      title: tr.t('stock.photo.discardTitle'),
-      yes: tr.t('stock.photo.discardYes'),
-      no: tr.t('stock.photo.discardNo'),
-      danger: true,
-    );
-    if (sure && mounted) Navigator.of(context).pop();
+    if (await askDiscard(context) && mounted) Navigator.of(context).pop();
   }
 
   void _go() {

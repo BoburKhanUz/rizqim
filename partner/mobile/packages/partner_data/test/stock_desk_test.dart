@@ -62,9 +62,12 @@ void main() {
   }) async {
     photos().next.addAll(papers);
     expect(
-      await desk().start(<Uint8List>[
-        for (int i = 0; i < pages; i++) page(server.requests.length + i),
-      ], anyway: true),
+      await desk().start(
+        PaperAttempt(<Uint8List>[
+          for (int i = 0; i < pages; i++) page(server.requests.length + i),
+        ]),
+        anyway: true,
+      ),
       isNull,
     );
     await desk().read();
@@ -156,19 +159,66 @@ void main() {
       server.faults.add(
         FakeFault(path: '/imports', method: 'POST', kind: FaultKind.lostAnswer),
       );
-      final List<Uint8List> pages = <Uint8List>[page(1)];
+      final PaperAttempt paper = PaperAttempt(<Uint8List>[page(1)]);
       String? key;
       await expectLater(
-        desk().start(pages, onSend: (String k) async => key = k),
+        desk().start(paper, onSend: () async => key = paper.key),
         throwsA(isA<PartnerException>()),
       );
+      expect(paper.key, isNotNull);
       final int? made = photos().openOf(31, 12);
       expect(made, isNotNull);
       // Android closed the app as well
       await restart();
-      desk().resume(key!);
-      expect(await desk().start(pages), isNull);
+      expect(await desk().start(PaperAttempt(paper.photos, key: key)), isNull);
       expect(desk().current!.id, made);
+    });
+
+    test('a paper that goes while another one waits for its answer has a key '
+        'of its own', () async {
+      final Completer<void> gate = Completer<void>();
+      server.faults.addAll(<FakeFault>[
+        FakeFault(path: '/imports/open', kind: FaultKind.slow, gate: gate),
+        FakeFault(
+          path: RegExp(r'/imports$'),
+          method: 'POST',
+          kind: FaultKind.lostAnswer,
+        ),
+      ]);
+      final Future<void> first = expectLater(
+        desk().start(PaperAttempt(<Uint8List>[page(1)])),
+        throwsA(isA<PartnerException>()),
+      );
+      await pumpEventQueue();
+      gate.complete();
+      await first;
+      final int? old = photos().openOf(31, 12);
+      final PaperAttempt second = PaperAttempt(<Uint8List>[page(2)]);
+      expect((await desk().start(second))!.id, old);
+      expect(await desk().start(second, anyway: true), isNull);
+      expect(desk().current!.id, isNot(old));
+    });
+
+    test('a key ends with an answer that says no', () async {
+      final PaperAttempt paper = PaperAttempt(<Uint8List>[page(1)]);
+      for (final (FaultKind kind, bool unsure) in const <(FaultKind, bool)>[
+        (FaultKind.noAnswer, true),
+        (FaultKind.status, false),
+      ]) {
+        server.faults.add(
+          FakeFault(
+            path: RegExp(r'/imports$'),
+            method: 'POST',
+            kind: kind,
+            status: 422,
+          ),
+        );
+        await expectLater(
+          desk().start(paper),
+          throwsA(isA<PartnerException>()),
+        );
+        expect(paper.key != null, unsure);
+      }
     });
 
     test('an import that is open is asked about before it is thrown '
@@ -176,11 +226,16 @@ void main() {
       await photographed();
       final int old = desk().current!.id;
       await restart();
-      final StockImport? open = await desk().start(<Uint8List>[page(200)]);
+      final StockImport? open = await desk().start(
+        PaperAttempt(<Uint8List>[page(200)]),
+      );
       expect(open!.id, old);
       await desk().openWith(open);
       expect(desk().step, StockStep.check);
-      expect(await desk().start(<Uint8List>[page(200)], anyway: true), isNull);
+      expect(
+        await desk().start(PaperAttempt(<Uint8List>[page(200)]), anyway: true),
+        isNull,
+      );
       expect(desk().current!.id, isNot(old));
     });
 
@@ -279,7 +334,9 @@ void main() {
       desk().edit(line('Sabzi'), const LineEdit(quantity: Typed('19')));
       await desk().apply();
       await restart();
-      await desk().openWith((await desk().start(<Uint8List>[page(200)]))!);
+      await desk().openWith(
+        (await desk().start(PaperAttempt(<Uint8List>[page(200)])))!,
+      );
       expect(desk().tally.rows[4].quantity, '19');
       await restart();
       await desk().look();
@@ -526,6 +583,7 @@ void main() {
         if (closed) await restart();
         await desk().look();
         expect(desk().news, StockNews.differs);
+        final String number = desk().newsPaper.number!;
         expect(desk().step, StockStep.none);
         // Android closes the app before anybody has looked; another paper does not wipe it out either
         await restart();
@@ -535,6 +593,7 @@ void main() {
         await restart();
         await desk().look();
         expect(desk().news, StockNews.differs);
+        expect(desk().newsPaper.number, number);
         expect(await desk().discard(), isTrue);
         desk().newsRead();
         await restart();
@@ -802,7 +861,7 @@ void main() {
       time.elapse(const Duration(seconds: 1));
       final StockDesk one = timed.stockPhotos.desk(12);
       photos().readsAtOnce = false;
-      unawaited(one.start(<Uint8List>[page(1)], anyway: true));
+      unawaited(one.start(PaperAttempt(<Uint8List>[page(1)]), anyway: true));
       time.elapse(const Duration(seconds: 1));
       final void Function() over = one.watch(page: true);
       then(timed, time, asked());
@@ -893,7 +952,7 @@ void main() {
       time.elapse(const Duration(seconds: 1));
       final StockDesk one = timed.stockPhotos.desk(12);
       photos().readsAtOnce = false;
-      unawaited(one.start(<Uint8List>[page(1)], anyway: true));
+      unawaited(one.start(PaperAttempt(<Uint8List>[page(1)]), anyway: true));
       time.elapse(const Duration(seconds: 1));
       int asked() => server.requestsTo('/imports', method: 'GET').length;
       int before = asked();

@@ -10,6 +10,7 @@ import '../orders/order_widgets.dart' show BusyButton;
 import 'photos/paper_photos.dart';
 import 'photos/photo_shrink.dart';
 import 'photos/photo_source.dart';
+import 'photos/photo_tray.dart';
 import 'stock_widgets.dart';
 import 'stock_words.dart';
 
@@ -251,19 +252,14 @@ class RetakingState extends State<Retaking> {
     final int? id = desk.current?.id;
     if (isBusy || id == null) return;
     setState(() => _trouble = null);
-    final (
-      photos: List<PickedPhoto> picked,
-      :PickTrouble? trouble,
-    ) = await photos.pick(
-      camera: !photos.noCamera,
-      max: 1,
-      before: PaperPhotos.state(
-        PartnerScope.of(context).data,
-        desk.branchId,
-        retake: (import: id, n: n),
-      ),
+    final TrayState before = PaperPhotos.state(
+      PartnerScope.of(context).data,
+      desk.branchId,
+      retake: (import: id, n: n),
     );
-    unawaited(photos.tray.drop());
+    final (photos: List<PickedPhoto> picked, :PickTrouble? trouble) =
+        await photos.pick(camera: !photos.noCamera, max: 1, before: before);
+    unawaited(photos.drop(before.id));
     for (final PickedPhoto extra in picked.skip(1)) {
       unawaited(extra.drop());
     }

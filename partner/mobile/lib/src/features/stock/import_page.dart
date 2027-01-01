@@ -12,9 +12,11 @@ import '../hours/hours_words.dart' show tellUnderScreen;
 import '../orders/order_widgets.dart'
     show BusyButton, LoadingPanel, ReadFailedPanel, askSure, closeRoute;
 import 'check_view.dart';
+import 'photos/paper_photos.dart';
 import 'photos/photo_source.dart';
 import 'photos_view.dart';
 import 'stock_widgets.dart';
+import 'stock_words.dart';
 
 class ImportArgs {
   const ImportArgs(this.branchId, {this.retaken});
@@ -71,9 +73,13 @@ class _ImportPageState extends State<ImportPage> {
         _desk.current!.photos.any(
           (StockPhoto p) => p.n == retaken.n && p.isFailed,
         );
-    wanted
-        ? await sendAgain(_desk, retaken.n, retaken.photo)
-        : await retaken.photo.drop();
+    if (!wanted) return retaken.photo.drop();
+    final bool opened = await sendAgain(_desk, retaken.n, retaken.photo);
+    if (opened || !mounted) return;
+    tellUnderScreen(
+      ScaffoldMessenger.of(context),
+      pickTroubleText(context.tr, PickTrouble.unreadable),
+    );
   }
 
   @override
