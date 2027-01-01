@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import '../escpos/esc_pos_builder.dart';
 import 'printer.dart';
 
@@ -43,6 +45,18 @@ class LanPrinterTransport implements PrinterTransport {
   /// yangidan yaratadi.
   static final Set<LanPrinterTarget> _answerOnce = <LanPrinterTarget>{};
 
+  /// Hujjati yozilgan, lekin printer hali o'qib bo'lmagan ulanishlar ([_linger]), eskisi birinchi.
+  static final List<_Reader> _lingering = <_Reader>[];
+
+  @visibleForTesting
+  static int get lingering => _lingering.length;
+
+  @visibleForTesting
+  static const int maxLingering = 16;
+
+  /// Navbatdagi mijoz oldida bir necha uzun rasmli hujjat turishi mumkin (har biri bir necha soniya).
+  static const Duration _lingerLimit = Duration(minutes: 2);
+
   Future<Socket> _connect([Duration? timeout]) async {
     try {
       final Socket socket = await Socket.connect(
@@ -68,6 +82,7 @@ class LanPrinterTransport implements PrinterTransport {
     final _Reader reader = _Reader(socket);
     // The printer answered before the document: whatever breaks from then on leaves a part of it on paper
     var answers = false;
+    var written = false;
     try {
       if (checkPaper && checkPaperBeforePrint) {
         final PrinterStatus s = await _query(socket, reader, statusTimeout);
@@ -90,6 +105,7 @@ class LanPrinterTransport implements PrinterTransport {
           writeTimeout + Duration(seconds: bytes.length ~/ 10000);
       socket.add(bytes);
       await socket.flush().timeout(limit);
+      written = true;
       if (answers) await _confirm(socket, reader, limit);
     } on TimeoutException {
       if (answers) throw _interrupted('printer javob bermay qoldi');
@@ -104,9 +120,26 @@ class LanPrinterTransport implements PrinterTransport {
         'Printer bilan aloqa uzildi: ${e.message}',
       );
     } finally {
-      await reader.cancel();
-      await _close(socket);
+      if (written && !answers) {
+        await _close(socket);
+        unawaited(_linger(socket, reader));
+      } else {
+        await reader.cancel();
+        await _close(socket);
+      }
     }
+  }
+
+  /// Boshqa kassa bilan band printer bizni navbatga qo'yadi: hujjatni keyin o'qiydi va eski savolga o'shanda javob
+  /// beradi. To'liq yopilgan ulanishga kelgan javob ulanishni uzadi (TCP reset), printer o'qimaganini yo'qotadi. Shuning
+  /// uchun faqat yuborish tomoni yopiladi, o'qish esa printer qo'yib yuborguncha davom etadi (navbat kutmaydi).
+  static Future<void> _linger(Socket socket, _Reader reader) async {
+    _lingering.add(reader);
+    if (_lingering.length > maxLingering) _lingering.first.end();
+    await reader.ended.timeout(_lingerLimit, onTimeout: () {});
+    _lingering.remove(reader);
+    await reader.cancel();
+    socket.destroy();
   }
 
   /// Hujjatdan keyingi so'rov (nimani isbotlashi — sinf izohida).
@@ -276,17 +309,15 @@ PrinterStatus parseStatusBytes({required int offline, required int paper}) {
 /// Soketdan kelgan baytlarni yig'adi (holat javobi uchun).
 class _Reader {
   _Reader(Socket socket) {
+    // (a reset is seen by the reads and writes themselves)
+    socket.done.ignore();
     _sub = socket.listen(
       (Uint8List data) {
         _buffer.addAll(data);
         _wake();
       },
       onError: (Object _) => _wake(),
-      onDone: () {
-        _done = true;
-        _ended.complete();
-        _wake();
-      },
+      onDone: end,
       cancelOnError: false,
     );
   }
@@ -296,6 +327,12 @@ class _Reader {
   bool _done = false;
   final Completer<void> _ended = Completer<void>();
   Completer<void>? _waiter;
+
+  void end() {
+    _done = true;
+    if (!_ended.isCompleted) _ended.complete();
+    _wake();
+  }
 
   void _wake() {
     final Completer<void>? w = _waiter;

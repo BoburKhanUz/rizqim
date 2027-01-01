@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -208,6 +209,84 @@ void main() {
         );
         expect(emu.connections, 1);
       });
+    });
+
+    group('a printer that queues its clients', () {
+      setUp(
+        () => emu
+          ..oneAtATime = true
+          ..chunkPause = const Duration(milliseconds: 20),
+      );
+
+      Uint8List paper(int length, int fill) =>
+          Uint8List(length)..fillRange(0, length, fill);
+
+      int arrived(int fill) => emu.prints.fold(
+        0,
+        (int n, EmulatedPrint p) =>
+            n + p.bytes.where((int b) => b == fill).length,
+      );
+
+      Future<void> until(bool Function() ready) async {
+        for (var i = 0; i < 250 && !ready(); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+      }
+
+      test('busy with another till: our papers arrive whole', () async {
+        final Socket other = await Socket.connect('127.0.0.1', emu.port);
+        other.add(paper(10, 0x41));
+        await other.flush();
+
+        // Nobody answers the status: written, done, the lane goes on to the next paper
+        final Stopwatch w = Stopwatch()..start();
+        await transport.send(paper(120000, 0x42));
+        await transport.send(paper(30000, 0x43));
+        expect(w.elapsed, lessThan(const Duration(seconds: 2)));
+        expect(emu.connections, 1);
+        expect(LanPrinterTransport.lingering, 2);
+
+        await other.close();
+        other.destroy();
+        await until(() => emu.prints.length == 3);
+        expect(arrived(0x42), 120000);
+        expect(arrived(0x43), 30000);
+        await until(() => LanPrinterTransport.lingering == 0);
+        expect(LanPrinterTransport.lingering, 0);
+      });
+
+      test(
+        'our own next paper right after does not wait for the one before',
+        () async {
+          emu.answerStatus = false;
+          final Stopwatch w = Stopwatch()..start();
+          for (var i = 0; i < 3; i++) {
+            await transport.send(paper(1000, 0x42));
+          }
+          await until(() => emu.prints.length == 3);
+          expect(arrived(0x42), 3000);
+          // (each waits 300 ms for the status)
+          expect(w.elapsed, lessThan(const Duration(seconds: 2)));
+        },
+      );
+
+      test(
+        'a printer that never lets go: a bounded number of connections',
+        () async {
+          final Socket other = await Socket.connect('127.0.0.1', emu.port);
+          for (var i = 0; i < LanPrinterTransport.maxLingering + 2; i++) {
+            await transport.openDrawer(paper(5, 0x42));
+          }
+          await pumpEventQueue();
+          expect(
+            LanPrinterTransport.lingering,
+            LanPrinterTransport.maxLingering,
+          );
+          other.destroy();
+          await until(() => LanPrinterTransport.lingering == 0);
+          expect(LanPrinterTransport.lingering, 0);
+        },
+      );
     });
 
     test('the cash drawer opens even when the paper is out', () async {

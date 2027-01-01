@@ -26,6 +26,7 @@ class EmulatedPrint {
 /// * `DLE EOT 1/2/4` so'roviga printer kabi bitta bayt bilan javob beradi ([paperOut], [paperNearEnd],
 ///   [coverOpen] ga qarab; [answerStatus] `false` — javob bermaydigan arzon printer; [answerStatusOnce] — har
 ///   ulanishda faqat birinchi so'rovga javob beradigan printer);
+/// * [oneAtATime] — mijozlarni navbatga qo'yadi: bittasi tugamaguncha keyingisi o'qilmaydi;
 /// * [refuseConnections] — ulanishni darhol yopadi (o'chiq printerga o'xshash);
 /// * [dropAfter] — shuncha baytdan keyin ulanishni uzadi (chop etish o'rtasida o'chgan printer).
 ///
@@ -35,7 +36,7 @@ class EmulatedPrint {
 /// ```
 class LanPrinterEmulator {
   LanPrinterEmulator._(this._server, this.codePage) {
-    _server.listen(_accept);
+    _clients = _server.listen(_accept);
   }
 
   /// [port] 0 — bo'sh port tanlanadi ([LanPrinterEmulator.port]).
@@ -52,6 +53,7 @@ class LanPrinterEmulator {
   }
 
   final ServerSocket _server;
+  late final StreamSubscription<Socket> _clients;
   final EscPosCodePage codePage;
   final List<EmulatedPrint> prints = <EmulatedPrint>[];
   final StreamController<EmulatedPrint> _printed =
@@ -73,6 +75,12 @@ class LanPrinterEmulator {
   /// Bir paytda ochiq turgan ulanishlarning eng ko'pi (ko'p printer bitta mijozni qabul qiladi).
   int mostAtOnce = 0;
   bool refuseConnections = false;
+
+  /// Bitta mijoz: keyingilari navbatda turadi (ulangan, lekin baytlari hali o'qilmaydi).
+  bool oneAtATime = false;
+
+  /// Har bo'lakdan keyingi kutish: qog'ozga chiqish tezligida o'qiydigan printer.
+  Duration? chunkPause;
   int? dropAfter;
 
   /// Shuncha baytdan keyin qog'oz tugaydi.
@@ -94,19 +102,32 @@ class LanPrinterEmulator {
       return;
     }
     connections++;
+    // (an answer to a client that is gone)
+    socket.done.ignore();
+    final Completer<void> gone = Completer<void>();
+    if (oneAtATime) _clients.pause(gone.future);
+    void letGo() {
+      _open.remove(socket);
+      socket.destroy();
+      if (!gone.isCompleted) gone.complete();
+    }
+
     _open.add(socket);
     mostAtOnce = max(mostAtOnce, _open.length);
     final Set<int> answered = <int>{};
     final BytesBuilder data = BytesBuilder(copy: false);
     // A request may come split between two chunks
     List<int> tail = const <int>[];
-    socket.listen(
+    late final StreamSubscription<Uint8List> reading;
+    reading = socket.listen(
       (Uint8List chunk) {
         data.add(chunk);
+        if (chunkPause case final Duration d) {
+          reading.pause(Future<void>.delayed(d));
+        }
         final int? limit = dropAfter;
         if (limit != null && data.length >= limit) {
-          _open.remove(socket);
-          socket.destroy();
+          letGo();
           return;
         }
         if (data.length >= (paperOutAfter ?? data.length + 1)) paperOut = true;
@@ -116,15 +137,13 @@ class LanPrinterEmulator {
         ]);
       },
       onDone: () {
-        _open.remove(socket);
-        socket.destroy();
+        letGo();
         final EmulatedPrint p = EmulatedPrint(data.takeBytes(), codePage);
         prints.add(p);
         if (!_printed.isClosed) _printed.add(p);
       },
       onError: (Object _) {
-        _open.remove(socket);
-        socket.destroy();
+        letGo();
       },
       cancelOnError: true,
     );
