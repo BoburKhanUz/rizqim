@@ -96,13 +96,14 @@ class PaperAttempt {
   /// `null`: the server surely has nothing of them.
   ({String key, DateTime at})? get sent => _sent;
 
-  /// Whether [open] is what these very photos became: the person has one open import in a branch, and this one is no
-  /// older than the request. The server's clock has whole seconds.
+  /// Whether [open] is what these very photos became: the person has one open import in a branch, and this one came while
+  /// the request could still arrive. The server's clock has whole seconds.
   bool isIn(StockImport open) {
     final DateTime? made = open.createdAt;
     return _sent != null &&
         made != null &&
         !made.isBefore(_sent!.at.subtract(const Duration(seconds: 2))) &&
+        !made.isAfter(_sent!.at.add(const Duration(minutes: 15))) &&
         open.photos.length == photos.length;
   }
 }

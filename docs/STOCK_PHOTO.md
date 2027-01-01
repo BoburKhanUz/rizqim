@@ -135,12 +135,12 @@ Bo'lim faqat `stock.manage` huquqi bor odamga va `GET /features` da `stock_photo
 - **Telefonda nima qoladi:** yuborilmagan rasmlar va ro'yxatga kiritilgan tuzatishlar faqat ilovaning yopiq papkasida, ilova yopilib
   qolsa ham davom etish uchun.
 - **Bir filialda bir vaqtda bitta qog'oz.** Server ham bir odamga bir filialda bitta ochiq kirim beradi. Kirimga aylanmagan qog'oz
-  (rasmlari tanlanyapti, yo'lda yoki o'tmagan) sahifadan chiqilsa ham, ilova yopilsa ham 15 daqiqa saqlanadi. «Ombor» da rasmga olish
+  (rasmlari tanlanyapti, yo'lda yoki o'tmagan) sahifadan chiqilsa ham, ilova yopilsa ham 12 soat saqlanadi. «Ombor» da rasmga olish
   tugmalari o'rnida uning qatori turadi: «Rasmlar yuborilmoqda», «Rasmlar yuborilmadi» yoki «yetib borgani noma'lum». Bosilsa
   rasmlari ochiladi; yo'lda bo'lmasa, voz kechish mumkin. «Hamma filiallar» da filial qatorida shu so'z yoziladi.
 - Javobi yo'qolgan rasmlar o'sha kalit bilan qayta ketadi. Kirimi shu orada boshqa joyda bekor qilingan bo'lsa, rasmlar yangi kalit
   bilan yuboriladi. Ularning kirimi ochiq yoki omborga kirgan bo'lsa, qator yo'qoladi.
-- Rasmlar yetib borishi, tashlanishi yoki 15 daqiqa o'tishi bilan, ular va tuzatishlar hisobdan chiqilganda yoki ustiga boshqa odam
+- Rasmlar yetib borishi, tashlanishi yoki 12 soat o'tishi bilan, ular va tuzatishlar hisobdan chiqilganda yoki ustiga boshqa odam
   kirganda o'chadi. Bayroq yoki huquq olinsa, rasmlar o'chadi. Ilova yopiq turganda muddati o'tganlari keyingi ochilishda, server
   javob berishi bilan o'chadi.
 

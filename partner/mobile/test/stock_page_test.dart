@@ -492,7 +492,7 @@ void main() {
     });
 
     testWidgets('that did not go through are said in another section too, and '
-        'wait a quarter of an hour', (t) async {
+        'wait half a day', (t) async {
       final ShellWorld w = ShellWorld();
       stockOn(w);
       await openStock(t, w);
@@ -511,7 +511,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.byType(SnackBarAction), findsNothing);
-      await t.pump(const Duration(minutes: 14));
+      await t.pump(const Duration(hours: 11, minutes: 59));
       await tapKey(t, 'nav-/stock');
       expect(_key('stock-paper'), findsOneWidget);
       await t.pump(const Duration(minutes: 1));
@@ -868,7 +868,7 @@ void main() {
           user: other ? 99 : was.user,
           store: was.store,
           branch: was.branch,
-          at: other ? was.at : was.at.subtract(const Duration(hours: 1)),
+          at: other ? was.at : was.at.subtract(const Duration(hours: 13)),
           pages: was.pages,
           picking: was.picking,
         );

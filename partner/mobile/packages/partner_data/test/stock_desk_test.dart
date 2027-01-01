@@ -130,6 +130,29 @@ void main() {
   });
 
   group('the photos', () {
+    test('whose answer was lost are known by the time and their number', () {
+      final DateTime sent = DateTime.utc(2027, 1, 1, 9);
+      bool isIn(Duration later, {int photos = 1}) =>
+          PaperAttempt(<Uint8List>[page(1)], sent: (key: 'k', at: sent)).isIn(
+            StockImport(
+              id: 1,
+              status: StockImportStatus.ready,
+              branchId: 12,
+              createdAt: sent.add(later),
+              photos: <StockPhoto>[
+                for (int i = 0; i < photos; i++)
+                  StockPhoto(n: i + 1, status: StockPhotoStatus.done),
+              ],
+            ),
+          );
+      expect(isIn(Duration.zero), isTrue);
+      expect(isIn(const Duration(minutes: 3)), isTrue);
+      expect(isIn(Duration.zero, photos: 2), isFalse);
+      // Older, or of an hour when the request could not arrive any more: another paper
+      expect(isIn(const Duration(minutes: -1)), isFalse);
+      expect(isIn(const Duration(hours: 2)), isFalse);
+    });
+
     test('are sent as a form, read, and shown without asking for them '
         'again', () async {
       photos().readsAtOnce = false;

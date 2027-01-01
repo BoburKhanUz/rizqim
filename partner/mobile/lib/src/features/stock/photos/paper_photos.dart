@@ -125,8 +125,9 @@ class PaperPhotos extends ChangeNotifier {
   };
   bool _has(Paper paper) => _papers[paper.branch] == paper;
 
-  /// So long a paper waits for somebody to go on with it.
-  static const Duration _fresh = Duration(minutes: 15);
+  /// So long a paper waits for somebody to go on with it: a working day, as the line says nothing of an end. The server
+  /// keeps its answer to the key for 24 hours.
+  static const Duration _fresh = Duration(hours: 12);
   bool _isOld(DateTime at) => stock.now().difference(at).abs() >= _fresh;
 
   void _tell() {
