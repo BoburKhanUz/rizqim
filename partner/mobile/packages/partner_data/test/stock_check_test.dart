@@ -492,8 +492,6 @@ void main() {
       bool money = true,
       String meatQuantity = '15.000000',
       String pasteName = 'Tomat pastasi',
-      String pasteQuantity = '4.800000',
-      int greensId = 4,
       String greensAmount = '15000.00',
     }) {
       ReceiptLine line(int id, String name, String quantity, String amount) =>
@@ -506,8 +504,8 @@ void main() {
           );
       return <ReceiptLine>[
         line(1, "Go'sht (mol, suyaksiz)", meatQuantity, '1530000.00'),
-        line(77, pasteName, pasteQuantity, '144000.00'),
-        line(greensId, "Ko'kat", '0.300000', greensAmount),
+        line(77, pasteName, '4.800000', '144000.00'),
+        line(4, "Ko'kat", '0.300000', greensAmount),
       ];
     }
 
@@ -516,19 +514,11 @@ void main() {
       expect(isKept(body, kept(money: false)), isTrue);
     });
 
-    test('is ours when the store writes the new one otherwise', () {
-      expect(isKept(body, kept(pasteName: 'Томат пастаси')), isTrue);
-      expect(
-        isKept(body, kept(pasteName: 'Томат', pasteQuantity: '4.700000')),
-        isFalse,
-      );
-      expect(isKept(body, kept(pasteName: 'Томат', greensId: 5)), isFalse);
-    });
-
     test("is somebody else's with another quantity, sum, ingredient or number "
         'of lines', () {
       expect(isKept(body, kept(meatQuantity: '14.000000')), isFalse);
       expect(isKept(body, kept(greensAmount: '16000.00')), isFalse);
+      expect(isKept(body, kept(pasteName: 'Ketchup')), isFalse);
       expect(isKept(body, kept().sublist(1)), isFalse);
     });
   });

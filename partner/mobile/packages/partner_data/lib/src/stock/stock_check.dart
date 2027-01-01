@@ -700,11 +700,6 @@ bool isKept(Json body, List<ReceiptLine> kept) {
   final Map<String, int> byName = <String, int>{
     for (final ReceiptLine l in kept) plainName(l.name ?? ''): l.ingredientId,
   };
-  int? idOf(Json l) =>
-      intOf(l['ingredient_id']) ??
-      byName[plainName(stringOf(jsonOf(l['new'])?['name']) ?? '')];
-  // The server finds a new one in the store under another spelling too: it is the one nobody else asked for
-  final Set<int> others = byName.values.toSet()..removeAll(sent.map(idOf));
   final Map<int, (BigInt, BigInt)> left = <int, (BigInt, BigInt)>{};
   void add(int id, String? quantity, String? amount, int sign) {
     final (BigInt q, BigInt a) = left[id] ?? (BigInt.zero, BigInt.zero);
@@ -720,8 +715,9 @@ bool isKept(Json body, List<ReceiptLine> kept) {
     add(l.ingredientId, l.quantity, l.amount, 1);
   }
   for (final Json l in sent) {
+    final String name = stringOf(jsonOf(l['new'])?['name']) ?? '';
     add(
-      idOf(l) ?? (others.length == 1 ? others.single : 0),
+      intOf(l['ingredient_id']) ?? byName[plainName(name)] ?? 0,
       stringOf(l['stock_quantity']),
       money ? stringOf(l['amount']) : null,
       -1,
