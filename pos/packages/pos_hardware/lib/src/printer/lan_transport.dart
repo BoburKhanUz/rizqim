@@ -10,6 +10,13 @@ import 'printer.dart';
 ///
 /// [checkPaperBeforePrint] yoqilgan bo'lsa yuborishdan oldin `DLE EOT` bilan qog'oz va qopqoq so'raladi: qog'oz
 /// tugagan printerga marka "jim" yo'qolmasin. Javob bermaydigan printerda bu tekshiruv o'tkazib yuboriladi.
+///
+/// Javob bergan printerdan hujjatdan keyin ham so'raladi: yozuv tugagani faqat baytlar tizim buferiga tushganini
+/// bildiradi. Javob kelmasa — `interrupted` (navbat o'zi qayta yubormaydi). Javob nimani isbotlaydi:
+///
+/// * buyruqlarni tartib bilan bajaradigan printerda — hujjat printerga to'liq yetgan;
+/// * holatga navbatsiz javob beradigan printerda — faqat aloqa uzilmagan;
+/// * qog'oz chiqqanini hech qachon isbotlamaydi (faqat qog'oz tugagani yoki qopqoq ochilgani ko'rinadi).
 class LanPrinterTransport implements PrinterTransport {
   LanPrinterTransport(
     this.target, {
@@ -52,9 +59,11 @@ class LanPrinterTransport implements PrinterTransport {
   Future<void> _write(Uint8List bytes, {required bool checkPaper}) async {
     final Socket socket = await _connect();
     final _Reader reader = _Reader(socket);
+    // The printer answered before the document: whatever breaks from then on leaves a part of it on paper
+    var answers = false;
     try {
       if (checkPaper && checkPaperBeforePrint) {
-        final PrinterStatus s = await _query(socket, reader);
+        final PrinterStatus s = await _query(socket, reader, statusTimeout);
         if (s == PrinterStatus.paperOut) {
           throw const PrinterException(
             PrinterErrorKind.paperOut,
@@ -67,18 +76,22 @@ class LanPrinterTransport implements PrinterTransport {
             'Printer qopqog\'i ochiq. Yoping va qayta chop eting.',
           );
         }
+        answers = s != PrinterStatus.unknown;
       }
-      socket.add(bytes);
       // A paper sent as a picture is taken by the printer at the speed it prints: a long one is not a silent printer
-      await socket.flush().timeout(
-        writeTimeout + Duration(seconds: bytes.length ~/ 10000),
-      );
+      final Duration limit =
+          writeTimeout + Duration(seconds: bytes.length ~/ 10000);
+      socket.add(bytes);
+      await socket.flush().timeout(limit);
+      if (answers) await _confirm(socket, reader, limit);
     } on TimeoutException {
+      if (answers) throw _interrupted('printer javob bermay qoldi');
       throw const PrinterException(
         PrinterErrorKind.timeout,
         'Printer javob bermadi (vaqt tugadi).',
       );
     } on SocketException catch (e) {
+      if (answers) throw _interrupted('printer bilan aloqa uzildi');
       throw PrinterException(
         PrinterErrorKind.offline,
         'Printer bilan aloqa uzildi: ${e.message}',
@@ -88,6 +101,23 @@ class LanPrinterTransport implements PrinterTransport {
       await _close(socket);
     }
   }
+
+  /// Hujjatdan keyingi so'rov (nimani isbotlashi — sinf izohida).
+  Future<void> _confirm(Socket socket, _Reader reader, Duration limit) async {
+    // (a printer may send its status by itself while it prints)
+    reader.clear();
+    final PrinterStatus? s = await _ask(socket, reader, limit).timeout(limit);
+    if (s == null) throw _interrupted('printer javob bermay qoldi');
+    if (s == PrinterStatus.paperOut) throw _interrupted("qog'oz tugadi");
+    if (s == PrinterStatus.coverOpen) {
+      throw _interrupted("printer qopqog'i ochiq");
+    }
+  }
+
+  static PrinterException _interrupted(String why) => PrinterException(
+    PrinterErrorKind.interrupted,
+    "Hujjat to'liq chiqmagan bo'lishi mumkin: $why. Chiqqanini tekshirib, kerak bo'lsa qayta chop eting.",
+  );
 
   @override
   Future<PrinterStatus> status() async {
@@ -99,7 +129,7 @@ class LanPrinterTransport implements PrinterTransport {
     }
     final _Reader reader = _Reader(socket);
     try {
-      return await _query(socket, reader);
+      return await _query(socket, reader, statusTimeout);
     } on Object {
       return PrinterStatus.unknown;
     } finally {
@@ -116,27 +146,35 @@ class LanPrinterTransport implements PrinterTransport {
   @override
   Future<void> close() async {}
 
-  /// `DLE EOT 2` (offline sababi) va `DLE EOT 4` (qog'oz sensori). Javob bo'lmasa — [PrinterStatus.unknown].
-  /// TSPL printerda — `ESC !?` (bitta bayt, [parseTsplStatus]).
-  Future<PrinterStatus> _query(Socket socket, _Reader reader) async {
-    if (language == PrinterLanguage.tspl) {
-      socket.add(const <int>[0x1B, 0x21, 0x3F]);
-      await socket.flush();
-      final List<int>? answer = await reader.take(1, statusTimeout);
-      return answer == null
-          ? PrinterStatus.unknown
-          : parseTsplStatus(answer[0]);
-    }
+  /// [_ask]; javob bo'lmasa — [PrinterStatus.unknown].
+  Future<PrinterStatus> _query(
+    Socket socket,
+    _Reader reader,
+    Duration wait,
+  ) async => await _ask(socket, reader, wait) ?? PrinterStatus.unknown;
+
+  /// `DLE EOT 2` (offline sababi) va `DLE EOT 4` (qog'oz sensori); TSPL printerda — `ESC !?` (bitta bayt,
+  /// [parseTsplStatus]). Javob kelmadi — `null`.
+  Future<PrinterStatus?> _ask(
+    Socket socket,
+    _Reader reader,
+    Duration wait,
+  ) async {
+    final bool tspl = language == PrinterLanguage.tspl;
     socket.add(
-      (EscPosBuilder()
-            ..statusRequest(2)
-            ..statusRequest(4))
-          .build(),
+      tspl
+          ? const <int>[0x1B, 0x21, 0x3F]
+          : (EscPosBuilder()
+                  ..statusRequest(2)
+                  ..statusRequest(4))
+                .build(),
     );
     await socket.flush();
-    final List<int>? answer = await reader.take(2, statusTimeout);
-    if (answer == null) return PrinterStatus.unknown;
-    return parseStatusBytes(offline: answer[0], paper: answer[1]);
+    final List<int>? answer = await reader.take(tspl ? 1 : 2, wait);
+    if (answer == null) return null;
+    return tspl
+        ? parseTsplStatus(answer[0])
+        : parseStatusBytes(offline: answer[0], paper: answer[1]);
   }
 
   Future<void> _close(Socket socket) async {
@@ -198,6 +236,8 @@ class _Reader {
     _waiter = null;
     if (w != null && !w.isCompleted) w.complete();
   }
+
+  void clear() => _buffer.clear();
 
   Future<List<int>?> take(int count, Duration timeout) async {
     final DateTime deadline = DateTime.now().add(timeout);

@@ -37,7 +37,8 @@ void main() {
       final EscPosDocument doc = p.document;
       expect(
         doc.ops.whereType<OpStatusRequest>().map((OpStatusRequest o) => o.n),
-        <int>[2, 4],
+        <int>[2, 4, 2, 4],
+        reason: 'before the paper and after it',
       );
       expect(doc.lines, <String>['Xona 3 - Osh 5 kg']);
       expect(doc.cuts, 1);
@@ -74,6 +75,32 @@ void main() {
         emu.prints.every((EmulatedPrint p) => p.document.lines.isEmpty),
         isTrue,
       );
+    });
+
+    Matcher fails(PrinterErrorKind kind) => throwsA(
+      isA<PrinterException>().having(
+        (PrinterException e) => e.kind,
+        'kind',
+        kind,
+      ),
+    );
+
+    test('a printer that goes silent in the middle of a picture: interrupted, not done', () async {
+      emu.dropAfter = 12000;
+      await expectLater(
+        transport.send(Uint8List(250000)),
+        fails(PrinterErrorKind.interrupted),
+      );
+    });
+
+    test('a long picture that arrives whole is done', () async {
+      await transport.send(Uint8List(250000));
+    });
+
+    test('the paper ends while the document prints: interrupted', () async {
+      final Future<void> sent = transport.send(Uint8List(20000));
+      emu.paperOutAfter = 10000;
+      await expectLater(sent, fails(PrinterErrorKind.interrupted));
     });
 
     test('the cash drawer opens even when the paper is out', () async {
