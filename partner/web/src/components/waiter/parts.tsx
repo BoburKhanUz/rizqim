@@ -86,3 +86,8 @@ export function AskDialog({
     />
   );
 }
+
+// The kitchen's paper and the bill carry the day's number: it comes before the code
+export function untabledName(t: ReturnType<typeof useT>, number: number | null | undefined, code: string | null): string {
+  return [number != null && t('waiter_numberN', { n: number }), code].filter(Boolean).join(' · ') || t('waiter_order');
+}

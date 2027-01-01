@@ -186,6 +186,29 @@ describe('floor', () => {
   });
 });
 
+// The kitchen's paper carries the day's number, not the code
+describe('an order without a table', () => {
+  const untabled = { uuid: 'o1', short_code: 'A1', status: 'new', open_minutes: 1, guests_count: 2, waiter: { id: 5, name: 'Ali' }, total_price: '5000.00', ready_count: 0, unsent_count: 0 };
+
+  it('is named by its number on the floor and in its header; by the code without one', async () => {
+    mockFetch({ ...base(() => order()), 'GET /api/v1/pos/floor': () => ok({ ...floor, untabled_orders: [{ ...untabled, queue_number: 21 }, { ...untabled, uuid: 'o2', short_code: 'A2', queue_number: null }] }) });
+    renderPage(
+      <WaiterShell>
+        <FloorScreen />
+      </WaiterShell>,
+    );
+    await userEvent.click(await screen.findByRole('tab', { name: /Hammasi/ }));
+    expect(screen.getByRole('link', { name: /^Raqam 21 · A1/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^A2/ })).toBeInTheDocument();
+  });
+
+  it('has the number in the title of its page', async () => {
+    mockFetch(base(() => order({ table: null, queue: { number: 21 } })));
+    renderOrder();
+    expect(await screen.findByRole('heading', { name: 'Raqam 21 · A1' })).toBeInTheDocument();
+  });
+});
+
 describe('order', () => {
   it('sends a held line by name and the rest without ids', async () => {
     const user = userEvent.setup();
