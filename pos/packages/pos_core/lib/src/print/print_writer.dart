@@ -266,7 +266,7 @@ class PrintWriter {
     blocks.add(PaperDishes(dishes));
     for (final PaperDish dish in dishes) {
       _text(
-        '${dish.off ? '- ' : ''}'
+        '${dish.off || dish.moved ? '- ' : ''}'
         '${dish.brand == null ? '' : '[${dish.brand}] '}'
         '${dish.quantity}${dish.counted ? ' x' : ''} ${dish.name}',
         bold: true,

@@ -78,7 +78,8 @@ PrintLayout layoutStationTicket(
       PaperDish(
         quantity: item.quantity.label,
         counted: !item.quantity.unit.isMeasured,
-        off: t.isVoid || movedFrom != null,
+        off: t.isVoid,
+        moved: movedFrom != null,
         brand: _brandOf(item),
         name: item.seat == null
             ? item.name

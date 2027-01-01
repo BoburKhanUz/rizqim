@@ -169,6 +169,7 @@ final class PaperDish {
     required this.name,
     this.counted = true,
     this.off = false,
+    this.moved = false,
     this.brand,
     this.notes = const <String>[],
     this.warning,
@@ -180,8 +181,11 @@ final class PaperDish {
   /// Donalab ("2 ×"); o'lchanadigan taomda `false`.
   final bool counted;
 
-  /// Pishirilmaydi (o'chirildi, ko'chirildi): miqdor oldida minus.
+  /// Pishirilmaydi (o'chirildi): miqdor oldida minus.
   final bool off;
+
+  /// Carried to another table. The picture shows no minus: the kitchen still makes the same number.
+  final bool moved;
   final String? brand;
   final String name;
   final List<String> notes;

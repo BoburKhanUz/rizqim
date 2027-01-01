@@ -220,25 +220,31 @@ void main() {
       });
 
       test('kitchen ticket: a table was changed, nothing is cooked again', () {
-        final String t = texts(
-          layoutStationTicket(
-            StationTicket(
-              stationName: 'Mangal',
-              sentAt: DateTime(2026, 10, 22, 19, 42),
-              tableLabel: 'Stol 7',
-              movedFrom: 'Stol 3',
-              items: <StationTicketItem>[
-                StationTicketItem(name: 'Shashlik', quantity: pcs(2)),
-              ],
-            ),
-            paper,
+        final PrintLayout l = layoutStationTicket(
+          StationTicket(
+            stationName: 'Mangal',
+            sentAt: DateTime(2026, 10, 22, 19, 42),
+            tableLabel: 'Stol 7',
+            movedFrom: 'Stol 3',
+            items: <StationTicketItem>[
+              StationTicketItem(name: 'Shashlik', quantity: pcs(2)),
+            ],
           ),
+          paper,
         );
+        final String t = texts(l);
         expect(t, contains("STOL O'ZGARDI"));
         expect(t, contains('Qaytadan tayyorlamang!'));
         expect(t, contains('Oldin: Stol 3'));
         expect(t, contains('Endi: Stol 7'));
         expect(t, contains('- 2'));
+        // The picture shows the same number without a minus
+        final PaperDish dish = l.blocks
+            .whereType<PaperDishes>()
+            .single
+            .dishes
+            .single;
+        expect((dish.quantity, dish.off, dish.moved), ('2', false, true));
         expect(t, isNot(contains("O'CHIRILDI")));
       });
 
