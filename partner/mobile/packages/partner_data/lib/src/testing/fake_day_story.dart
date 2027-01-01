@@ -39,8 +39,9 @@ class FakeDayStory {
         'data': <Object?>[],
       });
     }
+    // A business day begins at 05:00 in the store (UTC+5): its date is the UTC one
     final String day = _server.now
-        .add(const Duration(hours: 5))
+        .toUtc()
         .subtract(const Duration(days: 1))
         .toIso8601String()
         .substring(0, 10);

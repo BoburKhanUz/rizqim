@@ -9,11 +9,11 @@ import '../../services.dart';
 import '../../shell/branch_picker.dart';
 import '../../shell/load_view.dart';
 import '../../shell/session_builder.dart';
-import '../../shell/store_time.dart';
-import '../orders/order_widgets.dart' show isTight;
+import '../orders/order_widgets.dart' show EverySecond, isTight;
 import 'day_story_words.dart';
 import 'today_page.dart' show TodayRefused;
-import 'yesterday_card.dart' show StoryFigure;
+import 'yesterday_card.dart'
+    show StoryFigure, isYesterday, seesCosts, yesterdayAgain;
 
 /// "Kechagi kun": what yesterday earned against the same weekday before it, and why it differs, for the branch chosen
 /// in the shell or for all. Every figure and every reason is the server's. Read again when somebody comes back to it
@@ -25,17 +25,22 @@ class YesterdayPage extends StatefulWidget {
   State<YesterdayPage> createState() => _YesterdayPageState();
 }
 
-class _YesterdayPageState extends State<YesterdayPage> {
+class _YesterdayPageState extends State<YesterdayPage>
+    with EverySecond<YesterdayPage> {
   late final AppLifecycleListener _lifecycle;
 
-  /// The person, the store and the branch the figures are of.
-  (int, int, int?)? _scope;
+  /// The person, the store and the branch the figures are of, and whether costs may be seen.
+  (int, int, int?, bool)? _scope;
   String _timezone = '';
 
-  /// Another one with every scope and every day: an answer for the one before has nowhere to go then.
+  /// Another one with every scope, and for a day that is over: an answer for the one before has nowhere to go then.
   GlobalKey<LoadViewState<DayStory>> _view =
       GlobalKey<LoadViewState<DayStory>>();
   DateTime? _askedAt;
+  int _asks = 0;
+
+  /// What is shown, and when it was asked for.
+  (DayStory, DateTime)? _shown;
 
   /// The key of the text, when the server says no.
   String? _refused;
@@ -43,7 +48,9 @@ class _YesterdayPageState extends State<YesterdayPage> {
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onResume: _look);
+    _lifecycle = AppLifecycleListener(
+      onResume: () => _look(const Duration(minutes: 1)),
+    );
   }
 
   @override
@@ -52,34 +59,43 @@ class _YesterdayPageState extends State<YesterdayPage> {
     super.dispose();
   }
 
-  void _look() {
+  @override
+  void second() => _look(yesterdayAgain);
+
+  /// Asks again when the last time was [old].
+  void _look(Duration old) {
     final DateTime? asked = _askedAt;
     if (!mounted || asked == null) return;
     final DateTime now = PartnerScope.of(context).data.clock.now();
-    if (!DateUtils.isSameDay(
-      storeTime(asked, _timezone),
-      storeTime(now, _timezone),
-    )) {
+    if (now.difference(asked) < old) return;
+    if (_shown case (final DayStory s, final DateTime at)
+        when !isYesterday(s, asked: at, now: now, timezone: _timezone)) {
       // Another yesterday: the old one must not stay when the new one does not come
       _again();
-    } else if (now.difference(asked) >= const Duration(minutes: 1)) {
+    } else {
       unawaited(_view.currentState?.reload());
     }
   }
 
-  void _again() => setState(() {
+  void _fresh() {
     _refused = null;
+    _shown = null;
     _view = GlobalKey<LoadViewState<DayStory>>();
-  });
+  }
 
-  Future<DayStory> _load((int, int, int?) scope) async {
+  void _again() => setState(_fresh);
+
+  Future<DayStory> _load((int, int, int?, bool) scope) async {
     final PartnerData data = PartnerScope.of(context).data;
-    _askedAt = data.clock.now();
+    final DateTime now = _askedAt = data.clock.now();
+    final int ask = ++_asks;
     try {
-      return await data.today.yesterday(branchId: scope.$3);
+      final DayStory s = await data.today.yesterday(branchId: scope.$3);
+      if (ask == _asks) _shown = (s, now);
+      return s;
     } on PartnerException catch (e) {
       final bool noBranch = e.statusCode == 404;
-      if (mounted && _scope == scope && (e.isForbidden || noBranch)) {
+      if (mounted && ask == _asks && (e.isForbidden || noBranch)) {
         setState(() => _refused = noBranch ? 'noBranch' : 'noRight');
         unawaited(data.refresh());
       }
@@ -99,15 +115,15 @@ class _YesterdayPageState extends State<YesterdayPage> {
               builder: (BuildContext context, SessionRepository session) {
                 final Bootstrap? me = session.bootstrap;
                 if (me == null) return const SizedBox.shrink();
-                final (int, int, int?) scope = (
+                final (int, int, int?, bool) scope = (
                   me.userId,
                   me.storeId,
                   session.branchId,
+                  seesCosts(me),
                 );
                 if (scope != _scope) {
                   _scope = scope;
-                  _view = GlobalKey<LoadViewState<DayStory>>();
-                  _refused = null;
+                  _fresh();
                 }
                 _timezone = me.timezone;
                 if (_refused case final String text) {

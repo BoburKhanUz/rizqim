@@ -163,8 +163,10 @@ void main() {
           server.requestsTo('/day-story').map((dynamic o) => o.uri.query),
           <String>['', 'branch_id=13', 'branch_id=12'],
         );
-        // After midnight yesterday is another day
-        server.advance(const Duration(hours: 11));
+        // 04:59 in the store: the day before is not over yet. At five yesterday is another day
+        server.advance(const Duration(hours: 15, minutes: 59));
+        expect((await data.today.yesterday()).date, '2027-01-14');
+        server.advance(const Duration(minutes: 1));
         final DayStory next = await data.today.yesterday();
         expect((next.date, next.state), ('2027-01-15', DayStoryState.noSales));
       },
