@@ -1380,7 +1380,7 @@ void checkSaleReceipt(
   expect(
     receipt.nonFiscal,
     isTrue,
-    reason: '$where: the sandbox driver marks it "Bu fiskal chek emas"',
+    reason: '$where: the sandbox driver has no legal force',
   );
   expect(receipt.fiscalSign, isNotNull, reason: '$where: fiscal sign');
   expect(receipt.receiptNumber, isNotNull, reason: where);

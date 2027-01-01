@@ -15291,7 +15291,7 @@ export interface paths {
         put?: never;
         /**
          * Print the bill
-         * @description Returns the bill to print ("Bu fiskal chek emas" is the template's). The first print hands it to the guest and
+         * @description Returns the bill to print (on paper "Hisob", never a fiscal receipt). The first print hands it to the guest and
          *     locks the order (`bill_locked_at`: voids and discounts need a manager from then on); printing again is a copy:
          *     `copy: true`, print "NUSXA"; it needs pos.reprint_bill or a manager's `approval_token` (403 `approval_required`).
          *     An open bill made before the order changed: 409 `order_changed` (bill again). Optional `version` (409 when
@@ -15316,7 +15316,7 @@ export interface paths {
         /**
          * Ask the till to print the bill again
          * @description The waiter app's "Schyotni qayta chiqarish" (P6 stage A): the branch's printing till prints the bill as a pre-check
-         *     ("Bu fiskal chek emas", marked "NUSXA") on the branch's bill printer; it hears `bill.print_requested`
+         *     (marked "NUSXA") on the branch's bill printer; it hears `bill.print_requested`
          *     (`reprint: true`) on `pos-branch.{id}`. It needs pos.reprint_bill or a manager's `approval_token` for
          *     it (403 `approval_required`), like a copy printed at the till, and is audited as `pos.bill_reprinted` with the
          *     requester. Never fiscal; the bill's copy count does not move. A voided bill: 409 `bill_void`. A waiter asks for
