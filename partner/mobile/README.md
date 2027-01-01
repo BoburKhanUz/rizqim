@@ -80,7 +80,8 @@ CI ishi: `partner-app`.
   kelmagan javobda bo'lim yo'q. Qoidalar ekransiz `partner_data` da: `stock/` (sonlar, qatorlar, tuzatishlar) va `StockDesk` (bitta filialning
   ishi: rasmlar, o'qish, tekshirish, kirim, yo'qolgan javob). Ular va so'zlar paneldagi `components/stockphoto` bilan bir xil; so'zlar
   farq qilsa `test/stock_l10n_test.dart` ushlaydi.
-- Rasm `features/stock/photos` da: `PhotoSource` (kamera, galereya), kichraytirish, yuborilmagan rasmlar turadigan `PhotoTray`.
+- Rasm `features/stock/photos` da: `PhotoSource` (kamera, galereya), kichraytirish, `PaperPhotos` (filialning kirimga
+  aylanmagan bitta qog'ozi: tanlash, yuborish, kutish) va u ilova yopilganda turadigan `PhotoTray`.
 - Ruxsatlar, telefonda nima qolishi va **haqiqiy telefonda tekshiriladiganlar**: [docs/STOCK_PHOTO.md](../../docs/STOCK_PHOTO.md), 7-bo'lim.
 - Rasmlar: `PARTNER_SHOTS=<papka> flutter test test/stock_layout_test.dart`.
 
