@@ -35,7 +35,8 @@ class MiniApp {
     );
   }
 
-  /// A pickup order of [quantity] of the variant [uuid] is refused whole, with [message] in the line's text.
+  /// A pickup order of [quantity] of the variant [uuid] is refused whole, with [message] in the line's text. The seed's
+  /// customer also orders in other days' files and has 10 orders a minute: a 429 waits for the time it names.
   Future<void> refused(
     String uuid,
     int quantity, {
@@ -54,6 +55,11 @@ class MiniApp {
         ],
       },
     );
+    if (r.statusCode == 429) {
+      final String? wait = r.headers.value('retry-after');
+      await Future<void>.delayed(Duration(seconds: int.parse(wait!) + 1));
+      return refused(uuid, quantity, message: message);
+    }
     expect(r.statusCode, 422, reason: '${r.data}');
     expect('${asMap(asMap(r.data)['errors'])['items']}', contains(message));
   }
