@@ -6,7 +6,6 @@ import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../../services.dart';
-import '../../shell/navigation.dart';
 import '../../shell/notice.dart';
 import '../../shell/session_builder.dart';
 import '../orders/order_widgets.dart' show BusyButton, LoadingPanel;
@@ -30,6 +29,38 @@ class StockPage extends StatefulWidget {
 }
 
 class _StockPageState extends State<StockPage> {
+  PartnerServices? _services;
+
+  /// Waits until nothing stands above the section: an open order or a half-typed text is not closed for it.
+  (TrayState, List<PickedPhoto>)? _found;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _services = PartnerScope.of(context);
+    if ((ModalRoute.of(context)?.isCurrent ?? true) && _found != null) {
+      WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+        if (mounted) _goOn();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _drop();
+    super.dispose();
+  }
+
+  void _drop() {
+    final (TrayState, List<PickedPhoto>)? found = _found;
+    if (found == null) return;
+    _found = null;
+    for (final PickedPhoto photo in found.$2) {
+      unawaited(photo.drop());
+    }
+    unawaited(_services!.photos.tray.drop());
+  }
+
   @override
   void initState() {
     super.initState();
@@ -40,26 +71,26 @@ class _StockPageState extends State<StockPage> {
 
   /// Android closed the app while its camera was open: the photo is there, and the work goes on where it was.
   Future<void> _recover() async {
-    final PartnerServices services = PartnerScope.of(context);
+    final PartnerServices services = _services!;
     final PartnerData data = services.data;
     final ({int user, int store})? owner = data.stockPhotos.owner;
     if (owner == null) return;
-    final (TrayState, List<PickedPhoto>)? found = await services.photos.recover(
-      owner: owner,
-      now: data.clock.now(),
-    );
-    if (found == null) return;
+    _found = await services.photos.recover(owner: owner, now: data.clock.now());
+    mounted ? _goOn() : _drop();
+  }
+
+  void _goOn() {
+    final (TrayState, List<PickedPhoto>)? found = _found;
+    if (found == null || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    final PartnerServices services = _services!;
+    final PartnerData data = services.data;
     final (TrayState was, List<PickedPhoto> lost) = found;
     final List<PartnerBranch> branches =
         data.session.bootstrap?.branches ?? const <PartnerBranch>[];
-    if (!mounted || !branches.any((PartnerBranch b) => b.id == was.branch)) {
-      for (final PickedPhoto photo in lost) {
-        unawaited(photo.drop());
-      }
-      return services.photos.tray.drop();
-    }
+    if (!branches.any((PartnerBranch b) => b.id == was.branch)) return _drop();
+    _found = null;
     if (branches.length > 1) data.session.selectBranch(was.branch);
-    openTab(context, stockRoute);
+    services.tab.value = stockRoute;
     final ({int import, int n})? retake = was.retake;
     if (retake != null) {
       unawaited(services.photos.tray.drop());
@@ -138,6 +169,7 @@ class _BranchState extends State<_Branch> {
   /// Given back when nobody sees this section: photos are asked about only while somebody looks.
   void Function()? _release;
   int _stock = 0;
+  PickTrouble? _trouble;
 
   @override
   void didChangeDependencies() {
@@ -192,7 +224,10 @@ class _BranchState extends State<_Branch> {
     final PaperPhotos photos = _services!.photos;
     final NavigatorState navigator = Navigator.of(context);
     _desk.told();
-    final List<PickedPhoto> picked = await photos.pick(
+    final (
+      photos: List<PickedPhoto> picked,
+      :PickTrouble? trouble,
+    ) = await photos.pick(
       camera: camera,
       max: StockDesk.photosMax,
       before: PaperPhotos.state(_services!.data, widget.id),
@@ -202,9 +237,10 @@ class _BranchState extends State<_Branch> {
         unawaited(photo.drop());
       }
       unawaited(photos.tray.drop());
-      if (mounted) setState(() {});
+      if (mounted) setState(() => _trouble = trouble);
       return;
     }
+    _trouble = null;
     await navigator.pushNamed<Object?>(
       papersRoute,
       arguments: PapersArgs(widget.id, picked: picked),
@@ -254,7 +290,14 @@ class _BranchState extends State<_Branch> {
             ),
             const SizedBox(height: 12),
           ],
-          if (_services!.photos.noCamera) ...<Widget>[
+          if (_trouble case final PickTrouble trouble?) ...<Widget>[
+            Notice(
+              key: const Key('stock-no-photo'),
+              tone: NoticeTone.warning,
+              text: pickTroubleText(tr, trouble),
+            ),
+            const SizedBox(height: 12),
+          ] else if (_services!.photos.noCamera) ...<Widget>[
             Notice(
               key: const Key('stock-no-camera'),
               tone: NoticeTone.warning,

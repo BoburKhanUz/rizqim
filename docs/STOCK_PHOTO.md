@@ -132,14 +132,16 @@ Bo'lim faqat `stock.manage` huquqi bor odamga va `GET /features` da `stock_photo
   so'rashga majbur qiladi. Play'dagi Data safety shaklida «Photos» bor ([PLAY_CONSOLE.md](PLAY_CONSOLE.md), 5-bo'lim).
 - Rasm yuborilishidan oldin telefonda kichraytiriladi, GPS va boshqa belgilari olib tashlanadi (paneldagi o'lchamlar).
 - **Telefonda nima qoladi:** yuborilmagan rasmlar va ro'yxatga kiritilgan tuzatishlar faqat ilovaning yopiq papkasida, ilova yopilib
-  qolsa ham davom etish uchun. Rasm yuborilishi yoki tashlanishi bilan, ikkisi ham hisobdan chiqilganda o'chadi.
+  qolsa ham davom etish uchun. Rasmlar yuborilayotganda orqaga qaytsa bo'ladi: yuborish davom etadi, o'tmasa
+  ilovaning qaysi joyida bo'lsa ham aytiladi. Rasm yuborilishi yoki tashlanishi bilan, ikkisi ham hisobdan chiqilganda o'chadi.
 
 **Haqiqiy telefonda qo'lda tekshiriladi** (sinovlar buni ko'rmaydi), Samsung va Xiaomi'da:
 
 1. «Rasmga olish»: kamera darhol ochiladi, rasm olingach sahifada tik turadi; telefon galereyasida nusxasi qolmaydi.
 2. «Galereyadan tanlash»: ruxsat so'ralmaydi; Telegram'dan saqlangan rasm va HEIC ochiladi.
-3. Kamera ochiq turganda ilova o'ldirilsa (Developer options → «Don't keep activities»), qaytganda rasm joyida.
-4. Kamera ochiqligida va ro'yxat tekshirilayotganda buyurtma keladi: signal chaladi, javob berilgach yozilgan sonlar turibdi.
-5. Sonlar klaviaturasida vergul bor, «Omborga kirim qilish» klaviatura ustida turadi.
-6. Ro'yxat to'ldirilayotganda ilova yopib ochiladi: yozilganlari turibdi. Aloqa o'chirilib «Omborga kirim qilish» bosiladi, yoqilib yana
+3. Telefonning rasm tanlash oynasi o'chirib qo'yilsa: «Ilovani yopib, qaytadan oching» deb aytiladi, yoqib ilova qayta ochilgach ishlaydi.
+4. Kamera ochiq turganda ilova o'ldirilsa (Developer options → «Don't keep activities»), qaytganda rasm joyida.
+5. Kamera ochiqligida va ro'yxat tekshirilayotganda buyurtma keladi: signal chaladi, javob berilgach yozilgan sonlar turibdi.
+6. Sonlar klaviaturasida vergul bor, «Omborga kirim qilish» klaviatura ustida turadi.
+7. Ro'yxat to'ldirilayotganda ilova yopib ochiladi: yozilganlari turibdi. Aloqa o'chirilib «Omborga kirim qilish» bosiladi, yoqilib yana
    bosiladi: kirim bitta.

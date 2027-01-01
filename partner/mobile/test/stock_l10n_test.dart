@@ -16,6 +16,9 @@ const Set<String> _own = <String>{
   'stock.papers',
   'stock.papersText',
   'stock.noCamera',
+  'stock.notSent',
+  'stock.pickStuck',
+  'stock.sending',
   'stock.photoName',
   'stock.byHand',
 };

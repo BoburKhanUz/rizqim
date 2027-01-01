@@ -51,6 +51,7 @@ class _Picker extends ImagePickerAndroid {
   Future<List<XFile>> getMultiImageWithOptions({
     MultiImagePickerOptions options = const MultiImagePickerOptions(),
   }) async {
+    if (fails != null) throw PlatformException(code: fails!);
     limit = options.limit;
     return files;
   }
@@ -74,6 +75,11 @@ void main() {
       final img.Image sent = img.decodeJpg(big.jpeg)!;
       expect((sent.width, sent.height), (2576, 1932));
       expect(big.isSmall, isFalse);
+      // Of a long receipt only a narrow picture is left
+      final PaperPhoto long = await shrinkPhoto(
+        img.encodeJpg(_paper(1080, 9000)),
+      );
+      expect(long.isSmall, isTrue);
       final PaperPhoto little = await shrinkPhoto(
         img.encodePng(_paper(600, 800)),
       );
@@ -182,6 +188,48 @@ void main() {
       await expectLater(source.take(), throwsA(isA<CameraMissing>()));
       picker.fails = 'already_active';
       expect(await source.take(), isEmpty);
+      expect(await source.choose(4), isEmpty);
+    });
+
+    test(
+      'a cancelled camera takes nothing from who is still at work',
+      () async {
+        picker.files = <XFile>[file('$_uuid/a.jpg'), file('${_uuid}8.jpg')];
+        final List<PickedPhoto> picked = await source.choose(4);
+        picker.files = <XFile>[];
+        file('${_uuid}77.jpg', <int>[]);
+        expect(await source.take(), isEmpty);
+        expect(
+          left(),
+          unorderedEquals(<String>['$_uuid/a.jpg', '${_uuid}8.jpg']),
+        );
+        await picked.first.open();
+        await picked.last.drop();
+        expect(left(), isEmpty);
+        // Signed out: also from them
+        picker.files = <XFile>[file('$_uuid/a.jpg')];
+        await source.choose(4);
+        await source.clear();
+        expect(left(), isEmpty);
+      },
+    );
+
+    test('a gallery that gives nothing says why', () async {
+      file('$_uuid/a.jpg');
+      for (final String code in const <String>[
+        'no_valid_image_uri',
+        'missing_valid_image_uri',
+      ]) {
+        picker.fails = code;
+        await expectLater(source.choose(4), throwsA(isA<UnreadablePhoto>()));
+      }
+      expect(left(), isEmpty);
+      // The plugin forgets to take back a launch that failed, and says "already active" until the app is closed
+      picker.fails = 'ActivityNotFoundException';
+      await expectLater(source.choose(4), throwsA(isA<PickerStuck>()));
+      picker.fails = 'already_active';
+      await expectLater(source.choose(4), throwsA(isA<PickerStuck>()));
+      await expectLater(source.take(), throwsA(isA<PickerStuck>()));
     });
 
     test(

@@ -4,6 +4,7 @@ import 'package:rizqim_core/rizqim_core.dart';
 import '../../l10n/l10n.dart';
 import '../../shell/error_text.dart';
 import '../../shell/store_time.dart';
+import 'photos/paper_photos.dart';
 
 // The sentences of "Ombor", made from what a line is: the panel's `stockphoto/words.ts` in Dart.
 
@@ -289,6 +290,14 @@ String photoErrorText(AppL10n tr, PartnerException e) {
   };
   return about.isEmpty ? errorText(tr, e) : about.join(' ');
 }
+
+/// Why the camera or the gallery gave no photo.
+String pickTroubleText(AppL10n tr, PickTrouble trouble) => switch (trouble) {
+  PickTrouble.unreadable => tr.t('stock.photo.fileBad', <String, Object?>{
+    'name': tr.t('stock.photoName'),
+  }),
+  PickTrouble.stuck => tr.t('stock.pickStuck'),
+};
 
 /// Why the last press took nothing into the stock.
 List<String> troubleTexts(

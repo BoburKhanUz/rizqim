@@ -34,14 +34,12 @@ ui.Size _fit(int width, int height, int side) {
 
 /// The phone itself opens the file, whatever it can show (HEIC from Android 9). Throws [UnreadablePhoto].
 Future<PaperPhoto> shrinkPhoto(Uint8List file, {int limit = _maxBytes}) async {
-  int short = 0;
   ui.Image? image;
   try {
     // Read at the size it is sent in: 50 million pixels of a camera do not fit into the memory of a cheap phone
     final ui.Codec codec = await ui.instantiateImageCodecWithSize(
       await ui.ImmutableBuffer.fromUint8List(file),
       getTargetSize: (int width, int height) {
-        short = math.min(width, height);
         final ui.Size size = _fit(width, height, _maxSide);
         return ui.TargetImageSize(
           width: size.width.toInt(),
@@ -56,7 +54,11 @@ Future<PaperPhoto> shrinkPhoto(Uint8List file, {int limit = _maxBytes}) async {
       for (final int quality in const <int>[90, 80, 68]) {
         final Uint8List jpeg = await _encode(pixels, width, height, quality);
         if (jpeg.length <= limit) {
-          return PaperPhoto(jpeg, isSmall: short < _smallSide);
+          // Of what is sent: a long receipt becomes a narrow picture
+          return PaperPhoto(
+            jpeg,
+            isSmall: math.min(width, height) < _smallSide,
+          );
         }
       }
     }
@@ -91,7 +93,7 @@ Future<(ByteData, int, int)> _draw(ui.Image image, int side) async {
   return (pixels!, size.width.toInt(), size.height.toInt());
 }
 
-/// Off the thread of the screen: it takes about a second on a cheap phone.
+/// Off the thread of the screen.
 Future<Uint8List> _encode(ByteData pixels, int width, int height, int quality) {
   final TransferableTypedData sent = TransferableTypedData.fromList(<TypedData>[
     pixels,

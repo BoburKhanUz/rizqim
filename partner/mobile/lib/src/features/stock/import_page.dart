@@ -43,6 +43,7 @@ class _ImportPageState extends State<ImportPage> {
   late final void Function() _release;
   Route<Object?>? _route;
   bool _closing = false;
+  late ({int import, int n, PickedPhoto photo})? _retaken = widget.args.retaken;
 
   @override
   void didChangeDependencies() {
@@ -53,18 +54,19 @@ class _ImportPageState extends State<ImportPage> {
         .desk(widget.args.branchId);
     _release = _desk.watch(page: true);
     _changes = _desk.changes.listen((void _) {
-      if (mounted) setState(() {});
+      if (!mounted) return;
+      setState(() {});
+      unawaited(_sendRetaken());
     });
-    unawaited(_begin());
+    unawaited(_desk.read());
   }
 
-  Future<void> _begin() async {
-    await _desk.read();
-    final ({int import, int n, PickedPhoto photo})? retaken =
-        widget.args.retaken;
-    if (retaken == null) return;
+  /// Once the server has said whether the photo is still wanted.
+  Future<void> _sendRetaken() async {
+    final ({int import, int n, PickedPhoto photo})? retaken = _retaken;
+    if (retaken == null || _desk.step == StockStep.loading) return;
+    _retaken = null;
     final bool wanted =
-        mounted &&
         _desk.current?.id == retaken.import &&
         _desk.current!.photos.any(
           (StockPhoto p) => p.n == retaken.n && p.isFailed,
@@ -76,6 +78,7 @@ class _ImportPageState extends State<ImportPage> {
 
   @override
   void dispose() {
+    unawaited(_retaken?.photo.drop());
     unawaited(_changes?.cancel());
     _release();
     super.dispose();

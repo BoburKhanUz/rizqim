@@ -21,16 +21,24 @@ class CameraMissing implements Exception {
   const CameraMissing();
 }
 
+/// The phone did not open the camera or the gallery, and will not until the app is started again.
+class PickerStuck implements Exception {
+  const PickerStuck();
+}
+
 /// Where photos come from. An empty answer: the person changed their mind.
 abstract interface class PhotoSource {
-  /// Throws [CameraMissing].
+  /// Throws [CameraMissing], [PickerStuck].
   Future<List<PickedPhoto>> take();
 
-  /// At most [max] are asked for; an old phone's picker may give more.
+  /// At most [max] are asked for; an old phone's picker may give more. Throws [UnreadablePhoto], [PickerStuck].
   Future<List<PickedPhoto>> choose(int max);
 
   /// What was taken or chosen when Android had closed the app meanwhile; asked once, at the start.
   Future<List<PickedPhoto>> lost();
+
+  /// No copy of any photo stays, also of those given out.
+  Future<void> clear();
 }
 
 /// The phone's camera app and the system's photo picker: neither needs a permission.
@@ -43,63 +51,81 @@ class PhonePhotoSource implements PhotoSource {
   final ImagePickerAndroid _picker;
   final Future<Directory> Function() _folder;
 
-  @override
-  Future<List<PickedPhoto>> take() async {
-    final XFile? file;
-    try {
-      file = await _picker.getImageFromSource(source: ImageSource.camera);
-    } on PlatformException catch (e) {
-      // The camera is open already: a second press
-      if (e.code == 'already_active') return const <PickedPhoto>[];
-      throw const CameraMissing();
-    }
-    if (file != null) return <PickedPhoto>[_File(file)];
-    // The picker leaves the empty file it gave to the camera
-    await _sweep();
-    return const <PickedPhoto>[];
-  }
+  /// The copies that were given out and are still to be opened or dropped.
+  final Set<String> _out = <String>{};
+  bool _stuck = false;
 
   @override
-  Future<List<PickedPhoto>> choose(int max) async {
-    try {
-      if (max < 2) {
-        final XFile? file = await _picker.getImageFromSource(
-          source: ImageSource.gallery,
+  Future<List<PickedPhoto>> take() => _ask(
+    () => _picker.getImageFromSource(source: ImageSource.camera),
+    (XFile? file) => <XFile>[?file],
+  );
+
+  @override
+  Future<List<PickedPhoto>> choose(int max) => max < 2
+      ? _ask(
+          () => _picker.getImageFromSource(source: ImageSource.gallery),
+          (XFile? file) => <XFile>[?file],
+        )
+      : _ask(
+          () => _picker.getMultiImageWithOptions(
+            options: MultiImagePickerOptions(limit: max),
+          ),
+          (List<XFile> files) => files,
         );
-        return <PickedPhoto>[if (file != null) _File(file)];
+
+  Future<List<PickedPhoto>> _ask<T>(
+    Future<T> Function() open,
+    List<XFile> Function(T answer) filesOf,
+  ) async {
+    try {
+      final List<XFile> files = filesOf(await open());
+      // The picker leaves the empty file it gave to the camera
+      if (files.isEmpty) await _sweep();
+      return _give(files);
+    } on PlatformException catch (e) {
+      switch (e.code) {
+        // It is open already: a second press
+        case 'already_active' when !_stuck:
+          return const <PickedPhoto>[];
+        case 'no_available_camera' || 'camera_access_denied':
+          throw const CameraMissing();
+        case 'no_valid_image_uri' || 'missing_valid_image_uri':
+          await _sweep();
+          throw const UnreadablePhoto();
+        default:
+          // image_picker_android does not take back a launch that threw: from now on it says "already active"
+          _stuck = true;
+          throw const PickerStuck();
       }
-      return <PickedPhoto>[
-        for (final XFile f in await _picker.getMultiImageWithOptions(
-          options: MultiImagePickerOptions(limit: max),
-        ))
-          _File(f),
-      ];
-    } on PlatformException {
-      return const <PickedPhoto>[];
     }
   }
+
+  List<PickedPhoto> _give(Iterable<XFile> files) => <PickedPhoto>[
+    for (final XFile file in files) _File(file.path, _out),
+  ];
 
   @override
   Future<List<PickedPhoto>> lost() async {
     List<PickedPhoto> found = const <PickedPhoto>[];
     try {
       final LostDataResponse lost = await _picker.getLostData();
-      found = <PickedPhoto>[
-        for (final XFile f
-            in lost.files ?? <XFile>[if (lost.file != null) lost.file!])
-          _File(f),
-      ];
+      found = _give(lost.files ?? <XFile>[?lost.file]);
     } on PlatformException {
       // Nothing to get back
     }
-    await _sweep(
-      but: <String>{for (final PickedPhoto p in found) (p as _File).path},
-    );
+    await _sweep();
     return found;
   }
 
+  @override
+  Future<void> clear() {
+    _out.clear();
+    return _sweep();
+  }
+
   /// The picker's copies nobody will ask for: of a cancelled camera, of an app that was closed.
-  Future<void> _sweep({Set<String> but = const <String>{}}) async {
+  Future<void> _sweep() async {
     try {
       await for (final FileSystemEntity e in (await _folder()).list()) {
         final String name = e.uri.pathSegments.lastWhere(
@@ -108,7 +134,7 @@ class PhonePhotoSource implements PhotoSource {
         final bool copy = e is Directory
             ? _copyFolder.hasMatch(name)
             : _cameraFile.hasMatch(name);
-        if (copy && !but.any((String path) => path.startsWith(e.path))) {
+        if (copy && !_out.any((String path) => path.startsWith(e.path))) {
           await e.delete(recursive: true);
         }
       }
@@ -124,11 +150,12 @@ final RegExp _cameraFile = RegExp('$_uuid\\d*\\.jpg\$');
 final RegExp _copyFolder = RegExp('$_uuid\$');
 
 class _File implements PickedPhoto {
-  _File(this._file);
+  _File(this.path, this._out) {
+    _out.add(path);
+  }
 
-  final XFile _file;
-
-  String get path => _file.path;
+  final String path;
+  final Set<String> _out;
 
   @override
   Future<PaperPhoto> open() async {
@@ -143,6 +170,7 @@ class _File implements PickedPhoto {
 
   @override
   Future<void> drop() async {
+    _out.remove(path);
     final File file = File(path);
     final bool alone = _copyFolder.hasMatch(
       file.parent.uri.pathSegments.lastWhere(

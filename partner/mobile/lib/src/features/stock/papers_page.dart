@@ -7,7 +7,7 @@ import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../../services.dart';
-import '../orders/order_widgets.dart' show BusyButton;
+import '../orders/order_widgets.dart' show BusyButton, askSure;
 import 'import_page.dart';
 import 'photos/paper_photos.dart';
 import 'photos/photo_shrink.dart';
@@ -59,6 +59,9 @@ class _PapersPageState extends State<PapersPage> {
   List<String> _problems = const <String>[];
   bool _sending = false;
 
+  /// Photos are being made ready, also one that was removed meanwhile.
+  bool _opening = false;
+
   /// The server has the photos, or the page is left: nothing of them is kept any more.
   bool _over = false;
 
@@ -79,7 +82,8 @@ class _PapersPageState extends State<PapersPage> {
 
   @override
   void dispose() {
-    _finish();
+    // On their way they are kept until the answer ([_left])
+    if (!_sending) _finish();
     super.dispose();
   }
 
@@ -103,7 +107,10 @@ class _PapersPageState extends State<PapersPage> {
 
   Future<void> _add() async {
     final PaperPhotos photos = _services!.photos;
-    final List<PickedPhoto> picked = await photos.pick(
+    final (
+      photos: List<PickedPhoto> picked,
+      :PickTrouble? trouble,
+    ) = await photos.pick(
       camera: !photos.noCamera,
       max: StockDesk.photosMax - _places.length,
       before: PaperPhotos.state(
@@ -112,14 +119,14 @@ class _PapersPageState extends State<PapersPage> {
         pages: <PaperPhoto>[for (final _Place p in _places) ?p.photo],
       ),
     );
-    if (mounted) return _take(picked);
+    if (mounted) return _take(picked, trouble: trouble);
     for (final PickedPhoto photo in picked) {
       unawaited(photo.drop());
     }
     unawaited(photos.tray.drop());
   }
 
-  Future<void> _take(List<PickedPhoto> picked) async {
+  Future<void> _take(List<PickedPhoto> picked, {PickTrouble? trouble}) async {
     final int room = StockDesk.photosMax - _places.length;
     final List<(_Place, PickedPhoto)> mine = <(_Place, PickedPhoto)>[
       for (final PickedPhoto photo in picked.take(room)) (_Place(), photo),
@@ -129,8 +136,10 @@ class _PapersPageState extends State<PapersPage> {
     }
     if (mine.isNotEmpty) _desk.photosChanged();
     setState(() {
+      _opening = true;
       _places.addAll(mine.map(((_Place, PickedPhoto) m) => m.$1));
       _problems = <String>[
+        if (trouble != null) pickTroubleText(context.tr, trouble),
         if (picked.length > room)
           context.tr.t('stock.photo.tooMany', <String, Object?>{
             'n': StockDesk.photosMax,
@@ -149,21 +158,20 @@ class _PapersPageState extends State<PapersPage> {
       } on UnreadablePhoto {
         // Said below
       }
-      if (!mounted) return;
+      // Those after it are still to be dropped
+      if (!mounted) continue;
       setState(() {
         place.photo = ready;
         if (ready != null) return;
         _places.remove(place);
-        final AppL10n tr = context.tr;
         _problems = <String>[
           ..._problems,
-          tr.t('stock.photo.fileBad', <String, Object?>{
-            'name': tr.t('stock.photoName'),
-          }),
+          pickTroubleText(context.tr, PickTrouble.unreadable),
         ];
       });
       await _keep();
     }
+    if (mounted) setState(() => _opening = false);
   }
 
   void _remove(_Place place) {
@@ -181,29 +189,102 @@ class _PapersPageState extends State<PapersPage> {
       _sending = true;
       _problems = const <String>[];
     });
+    final AppL10n tr = context.tr;
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final NavigatorState navigator = Navigator.of(context);
+    final ({int user, int store})? owner = _data.stockPhotos.owner;
+    String? sent;
     StockImport? open;
     try {
       open = await _desk.start(
         <Uint8List>[for (final _Place p in _places) p.photo!.jpeg],
         anyway: anyway,
-        onSend: (String key) => _keep(key: key),
+        onSend: (String key) => _keep(key: sent = key),
       );
     } on PartnerException catch (e) {
-      if (!mounted) return;
+      final String problem = photoErrorText(tr, e);
+      if (!mounted) {
+        if (_data.stockPhotos.owner != owner) return _finish();
+        return _left(
+          messenger,
+          navigator,
+          tr,
+          problem,
+          sent: e.leavesUnsure ? sent : null,
+        );
+      }
       return setState(() {
         _sending = false;
-        _problems = <String>[photoErrorText(context.tr, e)];
+        _problems = <String>[problem];
       });
     }
-    if (!mounted) return;
+    if (!mounted) {
+      return open == null
+          ? _finish()
+          : _left(messenger, navigator, tr, tr.t('stock.photo.otherTitle'));
+    }
     if (open == null) return _go();
     final bool? fresh = await _askOther();
-    if (!mounted) return;
+    if (!mounted) return _finish();
     setState(() => _sending = false);
     if (fresh == null) return;
     if (fresh) return _start(anyway: true);
     await _desk.openWith(open);
-    if (mounted) _go();
+    mounted ? _go() : _finish();
+  }
+
+  /// The page was left and the photos did not go through: said wherever the person is, with the way back to them.
+  void _left(
+    ScaffoldMessengerState messenger,
+    NavigatorState navigator,
+    AppL10n tr,
+    String problem, {
+    String? sent,
+  }) {
+    if (!messenger.mounted) return _finish();
+    messenger.hideCurrentSnackBar();
+    unawaited(
+      messenger
+          .showSnackBar(
+            SnackBar(
+              duration: const Duration(seconds: 12),
+              persist: false,
+              content: Text('${tr.t('stock.notSent')} $problem'),
+              action: SnackBarAction(
+                label: tr.t('stock.papers'),
+                onPressed: () => unawaited(
+                  navigator.pushNamed<Object?>(
+                    papersRoute,
+                    arguments: PapersArgs(
+                      _branch,
+                      pages: <PaperPhoto>[
+                        for (final _Place p in _places) ?p.photo,
+                      ],
+                      sentKey: sent,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          )
+          .closed
+          .then((SnackBarClosedReason why) {
+            if (why != SnackBarClosedReason.action) _finish();
+          }),
+    );
+  }
+
+  /// Photos that are ready are not thrown away by one wrong press.
+  Future<void> _askLeave() async {
+    final AppL10n tr = context.tr;
+    final bool sure = await askSure(
+      context,
+      title: tr.t('stock.photo.discardTitle'),
+      yes: tr.t('stock.photo.discardYes'),
+      no: tr.t('stock.photo.discardNo'),
+      danger: true,
+    );
+    if (sure && mounted) Navigator.of(context).pop();
   }
 
   void _go() {
@@ -249,60 +330,74 @@ class _PapersPageState extends State<PapersPage> {
     final RzColors c = context.rz;
     final String? where = branchLine(tr, _data, _branch);
     final bool gallery = _services!.photos.noCamera;
-    return Scaffold(
-      appBar: AppBar(title: Text(tr.t('stock.papers'))),
-      body: StepFrame(
-        problems: <String>[if (gallery) tr.t('stock.noCamera'), ..._problems],
-        actions: <Widget>[
-          BusyButton(
-            key: const Key('papers-read'),
-            label: tr.t('stock.photo.read'),
-            busy: _sending,
-            onPressed: _preparing || _places.isEmpty
-                ? null
-                : () => unawaited(_start()),
-          ),
-        ],
-        children: <Widget>[
-          Text(
-            <String>[
-              tr.t('stock.papersText'),
-              if (where != null) '$where.',
-            ].join(' '),
-            style: RzType.body.copyWith(color: c.fgMuted),
-          ),
-          const SizedBox(height: 14),
-          AbsorbPointer(
-            absorbing: _sending,
-            child: LayoutBuilder(
-              builder: (BuildContext context, BoxConstraints box) {
-                final double width = (box.maxWidth - 12) / 2;
-                return Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
-                  children: <Widget>[
-                    for (final (int i, _Place place) in _places.indexed)
-                      _Paper(
-                        key: ObjectKey(place),
-                        n: i + 1,
-                        photo: place.photo,
-                        width: width,
-                        onRemove: () => _remove(place),
-                      ),
-                    if (_places.length < StockDesk.photosMax)
-                      _AddTile(
-                        width: width,
-                        icon: gallery
-                            ? Icons.image_outlined
-                            : Icons.photo_camera_outlined,
-                        onTap: () => unawaited(_add()),
-                      ),
-                  ],
-                );
-              },
+    return PopScope<Object?>(
+      canPop: _places.isEmpty || _sending,
+      onPopInvokedWithResult: (bool didPop, Object? _) {
+        if (!didPop) unawaited(_askLeave());
+      },
+      child: Scaffold(
+        appBar: AppBar(title: Text(tr.t('stock.papers'))),
+        body: StepFrame(
+          problems: <String>[if (gallery) tr.t('stock.noCamera'), ..._problems],
+          actions: <Widget>[
+            if (_sending)
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  tr.t('stock.sending'),
+                  style: RzType.body.copyWith(color: c.fg),
+                ),
+              ),
+            BusyButton(
+              key: const Key('papers-read'),
+              label: tr.t('stock.photo.read'),
+              busy: _sending,
+              onPressed: _preparing || _places.isEmpty
+                  ? null
+                  : () => unawaited(_start()),
             ),
-          ),
-        ],
+          ],
+          children: <Widget>[
+            Text(
+              <String>[
+                tr.t('stock.papersText'),
+                if (where != null) '$where.',
+              ].join(' '),
+              style: RzType.body.copyWith(color: c.fgMuted),
+            ),
+            const SizedBox(height: 14),
+            AbsorbPointer(
+              absorbing: _sending,
+              child: LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints box) {
+                  final double width = (box.maxWidth - 12) / 2;
+                  return Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: <Widget>[
+                      for (final (int i, _Place place) in _places.indexed)
+                        _Paper(
+                          key: ObjectKey(place),
+                          n: i + 1,
+                          photo: place.photo,
+                          width: width,
+                          onRemove: () => _remove(place),
+                        ),
+                      if (_places.length < StockDesk.photosMax)
+                        _AddTile(
+                          width: width,
+                          icon: gallery
+                              ? Icons.image_outlined
+                              : Icons.photo_camera_outlined,
+                          onTap: _opening ? null : () => unawaited(_add()),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -399,13 +494,15 @@ class _AddTile extends StatelessWidget {
 
   final double width;
   final IconData icon;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final RzColors c = context.rz;
+    final bool isOn = onTap != null;
     return Semantics(
       button: true,
+      enabled: isOn,
       child: CustomPaint(
         foregroundPainter: _Dashes(c.fgSubtle),
         child: Material(
@@ -425,13 +522,13 @@ class _AddTile extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: <Widget>[
-                    Icon(icon, size: 26, color: c.brand),
+                    Icon(icon, size: 26, color: isOn ? c.brand : c.fgSubtle),
                     const SizedBox(height: 8),
                     Text(
                       context.tr.t('stock.photo.morePhoto'),
                       textAlign: TextAlign.center,
                       style: RzType.body.copyWith(
-                        color: c.fg,
+                        color: isOn ? c.fg : c.fgSubtle,
                         fontWeight: FontWeight.w700,
                       ),
                     ),

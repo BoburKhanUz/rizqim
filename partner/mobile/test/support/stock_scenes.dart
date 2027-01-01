@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:partner_data/partner_data.dart';
@@ -256,6 +258,20 @@ final Map<String, SceneOpener> stockScenes = <String, SceneOpener>{
     ]);
     await openStock(t, w, l);
     await tapKey(t, 'stock-choose');
+    await tapKey(t, 'papers-read');
+  },
+  'stock_sending': (WidgetTester t, ShellWorld w, SceneLook l) async {
+    _before(w);
+    w.server.faults.add(
+      FakeFault(
+        path: RegExp(r'/stock/imports$'),
+        method: 'POST',
+        kind: FaultKind.slow,
+        gate: Completer<void>(),
+      ),
+    );
+    await openStock(t, w, l);
+    await tapKey(t, 'stock-take');
     await tapKey(t, 'papers-read');
   },
   'stock_failed': (WidgetTester t, ShellWorld w, SceneLook l) async {

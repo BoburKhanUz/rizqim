@@ -4,6 +4,15 @@ import 'photo_shrink.dart';
 import 'photo_source.dart';
 import 'photo_tray.dart';
 
+/// Why there is no photo.
+enum PickTrouble {
+  /// What was chosen cannot be opened.
+  unreadable,
+
+  /// The phone opens neither the camera nor the gallery: the app has to be started again.
+  stuck,
+}
+
 /// The photos of a paper on this phone: where they come from, and what is kept of them until the server has them.
 class PaperPhotos {
   PaperPhotos({PhotoSource? source, PhotoTray? tray})
@@ -13,26 +22,34 @@ class PaperPhotos {
   final PhotoSource source;
   final PhotoTray tray;
 
-  /// The camera did not open: until the app is started again photos come from the gallery.
+  /// The camera did not open the last time: photos come from the gallery.
   bool noCamera = false;
   bool _picking = false;
   bool _asked = false;
 
-  /// The camera or the gallery, one at a time; empty: nothing was chosen, or the camera did not open ([noCamera]).
-  /// What was going on ([before]) is kept first: a cheap phone closes the app while its camera is open.
-  Future<List<PickedPhoto>> pick({
+  /// The camera or the gallery, one at a time; no photos: nothing was chosen, the camera did not open ([noCamera]), or
+  /// the trouble says why. What was going on ([before]) is kept first: a cheap phone closes the app while its camera is open.
+  Future<({List<PickedPhoto> photos, PickTrouble? trouble})> pick({
     required bool camera,
     required int max,
     required TrayState before,
   }) async {
-    if (_picking) return const <PickedPhoto>[];
+    const List<PickedPhoto> none = <PickedPhoto>[];
+    if (_picking) return (photos: none, trouble: null);
     _picking = true;
     try {
       await tray.keep(before);
-      return camera ? await source.take() : await source.choose(max);
+      if (!camera) return (photos: await source.choose(max), trouble: null);
+      final List<PickedPhoto> taken = await source.take();
+      noCamera = false;
+      return (photos: taken, trouble: null);
     } on CameraMissing {
       noCamera = true;
-      return const <PickedPhoto>[];
+      return (photos: none, trouble: null);
+    } on UnreadablePhoto {
+      return (photos: none, trouble: PickTrouble.unreadable);
+    } on PickerStuck {
+      return (photos: none, trouble: PickTrouble.stuck);
     } finally {
       _picking = false;
     }
@@ -63,6 +80,12 @@ class PaperPhotos {
     }
     await tray.drop();
     return null;
+  }
+
+  /// Somebody signed out: nothing of them stays.
+  Future<void> forget() async {
+    await tray.drop();
+    await source.clear();
   }
 
   /// A new state of [data]'s person.

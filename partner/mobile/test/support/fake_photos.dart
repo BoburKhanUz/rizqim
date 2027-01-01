@@ -59,8 +59,12 @@ class FakePickedPhoto implements PickedPhoto {
   /// Its copy on the phone is deleted.
   bool gone = false;
 
+  /// How long it takes to make it ready.
+  Future<void>? wait;
+
   @override
   Future<PaperPhoto> open() async {
+    await wait;
     gone = true;
     if (bad) throw const UnreadablePhoto();
     return PaperPhoto(paperJpeg(n), isSmall: isSmall);
@@ -82,12 +86,16 @@ class FakePhotoSource implements PhotoSource {
   final List<String> asked = <String>[];
   final List<FakePickedPhoto> given = <FakePickedPhoto>[];
 
+  /// What it throws instead of a photo.
+  Object? fails;
+
   /// Called while the camera or the gallery is open.
   Future<void> Function()? whileOpen;
 
   Future<List<PickedPhoto>> _give(String from) async {
     asked.add(from);
     await whileOpen?.call();
+    if (fails case final Object e) throw e;
     final List<FakePickedPhoto> photos = next.isEmpty
         ? <FakePickedPhoto>[FakePickedPhoto(++_serial)]
         : next.removeAt(0);
@@ -113,6 +121,13 @@ class FakePhotoSource implements PhotoSource {
     lostPhotos = <FakePickedPhoto>[];
     given.addAll(photos);
     return photos;
+  }
+
+  @override
+  Future<void> clear() async {
+    for (final FakePickedPhoto photo in given) {
+      photo.gone = true;
+    }
   }
 }
 

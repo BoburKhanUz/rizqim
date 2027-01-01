@@ -7,8 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:partner_data/partner_data.dart';
 import 'package:partner_data/testing.dart';
 import 'package:rizqim_api/rizqim_api.dart' show MemoryKeyValueStore;
+import 'package:rizqim_partner/src/features/stock/photos/photo_shrink.dart';
+import 'package:rizqim_partner/src/features/stock/photos/photo_source.dart';
 import 'package:rizqim_partner/src/features/stock/photos/photo_tray.dart';
 import 'package:rizqim_partner/src/shell/notice.dart';
+import 'package:rizqim_ui/rizqim_ui.dart' show EmptyState;
 
 import 'support/fake_photos.dart';
 import 'support/shell_harness.dart';
@@ -102,6 +105,14 @@ void main() {
       await goBack(t);
       expect(find.byKey(_tab), findsNothing);
       expect(find.text('Buyurtmalar'), findsWidgets);
+      // It comes back: nobody is pulled away from where they are now
+      w.server.stores[7]!.stockPhoto = true;
+      await read(t, w);
+      expect(find.byKey(_tab), findsOneWidget);
+      expect(
+        t.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        0,
+      );
       expect(t.takeException(), isNull);
       await closeApp(t, w);
     });
@@ -203,8 +214,109 @@ void main() {
       expect(w.tray.state!.pages, hasLength(3));
       // No copy of any of them stays on the phone
       expect(w.photos.given.every((FakePickedPhoto p) => p.gone), isTrue);
-      await goBack(t);
+      // Ready photos are not thrown away by one wrong press
+      await t.binding.handlePopRoute();
+      await settle(t);
+      await tapKey(t, 'sure-no');
+      expect(w.tray.state!.pages, hasLength(3));
+      await t.binding.handlePopRoute();
+      await settle(t);
+      await tapKey(t, 'sure-yes');
+      expect(_key('papers-read'), findsNothing);
       expect(w.tray.state, isNull);
+      await closeApp(t, w);
+    });
+
+    testWidgets('one is made ready after another: no other is asked for '
+        'meanwhile, and none stays when the page is left', (t) async {
+      final ShellWorld w = ShellWorld();
+      stockOn(w);
+      final Completer<void> ready = Completer<void>();
+      final List<FakePickedPhoto> three = <FakePickedPhoto>[
+        for (int n = 1; n < 4; n++) FakePickedPhoto(n)..wait = ready.future,
+      ];
+      w.photos.next.add(three);
+      await openStock(t, w);
+      await tapKey(t, 'stock-choose');
+      await tapKey(t, 'papers-add');
+      expect(w.photos.asked, <String>['gallery:4']);
+      await tapKey(t, 'paper-remove-1');
+      await tapKey(t, 'papers-add');
+      expect(w.photos.asked, <String>['gallery:4']);
+      await goBack(t);
+      ready.complete();
+      await settle(t);
+      expect(
+        <bool>[for (final FakePickedPhoto p in three) p.gone],
+        <bool>[
+          true, true, true, //
+        ],
+      );
+      await closeApp(t, w);
+    });
+
+    testWidgets('on their way: said, and one can go back', (t) async {
+      final ShellWorld w = ShellWorld();
+      stockOn(w);
+      await openStock(t, w);
+      for (final bool arrives in const <bool>[false, true]) {
+        await tapKey(t, 'stock-take');
+        final Completer<void> gate = Completer<void>();
+        w.server.faults.addAll(<FakeFault>[
+          FakeFault(
+            path: RegExp(r'/stock/imports$'),
+            method: 'POST',
+            kind: arrives ? FaultKind.slow : FaultKind.noAnswer,
+            gate: gate,
+          ),
+        ]);
+        await tapKey(t, 'papers-read');
+        expect(
+          find.textContaining('Orqaga qaytsangiz ham yuborish davom etadi'),
+          findsOneWidget,
+        );
+        await t.binding.handlePopRoute();
+        await settle(t);
+        expect(_key('stock-take'), findsOneWidget);
+        expect(w.tray.state!.pages, hasLength(1));
+        gate.complete();
+        await settle(t);
+        if (arrives) {
+          expect(w.tray.state, isNull);
+          expect(_key('stock-open'), findsOneWidget);
+          continue;
+        }
+        // Not lost without a word
+        expect(find.textContaining('Rasmlar yuborilmadi.'), findsOneWidget);
+        await t.tap(
+          find.descendant(
+            of: find.byType(SnackBar),
+            matching: find.text("Qog'oz rasmlari"),
+          ),
+        );
+        await settle(t);
+        expect(_key('paper-remove-1'), findsOneWidget);
+        await goBack(t);
+      }
+      await closeApp(t, w);
+    });
+
+    testWidgets('the phone opens no gallery: what to do is said', (t) async {
+      final ShellWorld w = ShellWorld();
+      stockOn(w);
+      await openStock(t, w);
+      w.photos.fails = const PickerStuck();
+      await tapKey(t, 'stock-choose');
+      expect(find.textContaining('Ilovani yopib'), findsOneWidget);
+      w.photos.fails = const UnreadablePhoto();
+      await tapKey(t, 'stock-choose');
+      expect(find.textContaining('Ilovani yopib'), findsNothing);
+      expect(find.textContaining('Rasm ochilmadi'), findsOneWidget);
+      w.photos.fails = null;
+      await tapKey(t, 'stock-choose');
+      w.photos.fails = const PickerStuck();
+      await tapKey(t, 'papers-add');
+      expect(find.textContaining('Ilovani yopib'), findsOneWidget);
       await closeApp(t, w);
     });
 
@@ -221,6 +333,14 @@ void main() {
       await tapKey(t, 'papers-read');
       await untilRead(t);
       expect(_key('check-main'), findsOneWidget);
+      // It opens after all: it is asked first again
+      await goBack(t);
+      w.photos.hasCamera = true;
+      await tapKey(t, 'stock-take');
+      await tapKey(t, 'papers-add');
+      expect(w.photos.asked.skip(3), <String>['camera', 'camera']);
+      await goBack(t);
+      expect(_key('stock-no-camera'), findsNothing);
       await closeApp(t, w);
     });
 
@@ -356,6 +476,44 @@ void main() {
       await closeApp(t, next);
     });
 
+    testWidgets('by the camera, for a photo that is taken again, and the '
+        'server is not heard at first', (t) async {
+      final ShellWorld w = ShellWorld();
+      stockOn(w);
+      w.server.stockPhotos.next.add(const FakePaper.failed('unreadable'));
+      await openStock(t, w);
+      await readPaper(t, w);
+      final ShellWorld next = await killed(t, w, 'failed-again');
+      next.server.faults.add(
+        FakeFault(path: '/stock/imports', kind: FaultKind.noAnswer),
+      );
+      await openApp(t, next);
+      expect(next.photos.given.single.gone, isFalse);
+      await t.tap(find.text('Qayta urinish'));
+      await untilRead(t);
+      await untilRead(t);
+      expect(_key('check-main'), findsOneWidget);
+      await closeApp(t, next);
+    });
+
+    testWidgets('by the camera: a page that was opened meanwhile is not '
+        'closed', (t) async {
+      final ShellWorld w = ShellWorld();
+      stockOn(w);
+      await openStock(t, w);
+      final ShellWorld next = await killed(t, w, 'stock-take');
+      // The section comes after the person has gone to the settings
+      next.server.stores[7]!.stockPhoto = false;
+      await openApp(t, next);
+      await tapKey(t, 'shell-settings');
+      next.server.stores[7]!.stockPhoto = true;
+      await read(t, next);
+      expect(_key('papers-read'), findsNothing);
+      await goBack(t);
+      expect(_key('paper-remove-1'), findsOneWidget);
+      await closeApp(t, next);
+    });
+
     testWidgets('long ago, or by somebody else: nothing opens or stays', (
       t,
     ) async {
@@ -408,9 +566,13 @@ void main() {
       await openStock(t, w);
       await tapKey(t, 'stock-take');
       expect(w.tray.state, isNotNull);
+      // One the page was not given yet
+      final FakePickedPhoto late = FakePickedPhoto(2);
+      w.photos.given.add(late);
       w.server.revoke(31);
       await read(t, w);
       expect(w.tray.state, isNull);
+      expect(late.gone, isTrue);
       await closeApp(t, w);
     });
   });
@@ -470,9 +632,21 @@ void main() {
         final ShellWorld w = ShellWorld();
         stockOn(w);
         w.server.stockPhotos.next.add(invoiceAsking());
+        // The empty list of orders, under this page, is higher than a phone on its side
+        final void Function(FlutterErrorDetails)? was = FlutterError.onError;
+        FlutterError.onError = (FlutterErrorDetails e) {
+          final bool isTheirs =
+              e.informationCollector?.call().any(
+                (DiagnosticsNode n) =>
+                    n is DiagnosticsDebugCreator &&
+                    (n.value! as DebugCreator).element
+                            .findAncestorWidgetOfExactType<EmptyState>() !=
+                        null,
+              ) ??
+              false;
+          if (!isTheirs) was?.call(e);
+        };
         await openStock(t, w, SceneLook(size: size, textScale: scale));
-        // The empty list of orders is higher than a phone on its side: not of this section
-        t.takeException();
         await readPaper(t, w);
         final StockRow flour = rowOf(w, 'Un (oliy nav)');
         final String each = fieldOf(flour, OpenPlace.each);
@@ -516,6 +690,7 @@ void main() {
         await showKeyboard(t, height: keyboard);
         await tapKey(t, 'sheet-save');
         await hideKeyboard(t);
+        FlutterError.onError = was;
         expect(_key('sheet-save'), findsNothing);
         await closeApp(t, w);
       });
@@ -602,6 +777,38 @@ void main() {
       setAppState(t, toFront);
       await settle(t);
       await closeApp(t, w);
+    });
+
+    testWidgets('the sheet or the photo closes alone when the list is gone', (
+      t,
+    ) async {
+      for (final bool sheet in const <bool>[true, false]) {
+        final ShellWorld w = ShellWorld();
+        stockOn(w);
+        await openStock(t, w);
+        await readPaper(t, w);
+        sheet
+            ? await openLine(t, deskOf(w).tally.rows.first)
+            : await tapKey(t, 'check-photo');
+        final PartnerData other = w.server.data(
+          store: MemoryKeyValueStore(),
+          live: FakePartnerLive(),
+        );
+        unawaited(w.server.signIn(other, staffId: 31));
+        await settle(t);
+        final StockDesk theirs = other.stockPhotos.desk(12);
+        unawaited(theirs.look());
+        await settle(t);
+        unawaited(theirs.apply());
+        await settle(t);
+        expect(_receipts(w), 1);
+        // The news comes twice before the sheet is gone
+        unawaited(deskOf(w).read().then((void _) => deskOf(w).read()));
+        await settle(t);
+        expect(_key('import-on'), findsOneWidget);
+        unawaited(other.dispose());
+        await closeApp(t, w);
+      }
     });
 
     testWidgets('a comma stays one key by key and pasted, of pieces too', (

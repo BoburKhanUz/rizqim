@@ -37,6 +37,21 @@ const L10nTable stockL10n = <String, L10nText>{
     ru: 'Если страниц несколько, добавьте все.',
     en: 'If it has several pages, add them all.',
   ),
+  'stock.pickStuck': L10nText(
+    uz: 'Telefon rasm oynasini ochmadi. Ilovani yopib, qaytadan oching.',
+    ru: 'Телефон не открыл окно с фото. Закройте приложение и откройте снова.',
+    en: 'The phone did not open the photo window. Close the app and open it again.',
+  ),
+  'stock.sending': L10nText(
+    uz: 'Rasmlar yuborilmoqda. Orqaga qaytsangiz ham yuborish davom etadi.',
+    ru: 'Фото отправляются. Можно вернуться назад, отправка продолжится.',
+    en: 'The photos are being sent. You can go back, it goes on.',
+  ),
+  'stock.notSent': L10nText(
+    uz: 'Rasmlar yuborilmadi.',
+    ru: 'Фото не отправлены.',
+    en: 'The photos were not sent.',
+  ),
   'stock.noCamera': L10nText(
     uz: 'Kamera ochilmadi. Rasmni galereyadan tanlang.',
     ru: 'Камера не открылась. Выберите фото из галереи.',

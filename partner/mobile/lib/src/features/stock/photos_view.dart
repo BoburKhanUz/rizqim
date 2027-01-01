@@ -225,7 +225,7 @@ class Retaking extends StatefulWidget {
 
 class RetakingState extends State<Retaking> {
   bool _preparing = false;
-  bool _bad = false;
+  PickTrouble? _trouble;
 
   bool get isBusy => _preparing || widget.desk.busy;
 
@@ -235,10 +235,8 @@ class RetakingState extends State<Retaking> {
     final AppL10n tr = context.tr;
     return <String>[
       if (_photos.noCamera) tr.t('stock.noCamera'),
-      if (_bad)
-        tr.t('stock.photo.fileBad', <String, Object?>{
-          'name': tr.t('stock.photoName'),
-        }),
+      if (_trouble case final PickTrouble trouble?)
+        pickTroubleText(tr, trouble),
       if (widget.desk.photoTrouble case (
         n: int _,
         :final PartnerException error,
@@ -252,8 +250,11 @@ class RetakingState extends State<Retaking> {
     final StockDesk desk = widget.desk;
     final int? id = desk.current?.id;
     if (isBusy || id == null) return;
-    setState(() => _bad = false);
-    final List<PickedPhoto> picked = await photos.pick(
+    setState(() => _trouble = null);
+    final (
+      photos: List<PickedPhoto> picked,
+      :PickTrouble? trouble,
+    ) = await photos.pick(
       camera: !photos.noCamera,
       max: 1,
       before: PaperPhotos.state(
@@ -267,7 +268,7 @@ class RetakingState extends State<Retaking> {
       unawaited(extra.drop());
     }
     if (picked.isEmpty) {
-      if (mounted) setState(() {});
+      if (mounted) setState(() => _trouble = trouble);
       return;
     }
     if (!mounted || desk.current?.id != id) return picked.first.drop();
@@ -276,7 +277,7 @@ class RetakingState extends State<Retaking> {
     if (!mounted) return;
     setState(() {
       _preparing = false;
-      _bad = !sent;
+      _trouble = sent ? null : PickTrouble.unreadable;
     });
   }
 
