@@ -1,5 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:partner_data/partner_data.dart';
 import 'package:partner_data/src/models/json.dart' show Json, jsonOf;
+import 'package:partner_data/testing.dart' show flatJpeg;
 import 'package:rizqim_api/rizqim_api.dart' show RealtimeConfig;
 import 'package:test/test.dart';
 
@@ -1462,6 +1465,73 @@ serverScenarios = <String, Future<void> Function(CheckRun)>{
         );
         expect((await sms.load(id)).phones, isEmpty);
       },
+
+  'a paper goes from its photo into the stock, once': (CheckRun run) async {
+    final CheckStore store = await run.server.store();
+    final CheckPerson vali = await run.server.person(
+      store,
+      'Vali',
+      role: 'owner',
+    );
+    final CheckPhone phone = await run.phone();
+    await phone.signIn(vali);
+    expect(phone.data.stockPhotos.on, isFalse);
+    await run.server.stockPhotosOn(store);
+    await phone.data.refresh();
+    await _until(() => phone.data.stockPhotos.on);
+    final StockDesk desk = phone.data.stockPhotos.desk(store.branch);
+    await desk.look();
+    expect(desk.step, StockStep.none);
+
+    // A photo too narrow to be read, and the invoice in its place
+    await desk.start(<Uint8List>[flatJpeg(280, 400)]);
+    await desk.look();
+    expect(desk.step, StockStep.failed);
+    await desk.replacePhoto(1, flatJpeg(600, 800));
+    await desk.look();
+    expect(desk.step, StockStep.check);
+    expect(desk.current!.lines, hasLength(7));
+    expect(desk.current!.paper.number, '418');
+    expect(
+      await desk.picture(1),
+      predicate((Uint8List? b) => b!.first == 0xFF && b[1] == 0xD8),
+    );
+    final List<StockTarget> known = await desk.ingredients();
+    expect(known, hasLength(6));
+    expect(desk.tally.open, 0);
+
+    // The server has written it, the answer is lost
+    phone.line.loses = '/apply';
+    await desk.apply();
+    expect(desk.done?.lines, 7);
+    expect(desk.done?.total, isNotNull);
+    ReceiptPage page = await phone.data.stockPhotos.receipts(store.branch);
+    expect(page.receipts.single.lines, hasLength(7));
+    desk.told();
+
+    // The same paper again: said from the start, and thrown away
+    await desk.start(<Uint8List>[flatJpeg(600, 808)]);
+    await desk.look();
+    expect(desk.current!.sameAs?.uuid, page.receipts.single.uuid);
+    await desk.discard();
+    expect(desk.step, StockStep.none);
+
+    // The list from the market: nobody wrote how much of the greens there is
+    await desk.start(<Uint8List>[flatJpeg(800, 600)]);
+    await desk.look();
+    expect(desk.tally.open, 1);
+    final StockRow greens = desk.tally.rows.firstWhere(
+      (StockRow r) => r.open.isNotEmpty,
+    );
+    desk.edit(greens.line, const LineEdit(quantity: Typed('3')));
+    expect(desk.tally.open, 0);
+    await desk.apply();
+    // Nothing of it is far from its price
+    expect(desk.trouble, isNull);
+    expect(desk.done?.lines, 5);
+    page = await phone.data.stockPhotos.receipts(store.branch);
+    expect(page.receipts, hasLength(2));
+  },
 
   'the server tells how to connect and how often to read':
       (CheckRun run) async {

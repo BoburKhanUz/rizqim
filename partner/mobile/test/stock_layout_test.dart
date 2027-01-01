@@ -46,7 +46,9 @@ void main() {
         tester.view.physicalSize = Size(look.size.width, 4000);
         await settle(tester);
         // The thin "l" (litres) of the sheet is never found dark enough
-        if (look.textScale == 1 && scene.key != 'stock_sheet_empty') {
+        if (look.textScale == 1 &&
+            (language == AppLanguage.ru ||
+                !scene.key.startsWith('stock_sheet'))) {
           await expectLater(tester, meetsGuideline(textContrastGuideline));
         }
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));

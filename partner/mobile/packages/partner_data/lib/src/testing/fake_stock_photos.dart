@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart' show RequestOptions;
@@ -195,11 +196,14 @@ class FakeStockPhotos {
   ) {
     final FakeStore store = _server.stores[me.storeId]!;
     if (path == '/features') {
-      // The flags that are off are not named
-      return _ok(<String, Object?>{
-        'features': <String, Object?>{
-          if (store.appOn) 'partner_app': true,
-          if (store.stockPhoto) 'stock_photo': true,
+      // A flag of a store that is off is not named
+      return FakeResponse(200, <String, Object?>{
+        'success': true,
+        'data': <String, Object?>{
+          'features': <String, Object?>{
+            'new-checkout-copy': false,
+            if (store.stockPhoto) 'stock_photo': true,
+          },
         },
       });
     }
@@ -396,7 +400,7 @@ class FakeStockPhotos {
               ? 'failed'
               : 'ready'),
       'branch_id': i.branchId,
-      'created_at': isoUtc(i.createdAt),
+      'created_at': '${isoUtc(i.createdAt).substring(0, 19)}Z',
       'sees_money': _seesMoney(me),
       'photos': <Json>[
         for (final MapEntry<int, _Photo> p in i.photos.entries)
@@ -621,6 +625,13 @@ class FakeStockPhotos {
       date: stringOf(paper['date']),
       supplier: stringOf(paper['supplier']),
     );
+    for (final Json l in jsonListOf(receipt['lines'])) {
+      if (l['amount'] == null) continue;
+      ingredients[intOf(l['ingredient_id'])]!.price = Decimals.over(
+        '${l['amount']}',
+        '${l['quantity']}',
+      );
+    }
     i
       ..closed = 'applied'
       ..result = <String, Object?>{
@@ -637,23 +648,41 @@ class FakeStockPhotos {
 
   // --- the store room -----------------------------------------------------------------------------------------------
 
-  FakeResponse _balances(FakeStaff me, int? branch, {required bool money}) =>
-      _ok(<String, Object?>{
-        'branch_id': branch,
-        'sees_money': money,
-        'balances': <Json>[
-          for (final FakeIngredient i in ingredients.values)
-            if (i.storeId == me.storeId)
-              <String, Object?>{
-                'ingredient_id': i.id,
-                'name': i.name,
-                'base_unit': i.unit,
-                'archived': i.archived,
-                'quantity': '0.000000',
-              },
-        ],
-        'summary': <String, Object?>{'count': ingredients.length},
-      });
+  FakeResponse _balances(
+    FakeStaff me,
+    int? branch, {
+    required bool money,
+  }) => _ok(
+    <String, Object?>{
+      'branch_id': branch,
+      'sees_money': money,
+      'balances': <Json>[
+        for (final FakeIngredient i in ingredients.values)
+          if (i.storeId == me.storeId)
+            <String, Object?>{
+              'ingredient_id': i.id,
+              'name': i.name,
+              'base_unit': i.unit,
+              'archived': i.archived,
+              'quantity': '0.000000',
+              'min_quantity': null,
+              'low': false,
+              'negative': false,
+              'moved': false,
+              'days_left': null,
+              'last_in_at': null,
+              'last_movement_at': null,
+              if (money) ...<String, Object?>{'avg_cost': null, 'value': null},
+            },
+      ],
+      'summary': <String, Object?>{
+        'count': ingredients.length,
+        'negative': 0,
+        if (money) ...<String, Object?>{'unpriced': 0, 'value': '0.00'},
+      },
+    },
+    meta: <String, Object?>{'low_count': 0},
+  );
 
   FakeResponse _receiptsOf(
     RequestOptions o,
@@ -682,14 +711,18 @@ class FakeStockPhotos {
           if (r['branch_id'] == branch) show(r),
       ];
       final int from = int.tryParse(o.uri.queryParameters['cursor'] ?? '') ?? 0;
-      return _ok(<String, Object?>{
-        'branch_id': branch,
-        'sees_money': money,
-        'receipts': all.skip(from).take(pageSize).toList(),
-        'next_cursor': all.length > from + pageSize
-            ? '${from + pageSize}'
-            : null,
-      });
+      final String? next = all.length > from + pageSize
+          ? '${from + pageSize}'
+          : null;
+      return _ok(
+        <String, Object?>{
+          'branch_id': branch,
+          'sees_money': money,
+          'receipts': all.skip(from).take(pageSize).toList(),
+          'next_cursor': next,
+        },
+        meta: <String, Object?>{'next_cursor': next},
+      );
     }
     for (final Json r in _receipts) {
       if (path.endsWith('/${r['uuid']}') &&
@@ -771,12 +804,17 @@ class FakeStockPhotos {
   FakeResponse get _locked =>
       _refuse(403, "Obuna to'lanmagan.", reason: 'subscription_locked');
 
-  FakeResponse _ok(Object? data, {String message = '', int status = 200}) =>
-      FakeResponse(status, <String, Object?>{
-        'success': true,
-        'message': message,
-        'data': data,
-      });
+  FakeResponse _ok(
+    Object? data, {
+    String message = '',
+    int status = 200,
+    Json? meta,
+  }) => FakeResponse(status, <String, Object?>{
+    'success': true,
+    'message': message,
+    'data': data,
+    'meta': ?meta,
+  });
 
   FakeResponse _refuse(
     int status,
@@ -965,4 +1003,21 @@ class FakeStockPhotos {
       'total': '911000.00',
     },
   );
+}
+
+/// A photo of nothing, of this size: only the size matters to the fake readers, ours and the server's.
+Uint8List flatJpeg(int width, int height) {
+  final Uint8List head = base64Decode(
+    '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAFA3PEY8MlBGQUZaVVBfeMiCeG5uePWvuZHI////'
+    '////////////////////////////////////////////////wAALCAMgAlgBAREA/8QAFQAB'
+    'AQAAAAAAAAAAAAAAAAAAAAT/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAA/AA==',
+  );
+  ByteData.sublistView(head)
+    ..setUint16(94, height)
+    ..setUint16(96, width);
+  final int bits = 2 * ((width + 7) ~/ 8) * ((height + 7) ~/ 8) + 5;
+  final Uint8List body = Uint8List((bits + 7) ~/ 8);
+  body[0] = 0xA8;
+  body[body.length - 1] |= (1 << (body.length * 8 - bits)) - 1;
+  return Uint8List.fromList(<int>[...head, ...body, 0xFF, 0xD9]);
 }

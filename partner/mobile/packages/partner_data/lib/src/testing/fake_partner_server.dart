@@ -518,6 +518,7 @@ class FakePartnerServer {
     'stoplist.manage',
     'branches.manage',
     'reports.view',
+    'stock.manage',
   };
 
   FakeStore addStore({int? id, String name = 'Osh Markazi'}) {
@@ -561,7 +562,9 @@ class FakePartnerServer {
       permissions:
           permissions ??
           switch (role) {
-            'owner' => const <String>{...managerPermissions, 'settings.manage'},
+            'owner' => const <String>{
+              ...managerPermissions, 'settings.manage', 'costs.view', //
+            },
             'manager' => managerPermissions,
             // A till takes orders too, but the app is not for it
             'cashier' => const <String>{'orders.view', 'orders.manage'},

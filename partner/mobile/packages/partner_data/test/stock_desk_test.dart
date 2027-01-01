@@ -30,7 +30,6 @@ void main() {
     server.stores[7]!.stockPhoto = true;
     server.staff[31]!.permissions = <String>{
       ...FakePartnerServer.managerPermissions,
-      'stock.manage',
       'costs.view',
     };
     server.staff[32]!.permissions = server.staff[31]!.permissions;
@@ -76,6 +75,8 @@ void main() {
   int receipts() => photos().receipts.length;
 
   group('whether the store has it', () {
+    const Set<String> withoutStock = <String>{'orders.view', 'orders.manage'};
+
     test('the flag and the permission, both', () async {
       expect(data.stockPhotos.on, isTrue);
       server.stores[7]!.stockPhoto = false;
@@ -83,7 +84,7 @@ void main() {
       await settled(server);
       expect(data.stockPhotos.on, isFalse);
       server.stores[7]!.stockPhoto = true;
-      server.staff[31]!.permissions = FakePartnerServer.managerPermissions;
+      server.staff[31]!.permissions = withoutStock;
       await data.refresh();
       await settled(server);
       expect(data.stockPhotos.on, isFalse);
@@ -92,7 +93,7 @@ void main() {
     test('is not asked for somebody who may not do it', () async {
       final PartnerData other = server.data();
       addTearDown(other.dispose);
-      server.staff[32]!.permissions = FakePartnerServer.managerPermissions;
+      server.staff[32]!.permissions = withoutStock;
       final int before = server.requestsTo('/features').length;
       await server.signIn(other, staffId: 32);
       await settled(server);

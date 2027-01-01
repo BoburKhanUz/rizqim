@@ -14,6 +14,7 @@ use App\Domain\Courier\Models\CourierSettings;
 use App\Domain\Partner\Alerts\Jobs\RingOrderAlert;
 use App\Domain\Partner\Alerts\OrderAlerts;
 use App\Domain\Partner\Models\BranchPause;
+use App\Domain\Pos\Costing\IngredientPrices;
 use App\Enums\BranchStatus;
 use App\Enums\CancelReason;
 use App\Enums\OrderStatus;
@@ -88,6 +89,19 @@ $commands = [
         $store = Store::findOrFail($c['store']);
         CourierSettings::forStore((int) $store->id)->fill(['cash_limit' => $c['limit']])->save();
         Feature::for($store)->activate(Features::COURIER_APP);
+
+        return [];
+    },
+    // "Ombor": stock-ins from photos, and the ingredients of the two papers of FakeStockReader
+    'stock_photos_on' => function (array $c) {
+        Feature::for(Store::findOrFail($c['store']))->activate(Features::STOCK_PHOTO);
+        $owner = User::query()->where('store_id', $c['store'])->where('role', UserRole::OWNER->value)->firstOrFail();
+        foreach ([["Go'sht (mol, suyaksiz)", 'kg', '95000'], ['Guruch (lazer)', 'kg', '17500'], ["O'simlik yog'i", 'l', '16800'],
+            ['Piyoz', 'kg', '3900'], ['Sabzi', 'kg', '5000'], ['Un (oliy nav)', 'kg', '6100']] as [$name, $unit, $price]) {
+            $ingredient = Ingredient::create(['store_id' => $c['store'], 'name' => $name]);
+            $ingredient->forceFill(['base_unit' => $unit])->save();
+            app(IngredientPrices::class)->set($ingredient, $price, null, $owner);
+        }
 
         return [];
     },

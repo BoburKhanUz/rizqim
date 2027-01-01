@@ -101,6 +101,9 @@ abstract class CheckServer {
 
   /// Somebody else of the store takes [amount] from the courier (the till, the panel).
   Future<void> receiveCash(CheckPerson courier, String amount);
+
+  /// The store may enter stock-ins from photos, and has the ingredients of the two papers of the fake reader.
+  Future<void> stockPhotosOn(CheckStore store);
 }
 
 /// The line between a phone and the server: it can be cut, or lose answers. Writes down what was answered.
@@ -156,7 +159,7 @@ class CheckLine implements HttpClientAdapter {
     if (r.statusCode == 304) {
       transcript.add((route: route, answer: _held[route] ?? '304'));
     } else {
-      final String text = utf8.decode(bytes);
+      final String text = utf8.decode(bytes, allowMalformed: true);
       Object? body;
       try {
         body = jsonDecode(text);
@@ -521,5 +524,11 @@ class FakeCheckServer implements CheckServer {
         (int owes) => owes - _tiyin(amount),
         ifAbsent: () => -_tiyin(amount),
       );
+  @override
+  Future<void> stockPhotosOn(CheckStore store) async {
+    fake.stores[store.id]!.stockPhoto = true;
+    fake.stockPhotos.stockUp(storeId: store.id);
+  }
+
   static int _tiyin(String sum) => int.parse(sum.replaceFirst('.', ''));
 }

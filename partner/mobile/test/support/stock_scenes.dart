@@ -12,11 +12,7 @@ void stockOn(ShellWorld w, {bool money = true}) {
   w.server.stores[7]!.stockPhoto = true;
   for (final int id in const <int>[30, 31]) {
     final FakeStaff person = w.server.staff[id]!;
-    person.permissions = <String>{
-      ...person.permissions,
-      'stock.manage',
-      'costs.view',
-    };
+    person.permissions = <String>{...person.permissions, 'costs.view'};
     if (!money) person.permissions.remove('costs.view');
   }
   w.server.stockPhotos.stockUp();
