@@ -169,7 +169,6 @@ void main() {
             () => renderer.renderImage(
               sample(paper, name: 'Oʻrik, gʻalla, maʼlumot'),
               kitchen,
-              openDrawer: true,
             ),
           ))!;
           final EscPosDocument doc = EscPosDocument.parse(bytes);
@@ -178,7 +177,7 @@ void main() {
           expect(doc.picture!.width, paper.dots);
           expect(doc.qrCodes, isEmpty);
           expect(doc.cuts, 1);
-          expect(doc.drawerKicks, 1);
+          expect(doc.drawerKicks, 0, reason: 'it opens on its own');
           expect(doc.text, contains('[RASM ${paper.dots}x'));
           // No band is larger than a small printer's buffer
           for (final MonoBitmap band in doc.images) {

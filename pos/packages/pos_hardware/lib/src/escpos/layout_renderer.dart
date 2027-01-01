@@ -57,7 +57,8 @@ class LayoutRenderer {
     return b.build();
   }
 
-  /// Rasm rejimi (kassa qutisi alohida ochiladi, [drawerKick]: chizishni kutmaydi). [cancelled] `true` qaytarsa chizish to'xtaydi (natija endi kerak emas).
+  /// Rasm rejimi; kassa qutisi alohida, chizishni kutmay ochiladi ([drawerKick]). [cancelled] `true` qaytarsa chizish
+  /// to'xtaydi (natija endi kerak emas).
   Future<Uint8List> renderImage(
     PrintLayout layout,
     PrinterConfig config, {
