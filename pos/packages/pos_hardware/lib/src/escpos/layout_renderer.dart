@@ -1,18 +1,19 @@
 import 'dart:typed_data';
 
 import 'package:pos_core/pos_core.dart';
+import 'package:pos_core/qr.dart';
 
 import '../printer/printer.dart';
-import '../raster/layout_rasterizer.dart';
 import '../raster/mono_bitmap.dart';
+import '../raster/paper_rasterizer.dart';
 import 'esc_pos_builder.dart';
 
 /// `pos_core` joylashuvini ([PrintLayout]) printer baytlariga aylantiradi: matn rejimi (printer shrifti, jadval
-/// bo'yicha kodlash) yoki rasm rejimi (matn 1 bitli rasm, QR va kesish — oddiy ESC/POS buyruqlari).
+/// bo'yicha kodlash) yoki rasm rejimi (butun hujjat, QR ham, 1 bitli rasm; kesish — oddiy ESC/POS buyrug'i).
 class LayoutRenderer {
-  const LayoutRenderer({this.rasterizer = const LayoutRasterizer()});
+  const LayoutRenderer({this.rasterizer = const PaperRasterizer()});
 
-  final LayoutRasterizer rasterizer;
+  final PaperRasterizer rasterizer;
 
   /// [config] rejimiga ko'ra rasm kerakmi: `auto` da — matnda printer jadvalida yo'q belgi bo'lsa.
   bool usesImage(PrintLayout layout, PrinterConfig config) =>
@@ -21,17 +22,6 @@ class LayoutRenderer {
         PrintTextMode.image => true,
         PrintTextMode.auto => !layout.texts.every(config.codePage.canEncode),
       };
-
-  /// Rejimni o'zi tanlaydi ([usesImage]).
-  Future<Uint8List> render(
-    PrintLayout layout,
-    PrinterConfig config, {
-    bool openDrawer = false,
-  }) => usesImage(layout, config)
-      ? renderImage(layout, config, openDrawer: openDrawer)
-      : Future<Uint8List>.value(
-          renderText(layout, config, openDrawer: openDrawer),
-        );
 
   /// Matn rejimi (sof Dart, Flutter dvigatelisiz).
   Uint8List renderText(
@@ -67,43 +57,57 @@ class LayoutRenderer {
     return b.build();
   }
 
-  /// Rasm rejimi: ketma-ket matn qatorlari bitta rasm bo'lagiga yig'iladi.
+  /// Rasm rejimi; kassa qutisi alohida, chizishni kutmay ochiladi ([drawerKick]). [cancelled] `true` qaytarsa chizish
+  /// to'xtaydi (natija endi kerak emas).
   Future<Uint8List> renderImage(
     PrintLayout layout,
     PrinterConfig config, {
-    bool openDrawer = false,
+    bool Function()? cancelled,
   }) async {
     final EscPosBuilder b = EscPosBuilder(codePage: config.codePage)..init();
-    if (openDrawer) _drawer(b, config);
-    final List<PrintLine> block = <PrintLine>[];
+    final List<PaperBlock> blocks = <PaperBlock>[];
 
     Future<void> flush() async {
-      if (block.isEmpty) return;
-      final MonoBitmap image = await rasterizer.rasterize(
-        List<PrintLine>.of(block),
+      if (blocks.isEmpty) return;
+      await for (final MonoBitmap band in rasterizer.rasterize(
+        List<PaperBlock>.of(blocks),
         layout.paper,
         fontFamily: config.fontFamily,
-      );
-      block.clear();
-      b.rasterImage(image);
+        cancelled: cancelled,
+      )) {
+        b.rasterImage(band);
+      }
+      blocks.clear();
     }
 
-    for (final PrintLine line in layout.lines) {
-      switch (line) {
-        case PrintText():
-        case PrintDivider():
-        case PrintFeed():
-          block.add(line);
-        case PrintQr():
-          await flush();
-          _qr(b, line);
-        case PrintCut():
+    for (final PaperBlock block in layout.blocks) {
+      switch (block) {
+        case PaperCut():
           await flush();
           _cut(b, config);
+        case PaperQr(:final String data) when !_drawable(data):
+          // Juda uzun havola: kodni printerning o'zi chizadi
+          blocks.addAll(<PaperBlock>[
+            for (final String line in block.beside)
+              PaperText(line, font: PaperFont.note),
+          ]);
+          await flush();
+          _qr(b, PrintQr(data, moduleSize: block.moduleSize));
+        default:
+          blocks.add(block);
       }
     }
     await flush();
     return b.build();
+  }
+
+  static bool _drawable(String data) {
+    try {
+      QrCode.encode(data);
+      return true;
+    } on QrTooLongException {
+      return false;
+    }
   }
 
   /// Faqat kassa qutisini ochish baytlari.

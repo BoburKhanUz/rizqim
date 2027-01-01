@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
+import 'package:pos_ui/pos_ui.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
 /// Wave L (finding 5): the question before two orders are merged. It names what the added order loses (its discount is
@@ -17,6 +18,10 @@ Future<bool> confirmMerge(
         (PosMergePreview p) => p,
         onError: (Object _) => null,
       );
+  final String code = source.shortCode ?? 'Buyurtma';
+  final String name = source.queueNumber == null
+      ? code
+      : '${orderNumberTitle(source.queueNumber!)}, #$code';
   return await showDialog<bool>(
         context: context,
         builder: (BuildContext context) => FutureBuilder<PosMergePreview?>(
@@ -31,7 +36,7 @@ Future<bool> confirmMerge(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      "${source.shortCode ?? 'Buyurtma'} (${source.totalPrice.format()}) shu buyurtmaga qo'shiladi va yopiladi.",
+                      "$name (${source.totalPrice.format()}) shu buyurtmaga qo'shiladi va yopiladi.",
                     ),
                     if (!ready)
                       const Padding(

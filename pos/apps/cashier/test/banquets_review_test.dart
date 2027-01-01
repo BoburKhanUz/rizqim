@@ -248,7 +248,7 @@ void main() {
     expect(find.text(uzs(28000000)), findsWidgets);
     await tapKey(tester, 'payment-submit');
     expect(find.byType(PaymentPage), findsNothing);
-    expect(t.receipts.last, contains('SOTUV CHEKI'));
+    expect(t.receipts.last, contains('Chek #'));
     expect(t.receipts.last, contains('Banket paketi: Standart'));
     expect(t.b.events[a]!['status'], 'settled');
     expect(

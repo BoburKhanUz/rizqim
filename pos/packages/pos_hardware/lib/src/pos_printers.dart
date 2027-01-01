@@ -1,5 +1,6 @@
-import 'dart:typed_data';
+import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:pos_core/pos_core.dart';
 
 import 'escpos/layout_renderer.dart';
@@ -19,6 +20,7 @@ class PosPrinters {
     PrintQueue? queue,
     this.renderer = const LayoutRenderer(),
     this.labelRenderer = const TsplRenderer(),
+    this.drawLimit = const Duration(seconds: 3),
   }) : queue = queue ?? PrintQueue();
 
   final PrintQueue queue;
@@ -27,18 +29,81 @@ class PosPrinters {
   /// Label printer (TSPL) uchun: stakan stikeri va paket yorlig'i.
   final TsplRenderer labelRenderer;
 
+  /// Rasmni chizish uchun eng ko'p vaqt: undan keyin hujjat printerning o'z harflarida chiqadi.
+  final Duration drawLimit;
+
+  /// Chizish ulgurmagan bo'lsa shuncha vaqt hujjatlar darhol oddiy harflarda chiqadi: bir necha sex markasi
+  /// navbatma-navbat [drawLimit] kutmasin.
+  static const Duration _rest = Duration(minutes: 1);
+  Stopwatch? _late;
+
+  /// Printer id → undagi oldingi hujjat tayyorlanyapti: chizish uzoqroq cho'zilsa ham keyingi hujjat ("O'CHIRILDI")
+  /// undan oldin chiqib ketmaydi.
+  final Map<String, Future<void>> _preparing = <String, Future<void>>{};
+
   /// Hujjatni chop etish navbatiga qo'yadi. [openDrawer] — naqd to'lovda chek bilan birga kassa qutisi ochiladi.
+  ///
+  /// Rasm rejimida quti chizishni kutmay, oldin ochiladi. Rasm chizilmasa (xato yoki [drawLimit] dan uzoq) hujjat bir
+  /// marta oddiy harflarda chiqadi.
   Future<PrintJob> print(
     PrinterConfig printer,
     PrintLayout layout, {
     bool openDrawer = false,
   }) async {
-    final Uint8List bytes = await renderer.render(
-      layout,
-      printer,
-      openDrawer: openDrawer,
-    );
-    return queue.submit(printer, bytes, title: layout.title);
+    final bool kickFirst = openDrawer && renderer.usesImage(layout, printer);
+    if (kickFirst) this.openDrawer(printer);
+    final Future<void>? before = _preparing[printer.id];
+    final Completer<void> ready = Completer<void>();
+    _preparing[printer.id] = ready.future;
+    try {
+      if (before != null) await before;
+      final Uint8List? drawn = await _draw(printer, layout);
+      return queue.submit(
+        printer,
+        drawn ??
+            renderer.renderText(
+              layout,
+              printer,
+              openDrawer: openDrawer && !kickFirst,
+            ),
+        title: layout.title,
+        picture: drawn != null,
+      );
+    } finally {
+      if (identical(_preparing[printer.id], ready.future)) {
+        unawaited(_preparing.remove(printer.id));
+      }
+      ready.complete();
+    }
+  }
+
+  /// `null` — oddiy harflarda chiqadi.
+  Future<Uint8List?> _draw(PrinterConfig printer, PrintLayout layout) async {
+    final Stopwatch? late = _late;
+    if (renderer.usesImage(layout, printer) &&
+        (late == null || late.elapsed > _rest)) {
+      _late = null;
+      var given = false;
+      try {
+        return await renderer
+            .renderImage(layout, printer, cancelled: () => given)
+            .timeout(drawLimit);
+      } on Object catch (e, stack) {
+        given = true;
+        if (e is TimeoutException) _late = Stopwatch()..start();
+        FlutterError.reportError(
+          FlutterErrorDetails(
+            exception: e,
+            stack: stack,
+            library: 'pos_hardware',
+            context: ErrorDescription(
+              'drawing "${layout.title}" for a printer',
+            ),
+          ),
+        );
+      }
+    }
+    return null;
   }
 
   /// Stiker yoki yorliqni label printerga chop etish navbatiga qo'yadi (TSPL, mavjud transportlar orqali). [copies] —
@@ -87,6 +152,8 @@ PrintLayout buildTestPage(
 }) {
   final PrintWriter w = PrintWriter(printer.paper);
   final int chars = printer.paper.chars;
+  // A picture uses neither the printer's letters nor its columns
+  final bool letters = printer.textMode != PrintTextMode.image;
   final String store = (storeName ?? '').trim();
   if (store.isNotEmpty) w.center(store, bold: true);
   w.center('SINOV CHOP ETISH', bold: true, size: PrintTextSize.large);
@@ -96,21 +163,23 @@ PrintLayout buildTestPage(
   w.text(
     "Qog'oz: ${printer.paper == PaperWidth.mm58 ? 58 : 80} mm, $chars belgi",
   );
-  w.text('Jadval: ${printer.codePage.name} (ESC t ${printer.codePage.table})');
+  if (letters) {
+    w.text(
+      'Jadval: ${printer.codePage.name} (ESC t ${printer.codePage.table})',
+    );
+  }
   w.text('Rejim: ${printer.textMode.name}');
   w.text('Vaqt: ${formatReceiptDateTime(now)}');
   w.divider();
   w.text('Lotin: Oʻzbekiston, gʻalla, maʼlumot');
   w.text("ASCII: O'zbekiston, g'alla, ma'lumot");
   w.text('Kirill: Ўзбекистон, қишлоқ, ғалла, ҳаёт');
-  w.text('Kod sahifasi: АБВГДЕЁЖЗ абвгдеёжз Ўў Ққ Ғғ Ҳҳ №');
+  if (letters) w.text('Kod sahifasi: АБВГДЕЁЖЗ абвгдеёжз Ўў Ққ Ғғ Ҳҳ №');
   w.text('Rus: Съешь же ещё этих мягких булок');
   w.divider();
-  final StringBuffer ruler = StringBuffer();
-  for (var i = 1; i <= chars; i++) {
-    ruler.write(i % 10);
+  if (letters) {
+    w.text(<int>[for (var i = 1; i <= chars; i++) i % 10].join());
   }
-  w.text(ruler.toString());
   w.pair('Osh (devzira) 2.5 kg', '400 000');
   w.text('Chapda');
   w.text('Markazda', align: PrintAlign.center);

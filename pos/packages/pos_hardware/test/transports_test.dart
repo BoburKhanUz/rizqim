@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_core/pos_core.dart';
@@ -37,7 +40,8 @@ void main() {
       final EscPosDocument doc = p.document;
       expect(
         doc.ops.whereType<OpStatusRequest>().map((OpStatusRequest o) => o.n),
-        <int>[2, 4],
+        <int>[2, 4, 2, 4],
+        reason: 'before the paper and after it',
       );
       expect(doc.lines, <String>['Xona 3 - Osh 5 kg']);
       expect(doc.cuts, 1);
@@ -73,6 +77,215 @@ void main() {
       expect(
         emu.prints.every((EmulatedPrint p) => p.document.lines.isEmpty),
         isTrue,
+      );
+    });
+
+    Matcher fails(PrinterErrorKind kind) => throwsA(
+      isA<PrinterException>().having(
+        (PrinterException e) => e.kind,
+        'kind',
+        kind,
+      ),
+    );
+
+    test('a printer that goes silent in the middle of a picture: interrupted, not done', () async {
+      emu.dropAfter = 12000;
+      await expectLater(
+        transport.send(Uint8List(250000)),
+        fails(PrinterErrorKind.interrupted),
+      );
+    });
+
+    test('a long picture that arrives whole is done', () async {
+      await transport.send(Uint8List(250000));
+    });
+
+    test('the paper ends while the document prints: interrupted', () async {
+      final Future<void> sent = transport.send(Uint8List(20000));
+      emu.paperOutAfter = 10000;
+      await expectLater(sent, fails(PrinterErrorKind.interrupted));
+    });
+
+    group('a printer that answers the status once per connection', () {
+      setUp(() => emu.answerStatusOnce = true);
+
+      LanPrinterTransport quick({
+        PrinterLanguage language = PrinterLanguage.escpos,
+      }) => LanPrinterTransport(
+        LanPrinterTarget('127.0.0.1', port: emu.port),
+        connectTimeout: const Duration(seconds: 1),
+        writeTimeout: const Duration(seconds: 2),
+        statusTimeout: const Duration(milliseconds: 200),
+        language: language,
+      );
+
+      Future<Duration> time(Future<void> Function() run) async {
+        final Stopwatch w = Stopwatch()..start();
+        await run();
+        return w.elapsed;
+      }
+
+      for (final PrinterLanguage language in PrinterLanguage.values) {
+        test('the paper is done (${language.name})', () async {
+          await quick(language: language).send(ticket('A'));
+          expect(emu.connections, 2);
+          expect(emu.mostAtOnce, 1, reason: 'one client at a time');
+        });
+      }
+
+      test('the paper nearly ends: done', () async {
+        emu.paperNearEnd = true;
+        await quick().send(ticket('A'));
+      });
+
+      test('the next papers do not wait out the limit first', () async {
+        await quick().send(ticket('A'));
+        // (the queue makes a new transport when the settings come anew)
+        final LanPrinterTransport next = quick();
+        expect(
+          await time(() => next.send(ticket('B'))),
+          lessThan(const Duration(seconds: 1)),
+        );
+        expect(emu.mostAtOnce, 1);
+      });
+
+      test(
+        'the paper or the cover on the second question: interrupted',
+        () async {
+          final Future<void> sent = quick().send(Uint8List(5000));
+          emu.paperOutAfter = 4000;
+          await expectLater(sent, fails(PrinterErrorKind.interrupted));
+          emu
+            ..paperOutAfter = null
+            ..paperOut = false;
+          final Future<void> again = quick().send(Uint8List(5000));
+          Timer(const Duration(milliseconds: 100), () => emu.coverOpen = true);
+          await expectLater(again, fails(PrinterErrorKind.interrupted));
+        },
+      );
+
+      test('no answer on the new connection either: interrupted, in a bounded time', () async {
+        final Future<void> sent = quick().send(ticket('A'));
+        Timer(
+          const Duration(milliseconds: 100),
+          () => emu.answerStatus = false,
+        );
+        expect(
+          await time(
+            () => expectLater(sent, fails(PrinterErrorKind.interrupted)),
+          ),
+          lessThan(const Duration(seconds: 5)),
+        );
+      });
+
+      test('switched off after the paper: interrupted', () async {
+        final Future<void> sent = quick().send(ticket('A'));
+        Timer(
+          const Duration(milliseconds: 100),
+          () => emu.refuseConnections = true,
+        );
+        await expectLater(sent, fails(PrinterErrorKind.interrupted));
+      });
+
+      test('busy with the first client for a moment: asked again', () async {
+        await quick().send(ticket('A'));
+        final Future<void> sent = quick().send(ticket('B'));
+        Timer(
+          const Duration(milliseconds: 100),
+          () => emu.refuseConnections = true,
+        );
+        Timer(
+          const Duration(milliseconds: 900),
+          () => emu.refuseConnections = false,
+        );
+        await sent;
+      });
+
+      test('the connection breaks in the middle of a picture: interrupted, not asked anew', () async {
+        emu.dropAfter = 12000;
+        await expectLater(
+          quick().send(Uint8List(250000)),
+          fails(PrinterErrorKind.interrupted),
+        );
+        expect(emu.connections, 1);
+      });
+    });
+
+    group('a printer that queues its clients', () {
+      setUp(
+        () => emu
+          ..oneAtATime = true
+          ..chunkPause = const Duration(milliseconds: 20),
+      );
+
+      Uint8List paper(int length, int fill) =>
+          Uint8List(length)..fillRange(0, length, fill);
+
+      int arrived(int fill) => emu.prints.fold(
+        0,
+        (int n, EmulatedPrint p) =>
+            n + p.bytes.where((int b) => b == fill).length,
+      );
+
+      Future<void> until(bool Function() ready) async {
+        for (var i = 0; i < 250 && !ready(); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+      }
+
+      test('busy with another till: our papers arrive whole', () async {
+        final Socket other = await Socket.connect('127.0.0.1', emu.port);
+        other.add(paper(10, 0x41));
+        await other.flush();
+
+        // Nobody answers the status: written, done, the lane goes on to the next paper
+        final Stopwatch w = Stopwatch()..start();
+        await transport.send(paper(120000, 0x42));
+        await transport.send(paper(30000, 0x43));
+        expect(w.elapsed, lessThan(const Duration(seconds: 2)));
+        expect(emu.connections, 1);
+        expect(LanPrinterTransport.lingering, 2);
+
+        await other.close();
+        other.destroy();
+        await until(() => emu.prints.length == 3);
+        expect(arrived(0x42), 120000);
+        expect(arrived(0x43), 30000);
+        await until(() => LanPrinterTransport.lingering == 0);
+        expect(LanPrinterTransport.lingering, 0);
+      });
+
+      test(
+        'our own next paper right after does not wait for the one before',
+        () async {
+          emu.answerStatus = false;
+          final Stopwatch w = Stopwatch()..start();
+          for (var i = 0; i < 3; i++) {
+            await transport.send(paper(1000, 0x42));
+          }
+          await until(() => emu.prints.length == 3);
+          expect(arrived(0x42), 3000);
+          // (each waits 300 ms for the status)
+          expect(w.elapsed, lessThan(const Duration(seconds: 2)));
+        },
+      );
+
+      test(
+        'a printer that never lets go: a bounded number of connections',
+        () async {
+          final Socket other = await Socket.connect('127.0.0.1', emu.port);
+          for (var i = 0; i < LanPrinterTransport.maxLingering + 2; i++) {
+            await transport.openDrawer(paper(5, 0x42));
+          }
+          await pumpEventQueue();
+          expect(
+            LanPrinterTransport.lingering,
+            LanPrinterTransport.maxLingering,
+          );
+          other.destroy();
+          await until(() => LanPrinterTransport.lingering == 0);
+          expect(LanPrinterTransport.lingering, 0);
+        },
       );
     });
 
@@ -167,7 +380,7 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 20));
       }
       final String text = emu.prints.last.document.text;
-      expect(text, contains('MANGAL'));
+      expect(text, contains('Mangal'));
       expect(text, contains('Tapchan 2'));
       expect(text, contains("10 x Shashlik (qo'y)"));
       await queue.dispose();

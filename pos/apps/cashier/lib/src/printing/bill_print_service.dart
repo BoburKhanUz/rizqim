@@ -30,7 +30,7 @@ enum BillPrintOutcome {
   unavailable,
 }
 
-/// Ofitsiant so'ragan schyotni (pre-check, "Bu fiskal chek emas") avtomatik chiqaradi (P6, A bosqichi).
+/// Ofitsiant so'ragan schyotni (pre-check) avtomatik chiqaradi (P6, A bosqichi).
 ///
 /// Transportga bog'liq emas: so'rov ([BillPrintRequest]) serverdan `bill.print_requested` bilan ham, keyingi bosqichda
 /// LAN ko'prigidan ham keladi; ikkalasi [handle] ga tushadi. Bir so'rov ([BillPrintRequest.billUuid] +

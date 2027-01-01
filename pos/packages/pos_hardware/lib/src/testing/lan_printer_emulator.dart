@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import '../escpos/code_page.dart';
@@ -23,8 +24,11 @@ class EmulatedPrint {
 ///
 /// * Har TCP ulanish — bitta [EmulatedPrint] (ulanish yopilganda [prints] ga qo'shiladi);
 /// * `DLE EOT 1/2/4` so'roviga printer kabi bitta bayt bilan javob beradi ([paperOut], [paperNearEnd],
-///   [coverOpen] ga qarab; [answerStatus] `false` — javob bermaydigan arzon printer);
-/// * [refuseConnections] — ulanishni darhol yopadi (o'chiq printerga o'xshash).
+///   [coverOpen] ga qarab; [answerStatus] `false` — javob bermaydigan arzon printer; [answerStatusOnce] — har
+///   ulanishda faqat birinchi so'rovga javob beradigan printer);
+/// * [oneAtATime] — mijozlarni navbatga qo'yadi: bittasi tugamaguncha keyingisi o'qilmaydi;
+/// * [refuseConnections] — ulanishni darhol yopadi (o'chiq printerga o'xshash);
+/// * [dropAfter] — shuncha baytdan keyin ulanishni uzadi (chop etish o'rtasida o'chgan printer).
 ///
 /// ```dart
 /// final emu = await LanPrinterEmulator.start();
@@ -32,7 +36,7 @@ class EmulatedPrint {
 /// ```
 class LanPrinterEmulator {
   LanPrinterEmulator._(this._server, this.codePage) {
-    _server.listen(_accept);
+    _clients = _server.listen(_accept);
   }
 
   /// [port] 0 — bo'sh port tanlanadi ([LanPrinterEmulator.port]).
@@ -49,6 +53,7 @@ class LanPrinterEmulator {
   }
 
   final ServerSocket _server;
+  late final StreamSubscription<Socket> _clients;
   final EscPosCodePage codePage;
   final List<EmulatedPrint> prints = <EmulatedPrint>[];
   final StreamController<EmulatedPrint> _printed =
@@ -62,7 +67,24 @@ class LanPrinterEmulator {
   /// TSPL printer: qog'oz tiqilgan (`ESC !?` javobi, bit 0x02).
   bool jammed = false;
   bool answerStatus = true;
+  bool answerStatusOnce = false;
+
+  /// Ulanishlar soni (status so'rovlari ham ulanish).
+  int connections = 0;
+
+  /// Bir paytda ochiq turgan ulanishlarning eng ko'pi (ko'p printer bitta mijozni qabul qiladi).
+  int mostAtOnce = 0;
   bool refuseConnections = false;
+
+  /// Bitta mijoz: keyingilari navbatda turadi (ulangan, lekin baytlari hali o'qilmaydi).
+  bool oneAtATime = false;
+
+  /// Har bo'lakdan keyingi kutish: qog'ozga chiqish tezligida o'qiydigan printer.
+  Duration? chunkPause;
+  int? dropAfter;
+
+  /// Shuncha baytdan keyin qog'oz tugaydi.
+  int? paperOutAfter;
 
   int get port => _server.port;
   InternetAddress get address => _server.address;
@@ -79,43 +101,85 @@ class LanPrinterEmulator {
       socket.destroy();
       return;
     }
+    connections++;
+    // (an answer to a client that is gone)
+    socket.done.ignore();
+    final Completer<void> gone = Completer<void>();
+    if (oneAtATime) _clients.pause(gone.future);
+    void letGo() {
+      _open.remove(socket);
+      socket.destroy();
+      if (!gone.isCompleted) gone.complete();
+    }
+
     _open.add(socket);
+    mostAtOnce = max(mostAtOnce, _open.length);
+    final Set<int> answered = <int>{};
     final BytesBuilder data = BytesBuilder(copy: false);
-    socket.listen(
+    // A request may come split between two chunks
+    List<int> tail = const <int>[];
+    late final StreamSubscription<Uint8List> reading;
+    reading = socket.listen(
       (Uint8List chunk) {
         data.add(chunk);
-        _answerStatusRequests(socket, chunk);
+        if (chunkPause case final Duration d) {
+          reading.pause(Future<void>.delayed(d));
+        }
+        final int? limit = dropAfter;
+        if (limit != null && data.length >= limit) {
+          letGo();
+          return;
+        }
+        if (data.length >= (paperOutAfter ?? data.length + 1)) paperOut = true;
+        tail = _answerStatusRequests(socket, answered, <int>[
+          ...tail,
+          ...chunk,
+        ]);
       },
       onDone: () {
-        _open.remove(socket);
-        socket.destroy();
+        letGo();
         final EmulatedPrint p = EmulatedPrint(data.takeBytes(), codePage);
         prints.add(p);
         if (!_printed.isClosed) _printed.add(p);
       },
       onError: (Object _) {
-        _open.remove(socket);
-        socket.destroy();
+        letGo();
       },
       cancelOnError: true,
     );
   }
 
-  void _answerStatusRequests(Socket socket, Uint8List chunk) {
-    if (!answerStatus) return;
-    for (var i = 0; i + 2 < chunk.length; i++) {
-      // TSPL: ESC ! ? (bitta bayt)
-      if (chunk[i] == 0x1B && chunk[i + 1] == 0x21 && chunk[i + 2] == 0x3F) {
-        socket.add(<int>[
-          (paperOut ? 0x04 : 0) | (coverOpen ? 0x01 : 0) | (jammed ? 0x02 : 0),
-        ]);
-        continue;
-      }
-      if (chunk[i] == 0x10 && chunk[i + 1] == 0x04) {
-        final int? answer = statusByte(chunk[i + 2]);
-        if (answer != null) socket.add(<int>[answer]);
+  /// Returns the bytes that may be the start of the next request.
+  List<int> _answerStatusRequests(
+    Socket socket,
+    Set<int> answered,
+    List<int> chunk,
+  ) {
+    if (!answerStatus) return const <int>[];
+    void answer(int question, int? byte) {
+      final bool again = !answered.add(question);
+      if (byte != null && !(again && answerStatusOnce)) {
+        socket.add(<int>[byte]);
       }
     }
+
+    var i = 0;
+    while (i + 2 < chunk.length) {
+      // TSPL: ESC ! ? (bitta bayt)
+      if (chunk[i] == 0x1B && chunk[i + 1] == 0x21 && chunk[i + 2] == 0x3F) {
+        answer(
+          0x1B,
+          (paperOut ? 0x04 : 0) | (coverOpen ? 0x01 : 0) | (jammed ? 0x02 : 0),
+        );
+        i += 3;
+      } else if (chunk[i] == 0x10 && chunk[i + 1] == 0x04) {
+        answer(chunk[i + 2], statusByte(chunk[i + 2]));
+        i += 3;
+      } else {
+        i++;
+      }
+    }
+    return chunk.sublist(i);
   }
 
   /// `DLE EOT n` javobi (Epson bit tartibi: bit 1 va 4 doim 1).

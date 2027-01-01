@@ -57,7 +57,7 @@ void main() {
   }
 
   int sales(P22 p) =>
-      p.receipts.where((String r) => r.contains('SOTUV CHEKI')).length;
+      p.receipts.where((String r) => r.contains('Chek #')).length;
 
   testWidgets(
     'a QR confirmation arriving while "To\'lash" pays the rest: one sale receipt, one pop',

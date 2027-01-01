@@ -25,6 +25,7 @@ void main() {
     P22? till,
   }) async {
     final P22 p = till ?? P22();
+    p.backend.nonFiscal = false;
     p.state.openShift();
     final String uuid = p.state.seedOrder(tableId: 1, guests: 2);
     await pumpHome(tester, p.h);

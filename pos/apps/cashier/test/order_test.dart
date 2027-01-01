@@ -48,7 +48,7 @@ void main() {
       expect(find.text('2-yuborish'), findsOneWidget);
       // Faqat oshning sexi printeri bor: bitta marka, 2-bosqich
       final String ticket = h.printerFor('server-2').documents.single.text;
-      expect(ticket, contains('OSH'));
+      expect(ticket, contains('Osh  '));
       expect(ticket, contains('1-xona'));
       expect(ticket, contains('2-yuborish'));
       expect(ticket, contains('1 kg (guruch) Osh'));

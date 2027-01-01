@@ -29,6 +29,7 @@ import 'takeaway.dart';
 import 'lan.dart';
 import 'banquet.dart';
 import 'kitchen_output3.dart';
+import 'receipt15.dart';
 
 part 'data438.g.dart';
 
@@ -62,6 +63,7 @@ class Data438 {
     required this.lan,
     required this.banquet,
     required this.kitchenOutput,
+    required this.receipt,
   });
 
   factory Data438.fromJson(Map<String, Object?> json) =>
@@ -102,6 +104,7 @@ class Data438 {
   final Banquet? banquet;
   @JsonKey(name: 'kitchen_output')
   final KitchenOutput3 kitchenOutput;
+  final Receipt15 receipt;
 
   Map<String, Object?> toJson() => _$Data438ToJson(this);
 }

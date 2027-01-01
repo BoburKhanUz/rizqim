@@ -43,6 +43,11 @@ trait RefusedReceiptFixtures
             {
                 return null;
             }
+
+            public function hasLegalForce(Store $store): bool
+            {
+                return true;
+            }
         });
         config(['fiscal.drivers.scripted' => 'scripted-gateway', 'fiscal.drivers.scripted_mute' => 'scripted-mute-gateway']);
         $this->useDriver('scripted');
@@ -105,6 +110,11 @@ class ScriptedGateway implements FiscalStatusQuery
         $this->asked[] = 'status';
 
         return $this->status !== null ? ($this->status)($receipt) : null;
+    }
+
+    public function hasLegalForce(Store $store): bool
+    {
+        return true;
     }
 
     public static function registered(string $number = '77'): FiscalProviderResponse

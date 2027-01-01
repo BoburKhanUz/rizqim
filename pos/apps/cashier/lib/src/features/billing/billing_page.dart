@@ -27,7 +27,7 @@ import 'tender_change_dialog.dart';
 import 'split_builder.dart';
 
 /// Schyot, hisobni bo'lish va to'lov (POS_SPEC 2.9, 13-ekranlar 7–8, 10): schyot (pre-check) ko'rinishi va chop etish
-/// ("Bu fiskal chek emas", qayta — "NUSXA" tasdiq bilan), bitta / teng N / taom bo'yicha bo'lish, har schyotni alohida
+/// (qayta — "NUSXA" tasdiq bilan), bitta / teng N / taom bo'yicha bo'lish, har schyotni alohida
 /// to'lash, "fiskal kutmoqda" va qayta urinish, qaytarish. Hamma schyot to'langach buyurtma yopiladi va kassa zalga
 /// qaytadi.
 class BillingPage extends StatefulWidget {
@@ -357,7 +357,8 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
   /// Buyurtma yopildi: zal xaritasiga qaytish.
   void _finish({PosMoney change = PosMoney.zero}) {
     if (_online) {
-      final String code = _order?.shortCode ?? '';
+      // The number on the kitchen's paper, by which the order is handed over
+      final Object code = _order?.dailyNumber ?? _order?.shortCode ?? '';
       showChangeMessage(
         context,
         change,
@@ -717,6 +718,7 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
               Text(
                 <String>[
                   ?placeLabel(order),
+                  if (order.dailyNumber case final int n) orderNumberLabel(n),
                   if ((order.guestsCount ?? 0) > 0)
                     '${order.guestsCount} mehmon',
                   if (order.shortCode != null) '#${order.shortCode}',
@@ -1468,7 +1470,7 @@ PosMoney depositShare(List<PosBill> bills, PosBill bill, PosMoney deposit) {
 };
 
 /// Schyot ko'rinishi (pre-check): qatorlar, xona puli, minimal summa, xizmat haqi, joy puli, chegirma, jami, to'langan,
-/// qoldiq, kishi boshiga va "Bu fiskal chek emas".
+/// qoldiq va kishi boshiga.
 class BillPreview extends StatelessWidget {
   const BillPreview({
     super.key,
@@ -1506,10 +1508,6 @@ class BillPreview extends StatelessWidget {
       title:
           (billsCount > 1 ? 'Schyot ${bill.number}/$billsCount' : 'Schyot') +
           (bill.seatNo == null ? '' : ' · ${bill.seatNo}-mehmon'),
-      trailing: Text(
-        'Bu fiskal chek emas',
-        style: RzType.footnote.copyWith(color: c.fgMuted),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -1670,6 +1668,7 @@ Future<PrintJob?> printSale(
   BuildContext context,
   PosBill bill,
   PosOrder? order, {
+  PosOpenOrder? listed,
   List<PosRefund> refunds = const <PosRefund>[],
   bool copy = false,
   bool openDrawer = false,
@@ -1688,10 +1687,17 @@ Future<PrintJob?> printSale(
     scope.data,
     bill.fiscal,
   );
+  final bool fiscalMode = await printer.fiscalModeOf(
+    detail,
+    status: bill.fiscal.status,
+    copy: copy,
+  );
   if (!context.mounted) return null;
   final FiscalReceipt doc = saleReceiptOf(
+    fiscalMode: fiscalMode,
     bill: bill,
     order: order,
+    listed: listed,
     detail: detail,
     header: printer.header,
     now: scope.services.now(),
@@ -1699,9 +1705,9 @@ Future<PrintJob?> printSale(
     copy: copy,
     refunds: refunds,
   );
-  return printer.submit(
+  return printer.submitReceipt(
     context,
-    (PaperWidth paper) => layoutFiscalReceipt(doc, paper),
+    doc,
     openDrawer: openDrawer && !kickFirst,
   );
 }

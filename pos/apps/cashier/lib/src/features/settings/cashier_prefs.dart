@@ -8,7 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Shu qurilmaning kassa sozlamalari (serverga yuborilmaydi): yangi onlayn buyurtma ovozi va printerning qog'oz eni
 /// hamda "matnni rasm sifatida" tanlovi (server sozlamasi ustidan; masalan 80 mm deb kiritilgan printerga 58 mm qog'oz
-/// qo'yilgan bo'lsa).
+/// qo'yilgan bo'lsa), cheklarning ko'rinishi va harflari.
 class CashierPrefs extends ChangeNotifier {
   CashierPrefs._();
 
@@ -20,13 +20,38 @@ class CashierPrefs extends ChangeNotifier {
   static const String _paperKey = 'cashier.printer_paper.';
   static const String _imageKey = 'cashier.printer_image.';
   static const String _countKey = 'cashier.last_count.';
+  static const String _receiptKey = 'cashier.receipt_look';
+  static const String _kitchenKey = 'cashier.kitchen_look';
+  static const String _lettersKey = 'cashier.printer_letters';
+  static const String _fiscalKey = 'cashier.fiscal_mode.';
 
   bool _sound = true;
   String? _updateDismissedOn;
   final Map<String, int> _paper = <String, int>{};
   final Map<String, bool> _image = <String, bool>{};
   final Map<String, PosLastClose> _count = <String, PosLastClose>{};
+  final Map<String, bool> _fiscal = <String, bool>{};
+  PaperLook _receiptLook = PaperLook.simple;
+  PaperLook _kitchenLook = PaperLook.full;
+  bool? _printerLetters;
   Future<void>? _loading;
+
+  /// Testlar matnni printerga ketgan baytlardan o'qiydi: ular uchun tanlanmagan holat — printerning o'z harflari.
+  @visibleForTesting
+  static bool printerLettersByDefault = false;
+
+  /// Sotuv, qaytarish, bo'nak va kredit cheklari.
+  PaperLook get receiptLook => _receiptLook;
+
+  /// Oshxona cheki.
+  PaperLook get kitchenLook => _kitchenLook;
+
+  /// "Oddiy" harflar: printerning o'ziniki (eski va sekin printerlar uchun); aks holda "Chiroyli" — rasm.
+  bool get printerLetters => _printerLetters ?? printerLettersByDefault;
+
+  /// Restoran ([store]) fiskal chek beradimi: oxirgi ro'yxatdan o'tgan chekdan. Hali noma'lum — beradi: kutilayotgan
+  /// chek yashirilmasin.
+  bool fiscalModeOf(String store) => _fiscal[store] ?? true;
 
   /// Yangi onlayn buyurtma kelganda ovoz.
   bool get sound => _sound;
@@ -52,6 +77,11 @@ class CashierPrefs extends ChangeNotifier {
       final SharedPreferences p = await SharedPreferences.getInstance();
       _sound = p.getBool(_soundKey) ?? true;
       _updateDismissedOn = p.getString(_updateKey);
+      _receiptLook =
+          PaperLook.fromValue(p.getString(_receiptKey)) ?? _receiptLook;
+      _kitchenLook =
+          PaperLook.fromValue(p.getString(_kitchenKey)) ?? _kitchenLook;
+      _printerLetters = p.getBool(_lettersKey) ?? _printerLetters;
       for (final String key in p.getKeys()) {
         if (key.startsWith(_paperKey)) {
           final int? v = p.getInt(key);
@@ -59,6 +89,11 @@ class CashierPrefs extends ChangeNotifier {
         } else if (key.startsWith(_imageKey)) {
           final bool? v = p.getBool(key);
           if (v != null) _image[key.substring(_imageKey.length)] = v;
+        } else if (key.startsWith(_fiscalKey)) {
+          final bool? v = p.getBool(key);
+          if (v != null) {
+            _fiscal.putIfAbsent(key.substring(_fiscalKey.length), () => v);
+          }
         } else if (key.startsWith(_countKey)) {
           final PosLastClose? v = _readCount(p.getString(key));
           if (v != null) {
@@ -99,6 +134,31 @@ class CashierPrefs extends ChangeNotifier {
     );
   }
 
+  Future<void> setReceiptLook(PaperLook look) async {
+    _receiptLook = look;
+    notifyListeners();
+    await _write((SharedPreferences p) => p.setString(_receiptKey, look.value));
+  }
+
+  Future<void> setKitchenLook(PaperLook look) async {
+    _kitchenLook = look;
+    notifyListeners();
+    await _write((SharedPreferences p) => p.setString(_kitchenKey, look.value));
+  }
+
+  Future<void> setPrinterLetters(bool on) async {
+    _printerLetters = on;
+    notifyListeners();
+    await _write((SharedPreferences p) => p.setBool(_lettersKey, on));
+  }
+
+  Future<void> setFiscalMode(String store, bool on) async {
+    if (_fiscal[store] == on) return;
+    _fiscal[store] = on;
+    notifyListeners();
+    await _write((SharedPreferences p) => p.setBool('$_fiscalKey$store', on));
+  }
+
   Future<void> setLastCount(String drawer, PosLastClose close) async {
     _count[drawer] = close;
     notifyListeners();
@@ -126,10 +186,14 @@ class CashierPrefs extends ChangeNotifier {
     }
   }
 
-  /// Server sozlamasi ustiga qurilmadagi tanlovlar.
+  /// Server sozlamasi ustiga qurilmadagi tanlovlar. "Chiroyli" harflarda har qog'oz rasm bo'lib ketadi; yorliq
+  /// printeriga ([PrinterLanguage.tspl]) bu tegishli emas.
   PrinterConfig apply(PrinterConfig config) {
     final int? mm = _paper[config.id];
-    final bool? image = _image[config.id];
+    final bool? image =
+        config.language == PrinterLanguage.escpos && !printerLetters
+        ? true
+        : _image[config.id];
     if (mm == null && image == null) return config;
     return config.copyWith(
       paper: mm == null ? null : PaperWidth.fromMillimetres(mm),
@@ -147,6 +211,10 @@ class CashierPrefs extends ChangeNotifier {
     _paper.clear();
     _image.clear();
     _count.clear();
+    _fiscal.clear();
+    _receiptLook = PaperLook.simple;
+    _kitchenLook = PaperLook.full;
+    _printerLetters = null;
     _loading = null;
   }
 }

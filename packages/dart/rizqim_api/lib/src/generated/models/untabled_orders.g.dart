@@ -10,6 +10,7 @@ UntabledOrders _$UntabledOrdersFromJson(Map<String, dynamic> json) =>
     UntabledOrders(
       uuid: json['uuid'] as String,
       shortCode: json['short_code'] as String?,
+      queueNumber: (json['queue_number'] as num?)?.toInt(),
       status: json['status'] as String,
       channel: json['channel'] as String,
       version: (json['version'] as num).toInt(),
@@ -33,6 +34,7 @@ Map<String, dynamic> _$UntabledOrdersToJson(UntabledOrders instance) =>
     <String, dynamic>{
       'uuid': instance.uuid,
       'short_code': instance.shortCode,
+      'queue_number': instance.queueNumber,
       'status': instance.status,
       'channel': instance.channel,
       'version': instance.version,

@@ -4,6 +4,30 @@ import '../entitlements/entitlements_models.dart';
 import '../json.dart';
 import '../kitchen/kitchen_ticket_models.dart';
 
+/// Chek qog'ozidagi huquqiy ma'lumot (`bootstrap.receipt`).
+class PosReceiptInfo {
+  const PosReceiptInfo({required this.fiscal, this.legalName, this.tin});
+
+  static PosReceiptInfo? maybe(Object? raw) =>
+      raw is Map && raw['fiscal'] is bool
+      ? PosReceiptInfo(
+          fiscal: raw['fiscal'] as bool,
+          legalName: _text(raw['legal_name']),
+          tin: _text(raw['tin']),
+        )
+      : null;
+
+  static String? _text(Object? v) =>
+      v is String && v.trim().isNotEmpty ? v.trim() : null;
+
+  /// Restoran cheklari soliqqa ketadi.
+  final bool fiscal;
+
+  /// Yuridik nomi va STIR.
+  final String? legalName;
+  final String? tin;
+}
+
 /// `GET /pos/bootstrap`: terminal ishga tushganda (PIN bilan kirilgandan keyin) kerak bo'ladigan hamma narsa
 /// (docs/API.md, "POS sozlamalari (P3-13)").
 class PosBootstrap {
@@ -108,6 +132,9 @@ class PosBootstrap {
     }
     return null;
   }
+
+  /// Chek qog'ozi uchun (`receipt`); eski server bermaydi — `null`.
+  PosReceiptInfo? get receipt => PosReceiptInfo.maybe(raw['receipt']);
 
   /// K2-P: what is switched on for the store (`features`); an older server sends none: everything off.
   PosFeatures get features => PosFeatures.of(raw['features']);

@@ -15291,7 +15291,7 @@ export interface paths {
         put?: never;
         /**
          * Print the bill
-         * @description Returns the bill to print ("Bu fiskal chek emas" is the template's). The first print hands it to the guest and
+         * @description Returns the bill to print (on paper "Hisob", never a fiscal receipt). The first print hands it to the guest and
          *     locks the order (`bill_locked_at`: voids and discounts need a manager from then on); printing again is a copy:
          *     `copy: true`, print "NUSXA"; it needs pos.reprint_bill or a manager's `approval_token` (403 `approval_required`).
          *     An open bill made before the order changed: 409 `order_changed` (bill again). Optional `version` (409 when
@@ -15316,7 +15316,7 @@ export interface paths {
         /**
          * Ask the till to print the bill again
          * @description The waiter app's "Schyotni qayta chiqarish" (P6 stage A): the branch's printing till prints the bill as a pre-check
-         *     ("Bu fiskal chek emas", marked "NUSXA") on the branch's bill printer; it hears `bill.print_requested`
+         *     (marked "NUSXA") on the branch's bill printer; it hears `bill.print_requested`
          *     (`reprint: true`) on `pos-branch.{id}`. It needs pos.reprint_bill or a manager's `approval_token` for
          *     it (403 `approval_required`), like a copy printed at the till, and is audited as `pos.bill_reprinted` with the
          *     requester. Never fiscal; the bill's copy count does not move. A voided bill: 409 `bill_void`. A waiter asks for
@@ -15735,6 +15735,9 @@ export interface paths {
          *     normal staff or owner sign-in and outside a terminal of the branch (pos/packages/pos_lan/README.md).
          *     `kitchen_output`: where each station's dishes come out: `screen` (a kitchen screen), `printer` and the `till` that
          *     prints on it (null: none), `station_id` null: the dishes without a station; GET /pos/kitchen-tickets.
+         *     `receipt`: what the sale receipt prints: `fiscal`, whether a sale paid now on this till gets a receipt with legal
+         *     force (false: fiscal mode off, or the sandbox or demo driver); the seller's `legal_name` and `tin` (the STIR, 9
+         *     digits; a sole proprietor's 14-digit personal number is never sent: null). Read at every bootstrap.
          *     P6-11: `format`, the branch's format profile: `profile`, `profile_label`, `mode`, `first_screen` one of hall_map,
          *     quick_counter, booking_calendar, online_orders; `modules`, the effective modules: the profile's with the owner's
          *     switches, minus the law's locks and what the plan lacks; the apps show screens and buttons from this list only;
@@ -16353,8 +16356,9 @@ export interface paths {
          * Floor map of a branch
          * @description Halls in order with their tables, rooms and tapchans, each with a `status`: `free`, `reserved_soon` (a booking
          *     starts within the hour), `occupied`, `overdue` (open longer than the branch's alert, 6 hours by default) or
-         *     `bill_printed`, and the open orders on it (opened_at, guests, waiter, total, `unsent_count`: lines not sent to the
-         *     kitchen yet, `ready_count`: lines the kitchen marked ready and nobody served yet, `bill_requested`: a waiter asked
+         *     `bill_printed`, and the open orders on it (opened_at, guests, waiter, total,
+         *     `queue_number`: the day's number, as on its papers, `unsent_count`: lines not sent to the kitchen yet,
+         *     `ready_count`: lines the kitchen marked ready and nobody served yet, `bill_requested`: a waiter asked
          *     for the bill, "Schyot so'raldi"; the place's own `bill_requested` while no bill is printed yet). A place's
          *     `service_state` (P6-26): the hostess' mark, `cleaning` while a free place waits to be cleaned (a separate key,
          *     `status` is unchanged). `reservation` names the guest (`contact_name`, `contact_phone`) for staff with orders.manage or bookings.manage
@@ -74255,6 +74259,11 @@ export interface operations {
                                     } | null;
                                 }[];
                             };
+                            receipt: {
+                                fiscal: boolean;
+                                legal_name: string | null;
+                                tin: string | null;
+                            };
                         };
                     };
                 };
@@ -76249,6 +76258,7 @@ export interface operations {
                                     orders: {
                                         uuid: string;
                                         short_code: string | null;
+                                        queue_number: number | null;
                                         status: string;
                                         channel: string;
                                         version: number;
@@ -76273,6 +76283,7 @@ export interface operations {
                             untabled_orders: {
                                 uuid: string;
                                 short_code: string | null;
+                                queue_number: number | null;
                                 status: string;
                                 channel: string;
                                 version: number;

@@ -111,7 +111,7 @@ void main() {
       ]);
       // The receipt: one line, its parts below without prices
       final String receipt = p.receipts.firstWhere(
-        (String r) => r.contains('SOTUV CHEKI'),
+        (String r) => r.contains('Chek #'),
       );
       expect(receipt, contains('Lavash kombo'));
       expect(receipt, contains('  Asosiy - Lavash'));
@@ -604,7 +604,7 @@ void main() {
   test('the sale receipt puts a combo\'s parts under its server line (single mode)', () {
     final PosBill bill = PosBill.fromJson(
       PosJson.of(<String, Object?>{
-        'uuid': 'b1',
+        'uuid': 'b1000000-0000-4000-8000-000000000001',
         'number': 1,
         'status': 'paid',
         'items': <Object?>[
@@ -653,6 +653,7 @@ void main() {
       bill: bill,
       header: header,
       now: DateTime(2026, 10, 22, 18),
+      fiscalMode: true,
     );
     expect(local.lines.first.parts, <String>[
       "1 ta lavash — katta, mol go'shtli",

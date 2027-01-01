@@ -158787,7 +158787,7 @@
         "/v1/pos/bills/{uuid}/print": {
             "post": {
                 "operationId": "posBill.print",
-                "description": "Returns the bill to print (\"Bu fiskal chek emas\" is the template's). The first print hands it to the guest and\nlocks the order (`bill_locked_at`: voids and discounts need a manager from then on); printing again is a copy:\n`copy: true`, print \"NUSXA\"; it needs pos.reprint_bill or a manager's `approval_token` (403 `approval_required`).\nAn open bill made before the order changed: 409 `order_changed` (bill again). Optional `version` (409 when\nstale). Needs orders.manage or pos.take_payment.",
+                "description": "Returns the bill to print (on paper \"Hisob\", never a fiscal receipt). The first print hands it to the guest and\nlocks the order (`bill_locked_at`: voids and discounts need a manager from then on); printing again is a copy:\n`copy: true`, print \"NUSXA\"; it needs pos.reprint_bill or a manager's `approval_token` (403 `approval_required`).\nAn open bill made before the order changed: 409 `order_changed` (bill again). Optional `version` (409 when\nstale). Needs orders.manage or pos.take_payment.",
                 "summary": "Print the bill",
                 "tags": [
                     "POS: billing"
@@ -159934,7 +159934,7 @@
         "/v1/pos/bills/{uuid}/print-request": {
             "post": {
                 "operationId": "posBill.printRequest",
-                "description": "The waiter app's \"Schyotni qayta chiqarish\" (P6 stage A): the branch's printing till prints the bill as a pre-check\n(\"Bu fiskal chek emas\", marked \"NUSXA\") on the branch's bill printer; it hears `bill.print_requested`\n(`reprint: true`) on `pos-branch.{id}`. It needs pos.reprint_bill or a manager's `approval_token` for\nit (403 `approval_required`), like a copy printed at the till, and is audited as `pos.bill_reprinted` with the\nrequester. Never fiscal; the bill's copy count does not move. A voided bill: 409 `bill_void`. A waiter asks for\ntheir own orders only (another waiter's: a manager's approval). Answers who prints: `printer_id` (null: that\ntill's own receipt printer), `target_device` (null: every till of the branch).",
+                "description": "The waiter app's \"Schyotni qayta chiqarish\" (P6 stage A): the branch's printing till prints the bill as a pre-check\n(marked \"NUSXA\") on the branch's bill printer; it hears `bill.print_requested`\n(`reprint: true`) on `pos-branch.{id}`. It needs pos.reprint_bill or a manager's `approval_token` for\nit (403 `approval_required`), like a copy printed at the till, and is audited as `pos.bill_reprinted` with the\nrequester. Never fiscal; the bill's copy count does not move. A voided bill: 409 `bill_void`. A waiter asks for\ntheir own orders only (another waiter's: a manager's approval). Answers who prints: `printer_id` (null: that\ntill's own receipt printer), `target_device` (null: every till of the branch).",
                 "summary": "Ask the till to print the bill again",
                 "tags": [
                     "POS: billing"
@@ -169243,7 +169243,7 @@
         "/v1/pos/bootstrap": {
             "get": {
                 "operationId": "posBootstrap.show",
-                "description": "A terminal's staff PIN session works its terminal's branch; a normal staff sign-in works the staff member's own\nbranch. An owner (or a terminal paired to the whole store) names the branch with `branch_id`; another store's\nbranch is 404, another branch than the caller's own 403 (orders.view).\n\n`data`: `server_time`; `menu_version` (refetch GET /catalog?channel=pos_* when it changes); `store` (id, name,\ntimezone); `branch` (id, name, address, phone, timezone, `business_day_starts_at` \"HH:MM\", `business_date`\n(the business day it is now), `pos_settings`: `mode` counter|table|hybrid, `printing_device_id` (uuid of the\n\"chop etuvchi\" kassa or null), `screen_lock_minutes` (0: never), `queue_numbers`, `cashier_discount_max_percent`\n(P3-37: the discount percent a cashier gives without a manager; null or \"0.00\": always a manager), `alerts`\n(`open_room_hours`, `void_amount`, `discount_percent`, `unaccepted_online_minutes`, `cash_out_amount`; null: off),\n`holidays` (dates), `booking_slot_minutes` (default length of a booking, null: the server's),\n`booking_confirmation` (P3-38: `auto_send`, `sms`, `cancel_policy`)); `device` (the\nterminal: uuid, type, name, `is_printing_device`; null outside a terminal session); `user` (id, name, role,\npermissions); `stations` (active kitchen stations); `station_routes` (dish to station: by product and by\ncategory; a product route beats its category's); `printers` (active ones this terminal can use: LAN and\nBluetooth printers, and the USB or built-in printers attached to this very terminal); `staff` (id, name, role,\nphoto_url: to pick a waiter); `halls` (open halls and zones), `tables` (their active places; `layout` in grid\ncells of the floor plan, 40 x 24), `shift` (the shift open on this terminal; null outside a terminal session or\nwith none open); P3-31: `offline`, what the till keeps for the limited mode (fees per hall and channel, today's room\nfee and minimum spend per place, the choy-non items, its local number prefix and next number, the limits);\nP3-26: `quick_items`, the one-tap buttons (products marked `quick_add` in the menu, then the\nbranch's per-guest \"choy-non\" items: `source` quick_add | auto_guest, `variant_uuid` to add as a line; prices and\navailability from the POS catalog); P4-21: `entitlements`, the store's plan, status, features and devices (the\nsame as GET /owner/billing/entitlements) for the \"Asosiy tarifda bor\" locks and the unpaid-invoice notice;\nP6-13: `queue`, order numbers (`numbers`, `calling`: the queue_numbers and queue_calling modules) and this till's\nnumber blocks of today (`blocks` start/end/next, `next_number`; a till running low gets its next block here).\nP6-16: `terminal_flow`, how the branch takes cards (`card_mode`), whether this till is a smart kassa, whether to\nask the bank terminal's day total at the Z (`ask_bank_total`, `difference_threshold`); null without the\nterminal_card_flow module.\nP6-26: `booking_rules`, the branch's table booking rules (slot by place kind, lead time, deposit; null without the\ntable_booking module).\nP6-23: `staff_pay`, the clock-in/out for the signed-in person (`clock`, their open work `session`); null without\nthe staff_pay module.\nP6-22: `tips`, whether the payment screen offers a tip (`enabled`: the tips module) and the branch's `mode`\n(personal|pool), `pool_rule` and `pool_period`.\nP6 local bridge: `lan`, this terminal's LAN keys (its device key, the beacon key, the branch's hub and port; the\nhub also its secret and the terminals it lets in) and the signed offline grant of this PIN session; null for a\nnormal staff or owner sign-in and outside a terminal of the branch (pos/packages/pos_lan/README.md).\n`kitchen_output`: where each station's dishes come out: `screen` (a kitchen screen), `printer` and the `till` that\nprints on it (null: none), `station_id` null: the dishes without a station; GET /pos/kitchen-tickets.\nP6-11: `format`, the branch's format profile: `profile`, `profile_label`, `mode`, `first_screen` one of hall_map,\nquick_counter, booking_calendar, online_orders; `modules`, the effective modules: the profile's with the owner's\nswitches, minus the law's locks and what the plan lacks; the apps show screens and buttons from this list only;\n`locks.service_charge_zero` for a stolovaya.",
+                "description": "A terminal's staff PIN session works its terminal's branch; a normal staff sign-in works the staff member's own\nbranch. An owner (or a terminal paired to the whole store) names the branch with `branch_id`; another store's\nbranch is 404, another branch than the caller's own 403 (orders.view).\n\n`data`: `server_time`; `menu_version` (refetch GET /catalog?channel=pos_* when it changes); `store` (id, name,\ntimezone); `branch` (id, name, address, phone, timezone, `business_day_starts_at` \"HH:MM\", `business_date`\n(the business day it is now), `pos_settings`: `mode` counter|table|hybrid, `printing_device_id` (uuid of the\n\"chop etuvchi\" kassa or null), `screen_lock_minutes` (0: never), `queue_numbers`, `cashier_discount_max_percent`\n(P3-37: the discount percent a cashier gives without a manager; null or \"0.00\": always a manager), `alerts`\n(`open_room_hours`, `void_amount`, `discount_percent`, `unaccepted_online_minutes`, `cash_out_amount`; null: off),\n`holidays` (dates), `booking_slot_minutes` (default length of a booking, null: the server's),\n`booking_confirmation` (P3-38: `auto_send`, `sms`, `cancel_policy`)); `device` (the\nterminal: uuid, type, name, `is_printing_device`; null outside a terminal session); `user` (id, name, role,\npermissions); `stations` (active kitchen stations); `station_routes` (dish to station: by product and by\ncategory; a product route beats its category's); `printers` (active ones this terminal can use: LAN and\nBluetooth printers, and the USB or built-in printers attached to this very terminal); `staff` (id, name, role,\nphoto_url: to pick a waiter); `halls` (open halls and zones), `tables` (their active places; `layout` in grid\ncells of the floor plan, 40 x 24), `shift` (the shift open on this terminal; null outside a terminal session or\nwith none open); P3-31: `offline`, what the till keeps for the limited mode (fees per hall and channel, today's room\nfee and minimum spend per place, the choy-non items, its local number prefix and next number, the limits);\nP3-26: `quick_items`, the one-tap buttons (products marked `quick_add` in the menu, then the\nbranch's per-guest \"choy-non\" items: `source` quick_add | auto_guest, `variant_uuid` to add as a line; prices and\navailability from the POS catalog); P4-21: `entitlements`, the store's plan, status, features and devices (the\nsame as GET /owner/billing/entitlements) for the \"Asosiy tarifda bor\" locks and the unpaid-invoice notice;\nP6-13: `queue`, order numbers (`numbers`, `calling`: the queue_numbers and queue_calling modules) and this till's\nnumber blocks of today (`blocks` start/end/next, `next_number`; a till running low gets its next block here).\nP6-16: `terminal_flow`, how the branch takes cards (`card_mode`), whether this till is a smart kassa, whether to\nask the bank terminal's day total at the Z (`ask_bank_total`, `difference_threshold`); null without the\nterminal_card_flow module.\nP6-26: `booking_rules`, the branch's table booking rules (slot by place kind, lead time, deposit; null without the\ntable_booking module).\nP6-23: `staff_pay`, the clock-in/out for the signed-in person (`clock`, their open work `session`); null without\nthe staff_pay module.\nP6-22: `tips`, whether the payment screen offers a tip (`enabled`: the tips module) and the branch's `mode`\n(personal|pool), `pool_rule` and `pool_period`.\nP6 local bridge: `lan`, this terminal's LAN keys (its device key, the beacon key, the branch's hub and port; the\nhub also its secret and the terminals it lets in) and the signed offline grant of this PIN session; null for a\nnormal staff or owner sign-in and outside a terminal of the branch (pos/packages/pos_lan/README.md).\n`kitchen_output`: where each station's dishes come out: `screen` (a kitchen screen), `printer` and the `till` that\nprints on it (null: none), `station_id` null: the dishes without a station; GET /pos/kitchen-tickets.\n`receipt`: what the sale receipt prints: `fiscal`, whether a sale paid now on this till gets a receipt with legal\nforce (false: fiscal mode off, or the sandbox or demo driver); the seller's `legal_name` and `tin` (the STIR, 9\ndigits; a sole proprietor's 14-digit personal number is never sent: null). Read at every bootstrap.\nP6-11: `format`, the branch's format profile: `profile`, `profile_label`, `mode`, `first_screen` one of hall_map,\nquick_counter, booking_calendar, online_orders; `modules`, the effective modules: the profile's with the owner's\nswitches, minus the law's locks and what the plan lacks; the apps show screens and buttons from this list only;\n`locks.service_charge_zero` for a stolovaya.",
                 "summary": "POS bootstrap",
                 "tags": [
                     "POS: bootstrap"
@@ -171081,6 +171081,31 @@
                                                     "required": [
                                                         "stations"
                                                     ]
+                                                },
+                                                "receipt": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "fiscal": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "legal_name": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "tin": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "fiscal",
+                                                        "legal_name",
+                                                        "tin"
+                                                    ]
                                                 }
                                             },
                                             "required": [
@@ -171110,7 +171135,8 @@
                                                 "takeaway",
                                                 "lan",
                                                 "banquet",
-                                                "kitchen_output"
+                                                "kitchen_output",
+                                                "receipt"
                                             ]
                                         }
                                     },
@@ -177960,7 +177986,7 @@
         "/v1/pos/floor": {
             "get": {
                 "operationId": "posFloor.show",
-                "description": "Halls in order with their tables, rooms and tapchans, each with a `status`: `free`, `reserved_soon` (a booking\nstarts within the hour), `occupied`, `overdue` (open longer than the branch's alert, 6 hours by default) or\n`bill_printed`, and the open orders on it (opened_at, guests, waiter, total, `unsent_count`: lines not sent to the\nkitchen yet, `ready_count`: lines the kitchen marked ready and nobody served yet, `bill_requested`: a waiter asked\nfor the bill, \"Schyot so'raldi\"; the place's own `bill_requested` while no bill is printed yet). A place's\n`service_state` (P6-26): the hostess' mark, `cleaning` while a free place waits to be cleaned (a separate key,\n`status` is unchanged). `reservation` names the guest (`contact_name`, `contact_phone`) for staff with orders.manage or bookings.manage\n(null for others, e.g. a kitchen screen). `layout`: grid cells of the floor plan (40 columns x 24 rows, x/y the\ntop-left cell, w/h the size in cells; null: not placed yet). Closed seasonal halls\nand inactive places are left out unless an order is still open there. `untabled_orders`: open POS orders without\na place. Refetch on `order.*` events of `pos-branch.{id}`. Needs orders.view; `branch_id` defaults to the\ncaller's (a terminal's) branch.",
+                "description": "Halls in order with their tables, rooms and tapchans, each with a `status`: `free`, `reserved_soon` (a booking\nstarts within the hour), `occupied`, `overdue` (open longer than the branch's alert, 6 hours by default) or\n`bill_printed`, and the open orders on it (opened_at, guests, waiter, total,\n`queue_number`: the day's number, as on its papers, `unsent_count`: lines not sent to the kitchen yet,\n`ready_count`: lines the kitchen marked ready and nobody served yet, `bill_requested`: a waiter asked\nfor the bill, \"Schyot so'raldi\"; the place's own `bill_requested` while no bill is printed yet). A place's\n`service_state` (P6-26): the hostess' mark, `cleaning` while a free place waits to be cleaned (a separate key,\n`status` is unchanged). `reservation` names the guest (`contact_name`, `contact_phone`) for staff with orders.manage or bookings.manage\n(null for others, e.g. a kitchen screen). `layout`: grid cells of the floor plan (40 columns x 24 rows, x/y the\ntop-left cell, w/h the size in cells; null: not placed yet). Closed seasonal halls\nand inactive places are left out unless an order is still open there. `untabled_orders`: open POS orders without\na place. Refetch on `order.*` events of `pos-branch.{id}`. Needs orders.view; `branch_id` defaults to the\ncaller's (a terminal's) branch.",
                 "summary": "Floor map of a branch",
                 "tags": [
                     "POS: orders"
@@ -178158,6 +178184,12 @@
                                                                                             "null"
                                                                                         ]
                                                                                     },
+                                                                                    "queue_number": {
+                                                                                        "type": [
+                                                                                            "integer",
+                                                                                            "null"
+                                                                                        ]
+                                                                                    },
                                                                                     "status": {
                                                                                         "type": "string"
                                                                                     },
@@ -178234,6 +178266,7 @@
                                                                                 "required": [
                                                                                     "uuid",
                                                                                     "short_code",
+                                                                                    "queue_number",
                                                                                     "status",
                                                                                     "channel",
                                                                                     "version",
@@ -178291,6 +178324,12 @@
                                                             "short_code": {
                                                                 "type": [
                                                                     "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "queue_number": {
+                                                                "type": [
+                                                                    "integer",
                                                                     "null"
                                                                 ]
                                                             },
@@ -178370,6 +178409,7 @@
                                                         "required": [
                                                             "uuid",
                                                             "short_code",
+                                                            "queue_number",
                                                             "status",
                                                             "channel",
                                                             "version",

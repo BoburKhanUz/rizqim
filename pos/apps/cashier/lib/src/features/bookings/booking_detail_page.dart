@@ -730,9 +730,14 @@ class _DepositDialogState extends State<_DepositDialog> {
         scope.data,
         r.fiscal,
       );
-      if (!mounted) return;
       final ReceiptPrinter printer = ReceiptPrinter(scope);
+      final bool fiscalMode = await printer.fiscalModeOf(
+        detail,
+        status: r.fiscal.status,
+      );
+      if (!mounted) return;
       final FiscalReceipt doc = advanceReceiptOf(
+        fiscalMode: fiscalMode,
         booking: r.booking,
         payment: r.payment,
         detail: detail,
@@ -741,9 +746,9 @@ class _DepositDialogState extends State<_DepositDialog> {
         room: widget.room,
         cashier: printer.cashier,
       );
-      await printer.print(
+      await printer.submitReceipt(
         context,
-        (PaperWidth paper) => layoutFiscalReceipt(doc, paper),
+        doc,
         openDrawer: _draft.tender == PosTender.cash,
       );
       if (!mounted) return;

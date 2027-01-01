@@ -47,7 +47,7 @@ void main() {
       p.backend.announceTicket(order, itemIds: itemsOf(p, order), stationId: 1);
       await wait(tester);
       expect(kitchen(p), hasLength(1));
-      expect(kitchen(p).single, contains('OSH'));
+      expect(kitchen(p).single, contains('Osh  '));
       expect(kitchen(p).single, contains('1-xona'));
       expect(p.backend.kitchenTicketRows.single['printed'], isTrue);
 
@@ -421,6 +421,7 @@ void main() {
     (WidgetTester tester) async {
       final P22 p = P22();
       final String order = p.state.seedOrder(tableId: 1);
+      p.state.orders[order]!['queue'] = <String, Object?>{'number': 21};
       p.backend.announceTicket(
         order,
         itemIds: itemsOf(p, order),
@@ -438,6 +439,13 @@ void main() {
       expect(kitchen(p), isEmpty);
       expect(
         find.textContaining("«Kassa 2» olgan, chiqqani noma'lum"),
+        findsOneWidget,
+      );
+      // The number is on the paper the kitchen looks for
+      expect(
+        find.textContaining(
+          'raqam 21 · #${p.state.orders[order]!['short_code']} · 1-xona',
+        ),
         findsOneWidget,
       );
       await tapKey(tester, 'missed-print-ticket-1');

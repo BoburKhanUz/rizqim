@@ -72,6 +72,35 @@ void main() {
     expect(b.clockSkew, const Duration(seconds: 8));
   });
 
+  test(
+    'bootstrap: what the receipt must say; an older server says nothing',
+    () {
+      PosReceiptInfo? of(Object? receipt) => PosBootstrap.fromJson(
+        PosJson(<String, Object?>{
+          ...data('bootstrap').map,
+          'receipt': receipt,
+        }),
+      ).receipt;
+      final PosReceiptInfo r = of(<String, Object?>{
+        'fiscal': true,
+        'legal_name': "Bog'bon MCHJ",
+        'tin': '301234567',
+      })!;
+      expect(r.fiscal, isTrue);
+      expect(r.legalName, "Bog'bon MCHJ");
+      expect(r.tin, '301234567');
+      final PosReceiptInfo empty = of(<String, Object?>{
+        'fiscal': false,
+        'legal_name': null,
+        'tin': ' ',
+      })!;
+      expect(empty.fiscal, isFalse);
+      expect(empty.legalName, isNull);
+      expect(empty.tin, isNull);
+      expect(of(null), isNull);
+    },
+  );
+
   test('POS catalog: channel price, kg step and minimum, modifiers, kazan', () {
     final PosCatalog c = PosCatalog.fromJson(data('catalog'));
     expect(c.channel, PosChannel.hall);

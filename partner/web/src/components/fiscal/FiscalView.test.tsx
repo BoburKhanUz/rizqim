@@ -267,7 +267,7 @@ describe('Soliq sozlamalari: the store\'s fiscal settings', () => {
     expect(screen.getByRole('option', { name: 'Sinov (sandbox)' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Demo (fiskal emas)' })).toBeInTheDocument();
     expect(screen.getByText(/Hozir cheklar haqiqiy soliq tizimiga yuborilmaydi/)).toBeInTheDocument();
-    expect(screen.getByText(/Bu fiskal chek emas/)).toBeInTheDocument();
+    expect(screen.queryByText(/Bu fiskal chek emas/)).not.toBeInTheDocument();
     expect(screen.getByText('Hozir ishlayotgan usul: Sinov (sandbox)')).toBeInTheDocument();
     expect(screen.getByText(/buxgalter bilan tasdiqlanmagan/)).toBeInTheDocument();
     // the standard codes the server gives are already in the fields

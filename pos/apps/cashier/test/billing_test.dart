@@ -132,15 +132,15 @@ void main() {
       );
       expect(find.text('Schyotlar (3)'), findsOneWidget);
       expect(find.text('Schyot 1/3'), findsOneWidget);
-      expect(find.text('Bu fiskal chek emas'), findsOneWidget);
+      expect(find.text('Bu fiskal chek emas'), findsNothing);
       expect(find.text('Xona puli'), findsOneWidget);
       expect(find.text('Xizmat haqi'), findsOneWidget);
 
       await tapButton(tester, 'Schyotni chiqarish');
       final String check = p.receipts.single;
-      expect(check, contains('SCHYOT'));
-      expect(check, contains('Schyot 1/3'));
-      expect(check, contains('Bu fiskal chek emas'));
+      expect(check, contains('Hisob #'));
+      expect(check, contains('(1/3)'));
+      expect(check, isNot(contains('fiskal')));
       expect(check, contains('1-xona'));
       expect(check, isNot(contains('NUSXA')));
 
@@ -192,6 +192,7 @@ void main() {
     'card needs type and transaction id; mixed cash + card; the SALE receipt prints, the drawer opens, back to the floor',
     (WidgetTester tester) async {
       final P22 p = P22();
+      p.backend.nonFiscal = false;
       p.state.openShift();
       final String uuid = p.state.seedOrder(tableId: 1, guests: 3);
       await pumpHome(tester, p.h);
@@ -269,6 +270,7 @@ void main() {
     'the cashier prints the issued receipt: fiscal sign and QR on paper',
     (WidgetTester tester) async {
       final P22 p = P22();
+      p.backend.nonFiscal = false;
       p.state.openShift();
       final String uuid = p.state.seedOrder(tableId: 1, guests: 2);
       await pumpHome(tester, p.h);
@@ -282,7 +284,6 @@ void main() {
       expect(receipt, contains('SOTUV CHEKI'));
       expect(receipt, contains('Fiskal belgi:'));
       expect(receipt, contains('MXIK: 10202001001000000'));
-      expect(receipt, contains('Bu fiskal chek emas (sinov rejimi).'));
       expect(p.h.printerFor('server-1').documents.last.qrCodes, hasLength(1));
       expect(p.drawerKicks, 0);
     },
@@ -307,17 +308,14 @@ void main() {
       expect(p.state.orders[uuid]!['status'], isNot('delivered'));
       // Pul olindi: kassa qutisi ochildi, chek hali chiqmadi
       expect(p.drawerKicks, 1);
-      expect(
-        p.receipts.where((String r) => r.contains('SOTUV CHEKI')),
-        isEmpty,
-      );
+      expect(p.receipts.where((String r) => r.contains('Chek #')), isEmpty);
 
       await tapButton(tester, 'Qayta urinish');
       expect(find.textContaining('Chek hali kutilmoqda'), findsOneWidget);
       expect(find.text('Fiskal chek kutilmoqda'), findsOneWidget);
 
       await tapButton(tester, 'Qayta urinish');
-      expect(p.receipts.last, contains('SOTUV CHEKI'));
+      expect(p.receipts.last, contains('Chek #'));
       expect(p.state.orders[uuid]!['status'], 'delivered');
       expect(find.byType(FloorPage), findsOneWidget);
     },

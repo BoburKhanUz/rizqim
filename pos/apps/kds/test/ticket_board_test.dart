@@ -138,6 +138,17 @@ void main() {
     },
   );
 
+  testWidgets('the recently-ready strip names the order by its number', (
+    WidgetTester tester,
+  ) async {
+    final KdsHarness h = seeded();
+    h.state.orders.last['queue_number'] = 21;
+    await pumpBoard(tester, h);
+    await tester.tap(lineOf('Somsa'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('№21 · Somsa 4'), findsOneWidget);
+  });
+
   testWidgets(
     'bumping a line is optimistic, then confirmed, and lands in the recently-ready strip',
     (WidgetTester tester) async {

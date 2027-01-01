@@ -206,11 +206,6 @@ class CounterReceiptView extends StatelessWidget {
                 'Fiskal chek boshqa kassada chiqarilgan: kassa ${fiscal.terminalId ?? '—'}, chek ${fiscal.receiptNumber ?? '—'}.',
                 style: RzType.footnote.copyWith(color: c.fgMuted),
               ),
-            if (fiscal?.nonFiscal ?? false)
-              Text(
-                'Bu fiskal chek emas (o\'quv rejimi).',
-                style: RzType.footnote.copyWith(color: c.fgMuted),
-              ),
             if (link != null) ...<Widget>[
               const SizedBox(height: 8),
               Text(

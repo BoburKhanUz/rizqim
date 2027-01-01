@@ -65,7 +65,12 @@ void main() {
   }
 
   /// "Smena" → "Eski chekni topish" → the number → the bill's page → "Pulni qaytarish".
-  Future<void> findAndRefund(WidgetTester tester, P22 p, String uuid) async {
+  Future<void> findAndRefund(
+    WidgetTester tester,
+    P22 p,
+    String uuid, {
+    int? number,
+  }) async {
     await openSection(tester, 'Smena');
     await openOldReceipt(tester);
     await enter(
@@ -74,6 +79,13 @@ void main() {
       '#${p.state.orders[uuid]!['short_code']}-1',
     );
     await tapKey(tester, 'old-receipt-search');
+    if (number != null) {
+      expect(find.textContaining('Raqam $number · '), findsOneWidget);
+      expect(
+        find.textContaining('#${p.state.orders[uuid]!['short_code']} · '),
+        findsOneWidget,
+      );
+    }
     await tapKey(tester, 'old-receipt-$uuid');
     await tapOn(tester, find.text('Pulni qaytarish'));
   }
@@ -82,7 +94,8 @@ void main() {
     "yesterday's bill refunded in full stays that day's sale: no cancel button, the page says why",
     (WidgetTester tester) async {
       final (P22 p, String uuid, PosBill bill) = await paidYesterday(tester);
-      await findAndRefund(tester, p, uuid);
+      p.state.orders[uuid]!['queue'] = <String, Object?>{'number': 21};
+      await findAndRefund(tester, p, uuid, number: 21);
       await tapText(tester, 'Taom sifatsiz');
       await tapButton(tester, 'Qaytarish');
       await typePin(tester, '5926');

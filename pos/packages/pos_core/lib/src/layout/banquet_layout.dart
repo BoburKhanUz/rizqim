@@ -2,7 +2,6 @@ import '../documents/banquet_documents.dart';
 import '../format.dart';
 import '../print/print_line.dart';
 import '../print/print_writer.dart';
-import 'receipt_layout.dart';
 
 String _qty(BanquetDishLine dish) =>
     '${dish.quantity.format()} ${banquetUnitLabel(dish.unit)}';

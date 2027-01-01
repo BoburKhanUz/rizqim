@@ -283,8 +283,8 @@ void main() {
     await until(() => receipts().isNotEmpty, reason: 'the pre-check prints');
     await lanBills.idle();
     expect(receipts(), hasLength(1));
-    expect(receipts().single, contains('SCHYOT'));
-    expect(receipts().single, contains('Bu fiskal chek emas'));
+    expect(receipts().single, contains('Hisob #'));
+    expect(receipts().single, isNot(contains('fiskal')));
     expect(receipts().single, isNot(contains('NUSXA')));
 
     // The queued request says the hub printed it (the server does not print it again); no bill was queued

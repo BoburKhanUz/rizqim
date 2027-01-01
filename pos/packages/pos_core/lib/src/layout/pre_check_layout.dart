@@ -1,65 +1,60 @@
 import '../documents/pre_check.dart';
 import '../format.dart';
+import '../print/paper_block.dart';
 import '../print/print_line.dart';
 import '../print/print_writer.dart';
 import 'receipt_layout.dart';
 
-/// Schyot → qatorlar. Pastida doim "Bu fiskal chek emas"; qayta chop etilsa "NUSXA".
+/// Hisob (ekranda "schyot") → qatorlar: mehmonga to'lovdan oldin beriladi; qayta chop etilsa "NUSXA".
 PrintLayout layoutPreCheck(PreCheck c, PaperWidth paper) {
   final PrintWriter w = PrintWriter(paper);
-  writeHeader(w, c.header);
+  writeStoreName(w, c.header);
   w.divider('=');
-  w.center(
-    c.billLabel == null ? 'SCHYOT' : 'SCHYOT (${c.billLabel})',
-    bold: true,
-    size: PrintTextSize.tall,
-  );
   if (c.isCopy) writeCopyMark(w);
-  if (c.tableLabel != null || c.guests != null) {
-    w.spread(
-      c.tableLabel ?? '',
-      c.guests == null ? '' : 'Mehmonlar: ${c.guests}',
-    );
-  }
-  if (c.waiter != null) w.text('Ofitsiant: ${c.waiter}');
-  if (c.orderCode != null) w.text('Buyurtma: ${c.orderCode}');
-  w.spread(
-    c.openedAt == null ? '' : 'Ochildi: ${formatReceiptTime(c.openedAt!)}',
+  w.pair(
+    c.tableLabel ?? '',
+    <String>[
+      'Hisob',
+      ?(c.orderNumber == null ? c.orderCode : '#${c.orderNumber}'),
+      if (c.billLabel != null) '(${c.billLabel})',
+    ].join(' '),
+    leftBold: true,
+  );
+  w.pair(
+    c.waiter == null ? '' : 'Ofitsiant: ${c.waiter}',
     formatReceiptDateTime(c.printedAt),
   );
+  if (c.guests != null) w.text('Mehmonlar: ${c.guests}');
   w.divider();
-
-  for (final PreCheckItem item in c.items) {
-    w.text(item.name);
-    // P6-31: a combo's parts, without prices
-    for (final String part in item.parts) {
-      w.text(paperPart(part), indent: 2);
+  w.table(<PaperRow>[
+    for (final PreCheckItem item in c.items)
+      PaperRow(
+        name: item.name,
+        quantity: item.quantity.label,
+        price: paperAmount(item.unitPrice),
+        amount: paperAmount(item.amount),
+        // P6-31: a combo's parts, without prices
+        notes: <String>[
+          ...item.parts,
+          for (final String m in item.modifiers) '+ $m',
+        ],
+      ),
+  ]);
+  if (c.charges.isNotEmpty) {
+    w.divider();
+    w.pair('Taomlar:', paperAmount(c.itemsTotal));
+    for (final BillCharge charge in c.charges) {
+      w.pair('${charge.title}:', paperAmount(charge.amount));
+      if (charge.note != null) {
+        w.text(charge.note!, indent: 2, font: PaperFont.note);
+      }
     }
-    for (final String m in item.modifiers) {
-      w.text('+ $m', indent: 2);
-    }
-    w.pair(
-      item.quantity.priced(item.unitPrice),
-      paperAmount(item.amount),
-      indent: 2,
-    );
-  }
-  w.divider();
-  w.pair('Taomlar:', paperAmount(c.itemsTotal));
-  for (final BillCharge charge in c.charges) {
-    w.pair('${charge.title}:', paperAmount(charge.amount));
-    if (charge.note != null) w.text(charge.note!, indent: 2);
   }
   w.divider('=');
-  w.pair('JAMI:', paperAmount(c.total), bold: true, size: PrintTextSize.tall);
+  w.total('JAMI', paperAmount(c.total));
   if (!c.prepaid.isZero) {
     w.pair('Zaklad:', '-${paperAmount(c.prepaid)}');
-    w.pair(
-      "TO'LASH KERAK:",
-      paperAmount(c.toPay),
-      bold: true,
-      size: PrintTextSize.tall,
-    );
+    w.total("TO'LASH KERAK", paperAmount(c.toPay));
   }
   if (c.perPerson != null) {
     w.pair(
@@ -68,16 +63,15 @@ PrintLayout layoutPreCheck(PreCheck c, PaperWidth paper) {
       bold: true,
     );
   }
+  w.divider('=');
   if (c.paymentQr != null && c.paymentQr!.isNotEmpty) {
     // P6-41: the bill's dynamic payment QR (the provider confirms it; the receipt is Rizqim's)
-    w.divider();
     w.center("QR orqali to'lash", bold: true);
     w.qr(c.paymentQr!);
     if (c.paymentQrLabel != null) w.center(c.paymentQrLabel!);
+    w.divider('=');
   }
-  w.divider();
-  w.center('*** Bu fiskal chek emas ***', bold: true);
-  w.center("Fiskal chek to'lovdan keyin beriladi");
+  writeThanks(w, 'Tashrifingiz uchun rahmat!', phone: c.header.phone);
   w.cut();
   return w.build(title: 'Schyot ${c.tableLabel ?? c.orderCode ?? ''}'.trim());
 }

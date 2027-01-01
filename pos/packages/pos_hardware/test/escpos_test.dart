@@ -114,6 +114,28 @@ void main() {
       expect(doc.images.map((MonoBitmap m) => m.height), <int>[2, 2, 1]);
     });
 
+    test('raster image: white rows are short, white margins are not sent', () {
+      final MonoBitmap img = MonoBitmap(576, 300);
+      for (var x = 0; x < 20; x++) {
+        img
+          ..setPixel(x, 2)
+          ..setPixel(x, 280);
+      }
+      for (var y = 100; y < 250; y++) {
+        img.setPixel(575, y);
+      }
+      final List<int> bytes = bytesOf((EscPosBuilder b) => b.rasterImage(img));
+      final EscPosDocument doc = EscPosDocument.parse(bytes);
+      final MonoBitmap back = doc.picture!;
+      expect(back.width, 576);
+      expect(back.data, img.data);
+      expect(doc.lines, <String>['[RASM 576x300]']);
+      expect(bytes.length, lessThan(img.data.length * 0.6));
+      for (final MonoBitmap band in doc.images) {
+        expect(band.height, lessThanOrEqualTo(128));
+      }
+    });
+
     test('status request', () {
       expect(bytesOf((EscPosBuilder b) => b.statusRequest(4)), <int>[
         0x10,
@@ -214,6 +236,16 @@ void main() {
       expect(m.toAscii(), '#.#.\n');
       expect(m.blackPixels, 2);
       expect(m.data, <int>[0xA0]);
+    });
+
+    test('a picture that was never drawn (all transparent) is an error', () {
+      expect(
+        () => MonoBitmap.fromRgba(Uint8List(4 * 4 * 2), 4, 2),
+        throwsStateError,
+      );
+      // White paper is a drawn picture
+      final Uint8List white = Uint8List(4 * 4 * 2)..fillRange(0, 32, 255);
+      expect(MonoBitmap.fromRgba(white, 4, 2).blackPixels, 0);
     });
 
     test('stack and band', () {

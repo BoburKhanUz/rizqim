@@ -1257,9 +1257,17 @@ class OfflineOrderState {
 
   // --- ro'yxatlar --------------------------------------------------------------------------------------------------
 
+  /// Kunlik raqam: serverniki yoki internetsiz kassa blokidan olingani.
+  int? get _number => switch (order) {
+    {'queue': {'number': final num n}} => n.toInt(),
+    {'offline': {'queue_number': final num n}} => n.toInt(),
+    _ => null,
+  };
+
   Map<String, Object?> floorEntry() => <String, Object?>{
     'uuid': order['uuid'],
     'short_code': order['short_code'],
+    'queue_number': _number,
     'status': order['status'],
     'channel': order['channel'],
     'version': order['version'],
@@ -1286,6 +1294,7 @@ class OfflineOrderState {
   Map<String, Object?> queueRow() => <String, Object?>{
     'uuid': order['uuid'],
     'short_code': order['short_code'],
+    if (_number case final int n) 'queue': <String, Object?>{'number': n},
     'status': order['status'],
     'channel': order['channel'],
     'type': order['type'],

@@ -245,9 +245,7 @@ PrintLayout layoutOfflineSummary(
     }
   }
   w.divider();
-  w.center(
-    "Bu fiskal chek emas. Internet qaytgach hamma yozuv serverga yuboriladi.",
-  );
+  w.center("Internet qaytgach hamma yozuv serverga yuboriladi.");
   w.cut();
   return w.build(title: 'Qisqa hisobot');
 }

@@ -259,7 +259,6 @@ void main() {
       tableLabel: order.table?.name,
       waiter: order.waiter?.name,
       guests: order.guestsCount,
-      openedAt: order.openedAt?.toLocal(),
       orderCode: order.shortCode == null ? null : '#${order.shortCode}',
       items: <PreCheckItem>[
         for (final PosBillItem i in open.items)
@@ -1013,7 +1012,7 @@ void main() {
           ]),
           reason: t.name,
         );
-        expect(text, contains('SCHYOT'));
+        expect(text, contains('Hisob #'));
         expect(text, contains(t.name));
         expect(text, contains('JAMI:'));
         expect(text, contains(t.waiter.staff!.name));

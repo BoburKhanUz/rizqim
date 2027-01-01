@@ -402,7 +402,11 @@ birida kanal belgisi, turi (zal, olib ketish, yetkazish), holati va vaqti.
 
 - **Schyot (pre-check)**: mehmonga beriladigan, fiskal bo'lmagan oldindan hisob. Unda taomlar, xona puli, minimal
   summa farqi, xizmat haqi va joy narxi alohida qatorlarda, chegirma, olingan avans, to'lanadigan qoldiq, jami,
-  **kishi boshiga summa** (jami ÷ mehmonlar soni) va **"Bu fiskal chek emas"** yozuvi.
+  **kishi boshiga summa** (jami ÷ mehmonlar soni). Qog'ozda sarlavha o'rnida **"Hisob #21"**; "Bu fiskal chek emas" yozuvi
+   egasining qarori bilan olib tashlangan (01.01.2027).
+- **Qog'ozdagi raqam**: buyurtmaning kunlik raqami ("#21", `queue.number`) hisobda, sotuv va oshxona chekida turadi;
+  sotuv va qaytarish chekida buyurtma kodi ham ("Buyurtma: POSK7M2QX") mayda yoziladi. Kunlik raqamsiz buyurtmada
+  (internetsiz ochilgan, onlayn) uning o'rnida kod turadi.
 - Birinchi schyot chiqqandan keyin buyurtma **qulflanadi**: taom qo'shish mumkin (yangi schyot kerak bo'ladi), lekin
   o'chirish va chegirma faqat menejer tasdig'i bilan (kassirning o'z chegirma chegarasi ham endi ishlamaydi).
   Schyotni qayta chiqarish — `pos.reprint_bill`, "NUSXA" belgisi bilan (P3-37: kassir ham, menejersiz). Buyurtma
@@ -563,8 +567,13 @@ jurnalda `pos.offline_discount`). Xabar kassa navbati bo'shaganda, eng kechi bir
   (sotuv va qaytarish chekida fiskal belgi va QR; bo'nak va kredit cheklarida ular yo'q), smena X/Z hisoboti, navbat
   raqami talonchasi (fast food). Chek qog'ozi eni kamida 55 mm (58 yoki 80 mm printer mos), chek matni asosan davlat
   tilida.
-- **"Bu fiskal chek emas"** yozuvi faqat schyotda (pre-check). To'lovdan keyin chop etiladigan chek — fiskal chekning
-  o'zi; alohida fiskal bo'lmagan to'lov kvitansiyasi chiqmaydi.
+- To'lovdan keyin chop etiladigan chek — fiskal chekning o'zi; alohida fiskal bo'lmagan to'lov kvitansiyasi chiqmaydi.
+- **Qog'ozlar ko'rinishi** (egasining qarori, 01.01.2027; kassaning o'zida: Sozlamalar → Cheklar ko'rinishi). Schyot
+  bitta ko'rinishda. Sotuv cheki "Sodda" (standart) yoki "To'liq"; qaytarish, bo'nak va kredit cheklari ham shu tanlov
+  bilan, sarlavhasi doim qoladi. Fiskal rejim yoqiq bo'lsa tanlovdan qat'i nazar "To'liq"; o'chiq bo'lsa hech bir
+  ko'rinishda fiskal haqida so'z yo'q. Oshxona cheki "To'liq" (standart: sex nomi va "1-yuborish") yoki "Sodda": unda
+  ikkinchi va keyingi yuborish baribir yoziladi, sex nomi esa buyurtma bir necha sexga ketganda yoziladi. Harflar
+  "Chiroyli" (qog'oz rasm bo'lib chiqadi) yoki "Oddiy" (printerning o'z harflari: eski va sekin printerlar uchun).
 - **Chop etishni qurilmaning o'zi bajaradi** (LAN yoki USB orqali), server emas: shunda internet uzilganda ham
   marka chiqadi.
 - Har bir filialda bitta kassa **"chop etuvchi"** deb belgilanadi: u ofitsiantlar va onlayn kanallar buyurtmalarining
@@ -574,7 +583,8 @@ jurnalda `pos.offline_discount`). Xabar kassa navbati bo'shaganda, eng kechi bir
   haqida panel (Sexlar) va kassa ogohlantiradi; hech bir ekran u yerga marka chiqishini va'da qilmaydi. Kassa lentasi
   faqat boshqa sexida ekran yoki printer bor filialda chiqadi.
 - Kassa qutisi printer orqali ochiladi (naqd to'lov va kirim/chiqimda).
-- Matn kodlash muammosi bo'lsa (printer shriftlari), matn rasm sifatida chop etiladi.
+- "Oddiy" harflarda matn kodlash muammosi bo'lsa (printer shriftlari), matn rasm sifatida chop etiladi. Rasm
+  chizilmasa yoki 3 soniyadan uzoq chizilsa, qog'oz bir marta printerning o'z harflarida chiqadi.
 
 ### 2.12. Qurilmalar
 
@@ -606,7 +616,7 @@ Android telefon.
 "Schyot so'rash"ni bosganda server schyotni o'zi tuzadi (bitta schyot; kerak bo'lsa eskirganini qayta tuzadi, to'lanayotgan yoki
 bo'lingan buyurtmaga tegmaydi) va `pos-branch.{id}` ga `bill.print_requested` yuboradi: faqat nomlangan kassa (`target_device`:
 printer biriktirilgan qurilma, yoki chop etuvchi kassa, u ham bo'lmasa lokal ko'prik markazi (5.5); filialda bunday kassa yo'q
-bo'lsagina — hamma kassa) schyotni pre-check ("Bu fiskal chek emas") sifatida
+bo'lsagina — hamma kassa) schyotni pre-check sifatida
 chop etadi, bir `request_id` bir marta. Bu schyotni mehmonga **topshirish emas**: nusxa hisobi ham, buyurtma qulfi ham, `version` ham
 o'zgarmaydi; chop etilmasa kassada oddiy "Chop etilmadi" banneri. Qayta chiqarish — `POST /pos/bills/{uuid}/print-request`
 (`pos.reprint_bill` yoki menejer tasdig'i, `pos.bill_reprinted` jurnali so'ragan xodim bilan); buyurtma schyotdan keyin o'zgargan

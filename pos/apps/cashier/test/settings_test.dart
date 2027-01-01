@@ -35,9 +35,17 @@ void main() {
 
       // Ovoz o'chirildi va saqlandi
       expect(CashierPrefs.instance.sound, isTrue);
+      await scrollTo(
+        tester,
+        find.byKey(const ValueKey<String>('sound-switch')),
+      );
       await tapKey(tester, 'sound-switch');
       expect(CashierPrefs.instance.sound, isFalse);
 
+      await scrollTo(
+        tester,
+        find.text('Kassani faqat menejer yoki biznes egasi uza oladi.'),
+      );
       expect(find.text('Kassa 1'), findsOneWidget);
       expect(
         find.text('Kassani faqat menejer yoki biznes egasi uza oladi.'),
@@ -52,6 +60,7 @@ void main() {
     final P22 p = P22();
     await pumpHome(tester, p.h, name: 'Malika Rahimova');
     await openSection(tester, 'Sozlamalar');
+    await scrollTo(tester, buttonLabeled('Kassani uzish'));
     await tapButton(tester, 'Kassani uzish');
     await tester.tap(buttonLabeled('Uzish'));
     await tester.pumpAndSettle();

@@ -25,6 +25,48 @@ Uint8List doc(String text) =>
 
 String textOf(Uint8List bytes) => EscPosDocument.parse(bytes).lines.join('|');
 
+/// A printer that keeps every byte it was given, whole or not: what it prints is the decoded [stream].
+class _WirePrinter implements PrinterTransport {
+  final BytesBuilder _wire = BytesBuilder();
+
+  /// The next sends stop after so many bytes with this error.
+  final List<(int, PrinterErrorKind)> cuts = <(int, PrinterErrorKind)>[];
+  int sends = 0;
+
+  Uint8List get stream => _wire.toBytes();
+  EscPosDocument get printed => EscPosDocument.parse(stream);
+
+  @override
+  Future<void> send(Uint8List bytes) async {
+    sends++;
+    if (cuts.isEmpty) {
+      _wire.add(bytes);
+      return;
+    }
+    final (int at, PrinterErrorKind kind) = cuts.removeAt(0);
+    _wire.add(Uint8List.sublistView(bytes, 0, at));
+    throw PrinterException(kind, 'uzildi');
+  }
+
+  @override
+  Future<void> openDrawer(Uint8List kickBytes) => send(kickBytes);
+  @override
+  Future<PrinterStatus> status() async => PrinterStatus.ready;
+  @override
+  Future<void> close() async {}
+}
+
+/// A black picture 576 dots wide, then a cut.
+Uint8List picture() {
+  final MonoBitmap black = MonoBitmap(576, 256);
+  black.data.fillRange(0, black.data.length, 0xFF);
+  return (EscPosBuilder()
+        ..init()
+        ..rasterImage(black)
+        ..cut())
+      .build();
+}
+
 class Harness {
   Harness({
     RetryPolicy retry = const RetryPolicy(),
@@ -170,6 +212,71 @@ void main() {
     await job.done;
     expect(job.status, PrintJobStatus.done);
     expect(h['kitchen'].sendCalls, 2);
+  });
+
+  group('a picture broke off inside a block', () {
+    late _WirePrinter wire;
+    PrintQueue queueOf({RetryPolicy retry = RetryPolicy.none}) {
+      wire = _WirePrinter();
+      final PrintQueue q = PrintQueue(
+        transportFor: (_) => wire,
+        retryPolicy: retry,
+        sleep: (_) => Future<void>.value(),
+      );
+      addTearDown(q.dispose);
+      return q;
+    }
+
+    test('the next paper comes out whole', () async {
+      final PrintQueue q = queueOf();
+      wire.cuts.add((5000, PrinterErrorKind.interrupted));
+      final PrintJob broken = q.submit(kitchen, picture(), picture: true);
+      await q.whenSettledOrFailed(broken);
+      q.cancel(broken.id);
+      await q.submit(kitchen, doc('Stol 7')).done;
+      expect(wire.printed.lines, contains('Stol 7'));
+      // Only once: the printer is clean again
+      final int before = wire.stream.length;
+      await q.submit(kitchen, doc('Stol 8')).done;
+      expect(wire.stream.length - before, doc('Stol 8').length);
+    });
+
+    test('its own next try comes out whole', () async {
+      final PrintQueue q = queueOf(
+        retry: const RetryPolicy(delays: <Duration>[Duration(seconds: 1)]),
+      );
+      wire.cuts.add((5000, PrinterErrorKind.timeout));
+      await q.submit(kitchen, picture(), picture: true).done;
+      expect(wire.sends, 2);
+      expect(wire.printed.cuts, 1);
+      expect(
+        wire.printed.ops.whereType<OpRaster>().map(
+          (OpRaster r) => r.image.height,
+        ),
+        <int>[128, 128, 128],
+        reason: 'the block that broke, then the whole picture',
+      );
+    });
+
+    test('the cash drawer opens', () async {
+      final PrintQueue q = queueOf();
+      wire.cuts.add((5000, PrinterErrorKind.offline));
+      await q.whenSettledOrFailed(q.submit(kitchen, picture(), picture: true));
+      await q
+          .openDrawer(kitchen, (EscPosBuilder()..openCashDrawer()).build())
+          .done;
+      expect(wire.printed.drawerKicks, 1);
+    });
+
+    test('a broken paper in letters needs nothing', () async {
+      final PrintQueue q = queueOf();
+      wire.cuts.add((4, PrinterErrorKind.interrupted));
+      final PrintJob broken = q.submit(kitchen, doc('Stol 6'));
+      await q.whenSettledOrFailed(broken);
+      q.cancel(broken.id);
+      await q.submit(kitchen, doc('Stol 7')).done;
+      expect(wire.stream.length, 4 + doc('Stol 7').length);
+    });
   });
 
   test('cash drawer jumps the queue', () async {

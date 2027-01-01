@@ -14,7 +14,7 @@ import 'cashier_ui.dart';
 
 /// Kassa hujjatlari (`pos_core`) va ularni chek printeriga yuborish: schyot (pre-check), sotuv, qaytarish, bo'nak va
 /// kredit cheklari, X/Z hisoboti. Chop etishni terminal o'zi bajaradi (POS_SPEC 2.11): printer — bootstrap'dagi
-/// `receipt` printeri, qog'oz eni va rasm rejimi qurilmadagi sozlama bilan ([CashierPrefs]).
+/// `receipt` printeri, qog'oz eni, harflar va ko'rinish qurilmadagi sozlama bilan ([CashierPrefs]).
 class ReceiptPrinter {
   ReceiptPrinter(this.scope);
 
@@ -36,10 +36,60 @@ class ReceiptPrinter {
       storeName: b?.store.name ?? scope.session.storeName ?? 'Kassa',
       address: b?.branch.address,
       phone: b?.branch.phone,
+      legalName: b?.receipt?.legalName,
+      tin: b?.receipt?.tin,
     );
   }
 
   String? get cashier => scope.session.staffName;
+
+  /// Restoran hozir fiskal chek beradimi: serverning so'zi (bootstrap `receipt`), eski serverda — shu kassa oxirgi
+  /// chekda bilgani.
+  bool get fiscalMode {
+    final PosBootstrap? b = scope.session.bootstrap;
+    return b?.receipt?.fiscal ??
+        (b == null || CashierPrefs.instance.fiscalModeOf('${b.store.id}'));
+  }
+
+  /// Shu chek fiskalmi:
+  ///
+  /// * chiqarilgan chek o'zi aytadi (`non_fiscal` — fiskal rejim o'chiq yoki sinov), boshqa kassada chiqarilgani ham;
+  /// * chek hali chiqmagan — [fiscalMode]; eski serverda kutilayotgani va rad etilgani fiskal;
+  /// * chek yozilmagan, lekin xato aytilgan ([status] `failed`) — fiskal rejim uni rad etgan;
+  /// * chek yo'q (internetsiz sotuv, o'qib bo'lmadi, to'lovsiz schyot) — [fiscalMode].
+  ///
+  /// [copy] — eski chekning nusxasi: bugungi rejimni bildirmaydi.
+  Future<bool> fiscalModeOf(
+    PosFiscalReceiptDetail? detail, {
+    String? status,
+    bool copy = false,
+  }) async {
+    final CashierPrefs prefs = CashierPrefs.instance;
+    await prefs.load();
+    if (detail == null) return status == 'failed' || fiscalMode;
+    final PosBootstrap? b = scope.session.bootstrap;
+    final bool on =
+        !detail.nonFiscal && (detail.isIssued || (b?.receipt?.fiscal ?? true));
+    if (b != null && !copy && !madeElsewhere(detail)) {
+      unawaited(prefs.setFiscalMode('${b.store.id}', on));
+    }
+    return on;
+  }
+
+  /// Sotuv, qaytarish, bo'nak yoki kredit chekini tanlangan ko'rinishda chop etadi ([submit]).
+  Future<PrintJob?> submitReceipt(
+    BuildContext context,
+    FiscalReceipt receipt, {
+    bool openDrawer = false,
+  }) => submit(
+    context,
+    (PaperWidth paper) => layoutFiscalReceipt(
+      receipt,
+      paper,
+      look: CashierPrefs.instance.receiptLook,
+    ),
+    openDrawer: openDrawer,
+  );
 
   /// Hujjatni chop etish navbatiga qo'yadi (navbatga tushdi — `true`). Printer yo'q yoki chizib bo'lmadi —
   /// [context] da xabar, `false`. Chiqmasa (qog'oz tugadi, printer javob bermadi) ish ekranlarida banner
@@ -94,14 +144,37 @@ class ReceiptPrinter {
 // --- schyot ----------------------------------------------------------------------------------------------------------
 
 /// Joy nomi: "3-xona", "Tapchan 2" yoki "Olib ketish".
-String? placeLabel(PosOrder? order) {
-  if (order == null) return null;
-  if (order.table != null) return order.table!.name;
-  if (order.tableRef != null) return order.tableRef;
+String? placeLabel(PosOrder? order) => order == null
+    ? null
+    : _placeName(
+        order.table,
+        order.tableRef,
+        order.tableLabel,
+        takeaway: order.posChannel == PosChannel.takeaway,
+      );
+
+/// The same words from the order's row in a list (the queue page holds no full order).
+String? listedPlaceLabel(PosOpenOrder? o) => o == null || !o.isPos
+    ? null
+    : _placeName(
+        o.table,
+        o.tableRef,
+        o.tableLabel,
+        takeaway: o.channel == PosChannel.takeaway.wire,
+      );
+
+String _placeName(
+  PosTableRef? table,
+  String? tableRef,
+  String? tableLabel, {
+  required bool takeaway,
+}) {
+  if (table != null) return table.name;
+  if (tableRef != null) return tableRef;
   // P6-25: a counter order carried to the guest's table plate
-  final String? plate = order.tableLabel?.trim();
+  final String? plate = tableLabel?.trim();
   if (plate != null && plate.isNotEmpty) return 'Stol $plate';
-  return order.posChannel == PosChannel.takeaway ? 'Olib ketish' : 'Zal';
+  return takeaway ? 'Olib ketish' : 'Zal';
 }
 
 /// Qator birlik narxi (summa ÷ miqdor).
@@ -128,9 +201,9 @@ PreCheck preCheckOf({
   tableLabel: placeLabel(order),
   waiter: order?.waiter?.name,
   guests: order?.guestsCount,
-  openedAt: order?.openedAt?.toStoreTime(),
   orderCode: order?.shortCode == null ? null : '#${order!.shortCode}',
-  billLabel: billsCount > 1 ? 'Schyot ${bill.number}/$billsCount' : null,
+  orderNumber: order?.dailyNumber,
+  billLabel: billsCount > 1 ? '${bill.number}/$billsCount' : null,
   items: <PreCheckItem>[
     for (final PosBillItem i in bill.items)
       PreCheckItem(
@@ -249,6 +322,10 @@ FiscalInfo? _fiscalOf(PosFiscalReceiptDetail? d) =>
         madeElsewhere: madeElsewhere(d),
       );
 
+/// Chekning fiskal raqami; fiskal rejim o'chiq bo'lsa `null` (sinov drayveri bergan raqam hech narsani bildirmaydi).
+String? _numberOf(PosFiscalReceiptDetail? d, bool fiscalMode) =>
+    fiscalMode ? d?.receiptNumber : null;
+
 /// The receipt was made on another device and marked by hand. The till's answer does not always name the provider: a real
 /// one, issued, with no sign and no link, is only ever such a mark (its fiscal sign is optional).
 bool madeElsewhere(PosFiscalReceiptDetail d) =>
@@ -298,9 +375,6 @@ Future<PosFiscalReceiptDetail?> receiptOf(
     return null;
   }
 }
-
-String? _nonFiscalNote(PosFiscalReceiptDetail? d) =>
-    d != null && d.nonFiscal ? 'Bu fiskal chek emas (sinov rejimi).' : null;
 
 /// P6-31 (egasining qarori, 30.10.2026): fiskal chekda kombo bitta qator (o'z MXIK'i bilan), mijoz chekida uning tagida
 /// tarkib narxsiz. Server qatorida tarkib yo'q: schyot qatoridan (nomi bo'yicha, tartib bilan) olinadi. `split` rejimida
@@ -366,17 +440,21 @@ List<PosPayment> salePayments(
 
 /// Sotuv cheki: schyot qatorlari, xizmatlar va to'lovlar. [detail] — serverdagi chek (MXIK, QQS, fiskal belgi, QR,
 /// raqam, kassa; P3-26: to'lov javobidagi `fiscal.receipt`); bo'lmasa chek schyotdan tuziladi va fiskal belgi o'rniga
-/// "kutilmoqda" yoziladi. [refunds]: [salePayments].
+/// "kutilmoqda" yoziladi. [fiscalMode] ([ReceiptPrinter.fiscalModeOf]) o'chiq bo'lsa qog'ozda fiskal ma'lumot ham, u
+/// haqda so'z ham bo'lmaydi (sinov drayverining raqami va QR'i ham). [refunds]: [salePayments].
 FiscalReceipt saleReceiptOf({
   required PosBill bill,
   required ReceiptHeader header,
   required DateTime now,
+  required bool fiscalMode,
   PosFiscalReceiptDetail? detail,
   PosOrder? order,
+  PosOpenOrder? listed,
   String? cashier,
   bool copy = false,
   List<PosRefund> refunds = const <PosRefund>[],
 }) {
+  final String? code = order?.shortCode ?? listed?.shortCode;
   final List<PosPayment> payments = salePayments(bill, refunds);
   final List<ReceiptLine> lines = detail != null && detail.lines.isNotEmpty
       ? withComboParts(<ReceiptLine>[
@@ -423,11 +501,12 @@ FiscalReceipt saleReceiptOf({
     for (final PosPayment p in payments)
       if (p.registeredTender != null) p,
   ];
-  final String? note = _nonFiscalNote(detail);
   return FiscalReceipt(
     type: FiscalReceiptType.sale,
     header: header,
-    number: detail?.receiptNumber ?? '${order?.shortCode ?? ''}-${bill.number}',
+    number:
+        _numberOf(detail, fiscalMode) ??
+        (code == null ? bill.uuid.substring(0, 8) : '$code-${bill.number}'),
     issuedAt: (detail?.issuedAt ?? bill.paidAt ?? now).toStoreTime(),
     lines: lines,
     payments:
@@ -443,17 +522,18 @@ FiscalReceipt saleReceiptOf({
             ),
         ],
     cashier: cashier,
-    tableLabel: placeLabel(order),
-    orderCode: order?.shortCode == null ? null : '#${order!.shortCode}',
-    guests: order?.guestsCount,
+    tableLabel: placeLabel(order) ?? listedPlaceLabel(listed),
+    orderCode: code == null ? null : '#$code',
+    orderNumber: order?.dailyNumber ?? listed?.queueNumber,
+    guests: order?.guestsCount ?? listed?.guestsCount,
     change: PosMoney.sum(
       payments.map((PosPayment p) => p.changeAmount ?? PosMoney.zero),
     ),
-    fiscal: _fiscalOf(detail),
-    note: corrected.isEmpty
-        ? note
+    fiscal: fiscalMode ? _fiscalOf(detail) : null,
+    fiscalMode: fiscalMode,
+    note: corrected.isEmpty || !fiscalMode
+        ? null
         : <String>[
-            ?note,
             for (final PosPayment p in corrected)
               "To'lov turi o'zgartirilgan: fiskal chekda ${paperAmount(p.amount)} so'm: "
                   "${PosTender.fromWire(p.registeredTender!)?.label ?? p.registeredTender}.",
@@ -472,13 +552,14 @@ FiscalReceipt refundReceiptOf({
   required PosRefund refund,
   required ReceiptHeader header,
   required DateTime now,
+  required bool fiscalMode,
   PosFiscalReceiptDetail? detail,
   PosOrder? order,
   String? cashier,
 }) => FiscalReceipt(
   type: FiscalReceiptType.refund,
   header: header,
-  number: detail?.receiptNumber ?? refund.uuid.substring(0, 8),
+  number: _numberOf(detail, fiscalMode) ?? refund.uuid.substring(0, 8),
   issuedAt: (detail?.issuedAt ?? refund.createdAt ?? now).toStoreTime(),
   lines: detail != null && detail.lines.isNotEmpty
       ? <ReceiptLine>[for (final PosFiscalLine l in detail.lines) _lineOf(l)]
@@ -494,11 +575,10 @@ FiscalReceipt refundReceiptOf({
   cashier: cashier,
   tableLabel: placeLabel(order),
   orderCode: order?.shortCode == null ? null : '#${order!.shortCode}',
-  fiscal: _fiscalOf(detail),
-  note: <String>[
-    if (refund.reason != null) 'Sabab: ${refund.reason}',
-    ?_nonFiscalNote(detail),
-  ].join('\n').ifEmpty,
+  orderNumber: order?.dailyNumber,
+  fiscal: fiscalMode ? _fiscalOf(detail) : null,
+  fiscalMode: fiscalMode,
+  note: refund.reason == null ? null : 'Sabab: ${refund.reason}',
 );
 
 /// Bo'nak cheki. [detail] — serverdagi chek (raqam, kassa, qatorlar; P3-26 avans javobi olib keladi).
@@ -507,13 +587,14 @@ FiscalReceipt advanceReceiptOf({
   required PosBookingPayment payment,
   required ReceiptHeader header,
   required DateTime now,
+  required bool fiscalMode,
   PosFiscalReceiptDetail? detail,
   String? room,
   String? cashier,
 }) => FiscalReceipt(
   type: FiscalReceiptType.advance,
   header: header,
-  number: detail?.receiptNumber ?? payment.uuid.substring(0, 8),
+  number: _numberOf(detail, fiscalMode) ?? payment.uuid.substring(0, 8),
   issuedAt: (detail?.issuedAt ?? payment.createdAt ?? now).toStoreTime(),
   lines:
       _linesOf(detail) ??
@@ -535,12 +616,11 @@ FiscalReceipt advanceReceiptOf({
   ],
   cashier: cashier,
   customerName: booking.contactName,
-  fiscal: _fiscalOf(detail),
-  note: <String>[
-    'Bron: ${dm(booking.startsAt, year: true)} ${hm(booking.startsAt)}-${hm(booking.endsAt)}'
-        '${room == null ? '' : ', $room'}',
-    ?_nonFiscalNote(detail),
-  ].join('\n'),
+  fiscal: fiscalMode ? _fiscalOf(detail) : null,
+  fiscalMode: fiscalMode,
+  note:
+      'Bron: ${dm(booking.startsAt, year: true)} ${hm(booking.startsAt)}-${hm(booking.endsAt)}'
+      '${room == null ? '' : ', $room'}',
 );
 
 /// P6-43: sovg'a sertifikati sotuvining bo'nak (avans) cheki. [detail] — serverdagi chek (sotish javobidagi
@@ -549,6 +629,7 @@ FiscalReceipt voucherAdvanceReceiptOf({
   required PosVoucher voucher,
   required ReceiptHeader header,
   required DateTime now,
+  required bool fiscalMode,
   PosFiscalReceiptDetail? detail,
   String? cashier,
   String? cardType,
@@ -556,7 +637,7 @@ FiscalReceipt voucherAdvanceReceiptOf({
 }) => FiscalReceipt(
   type: FiscalReceiptType.advance,
   header: header,
-  number: detail?.receiptNumber ?? voucher.code,
+  number: _numberOf(detail, fiscalMode) ?? voucher.code,
   issuedAt: (detail?.issuedAt ?? now).toStoreTime(),
   lines:
       _linesOf(detail) ??
@@ -578,11 +659,9 @@ FiscalReceipt voucherAdvanceReceiptOf({
   ],
   cashier: cashier,
   customerName: voucher.buyerName,
-  fiscal: _fiscalOf(detail),
-  note: <String>[
-    'Sertifikat: ${voucher.code}',
-    ?_nonFiscalNote(detail),
-  ].join('\n'),
+  fiscal: fiscalMode ? _fiscalOf(detail) : null,
+  fiscalMode: fiscalMode,
+  note: 'Sertifikat: ${voucher.code}',
 );
 
 /// P6-43: sertifikat varag'i (`print` blokidan).
@@ -618,6 +697,7 @@ FiscalReceipt creditReceiptOf({
   required PosAccountEntry entry,
   required ReceiptHeader header,
   required DateTime now,
+  required bool fiscalMode,
   PosFiscalReceiptDetail? detail,
   String? cashier,
 }) {
@@ -625,7 +705,7 @@ FiscalReceipt creditReceiptOf({
   return FiscalReceipt(
     type: FiscalReceiptType.credit,
     header: header,
-    number: detail?.receiptNumber ?? entry.uuid.substring(0, 8),
+    number: _numberOf(detail, fiscalMode) ?? entry.uuid.substring(0, 8),
     issuedAt: (detail?.issuedAt ?? entry.createdAt ?? now).toStoreTime(),
     lines:
         _linesOf(detail) ??
@@ -641,8 +721,8 @@ FiscalReceipt creditReceiptOf({
     cashier: cashier,
     customerName: account.name,
     remainingDebt: account.balance,
-    fiscal: _fiscalOf(detail),
-    note: _nonFiscalNote(detail),
+    fiscal: fiscalMode ? _fiscalOf(detail) : null,
+    fiscalMode: fiscalMode,
   );
 }
 
@@ -652,9 +732,11 @@ FiscalReceipt banquetReceiptOf({
   required FiscalReceiptType type,
   required ReceiptHeader header,
   required DateTime now,
+  required String uuid,
   required String name,
   required PosMoney amount,
   required String tender,
+  required bool fiscalMode,
   PosFiscalReceiptDetail? detail,
   String? cashier,
   String? customerName,
@@ -665,7 +747,7 @@ FiscalReceipt banquetReceiptOf({
 }) => FiscalReceipt(
   type: type,
   header: header,
-  number: detail?.receiptNumber ?? '-',
+  number: _numberOf(detail, fiscalMode) ?? uuid.substring(0, 8),
   issuedAt: (detail?.issuedAt ?? now).toStoreTime(),
   lines:
       _linesOf(detail) ??
@@ -684,14 +766,11 @@ FiscalReceipt banquetReceiptOf({
       ],
   cashier: cashier,
   customerName: customerName,
-  fiscal: _fiscalOf(detail),
+  fiscal: fiscalMode ? _fiscalOf(detail) : null,
+  fiscalMode: fiscalMode,
   isCopy: copy,
-  note: <String>[?note, ?_nonFiscalNote(detail)].join('\n').ifEmpty,
+  note: note,
 );
-
-extension on String {
-  String? get ifEmpty => isEmpty ? null : this;
-}
 
 /// Chop etish natijasini kutmasdan yuboradi.
 void printLater(Future<bool> job) => unawaited(job);

@@ -76,7 +76,7 @@ class SandboxFiscalGateway implements SmartKassaGateway, FiscalStatusQuery
             throw FiscalGatewayException::unavailable("Sinov provayderi javob bermadi ({$attempt}-urinish, sandbox: lose_answer).");
         }
 
-        return $this->response($answer);
+        return $this->response($answer, $store);
     }
 
     public function status(FiscalReceipt $receipt, Store $store): ?FiscalProviderResponse
@@ -86,7 +86,12 @@ class SandboxFiscalGateway implements SmartKassaGateway, FiscalStatusQuery
         }
         $answer = Cache::get(self::CACHE_PREFIX . $receipt->uuid);
 
-        return is_array($answer) ? $this->response($answer) : null;
+        return is_array($answer) ? $this->response($answer, $store) : null;
+    }
+
+    public function hasLegalForce(Store $store): bool
+    {
+        return false;
     }
 
     /**
@@ -210,14 +215,14 @@ class SandboxFiscalGateway implements SmartKassaGateway, FiscalStatusQuery
     /**
      * @param  array<string, mixed>  $answer
      */
-    private function response(array $answer): FiscalProviderResponse
+    private function response(array $answer, Store $store): FiscalProviderResponse
     {
         return new FiscalProviderResponse(
             fiscalSign: $answer['fiscal_sign'] ?? null,
             receiptNumber: $answer['receipt_number'] ?? null,
             qrUrl: $answer['qr_url'] ?? null,
             terminalId: $answer['terminal_id'] ?? null,
-            nonFiscal: true,
+            nonFiscal: !$this->hasLegalForce($store),
             payload: $answer,
             issuedAt: CarbonImmutable::now(),
         );

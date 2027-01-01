@@ -40,7 +40,7 @@ void main() {
       findsOneWidget,
     );
     expect(p.state.orders[uuid]!['status'], 'preparing');
-    expect(p.receipts.last, contains('SOTUV CHEKI'));
+    expect(p.receipts.last, contains('Chek #'));
     expect(key('take-money-$uuid'), findsNothing);
     expect(find.text('Puli olingan'), findsOneWidget);
 

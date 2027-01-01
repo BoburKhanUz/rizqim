@@ -8,6 +8,7 @@ import '../realtime/branch_realtime.dart';
 import '../settings/kds_settings.dart';
 import '../sound/ticket_sound.dart';
 import '../stations/station_selection.dart';
+import '../widgets/ticket_place.dart' show ticketNumber;
 import 'board_view.dart';
 
 /// "Tayyor" deb belgilangan qator: "Yaqinda tayyor" lentasida turadi, undan qaytarish mumkin.
@@ -23,6 +24,8 @@ class RecentBump {
   });
 
   final String orderUuid;
+
+  /// "№17" yoki raqamsiz buyurtmada kod.
   final String code;
   final int lineId;
   final String title;
@@ -824,7 +827,7 @@ class KitchenBoardController extends ChangeNotifier {
 
   RecentBump _recentFor(KitchenTicket t, KitchenLine l) => RecentBump(
     orderUuid: t.uuid,
-    code: t.code,
+    code: ticketNumber(t),
     lineId: l.id,
     title: l.title,
     quantityLabel: l.quantityLabel,

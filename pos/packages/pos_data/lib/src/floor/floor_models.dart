@@ -184,6 +184,7 @@ class FloorOrder {
     required this.channel,
     required this.version,
     this.shortCode,
+    this.queueNumber,
     this.openedAt,
     this.openMinutes = 0,
     this.overdue = false,
@@ -201,6 +202,7 @@ class FloorOrder {
   factory FloorOrder.fromJson(PosJson j) => FloorOrder(
     uuid: j.str('uuid'),
     shortCode: j.strOrNull('short_code'),
+    queueNumber: j.intOrNull('queue_number'),
     status: j.str('status'),
     channel: j.str('channel'),
     version: j.intOrNull('version') ?? 0,
@@ -220,6 +222,9 @@ class FloorOrder {
 
   final String uuid;
   final String? shortCode;
+
+  /// Kunlik raqam (qog'ozlarda "#21"); eski serverda `null`.
+  final int? queueNumber;
   final String status;
   final String channel;
   final int version;

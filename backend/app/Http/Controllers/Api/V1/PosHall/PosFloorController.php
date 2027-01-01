@@ -13,7 +13,7 @@ use Illuminate\Http\Request;
 #[Group('POS: orders')]
 class PosFloorController extends PosHallController
 {
-    private const ORDER = 'array{uuid: string, short_code: string|null, status: string, channel: string, version: int, opened_at: string|null, open_minutes: int, overdue: bool, bill_printed: bool, bill_requested: bool, bill_requested_at: string|null, guests_count: int|null, waiter: array{id: int, name: string|null}|null, total_price: string, items_count: int, unsent_count: int, ready_count: int}';
+    private const ORDER = 'array{uuid: string, short_code: string|null, queue_number: int|null, status: string, channel: string, version: int, opened_at: string|null, open_minutes: int, overdue: bool, bill_printed: bool, bill_requested: bool, bill_requested_at: string|null, guests_count: int|null, waiter: array{id: int, name: string|null}|null, total_price: string, items_count: int, unsent_count: int, ready_count: int}';
 
     private const TABLE = 'array{id: int, name: string, kind: string, seats: int|null, layout: array{x: string|null, y: string|null, w: string|null, h: string|null}, is_active: bool, min_spend: string|null, min_spend_mode: string, status: string, bill_requested: bool, service_state: string|null, reservation: array{booking_uuid: string, starts_at: string, guests: int|null, contact_name: string|null, contact_phone: string|null}|null, orders: list<' . self::ORDER . '>}';
 
@@ -22,8 +22,9 @@ class PosFloorController extends PosHallController
      *
      * Halls in order with their tables, rooms and tapchans, each with a `status`: `free`, `reserved_soon` (a booking
      * starts within the hour), `occupied`, `overdue` (open longer than the branch's alert, 6 hours by default) or
-     * `bill_printed`, and the open orders on it (opened_at, guests, waiter, total, `unsent_count`: lines not sent to the
-     * kitchen yet, `ready_count`: lines the kitchen marked ready and nobody served yet, `bill_requested`: a waiter asked
+     * `bill_printed`, and the open orders on it (opened_at, guests, waiter, total,
+     * `queue_number`: the day's number, as on its papers, `unsent_count`: lines not sent to the kitchen yet,
+     * `ready_count`: lines the kitchen marked ready and nobody served yet, `bill_requested`: a waiter asked
      * for the bill, "Schyot so'raldi"; the place's own `bill_requested` while no bill is printed yet). A place's
      * `service_state` (P6-26): the hostess' mark, `cleaning` while a free place waits to be cleaned (a separate key,
      * `status` is unchanged). `reservation` names the guest (`contact_name`, `contact_phone`) for staff with orders.manage or bookings.manage

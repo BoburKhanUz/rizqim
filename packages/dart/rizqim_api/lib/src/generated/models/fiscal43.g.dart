@@ -12,7 +12,7 @@ Fiscal43 _$Fiscal43FromJson(Map<String, dynamic> json) => Fiscal43(
   error: json['error'] as String?,
   receipt: json['receipt'] == null
       ? null
-      : Receipt23.fromJson(json['receipt'] as Map<String, dynamic>),
+      : Receipt24.fromJson(json['receipt'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Fiscal43ToJson(Fiscal43 instance) => <String, dynamic>{

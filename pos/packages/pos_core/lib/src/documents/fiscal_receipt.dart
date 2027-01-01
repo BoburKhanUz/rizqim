@@ -99,6 +99,7 @@ final class FiscalReceipt {
     this.cashier,
     this.tableLabel,
     this.orderCode,
+    this.orderNumber,
     this.guests,
     this.change = PosMoney.zero,
     this.fiscal,
@@ -110,6 +111,7 @@ final class FiscalReceipt {
     this.discount = PosMoney.zero,
     this.discountPercent,
     this.noFiscalReceipt = false,
+    this.fiscalMode = true,
   });
 
   final FiscalReceiptType type;
@@ -125,8 +127,11 @@ final class FiscalReceipt {
   /// "Xona 3", "Tapchan 2", "Stol 5".
   final String? tableLabel;
 
-  /// Buyurtma kodi ("#E101").
+  /// Buyurtma kodi ("#POSK7M2QX").
   final String? orderCode;
+
+  /// Buyurtmaning kunlik raqami (21). Bor bo'lsa qog'ozda kod o'rnida "#21" turadi, kod pastda mayda.
+  final int? orderNumber;
   final int? guests;
 
   /// Qaytim (naqd).
@@ -156,6 +161,9 @@ final class FiscalReceipt {
   /// Wave X: the server issues no fiscal receipt for this document (`fiscal.status` = `not_required`: a bill a 100%
   /// discount took whole, closed with no payment). The slip says so instead of "Fiskal ma'lumot kutilmoqda".
   final bool noFiscalReceipt;
+
+  /// The restaurant's receipts really go to the tax service. `false`: nothing on the paper speaks of a fiscal receipt.
+  final bool fiscalMode;
 
   /// Qatorlarda chegirma ko'rsatilmagan, lekin chekda chegirma bor: oxirida "Berilgan chegirma" qatori chiqadi.
   bool get showsDiscountTotal =>

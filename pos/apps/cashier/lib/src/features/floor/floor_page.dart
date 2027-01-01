@@ -150,10 +150,12 @@ class _FloorPageState extends State<FloorPage> {
                     minTileHeight: 64,
                     leading: const Icon(Icons.receipt_long_outlined),
                     title: Text(
-                      '${o.shortCode ?? 'Buyurtma'} · ${o.guestsCount ?? 0} mehmon',
+                      '${o.queueNumber == null ? o.shortCode ?? 'Buyurtma' : orderNumberTitle(o.queueNumber!)} · ${o.guestsCount ?? 0} mehmon',
                     ),
                     subtitle: Text(
                       <String>[
+                        if (o.queueNumber != null && o.shortCode != null)
+                          '#${o.shortCode}',
                         if (o.openedAt != null)
                           formatOpenFor(now.difference(o.openedAt!)),
                         if (o.waiter?.name != null) o.waiter!.name!,
@@ -512,7 +514,10 @@ class _UntabledPanel extends StatelessWidget {
                             title: Row(
                               children: <Widget>[
                                 Expanded(
-                                  child: Text(channelPlaceLabel(o.channel)),
+                                  child: Text(switch (o.queueNumber) {
+                                    final int n => orderNumberTitle(n),
+                                    null => channelPlaceLabel(o.channel),
+                                  }),
                                 ),
                                 // A large total in the narrow side panel shrinks to fit instead of overflowing
                                 Flexible(
@@ -531,6 +536,8 @@ class _UntabledPanel extends StatelessWidget {
                             ),
                             subtitle: Text(
                               <String>[
+                                if (o.queueNumber != null)
+                                  channelPlaceLabel(o.channel),
                                 if (o.shortCode != null) '#${o.shortCode}',
                                 if (o.openedAt != null)
                                   formatOpenFor(now.difference(o.openedAt!)),

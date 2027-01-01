@@ -10,7 +10,6 @@ const ReceiptHeader header = ReceiptHeader(
   phone: '+998 90 123 45 67',
 );
 
-final DateTime opened = DateTime(2026, 10, 22, 18, 5);
 final DateTime closed = DateTime(2026, 10, 22, 23, 40);
 
 ItemQuantity kg(String q, {String? label}) =>
@@ -49,30 +48,34 @@ final List<ReceiptLine> roomLines = <ReceiptLine>[
   dish('Xizmat haqi 10%', pcs(1), 380000, mxik: '10202002002000000'),
 ];
 
-FiscalReceipt saleReceipt({FiscalInfo? fiscal, bool copy = false}) =>
-    FiscalReceipt(
-      type: FiscalReceiptType.sale,
-      header: header,
-      number: '000123',
-      issuedAt: closed,
-      cashier: 'Dilnoza',
-      tableLabel: 'Xona 3',
-      guests: 12,
-      orderCode: '#E101',
-      lines: roomLines,
-      payments: const <ReceiptPayment>[
-        ReceiptPayment(PosTender.prepayment, PosMoney.som(1000000)),
-        ReceiptPayment(PosTender.cash, PosMoney.som(2000000)),
-        ReceiptPayment(
-          PosTender.card,
-          PosMoney.som(1480000),
-          cardType: 'Uzcard',
-          reference: '612345678901',
-        ),
-      ],
-      fiscal: fiscal,
-      isCopy: copy,
-    );
+FiscalReceipt saleReceipt({
+  FiscalInfo? fiscal,
+  bool copy = false,
+  bool fiscalMode = true,
+}) => FiscalReceipt(
+  type: FiscalReceiptType.sale,
+  header: header,
+  number: '000123',
+  issuedAt: closed,
+  cashier: 'Dilnoza',
+  tableLabel: 'Xona 3',
+  guests: 12,
+  orderCode: '#E101',
+  lines: roomLines,
+  payments: const <ReceiptPayment>[
+    ReceiptPayment(PosTender.prepayment, PosMoney.som(1000000)),
+    ReceiptPayment(PosTender.cash, PosMoney.som(2000000)),
+    ReceiptPayment(
+      PosTender.card,
+      PosMoney.som(1480000),
+      cardType: 'Uzcard',
+      reference: '612345678901',
+    ),
+  ],
+  fiscal: fiscal,
+  isCopy: copy,
+  fiscalMode: fiscalMode,
+);
 
 const FiscalInfo issued = FiscalInfo(
   terminalId: 'VK-000451',
@@ -121,7 +124,6 @@ final FiscalReceipt creditReceipt = FiscalReceipt(
 PreCheck preCheck({bool copy = false, int? split}) => PreCheck(
   header: header,
   printedAt: DateTime(2026, 10, 22, 23, 30),
-  openedAt: opened,
   tableLabel: 'Xona 3',
   waiter: 'Bekzod',
   guests: 12,
@@ -168,36 +170,36 @@ PreCheck preCheck({bool copy = false, int? split}) => PreCheck(
   splitCount: split,
 );
 
-StationTicket kitchenTicket({bool held = false, bool isVoid = false}) =>
-    StationTicket(
-      stationName: 'Osh sexi',
-      sentAt: DateTime(2026, 10, 22, 19, 42),
-      tableLabel: 'Xona 3',
-      orderCode: '#E101',
-      waiter: 'Bekzod',
-      round: 2,
-      guests: 12,
-      items: <StationTicketItem>[
-        StationTicketItem(
-          name: "Osh (devzira, sergo'sht)",
-          quantity: kg('5', label: 'kg (guruch)'),
-          modifiers: const <String>['Qazi', 'Bedana tuxumi x2'],
-          note: "Kamroq yog', alohida likopchada piyoz",
-        ),
-        StationTicketItem(name: 'Qozon kabob', quantity: kg('2.5')),
-        StationTicketItem(
-          name: 'Achchiq-chuchuk salat',
-          quantity: pcs(3),
-          seat: 4,
-        ),
-      ],
-      orderNote: isVoid ? null : 'Mehmonlar 20:30 da osh kutmoqda',
-      held: held,
-      dueAt: held ? DateTime(2026, 10, 22, 20, 30) : null,
-      isVoid: isVoid,
-      voidReason: isVoid ? 'Mijoz voz kechdi' : null,
-      voidedBy: isVoid ? 'Dilnoza (menejer PIN)' : null,
-    );
+StationTicket kitchenTicket({
+  bool held = false,
+  bool isVoid = false,
+  int round = 2,
+}) => StationTicket(
+  stationName: 'Osh sexi',
+  sentAt: DateTime(2026, 10, 22, 19, 42),
+  tableLabel: 'Xona 3',
+  orderCode: 'POSK7M2QX',
+  orderNumber: 21,
+  waiter: 'Bekzod',
+  round: round,
+  guests: 12,
+  items: <StationTicketItem>[
+    StationTicketItem(
+      name: "Osh (devzira, sergo'sht)",
+      quantity: kg('5', label: 'kg (guruch)'),
+      modifiers: const <String>['Qazi', 'Bedana tuxumi x2'],
+      note: "Kamroq yog', alohida likopchada piyoz",
+    ),
+    StationTicketItem(name: 'Qozon kabob', quantity: kg('2.5')),
+    StationTicketItem(name: 'Achchiq-chuchuk salat', quantity: pcs(3), seat: 4),
+  ],
+  orderNote: isVoid ? null : 'Mehmonlar 20:30 da osh kutmoqda',
+  held: held,
+  dueAt: held ? DateTime(2026, 10, 22, 20, 30) : null,
+  isVoid: isVoid,
+  voidReason: isVoid ? 'Mijoz voz kechdi' : null,
+  voidedBy: isVoid ? 'Dilnoza (menejer PIN)' : null,
+);
 
 ShiftReport shiftReport(ShiftReportKind kind) {
   final bool z = kind == ShiftReportKind.z;

@@ -48,12 +48,19 @@ Future<bool> printBanquetEntry(
           receiptUuid: entry.fiscalReceiptUuid,
         ),
       );
-  if (!context.mounted) return false;
   final ReceiptPrinter printer = ReceiptPrinter(scope);
+  final bool fiscalMode = await printer.fiscalModeOf(
+    receipt,
+    status: entry.fiscalStatus,
+    copy: copy,
+  );
+  if (!context.mounted) return false;
   final FiscalReceipt doc = banquetReceiptOf(
+    fiscalMode: fiscalMode,
     type: _typeOf(entry.type),
     header: printer.header,
     now: scope.services.now(),
+    uuid: entry.uuid,
     name: _nameOf(entry, kind),
     amount: entry.amount,
     tender: entry.tender,
@@ -69,11 +76,8 @@ Future<bool> printBanquetEntry(
       '${event.startTime}-${event.endTime}',
     ),
   );
-  return printer.print(
-    context,
-    (PaperWidth paper) => layoutFiscalReceipt(doc, paper),
-    openDrawer: openDrawer,
-  );
+  return await printer.submitReceipt(context, doc, openDrawer: openDrawer) !=
+      null;
 }
 
 /// Shartnoma matni chek printerida (`banquets.manage`).

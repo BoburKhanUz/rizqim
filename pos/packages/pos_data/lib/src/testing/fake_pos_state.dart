@@ -1600,6 +1600,7 @@ class FakePosState {
   Map<String, Object?> _floorOrder(Map<String, Object?> o) => <String, Object?>{
     'uuid': o['uuid'],
     'short_code': o['short_code'],
+    'queue_number': (o['queue'] as Map<String, Object?>?)?['number'],
     'status': o['status'],
     'channel': o['channel'],
     'version': o['version'],

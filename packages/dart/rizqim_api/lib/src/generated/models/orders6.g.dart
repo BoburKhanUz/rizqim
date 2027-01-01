@@ -9,6 +9,7 @@ part of 'orders6.dart';
 Orders6 _$Orders6FromJson(Map<String, dynamic> json) => Orders6(
   uuid: json['uuid'] as String,
   shortCode: json['short_code'] as String?,
+  queueNumber: (json['queue_number'] as num?)?.toInt(),
   status: json['status'] as String,
   channel: json['channel'] as String,
   version: (json['version'] as num).toInt(),
@@ -31,6 +32,7 @@ Orders6 _$Orders6FromJson(Map<String, dynamic> json) => Orders6(
 Map<String, dynamic> _$Orders6ToJson(Orders6 instance) => <String, dynamic>{
   'uuid': instance.uuid,
   'short_code': instance.shortCode,
+  'queue_number': instance.queueNumber,
   'status': instance.status,
   'channel': instance.channel,
   'version': instance.version,

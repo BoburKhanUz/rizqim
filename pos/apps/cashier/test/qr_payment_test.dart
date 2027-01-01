@@ -76,7 +76,7 @@ void main() {
           (bill['payments']! as List<Object?>).single! as Map<String, Object?>;
       expect(pay['tender'], 'qr');
       expect(pay['qr_payment_uuid'], made['uuid']);
-      expect(p.receipts.last, contains('SOTUV CHEKI'));
+      expect(p.receipts.last, contains('Chek #'));
       expect(p.drawerKicks, 0, reason: 'no cash, no drawer');
       expect(find.byType(PaymentPage), findsNothing);
       expect(find.byType(FloorPage), findsOneWidget);
@@ -173,7 +173,7 @@ void main() {
       expect(made['amount'], '300000.00');
       await tapKey(tester, 'qr-print');
       expect(p.receipts.last, contains("QR orqali to'lash"));
-      expect(p.receipts.last, contains('Bu fiskal chek emas'));
+      expect(p.receipts.last, contains('Hisob #'));
       expect(p.h.printerFor('server-1').documents.last.qrCodes, hasLength(1));
 
       p.backend.confirmQr('${made['uuid']}');
@@ -192,7 +192,7 @@ void main() {
         ),
         <String>['qr', 'cash'],
       );
-      expect(p.receipts.last, contains('SOTUV CHEKI'));
+      expect(p.receipts.last, contains('Chek #'));
       expect(p.drawerKicks, 1);
     },
   );

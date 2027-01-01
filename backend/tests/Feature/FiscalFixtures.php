@@ -119,6 +119,7 @@ trait FiscalFixtures
         bool $withBranch = true,
         ?string $subjectType = 'order',
         ?int $subjectId = 1,
+        ?int $deviceId = null,
     ): FiscalDocument {
         $lines ??= [$this->line('100000')];
         $total ??= Money::sum(...array_map(fn (FiscalLine $line) => $line->amount, $lines))->toString();
@@ -129,7 +130,7 @@ trait FiscalFixtures
             type: $type,
             storeId: (int) $store->id,
             branchId: $withBranch ? (int) ($store->is($this->store) ? $this->branch->id : $this->foreignBranch->id) : null,
-            deviceId: null,
+            deviceId: $deviceId,
             lines: $lines,
             payments: $payments,
             total: Money::of($total),

@@ -8,7 +8,7 @@ import { forgetPosAttempts, posFloorTabs, useOpenPosOrder, usePosFloor, useStaff
 import { Button, Dialog, EmptyState, formatMoney, formatTime, InlineError, Pill, Spinner, Tabs, type PillTone } from '@rizqim/ui';
 import { isMessageKey } from '@/i18n';
 import { useI18n, useT } from '../I18nProvider';
-import { ActionNotice, Stepper } from './parts';
+import { ActionNotice, Stepper, untabledName } from './parts';
 import { useWaiterAction } from './useWaiterAction';
 import { isLostRead, OfflineBanner, useWaiter } from './WaiterShell';
 
@@ -73,7 +73,7 @@ export function FloorScreen() {
           <section aria-label={t('waiter_untabled')} className="flex flex-col gap-2">
             <h2 className="text-footnote font-bold text-fg-muted">{t('waiter_untabled')}</h2>
             {untabled.map((order) => (
-              <OrderLink key={order.uuid} order={order} name={order.short_code ?? t('waiter_order')} />
+              <OrderLink key={order.uuid} order={order} name={untabledName(t, order.queue_number, order.short_code)} />
             ))}
           </section>
         )}

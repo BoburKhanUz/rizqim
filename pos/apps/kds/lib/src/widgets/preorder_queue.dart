@@ -10,6 +10,7 @@ import 'brand_badge.dart';
 import 'kds_type.dart';
 import 'line_marks.dart';
 import 'mangal_card.dart';
+import 'ticket_place.dart';
 
 /// "1 soat 45 daq", "45 daq", "9:05" (10 daqiqadan kam), manfiy bo'lsa "5 daq o'tdi".
 String formatCountdown(Duration d) {
@@ -206,7 +207,7 @@ class _QueuedTile extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            item.ticket.code,
+                            ticketNumber(item.ticket),
                             style: KdsType.meta.copyWith(color: c.fgMuted),
                           ),
                           if (line.roundNo != null)

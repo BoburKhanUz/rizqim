@@ -25,7 +25,7 @@ import { Button, buttonClasses, Dialog, formatMoney, IconButton, InlineError, Pi
 import { useI18n, useT } from '../I18nProvider';
 import { BillView } from './BillView';
 import { MenuPanel, type CartLine } from './MenuPanel';
-import { ActionNotice, AskDialog, Stepper } from './parts';
+import { ActionNotice, AskDialog, Stepper, untabledName } from './parts';
 import { useWaiterAction } from './useWaiterAction';
 import { isLostRead, OfflineBanner, useWaiter } from './WaiterShell';
 
@@ -146,7 +146,7 @@ function Order({ order, offline }: { order: PosOrder; offline: boolean }) {
       <div className="flex items-center gap-2">
         <IconButton icon={ArrowLeft} label={t('waiter_back')} onClick={back} />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-title font-bold text-fg">{order.table?.name ?? order.table_label ?? order.short_code ?? t('waiter_order')}</h1>
+          <h1 className="truncate text-title font-bold text-fg">{order.table?.name ?? order.table_label ?? untabledName(t, order.queue?.number, order.short_code)}</h1>
           <p className="truncate text-footnote text-fg-muted">
             {[order.hall?.name, order.waiter?.name && t('waiter_waiterName', { name: order.waiter.name })].filter(Boolean).join(' · ')}
           </p>

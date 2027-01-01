@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_core/pos_core.dart';
 import 'package:pos_hardware/pos_hardware.dart';
+import 'package:pos_hardware/testing.dart';
 
 const PrinterConfig kitchen = PrinterConfig(
   id: 'k1',
@@ -21,6 +23,31 @@ PrintLayout sample(PaperWidth paper, {String name = 'Osh (devzira)'}) {
     ..qr('https://ofd.soliq.uz/check?t=1')
     ..cut();
   return w.build(title: 'Chek');
+}
+
+class _BrokenRasterizer extends PaperRasterizer {
+  @override
+  Stream<MonoBitmap> rasterize(
+    List<PaperBlock> blocks,
+    PaperWidth paper, {
+    String? fontFamily,
+    bool Function()? cancelled,
+  }) => Stream<MonoBitmap>.error(StateError('no canvas'));
+}
+
+class _StuckRasterizer extends PaperRasterizer {
+  int asked = 0;
+
+  @override
+  Stream<MonoBitmap> rasterize(
+    List<PaperBlock> blocks,
+    PaperWidth paper, {
+    String? fontFamily,
+    bool Function()? cancelled,
+  }) {
+    asked++;
+    return StreamController<MonoBitmap>().stream;
+  }
 }
 
 void main() {
@@ -110,70 +137,266 @@ void main() {
     );
   });
 
-  group('image mode (text as image)', () {
-    testWidgets('text becomes a raster at 576 dots; QR and cut stay commands', (
+  group('image mode (the paper is drawn)', () {
+    Future<MonoBitmap> draw(
       WidgetTester tester,
-    ) async {
-      final Uint8List bytes = (await tester.runAsync(
-        () => renderer.render(
-          sample(PaperWidth.mm80, name: 'Oʻrik, gʻalla, maʼlumot'),
-          kitchen,
-        ),
-      ))!;
-      final EscPosDocument doc = EscPosDocument.parse(bytes);
-      expect(doc.ops.whereType<OpText>(), isEmpty);
-      expect(doc.images, hasLength(1));
-      final MonoBitmap image = doc.images.single;
-      expect(image.width, 576);
-      // large (x2) title 60 + divider 30 + pair 30 + tall 60 + inverted 30 + feed 30, plus 1
-      expect(image.height, 241);
-      expect(image.blackPixels, greaterThan(500));
-      expect(doc.qrCodes.single.data, 'https://ofd.soliq.uz/check?t=1');
-      expect(doc.cuts, 1);
-      // QR comes after the image and before the cut
-      final int img = doc.ops.indexWhere((EscPosOp o) => o is OpRaster);
-      final int qr = doc.ops.indexWhere((EscPosOp o) => o is OpQrCode);
-      final int cut = doc.ops.indexWhere((EscPosOp o) => o is OpCut);
-      expect(img < qr && qr < cut, isTrue);
-    });
+      List<PaperBlock> blocks,
+      PaperWidth paper,
+    ) async => (await tester.runAsync(
+      () async => MonoBitmap.stack(
+        await const PaperRasterizer().rasterize(blocks, paper).toList(),
+      ),
+    ))!;
 
-    testWidgets('58 mm is 384 dots wide; columns stay in their cells', (
-      WidgetTester tester,
-    ) async {
-      const LayoutRasterizer r = LayoutRasterizer();
-      final MonoBitmap bitmap = (await tester.runAsync(
-        () => r.rasterize(const <PrintLine>[
-          PrintText('${'                               '}X'),
-        ], PaperWidth.mm58),
-      ))!;
-      expect(bitmap.width, 384);
-      expect(bitmap.height, 31);
-      // only the last 12-dot cell (column 32) has ink
-      var minX = 384;
-      for (var y = 0; y < bitmap.height; y++) {
-        for (var x = 0; x < bitmap.width; x++) {
-          if (bitmap.pixel(x, y) && x < minX) minX = x;
+    /// First and last black dot of the rows `[from, to)`.
+    (int, int) inkSpan(MonoBitmap b, {int from = 0, int? to}) {
+      var first = b.width, last = -1;
+      for (var y = from; y < (to ?? b.height); y++) {
+        for (var x = 0; x < b.width; x++) {
+          if (!b.pixel(x, y)) continue;
+          if (x < first) first = x;
+          if (x > last) last = x;
         }
       }
-      expect(minX, greaterThanOrEqualTo(31 * 12));
-    });
+      return (first, last);
+    }
 
-    testWidgets('inverted line is mostly black; divider is drawn', (
+    testWidgets(
+      'the whole paper is one picture, QR too; the cut is a command',
+      (WidgetTester tester) async {
+        for (final PaperWidth paper in PaperWidth.values) {
+          final Uint8List bytes = (await tester.runAsync(
+            () => renderer.renderImage(
+              sample(paper, name: 'Oʻrik, gʻalla, maʼlumot'),
+              kitchen,
+            ),
+          ))!;
+          final EscPosDocument doc = EscPosDocument.parse(bytes);
+          expect(doc.ops.whereType<OpText>(), isEmpty);
+          expect(doc.ops.whereType<OpUnknown>(), isEmpty);
+          expect(doc.picture!.width, paper.dots);
+          expect(doc.qrCodes, isEmpty);
+          expect(doc.cuts, 1);
+          expect(doc.drawerKicks, 0, reason: 'it opens on its own');
+          expect(doc.text, contains('[RASM ${paper.dots}x'));
+          // No band is larger than a small printer's buffer
+          for (final MonoBitmap band in doc.images) {
+            expect(band.height, lessThanOrEqualTo(128));
+          }
+        }
+      },
+    );
+
+    testWidgets('bands change nothing of the picture', (
       WidgetTester tester,
     ) async {
-      const LayoutRasterizer r = LayoutRasterizer();
-      final MonoBitmap inverted = (await tester.runAsync(
-        () => r.rasterize(const <PrintLine>[
-          PrintText(' NUSXA ', inverted: true, align: PrintAlign.center),
-        ], PaperWidth.mm58),
+      final List<PaperBlock> blocks = sample(PaperWidth.mm80).blocks;
+      final MonoBitmap whole = await draw(tester, blocks, PaperWidth.mm80);
+      final MonoBitmap small = (await tester.runAsync(
+        () async => MonoBitmap.stack(
+          await const PaperRasterizer(bandHeight: 40)
+              .rasterize(blocks, PaperWidth.mm80)
+              .toList(),
+        ),
       ))!;
-      // 7 cells × 12 dots × 30 rows of background, minus the (white) letters
-      expect(inverted.blackPixels, greaterThan(7 * 12 * 30 ~/ 3));
-      final MonoBitmap divider = (await tester.runAsync(
-        () =>
-            r.rasterize(const <PrintLine>[PrintDivider('=')], PaperWidth.mm58),
-      ))!;
-      expect(divider.blackPixels, 384 * 4);
+      expect(small.data, whole.data);
+      final MonoBitmap printed = EscPosDocument.parse(
+        (await tester.runAsync(
+          () => renderer.renderImage(sample(PaperWidth.mm80), kitchen),
+        ))!,
+      ).picture!;
+      expect(printed.data, whole.data);
+    });
+
+    testWidgets('nothing is cut: long names, huge sums, a word with no end', (
+      WidgetTester tester,
+    ) async {
+      final String long =
+          "To'y oshi devzira guruch qo'y go'shti qazi bedana " * 2;
+      const PaperRow row = PaperRow(
+        name: 'Osh',
+        quantity: '5 kg (guruch)',
+        price: '12 345 678 000',
+        amount: '61 728 390 000.50',
+      );
+      for (final PaperWidth paper in PaperWidth.values) {
+        for (final PaperBlock block in <PaperBlock>[
+          PaperText(long * 2),
+          PaperText('x' * 200, font: PaperFont.name, align: PrintAlign.center),
+          PaperPair(long, long),
+          PaperPair(long, '12 345 678 000', indent: 2),
+          const PaperTotal("TO'LASH KERAK", '12 345 678 000.50'),
+          PaperTable(<PaperRow>[
+            row,
+            PaperRow(
+              name: long,
+              quantity: '2',
+              price: '5 000',
+              amount: '10 000',
+              notes: <String>[long],
+              fine: <String>[long, long],
+            ),
+          ]),
+          PaperDishes(<PaperDish>[
+            PaperDish(quantity: '5 kg (guruch)', counted: false, name: long),
+            PaperDish(quantity: '12', name: 'x' * 90, warning: long),
+          ]),
+          PaperQr('https://rizqim.uz/${'a' * 200}', beside: <String>[long]),
+        ]) {
+          final PaperPicture p = const PaperRasterizer().compose(<PaperBlock>[
+            block,
+          ], paper);
+          addTearDown(p.dispose);
+          expect(p.overflow, isFalse, reason: '$paper $block');
+        }
+      }
+    });
+
+    testWidgets('four columns on 80 mm, name over the sum on 58 mm', (
+      WidgetTester tester,
+    ) async {
+      const List<PaperBlock> table = <PaperBlock>[
+        PaperTable(<PaperRow>[
+          PaperRow(name: 'N', quantity: '2', price: '4', amount: '8'),
+        ]),
+      ];
+      final MonoBitmap wide = await draw(tester, table, PaperWidth.mm80);
+      final MonoBitmap narrow = await draw(tester, table, PaperWidth.mm58);
+      // Header and one row / name and one row under it
+      expect(wide.height, inInclusiveRange(70, 90));
+      expect(narrow.height, inInclusiveRange(55, 75));
+      expect(inkSpan(wide).$2, greaterThan(576 - 24));
+      expect(inkSpan(narrow).$2, greaterThan(384 - 24));
+    });
+
+    testWidgets('a banner is black from edge to edge; rules are drawn', (
+      WidgetTester tester,
+    ) async {
+      final MonoBitmap banner = await draw(tester, const <PaperBlock>[
+        PaperText(
+          'NUSXA',
+          font: PaperFont.name,
+          align: PrintAlign.center,
+          inverted: true,
+        ),
+      ], PaperWidth.mm58);
+      expect(inkSpan(banner), (0, 383));
+      final MonoBitmap rule = await draw(tester, const <PaperBlock>[
+        PaperRule(solid: true),
+      ], PaperWidth.mm58);
+      expect(rule.blackPixels, 384 * 3);
+    });
+
+    testWidgets('a link too long to draw: the printer makes the QR', (
+      WidgetTester tester,
+    ) async {
+      final String link = 'https://rizqim.uz/${'a' * 400}';
+      final PrintWriter w = PrintWriter(PaperWidth.mm80)
+        ..text('Oldin')
+        ..qr(link, beside: const <String>['Yonida'])
+        ..text('Keyin')
+        ..cut();
+      final EscPosDocument doc = EscPosDocument.parse(
+        (await tester.runAsync(
+          () => renderer.renderImage(w.build(), kitchen),
+        ))!,
+      );
+      expect(doc.qrCodes.single.data, link);
+      expect(doc.lines.map((String l) => l.split(' ').first), <String>[
+        '[RASM',
+        '[QR',
+        '',
+        '[RASM',
+      ]);
+    });
+  });
+
+  group('the picture fails', () {
+    late MemoryPrinterTransport out;
+    PosPrinters printers(PaperRasterizer r, {Duration? limit}) {
+      out = MemoryPrinterTransport();
+      final PosPrinters p = PosPrinters(
+        renderer: LayoutRenderer(rasterizer: r),
+        drawLimit: limit ?? const Duration(seconds: 3),
+        queue: PrintQueue(
+          retryPolicy: RetryPolicy.none,
+          transportFor: (_) => out,
+        ),
+      );
+      addTearDown(p.dispose);
+      return p;
+    }
+
+    final PrinterConfig pretty = kitchen.copyWith(
+      textMode: PrintTextMode.image,
+    );
+
+    testWidgets('an error: the same paper once in plain letters', (
+      WidgetTester tester,
+    ) async {
+      final PosPrinters p = printers(_BrokenRasterizer());
+      final PrintJob job = await p.print(
+        pretty,
+        sample(PaperWidth.mm80),
+        openDrawer: true,
+      );
+      await job.done;
+      expect(tester.takeException(), isStateError);
+      expect(out.drawerOpens, 1);
+      expect(out.documents, hasLength(2), reason: 'the drawer and the paper');
+      expect(out.documents.last.text, contains('SOTUV CHEKI'));
+      expect(out.documents.last.drawerKicks, 0);
+    });
+
+    testWidgets('the cash drawer does not wait for the drawing', (
+      WidgetTester tester,
+    ) async {
+      final PosPrinters p = printers(_StuckRasterizer());
+      final Future<PrintJob> job = p.print(
+        pretty,
+        sample(PaperWidth.mm80),
+        openDrawer: true,
+      );
+      await tester.pump();
+      expect(out.drawerOpens, 1);
+      await tester.pump(const Duration(seconds: 4));
+      await (await job).done;
+      expect(tester.takeException(), isA<TimeoutException>());
+      expect(out.drawerOpens, 1);
+      expect(out.documents.map((EscPosDocument d) => d.drawerKicks), <int>[
+        1,
+        0,
+      ]);
+    });
+
+    testWidgets('too slow: plain letters, and the next papers do not wait', (
+      WidgetTester tester,
+    ) async {
+      final _StuckRasterizer stuck = _StuckRasterizer();
+      final PosPrinters p = printers(stuck);
+      final Future<PrintJob> first = p.print(pretty, sample(PaperWidth.mm80));
+      await tester.pump(const Duration(seconds: 4));
+      await (await first).done;
+      expect(tester.takeException(), isA<TimeoutException>());
+      await (await p.print(pretty, sample(PaperWidth.mm80))).done;
+      expect(stuck.asked, 1);
+      expect(out.documents, hasLength(2));
+      expect(out.documents.last.text, contains('SOTUV CHEKI'));
+    });
+
+    testWidgets('papers of one printer keep their order', (
+      WidgetTester tester,
+    ) async {
+      final PosPrinters p = printers(_StuckRasterizer());
+      final Future<PrintJob> drawn = p.print(pretty, sample(PaperWidth.mm80));
+      final PrintWriter w = PrintWriter(PaperWidth.mm80)..text('Keyingisi');
+      final Future<PrintJob> plain = p.print(kitchen, w.build());
+      await tester.pump(const Duration(seconds: 4));
+      await (await drawn).done;
+      await (await plain).done;
+      expect(tester.takeException(), isA<TimeoutException>());
+      expect(out.documents.first.text, contains('SOTUV CHEKI'));
+      expect(out.documents.last.text, contains('Keyingisi'));
     });
   });
 
@@ -190,6 +413,14 @@ void main() {
     expect(page.lines.whereType<PrintQr>(), hasLength(1));
     // the Uzbek samples make the auto mode print the test page as an image
     expect(renderer.usesImage(page, kitchen), isTrue);
+    // Drawn letters: nothing of the printer's own table and columns
+    final String drawn = buildTestPage(
+      kitchen.copyWith(textMode: PrintTextMode.image),
+      now: DateTime(2026, 10, 22, 9, 30),
+    ).texts.join('\n');
+    expect(drawn, contains('Oʻzbekiston'));
+    expect(drawn, isNot(contains('Jadval')));
+    expect(drawn, isNot(contains('1234567890')));
   });
 
   test('printer config JSON round trip', () {

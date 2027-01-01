@@ -1,10 +1,8 @@
-B2x2 |    OSH SEXI    |
-     |================================|
-B2x2 |Xona 3          |
-     |2-yuborish                 #E101|
-     |Ofitsiant: Bekzod          19:42|
+B2x2 |Xona 3       #21|
+     |Osh sexi                   19:42|
+     |Ofitsiant: Bekzod     2-yuborish|
      |Mehmonlar: 12                   |
-     |--------------------------------|
+     |================================|
 B1x2 |5 kg (guruch) Osh (devzira,     |
 B1x2 |sergo'sht)                      |
      |    + Qazi                      |
@@ -14,7 +12,7 @@ B    |    likopchada piyoz            |
 B1x2 |2.5 kg Qozon kabob              |
 B1x2 |3 x Achchiq-chuchuk salat       |
 B1x2 |(4-o'rin)                       |
-     |--------------------------------|
+     |================================|
 B    |Izoh: Mehmonlar 20:30 da osh    |
 B    |kutmoqda                        |
      - - - - - - - - - - - - kesish -

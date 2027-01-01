@@ -477,7 +477,7 @@ void main() {
 
       await tapButton(tester, 'Schyotni chiqarish');
       final String check = p.receipts.single;
-      expect(check, contains('SCHYOT'));
+      expect(check, contains('Hisob #'));
       expect(check, contains('Chegirma 10%:'));
       expect(check, contains('-19 000'));
       // 171 000 + service 17 100 + room 300 000
@@ -496,7 +496,7 @@ void main() {
       await tester.pumpAndSettle();
       await tapKey(tester, 'payment-submit');
       final String receipt = p.receipts.last;
-      expect(receipt, contains('SOTUV CHEKI'));
+      expect(receipt, contains('Chek #'));
       expect(receipt, contains('Berilgan chegirma 10%:'));
       expect(receipt, contains('19 000'));
     },

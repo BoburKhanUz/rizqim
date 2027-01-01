@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
+import 'package:pos_ui/pos_ui.dart';
 import 'package:rizqim_core/rizqim_core.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
@@ -247,7 +248,7 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
         if (now != null &&
             now.isPaid &&
             !(receipt != null && madeElsewhere(receipt))) {
-          await printSale(context, now, null);
+          await printSale(context, now, null, listed: o);
           if (!mounted) return;
           showPosMessage(
             context,
@@ -450,7 +451,7 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
         final PosBillResult r = await _scope.data.billing.fiscalRetry(b.uuid);
         if (r.bill.fiscal.status == 'issued') {
           issued++;
-          if (mounted) await printSale(context, r.bill, null);
+          if (mounted) await printSale(context, r.bill, null, listed: o);
         } else if (r.bill.fiscal.isRefused) {
           refused ??= r.bill.fiscal;
         }
@@ -1006,6 +1007,8 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
   }
 
   Widget _orderRow(RzColors c, PosOpenOrder o) {
+    final bool byNumber =
+        o.queueNumber != null && o.table == null && o.tableRef == null;
     final int age = _ageMinutes(o.openedAt);
     final Widget? pill = _orderPill(o);
     final Widget? takeMoney = o.tillPayable
@@ -1020,6 +1023,10 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
     final bool narrow = MediaQuery.sizeOf(context).width < 480;
     final Widget facts = Text(
       <String>[
+        if (byNumber)
+          closedPlace(o)
+        else if (o.queueNumber case final int n)
+          orderNumberLabel(n),
         if (o.shortCode != null) '#${o.shortCode}',
         if ((o.guestsCount ?? 0) > 0) '${o.guestsCount} mehmon',
         if (o.waiter?.name != null) o.waiter!.name!,
@@ -1034,7 +1041,10 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
       minVerticalPadding: 10,
       onTap: () => _openOrder(o),
       leading: Icon(channelIcon(o.channel), color: c.fgMuted),
-      title: Text(closedPlace(o), style: RzType.headline.copyWith(color: c.fg)),
+      title: Text(
+        byNumber ? orderNumberTitle(o.queueNumber!) : closedPlace(o),
+        style: RzType.headline.copyWith(color: c.fg),
+      ),
       subtitle: narrow && (pill != null || takeMoney != null)
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1061,9 +1071,18 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
             ],
             const SizedBox(width: 8),
           ],
-          Text(
-            o.totalPrice.format(),
-            style: RzType.headline.copyWith(color: c.fg),
+          // (large text on a phone: the sum shrinks, the order's number is not broken in two)
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: narrow ? 112 : double.infinity,
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                o.totalPrice.format(),
+                style: RzType.headline.copyWith(color: c.fg),
+              ),
+            ),
           ),
         ],
       ),

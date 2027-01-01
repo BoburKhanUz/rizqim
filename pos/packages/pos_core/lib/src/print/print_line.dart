@@ -1,3 +1,5 @@
+import 'paper_block.dart';
+
 /// Chek lentasi kengligi. [chars] — oddiy shrift (Font A, 12×24 nuqta) bilan bir qatordagi belgi soni, [dots] —
 /// printer boshchasidagi nuqtalar (203 dpi): 58 mm → 384, 80 mm → 576.
 enum PaperWidth {
@@ -50,11 +52,10 @@ final class PrintTextSize {
   String toString() => '${width}x$height';
 }
 
-/// Qog'ozga chiqadigan bitta element. Joylashuv funksiyalari (`layout*`) hujjatni shu ro'yxatga aylantiradi, keyin
-/// `pos_hardware` uni ESC/POS baytlariga (matn rejimi) yoki 1 bitli rasmga (matn rasm sifatida) aylantiradi.
+/// Printerning o'z harflari bilan ("Oddiy") chiqadigan bitta element; rasm uchun xuddi shu hujjat — [PaperBlock].
 ///
 /// Matn qatorlari allaqachon kenglikka moslangan (ustunlar bo'shliq bilan to'ldirilgan, uzun nom bo'lingan): printer
-/// ham, rasm chizuvchi ham har qatorni o'zgartirmasdan, monospace shriftda chiqaradi.
+/// har qatorni o'zgartirmasdan, monospace shriftda chiqaradi.
 sealed class PrintLine {
   const PrintLine();
 }
@@ -107,10 +108,14 @@ final class PrintCut extends PrintLine {
 
 /// Joylashtirilgan hujjat: qatorlar va qaysi qog'oz uchun.
 final class PrintLayout {
-  const PrintLayout(this.paper, this.lines, {this.title = ''});
+  const PrintLayout(this.paper, this.lines, {this.title = '', this._blocks});
 
   final PaperWidth paper;
   final List<PrintLine> lines;
+  final List<PaperBlock>? _blocks;
+
+  /// Rasm uchun: [lines] dagi ma'lumotning o'zi.
+  List<PaperBlock> get blocks => _blocks ?? blocksOfLines(lines);
 
   /// Navbat va jurnal uchun qisqa nom ("Chek 000123", "Marka: Osh sexi").
   final String title;

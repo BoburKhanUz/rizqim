@@ -250,7 +250,7 @@ void main() {
       await tester.tap(buttonLabeled('Qayta urinish'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Oshxona cheki chop etilmadi'), findsNothing);
-      expect(h.printerFor('server-2').documents.single.text, contains('OSH'));
+      expect(h.printerFor('server-2').documents.single.text, contains('Osh  '));
 
       // Zalda ham ko'rinadi (bitta kassa ro'yxati)
       await tester.pageBack();

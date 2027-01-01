@@ -35,4 +35,11 @@ interface FiscalGateway
      * @throws FiscalGatewayException when the provider cannot be asked
      */
     public function status(FiscalReceipt $receipt, Store $store): ?FiscalProviderResponse;
+
+    /**
+     * Whether what this driver registers for the store now has legal force. The one word on it: the driver's answers are
+     * marked non_fiscal when it is false, and the till learns from it, before any sale, what kind of receipt it prints
+     * (FiscalGatewayManager::issuesFiscal). Answered from our own settings: the provider is never asked.
+     */
+    public function hasLegalForce(Store $store): bool;
 }

@@ -63,8 +63,8 @@ void main() {
 
       await hear(tester, p, event(order, bill));
       expect(p.receipts, hasLength(1));
-      expect(p.receipts.single, contains('SCHYOT'));
-      expect(p.receipts.single, contains('Bu fiskal chek emas'));
+      expect(p.receipts.single, contains('Hisob #'));
+      expect(p.receipts.single, isNot(contains('fiskal')));
       expect(p.receipts.single, isNot(contains('NUSXA')));
 
       // The same event again (reconnect, or the LAN and the cloud both): nothing more

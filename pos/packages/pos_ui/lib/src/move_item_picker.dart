@@ -3,6 +3,7 @@ import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
+import 'order_number.dart';
 import 'quantity.dart';
 
 /// Taom qayerga va qancha ko'chadi: ochiq hisob ([order]) yoki bo'sh stol ([table], yangi hisob ochiladi).
@@ -167,7 +168,10 @@ class _MoveItemPickerState extends State<MoveItemPicker> {
 
   Widget _order(BuildContext context, String place, FloorOrder o) => _Place(
     key: ValueKey<String>('move-to-order-${o.uuid}'),
-    title: place,
+    title: <String>[
+      place,
+      if (o.queueNumber case final int n) orderNumberLabel(n),
+    ].join(' · '),
     subtitle: <String>[
       ?o.shortCode,
       o.totalPrice.format(),

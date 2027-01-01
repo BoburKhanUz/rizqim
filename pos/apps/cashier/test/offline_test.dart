@@ -171,10 +171,7 @@ void main() {
       expect(find.byType(FloorPage), findsOneWidget);
       expect(p.drawerKicks, 1);
       // No payment slip offline: the sale receipt comes after the sync
-      expect(
-        p.receipts.where((String r) => r.contains('SOTUV CHEKI')),
-        isEmpty,
-      );
+      expect(p.receipts.where((String r) => r.contains('Chek #')), isEmpty);
       expect(p.h.data.offline!.store.pendingCount, 5);
 
       // Back online: the queue reaches the server in order, once
@@ -207,7 +204,7 @@ void main() {
       expect(p.state.orders[walkIn]!['status'], 'delivered');
       // The sale receipt of the offline payment is printed once it is registered
       expect(
-        p.receipts.where((String r) => r.contains('SOTUV CHEKI')),
+        p.receipts.where((String r) => r.contains('Chek #')),
         hasLength(1),
       );
 
@@ -373,10 +370,7 @@ void main() {
       await typePin(tester, p.state.pins[3]!);
       await tester.pumpAndSettle();
       expect(p.h.data.offline!.salesToPrint, isEmpty);
-      expect(
-        p.receipts.where((String r) => r.contains('SOTUV CHEKI')),
-        isEmpty,
-      );
+      expect(p.receipts.where((String r) => r.contains('Chek #')), isEmpty);
     },
   );
 
@@ -412,7 +406,7 @@ void main() {
         ),
       );
       int sales() =>
-          p.receipts.where((String r) => r.contains('SOTUV CHEKI')).length;
+          p.receipts.where((String r) => r.contains('Chek #')).length;
 
       // The receipt printer is out of paper when the queue reaches the server
       p.h

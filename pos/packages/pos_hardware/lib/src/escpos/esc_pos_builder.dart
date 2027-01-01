@@ -166,25 +166,62 @@ class EscPosBuilder {
     return raw(<int>[EscPos.gs, 0x28, 0x6B, 3, 0, 0x31, 0x51, 0x30]);
   }
 
-  /// 1 bitli rasm (`GS v 0`), [maxBandHeight] qatorli bo'laklarda (ba'zi printerlar katta rasmni bufferga sig'dirmaydi).
-  EscPosBuilder rasterImage(MonoBitmap image, {int maxBandHeight = 255}) {
-    for (var top = 0; top < image.height; top += maxBandHeight) {
-      final MonoBitmap band = image.band(top, maxBandHeight);
-      final int xBytes = band.bytesPerRow;
-      final int rows = band.height;
+  /// Shuncha va undan ko'p oq qator alohida yuboriladi.
+  static const int _whiteRun = 12;
+
+  /// 1 bitli rasm (`GS v 0`), [maxBandHeight] qatorli bo'laklarda (ko'p printerlarning xotirasi kichik: katta rasm
+  /// sig'maydi). Bo'lakning o'ngidagi oq joy yuborilmaydi; oraliqdagi oq qatorlar bir bayt kenglikdagi rasm bo'lib
+  /// ketadi: qadami printerga bog'liq `ESC J` dan farqli ravishda balandligi aniq.
+  EscPosBuilder rasterImage(MonoBitmap image, {int maxBandHeight = 128}) {
+    final List<int> ink = <int>[
+      for (var y = 0; y < image.height; y++) image.inkBytes(y),
+    ];
+    int whiteFrom(int y) {
+      var end = y;
+      while (end < ink.length && ink[end] == 0) {
+        end++;
+      }
+      return end - y;
+    }
+
+    var top = 0;
+    while (top < image.height) {
+      final int white = whiteFrom(top);
+      if (white >= _whiteRun) {
+        _raster(image, top, white, 1, maxBandHeight);
+        top += white;
+        continue;
+      }
+      var end = top + 1;
+      while (end < image.height &&
+          end - top < maxBandHeight &&
+          (ink[end] != 0 || whiteFrom(end) < _whiteRun)) {
+        end++;
+      }
+      final int bytes = ink
+          .sublist(top, end)
+          .fold(1, (int a, int b) => b > a ? b : a);
+      _raster(image, top, end - top, bytes, maxBandHeight);
+      top = end;
+    }
+    return this;
+  }
+
+  void _raster(MonoBitmap image, int from, int rows, int bytes, int most) {
+    for (var top = from; top < from + rows; top += most) {
+      final int height = from + rows - top < most ? from + rows - top : most;
       raw(<int>[
         EscPos.gs,
         0x76,
         0x30,
         0, // m = 0: oddiy o'lcham
-        xBytes & 0xFF,
-        xBytes >> 8,
-        rows & 0xFF,
-        rows >> 8,
+        bytes & 0xFF,
+        bytes >> 8,
+        height & 0xFF,
+        height >> 8,
       ]);
-      raw(band.data);
+      raw(image.band(top, height, bytes: bytes).data);
     }
-    return this;
   }
 
   /// `DLE EOT n` holat so'rovi (javob — bitta bayt): 1 printer, 2 offline sababi, 4 qog'oz sensori.
