@@ -78,11 +78,11 @@ test("P4-32: the payment account and reserve, and the owner's login phone, each 
   await expect(page.getByText("Restoranning o'z hisobi")).toBeVisible()
 
   await page.getByRole('button', { name: 'Kirish raqami' }).click()
-  const phone = page.getByRole('dialog', { name: 'Egasining kirish raqami' })
+  const phone = page.getByRole('dialog', { name: 'Restoran egasining kirish raqami' })
   await phone.getByLabel('Yangi raqam').fill('+998 90 765 43 21')
   await phone.getByLabel('Sabab', { exact: true }).fill("Egasi raqamini yo'qotdi")
   await phone.getByRole('button', { name: 'Saqlash' }).click()
-  await expect(page.getByText('Egasining kirish raqami saqlandi.')).toBeVisible()
+  await expect(page.getByText('Restoran egasining kirish raqami saqlandi.')).toBeVisible()
   expect(api.stores.stores.find((store) => store.id === 12)?.owner?.phone).toBe('+998907654321')
 })
 
@@ -95,8 +95,8 @@ test('the pipeline: checklist, the next stage, creating the store and its owner 
   await expect(page.getByRole('heading', { name: "Ariza: Choyxona Navro'z" })).toBeVisible()
 
   await page.getByRole('button', { name: 'Keyingi bosqich: Tekshiruv' }).click()
-  await expect(page.getByText(/ro'yxati tugallanmagan: Egasi bilan bog'lanildi/)).toBeVisible()
-  const contacted = page.getByRole('list', { name: 'Ariza' }).getByRole('checkbox', { name: /Egasi bilan bog'lanildi/ })
+  await expect(page.getByText(/ro'yxati tugallanmagan: Restoran egasi bilan bog'lanildi/)).toBeVisible()
+  const contacted = page.getByRole('list', { name: 'Ariza' }).getByRole('checkbox', { name: /Restoran egasi bilan bog'lanildi/ })
   // The box follows the server's answer
   await contacted.click()
   await expect(contacted).toBeChecked()
@@ -127,9 +127,9 @@ test('an announcement goes to the count its preview showed', async ({ page, api,
   await page.getByLabel('Matn').fill('Bugun 23:00 da texnik ishlar')
   await page.getByLabel('Sabab', { exact: true }).fill('Server yangilanishi')
   await page.getByRole('button', { name: "Ko'rib chiqish" }).click()
-  await expect(page.getByText("3 ta restoran, 2 ta egaga boradi. Telegramsiz: 1.")).toBeVisible()
-  await page.getByRole('button', { name: '2 ta egaga yuborish' }).click()
-  await expect(page.getByText("E'lon navbatga qo'yildi: 2 ta egaga yuboriladi.")).toBeVisible()
+  await expect(page.getByText("3 ta restoran, 2 ta biznes egasiga boradi. Telegramsiz: 1.")).toBeVisible()
+  await page.getByRole('button', { name: '2 ta biznes egasiga yuborish' }).click()
+  await expect(page.getByText("E'lon navbatga qo'yildi: 2 ta biznes egasiga yuboriladi.")).toBeVisible()
   await expect(page.getByRole('list', { name: "Ommaviy e'lonlar" })).toContainText('Bugun 23:00 da texnik ishlar')
   expect(api.stores.broadcasts).toHaveLength(1)
   expect(api.callsTo('POST', '/store-broadcasts').at(-1)?.body).toMatchObject({ audience: 'all', statuses: ['active'], recipients: 2 })

@@ -177,6 +177,15 @@ $commands = [
 
         return [];
     },
+    // The order as if it had been placed so many days before, and handed over as long after as it was (HandOver)
+    'days_ago' => function (array $c) use ($order) {
+        $id = $order($c)->id;
+        $back = fn (string $time) => DB::raw("{$time} - interval '" . (int) $c['days'] . " days'");
+        DB::table('order_items')->where('order_id', $id)->update(['created_at' => $back('created_at')]);
+        DB::table('orders')->where('id', $id)->update(['created_at' => $back('created_at'), 'pickup_handed_at' => $back('pickup_handed_at')]);
+
+        return [];
+    },
     // The branch's open pause goes $seconds back: the same as waiting that long. Nothing opens the branch by itself
     'pause_passes' => function (array $c) {
         $pause = BranchPause::query()->open()->where('branch_id', $c['branch'])->firstOrFail();

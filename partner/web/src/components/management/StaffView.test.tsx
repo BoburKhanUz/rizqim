@@ -263,13 +263,13 @@ describe('StaffView: role, PIN, remove', () => {
   });
 
   it('shows the server message when the role is refused', async () => {
-    routes({ 'PUT /api/v1/owner/staff/1/role': () => refusal("Ega o'z lavozimini o'zgartira olmaydi.", 403) });
+    routes({ 'PUT /api/v1/owner/staff/1/role': () => refusal("Biznes egasi o'z lavozimini o'zgartira olmaydi.", 403) });
     const typing = userEvent.setup();
     renderPage(<StaffView />);
     await typing.click(await (await ready()).findByRole('button', { name: "Ali Valiyev: lavozimni o'zgartirish" }));
     const dialog = within(await screen.findByRole('dialog'));
     await typing.click(dialog.getByRole('button', { name: 'Saqlash' }));
-    expect(await dialog.findByRole('alert')).toHaveTextContent("Ega o'z lavozimini o'zgartira olmaydi.");
+    expect(await dialog.findByRole('alert')).toHaveTextContent("Biznes egasi o'z lavozimini o'zgartira olmaydi.");
   });
 
   it('says in the language of the panel that a courier with food in hand keeps the role', async () => {

@@ -72,7 +72,7 @@ export const billing = defineSection({
     billing_pay3: "Hisob-faktura to'liq yopilishi bilan cheklovlar darhol ochiladi.",
     billing_pay4: "Kassa har doim ishlaydi: to'lov qabul qilish, chek chiqarish va smena to'xtamaydi.",
     billing_payButton: "Hisobni to'ldirish",
-    billing_payNoAccess: "To'lov qilish uchun ega yoki moliya ruxsati bor xodim kerak.",
+    billing_payNoAccess: "To'lov qilish uchun biznes egasi yoki moliya ruxsati bor xodim kerak.",
 
     billing_bannerReminder: "To'lov muddati o'tdi — {{days}} kundan keyin sozlamalar yopiladi",
     billing_bannerReminderToday: "To'lov muddati o'tdi — bugun sozlamalar yopiladi",

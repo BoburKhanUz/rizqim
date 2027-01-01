@@ -1,6 +1,6 @@
 # Tannarx kartasi: taom qanchaga tushadi va qancha foyda beradi
 
-Ega (va ega ruxsat bergan menejer) uchun. Ombor yuritish shart emas: masalliq narxini va retseptni kiritsangiz, tizim har
+Biznes egasi (va u ruxsat bergan menejer) uchun. Ombor yuritish shart emas: masalliq narxini va retseptni kiritsangiz, tizim har
 taomning tannarxi va foydasini o'zi hisoblaydi. Hisob-kitobni Rizqim qiladi, siz faqat narx va miqdor yozasiz. Kassa,
 to'lov va chek avvalgidek ishlaydi: tannarx sotuvni hech qachon to'xtatmaydi.
 
@@ -140,14 +140,14 @@ ayirilmaydi. Buxgalter uchun [Excel faylida](kunlik-hisobot.md) ham **Tannarx**,
 
 ## 7. Telefonda (Mini App)
 
-Ega **Hisobot** ekranida **Tannarx kartasi** ni ko'radi: retsepti bor taomlar soni, zararga sotilayotganlar, o'rtacha tannarx
+Biznes egasi **Hisobot** ekranida **Tannarx kartasi** ni ko'radi: retsepti bor taomlar soni, zararga sotilayotganlar, o'rtacha tannarx
 ulushi va eng katta zarar beradigan taomlar (ko'pi bilan 5 ta). Bu faqat ko'rish uchun; narx va retsept panelda kiritiladi.
 Raqamlar tepadagi davrga bog'liq emas — bugungi narxlar bo'yicha.
 
 ## 8. Tannarxni kim ko'radi
 
-- **Ega** — hammasini.
-- **Menejer** — faqat ega **Ruxsatlar** bo'limida ruxsat bersa: **Tannarx va foydani ko'rish** (faqat o'qish) yoki
+- **Biznes egasi** — hammasini.
+- **Menejer** — faqat biznes egasi **Ruxsatlar** bo'limida ruxsat bersa: **Tannarx va foydani ko'rish** (faqat o'qish) yoki
   **Masalliq narxi va retseptlar** (o'zgartirish ham). Menejer foyda hisobotida faqat o'z filialini ko'radi.
 - **Kassir, ofitsiant, oshpaz, kuryer va mijoz** — hech qachon. Kassa va ofitsiant ilovalarida hamda chekda tannarx yo'q;
   planshetga PIN bilan kirib ham ko'rib bo'lmaydi.

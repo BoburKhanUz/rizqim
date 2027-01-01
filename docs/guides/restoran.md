@@ -1,11 +1,11 @@
 # Restoran va kafe: kurslar, mehmon bo'yicha schyot, choy puli
 
-Bu qo'llanma restoran, kafe, kabobxona va baliqxonada ishlaydigan **ofitsiant** va **kassir** uchun. Ega uchun — oxirida alohida
-bo'lim bor. Choyxona va osh markazi oqimi o'zgarmagan: bu yerdagi hamma narsa faqat ega **Kassa sozlamalari → Filial turi** da
+Bu qo'llanma restoran, kafe, kabobxona va baliqxonada ishlaydigan **ofitsiant** va **kassir** uchun. Biznes egasi uchun — oxirida alohida
+bo'lim bor. Choyxona va osh markazi oqimi o'zgarmagan: bu yerdagi hamma narsa faqat biznes egasi **Kassa sozlamalari → Filial turi** da
 tegishli imkoniyatni yoqqan filialda ko'rinadi. Imkoniyat o'chiq bo'lsa, tugma yo'q va ish avvalgidek ketadi.
 
 Boshqa qo'llanmalar: ofitsiant ilovasi — [ofitsiant.md](ofitsiant.md), kassa — [kassa.md](kassa.md), oshxona ekrani —
-[oshxona-ekrani.md](oshxona-ekrani.md), hostes — [hostes.md](hostes.md), choy puli va ish haqi (ega) —
+[oshxona-ekrani.md](oshxona-ekrani.md), hostes — [hostes.md](hostes.md), choy puli va ish haqi (biznes egasi) —
 [choy-puli-va-ish-haqi.md](choy-puli-va-ish-haqi.md).
 
 ## Mundarija
@@ -20,7 +20,7 @@ Boshqa qo'llanmalar: ofitsiant ilovasi — [ofitsiant.md](ofitsiant.md), kassa �
 8. [Kafe: stolga olib kelish](#8-kafe-stolga-olib-kelish)
 9. [Internetsiz](#9-internetsiz)
 10. [Muammolar va yechimlar](#10-muammolar-va-yechimlar)
-11. [Ega uchun: nimani yoqish kerak](#11-ega-uchun-nimani-yoqish-kerak)
+11. [Biznes egasi uchun: nimani yoqish kerak](#11-biznes-egasi-uchun-nimani-yoqish-kerak)
 
 ## 1. Qaysi tugma qaysi imkoniyatga bog'liq
 
@@ -140,10 +140,10 @@ mehmonlar boshqa joyga o'tadi, bu yerda stol o'z joyida, ofitsiant o'zgaradi.
    tez kassa buyurtmasida emas), internet bor paytda va **Stolni boshqa ofitsiantga o'tkazish** imkoniyati yoqilgan bo'lsa ko'rinadi.
 2. **Boshqa ofitsiantga berish** oynasida ro'yxatdan ofitsiantni tanlang (faqat filialning faol ofitsiantlari, hozirgisiz), xohlasangiz
    **Sabab (ixtiyoriy)** yozing → **Berish**.
-3. Ruxsat bo'lmasa (odatda ofitsiantda yo'q: bu **menejer va ega** ruxsati, `orders.transfer`), ilova menejer PIN'ini so'raydi.
+3. Ruxsat bo'lmasa (odatda ofitsiantda yo'q: bu **menejer va biznes egasi** ruxsati, `orders.transfer`), ilova menejer PIN'ini so'raydi.
    Menejer ismini tanlab o'z PIN'ini teradi; tasdiq bir marta va qisqa vaqt amal qiladi ([kassa.md](kassa.md#menejer-tasdigi)).
    `orders.transfer` ruxsati bor xodimga PIN kerak emas, va server uni boshqa buyurtma ruxsatisiz ham qabul qiladi; ofitsiant ilovasida
-   menyu bandi esa buyurtmalarni boshqarish ruxsati bor xodimga ko'rinadi (menejer va ega unga ega). Ega bu ruxsatni **Ruxsatlar**
+   menyu bandi esa buyurtmalarni boshqarish ruxsati bor xodimga ko'rinadi (menejer va biznes egasi unga ega). Biznes egasi bu ruxsatni **Ruxsatlar**
    sahifasida boshqa lavozimga ham berishi mumkin.
 
 **Kassada bu amal yo'q**: stolni ofitsiant ilovasidan (menejerning o'z telefonidan yoki menejer PIN'i bilan) o'tkazasiz.
@@ -152,13 +152,13 @@ Nima bo'ladi:
 
 - Eski ofitsiantga "Stol 5 boshqa ofitsiantga o'tkazildi", yangisiga "Stol 5 sizga berildi" xabari boradi.
 - Bundan keyingi to'lovlar va choy puli **yangi** ofitsiantga yoziladi. O'tkazishdan **oldin** to'langan schyotlar kimning sotuvi
-  bo'lishi eganing sozlamasiga bog'liq (pastda).
+  bo'lishi biznes egasining sozlamasiga bog'liq (pastda).
 - Kim kimga o'tkazgani, sabab va tasdiqlagan menejer harakatlar jurnaliga yoziladi.
 - Boshqa filialning ofitsiantini yoki o'sha ofitsiantning o'zini tanlab bo'lmaydi.
 
-### Sotuv kimga yoziladi (ega sozlamasi)
+### Sotuv kimga yoziladi (biznes egasi sozlamasi)
 
-Ega **Ish haqi → Ish haqi qoidalari** sahifasining tepasidagi **Hisob davri va sotuv** blokida **Stol boshqa ofitsiantga o'tsa, sotuv**
+Biznes egasi **Ish haqi → Ish haqi qoidalari** sahifasining tepasidagi **Hisob davri va sotuv** blokida **Stol boshqa ofitsiantga o'tsa, sotuv**
 ni tanlaydi:
 
 | Sozlama | Nima bo'ladi |
@@ -184,12 +184,12 @@ hisobotiga qo'shilmaydi, qaytarishga ham tegmaydi. Choy pulini kassir to'lov pay
 3. Naqd to'lovda mehmon qaytimini qoldirsa: **Qaytimni choy puli qilish** ni belgilang.
    - Choy puli summasini yozmasangiz — **butun qaytim** choy pulida qoladi.
    - Summani yozsangiz — faqat shu summa qaytimdan olinadi, qolganini mehmonga qaytarasiz.
-4. Shaxsiy rejimda (eganing sozlamasi) kimga ekani ko'rsatiladi: boshida buyurtmaning ofitsianti. Ro'yxatda faqat choy puli lavozimlaridagi xodimlar
+4. Shaxsiy rejimda (biznes egasining sozlamasi) kimga ekani ko'rsatiladi: boshida buyurtmaning ofitsianti. Ro'yxatda faqat choy puli lavozimlaridagi xodimlar
    (standart — ofitsiantlar) bor. Buyurtmaning ofitsiantidan **boshqa** xodimga yozish uchun **To'lash** bosilganda **menejer PIN'i**
    so'raladi (tagida "Buyurtma ofitsiantidan boshqa xodimga — menejer tasdig'i bilan." yozuvi turadi). Ruxsatsiz yoki noto'g'ri xodim
    bo'lsa, server to'lovni **olishdan oldin** aniq xabar bilan to'xtatadi: pul olinmaydi. Xodim tanlanmasa, choy puli
    hech kimga biriktirilmaydi (menejer keyin beradi). **Umumiy choy puli** rejimida hamma choy puli bir joyga yig'iladi va kun yoki smena
-   oxirida eganing qoidasi bo'yicha bo'linadi.
+   oxirida biznes egasining qoidasi bo'yicha bo'linadi.
 5. Pastda ikki alohida jami ko'rinadi: **Chek: …, choy puli: …**. Mehmon bergan jami = chek jami + choy puli.
 6. **To'lash**.
 
@@ -219,7 +219,7 @@ hisobga olinadi ([tez-kassa.md](tez-kassa.md#12-z-va-bank-terminalining-kunlik-j
   **Choy pulini berish** tugmasi (kassadan chiqim, kategoriya "Choy puli"). Buning uchun menejer ruxsati (`tips.manage`) yoki **menejer
   PIN'i** kerak. Berilgan summa kassadagi berilmagan naqd choy pulidan va xodimga shu kun uchun tegishli naqd choy pulidan oshmaydi. X va Z da u
   **Choy puli berildi** qatorida turadi (ish haqi qatoriga kirmaydi). Internetsiz rejimda bu tugma ishlamaydi.
-- Eganing ish haqi qoidasida **Choy pulini qo'shish** qismi bo'lsa, kassadan berilgan choy puli xodimning hisob-kitobidan ayriladi
+- Biznes egasining ish haqi qoidasida **Choy pulini qo'shish** qismi bo'lsa, kassadan berilgan choy puli xodimning hisob-kitobidan ayriladi
   (ikki marta to'lanmaydi); qismi bo'lmasa, bu mehmonning xodimga bergani bo'lib, ish haqidan ayrilmaydi
   ([choy-puli-va-ish-haqi.md](choy-puli-va-ish-haqi.md#5-kassadan-tolash-va-choy-pulini-berish)).
 - Choy pulini noto'g'ri yozgan bo'lsangiz (boshqa xodimga, boshqa summa) — menejer sabab bilan **tuzatadi**; asl yozuv qoladi. Tuzatilgan
@@ -242,7 +242,7 @@ to'lashdan oldin nima va qancha olinishini ko'radi. Masalan:
 > Xizmat haqi: zalda 15%, stolga olib kelishda 12,5%. 8 va undan ko'p mehmonli stolga xizmat haqi 18%. Joy puli: 5 000 so'm har bir
 > mehmon uchun.
 
-Matnni ega o'zi yozishi mumkin; yozmasa qoidalardan avtomatik tuziladi. Qoidalarning o'zi:
+Matnni biznes egasi o'zi yozishi mumkin; yozmasa qoidalardan avtomatik tuziladi. Qoidalarning o'zi:
 
 - **Buyurtma turi bo'yicha foiz**: zal (ofitsiant), stolga olib kelish (kassada to'lab stol raqami bilan), boshqa kassa buyurtmasi.
 - **Katta guruh**: ma'lum mehmonlar sonidan boshlab butun buyurtmaga boshqa foiz (masalan, 8 va undan ko'p mehmon — 18%).
@@ -252,12 +252,12 @@ Matnni ega o'zi yozishi mumkin; yozmasa qoidalardan avtomatik tuziladi. Qoidalar
 Summani server qoida bo'yicha hisoblaydi: schyot va chekda xizmat haqi qatori o'zi chiqadi. Mehmon xizmat haqi haqida so'rasa,
 schyotdagi e'lonni ko'rsating. E'tiroz bildirsa, xizmat qatorini olib tashlash — menejer tasdig'i bilan ([kassa.md](kassa.md#9-ochirish-va-menejer-tasdigi)).
 
-E'lon matni faqat **Xizmat haqi qoidalari** imkoniyati yoqilgan bo'lsa yoki ega o'zi matn yozgan bo'lsa chiqadi. Choyxonada (imkoniyat ham,
-ega matni ham yo'q) schyotda e'lon qatori yo'q va schyot avvalgidek bo'ladi.
+E'lon matni faqat **Xizmat haqi qoidalari** imkoniyati yoqilgan bo'lsa yoki biznes egasi o'zi matn yozgan bo'lsa chiqadi. Choyxonada (imkoniyat ham,
+biznes egasi matni ham yo'q) schyotda e'lon qatori yo'q va schyot avvalgidek bo'ladi.
 
 ## 7. Six, og'irlik va mangal vaqti (kabobxona, baliqxona)
 
-**Six tez tugmalari.** Ofitsiant ilovasida taom qo'shish oynasida six va dona taomlar tagida **×2 … ×10** tugmalari (qaysilari — ega belgilagan):
+**Six tez tugmalari.** Ofitsiant ilovasida taom qo'shish oynasida six va dona taomlar tagida **×2 … ×10** tugmalari (qaysilari — biznes egasi belgilagan):
 bir bosishda shuncha dona qo'shiladi. Turlari yoki qo'shimchasi bor taomda avval tanlov oynasi ochiladi, keyin shuncha dona qo'shiladi.
 
 **Og'irligi keyin tortiladigan taom** (baliq, qo'y qovurg'a). Taom ro'yxatida "og'irligi keyin tortiladi" yozuvi turadi. Taomni
@@ -280,7 +280,7 @@ Muhim:
   o'zgaradi); ofitsiant ilovasida qayta tortish tugmasi yo'q.
 - Kutayotgan qator ofitsiant ilovasida **Tortiladi**, kassada **Og'irlik kutilmoqda** belgisi bilan turadi; tortilgach — **Tortildi**.
 
-**Mangal vaqti.** Ega taomga "mangal vaqti" (masalan, 15 daqiqa) belgilagan bo'lsa, oshxona ekranida yuborilgan paytdan sanab
+**Mangal vaqti.** Biznes egasi taomga "mangal vaqti" (masalan, 15 daqiqa) belgilagan bo'lsa, oshxona ekranida yuborilgan paytdan sanab
 turiladi ([oshxona-ekrani.md](oshxona-ekrani.md#14-restoran-va-kafe-kurslar-ogirlik-mangal-vaqti-stol-raqami)). Mehmonga "taxminan
 15 daqiqa" deb aytishingiz mumkin.
 
@@ -308,7 +308,7 @@ tez kassa buyurtmasini **stolga olib kelish** turiga o'tkazadi, shuning uchun xi
 - **Kassa** internetsiz ham ishlaydi ([kassa.md](kassa.md#20-internet-uzilsa)). Qatorning kursi va "og'irligi keyin tortiladi"
   belgisi internet qaytgach serverga ketadi; **N-kursni yuborish** va **birinchi** og'irlikni kiritish ham kassada saqlanib, keyin yuboriladi (qayta tortish
   internet va menejer tasdig'ini talab qiladi). Kassa o'z ko'rinishida keyingi kursni ushlab turadi va og'irligi kutilayotgan qator
-  bilan schyot tuzmaydi ("Og'irligi kiritilmagan taom bor"). Agar shu orada ega **Kurslar** imkoniyatini
+  bilan schyot tuzmaydi ("Og'irligi kiritilmagan taom bor"). Agar shu orada biznes egasi **Kurslar** imkoniyatini
   o'chirgan bo'lsa, qurilmadagi qatorning kursi tashlab yuboriladi; **Og'irlikni keyin kiritish** imkoniyati o'chiq bo'lsa, kassa taomni
   "og'irligi keyin tortiladi" deb belgilamaydi (kassadagi eski menyu nusxasida shunday yozilgan bo'lsa ham): sotuv hech qachon rad etilmaydi.
 - **Hisobni bo'lish** (mehmonlar bo'yicha ham, teng yoki taom bo'yicha ham) internet talab qiladi: internetsiz faqat bitta schyot chiqadi.
@@ -320,15 +320,15 @@ tez kassa buyurtmasini **stolga olib kelish** turiga o'tkazadi, shuning uchun xi
 
 | Muammo | Nima qilish kerak |
 |---|---|
-| Kurs tanlash qatori yo'q | Filialda **Kurslar** imkoniyati o'chiq (yoki tarifda yo'q). Egaga ayting |
+| Kurs tanlash qatori yo'q | Filialda **Kurslar** imkoniyati o'chiq (yoki tarifda yo'q). Biznes egasiga ayting |
 | "N-kursni yuborish" tugmasi yo'q | Kursda yuboriladigan qator qolmagan yoki oldingi kurs hali yuborilmagan. **Kurslar** blokida holatni ko'ring |
 | 2-kurs qatori ushlab turilmadi, keyingi **Yuborish** bilan ketdi | Oshxonaga 2-kursdan keyingi kurs (masalan, 3-kurs) allaqachon chiqqan edi: faqat undan **keyingi** kurslar ushlab turiladi |
 | "2-kurs tayyor" xabari kelmadi | Buyurtma sizniki emas, ilova yopiq bo'lgan yoki aloqa uzilgan. Buyurtma ekranidagi **Kurslar** blokida holat yangilanadi. Oshpaz kursning hamma taomini belgilamagan bo'lishi mumkin |
 | Schyotni "Mehmonlar bo'yicha" bo'lmadi | Qatorlarda mehmon raqami yo'q, yoki internet yo'q, yoki sizda to'lov olish ruxsati yo'q |
 | Mehmon boshqa mehmonning schyotida taom ko'rdi | Qatorning mehmon raqami noto'g'ri. Schyot to'lanmagan bo'lsa raqamni tuzating va qayta bo'ling |
 | "Boshqa ofitsiantga berish" yo'q | **Stolni boshqa ofitsiantga o'tkazish** imkoniyati o'chiq, yoki buyurtma ochiq stolniki emas (yopilgan, kassa buyurtmasi) |
-| "Menejer tasdig'i kerak" | Sizda o'tkazish ruxsati yo'q: menejer yoki ega o'z PIN'ini kiritadi |
-| Choy puli maydoni yo'q | **Choy puli** imkoniyati o'chiq. Pulni oldingiday faqat schyot bilan oling, egaga ayting |
+| "Menejer tasdig'i kerak" | Sizda o'tkazish ruxsati yo'q: menejer yoki biznes egasi o'z PIN'ini kiritadi |
+| Choy puli maydoni yo'q | **Choy puli** imkoniyati o'chiq. Pulni oldingiday faqat schyot bilan oling, biznes egasiga ayting |
 | To'lovda choy puli boshqa xodimga yozilmayapti, menejer PIN'ini so'raydi | Buyurtmaning ofitsiantidan boshqa xodimga yozish menejer PIN'i bilan. Xodim choy puli lavozimlaridan (standart — ofitsiant) bo'lishi kerak |
 | **Choy pulini berish** tugmasi o'chiq yoki summa rad etildi | Kassada berilmagan naqd choy puli qolmagan yoki xodimga shu kun uchun shuncha naqd choy puli tegishli emas (umumiy puldan ulush bo'linish yopilgach tegishli bo'ladi). Karta/QR choy pulini kassadan berib bo'lmaydi |
 | Berilgan choy puli ish haqidan ayrilmadi | Ish haqi qoidasida **Choy pulini qo'shish** qismi yo'q: u holda bu mehmonning xodimga bergani, ish haqidan ayrilmaydi |
@@ -338,7 +338,7 @@ tez kassa buyurtmasini **stolga olib kelish** turiga o'tkazadi, shuning uchun xi
 | Stol raqami xato yozildi, to'langan | Kassa ekranida o'zgartirish tugmasi hozircha yo'q. Yuguruvchiga to'g'ri stolni og'zaki ayting, menejerga xabar bering |
 | Hisobni bo'lib bo'lmayapti | Internetsiz rejimda hisob bo'linmaydi (bitta schyot). Internet qaytgach bo'ling |
 
-## 11. Ega uchun: nimani yoqish kerak
+## 11. Biznes egasi uchun: nimani yoqish kerak
 
 1. **Kassa sozlamalari → Filial turi** da **Restoran** (yoki **Kafe**, **Kabobxona**, **Baliqxona**) profilini tanlang: kerakli
    imkoniyatlar o'zi yoqiladi. Keyin ularni bittalab o'chirish yoki qo'shish mumkin ([ega-pos-sozlash.md](ega-pos-sozlash.md#filial-turi-birinchi-qadam)).
@@ -347,7 +347,7 @@ tez kassa buyurtmasini **stolga olib kelish** turiga o'tkazadi, shuning uchun xi
 3. **Menyu** da taom sahifasi → **Kassada sotish (six, og'irlik)**: ×N tugmalari, mangal vaqti (daqiqa) va "Og'irlikni keyin
    kiritish" (xom yoki pishgan). Faqat kabobxona va baliqxona uchun.
 4. **Xodimlar** da ofitsiant, menejer, hostes va kassirlarga PIN va lavozim bering. Stolni o'tkazish ruxsati (`orders.transfer`) standart
-   bo'yicha faqat ega va menejerda; **Ruxsatlar** sahifasida o'zgartirish mumkin ([ega-pos-sozlash.md](ega-pos-sozlash.md#10-xodimlar-va-pin)).
+   bo'yicha faqat biznes egasi va menejerda; **Ruxsatlar** sahifasida o'zgartirish mumkin ([ega-pos-sozlash.md](ega-pos-sozlash.md#10-xodimlar-va-pin)).
 5. Ofitsiantlarga ish haqi qoidalari — [choy-puli-va-ish-haqi.md](choy-puli-va-ish-haqi.md#3-ish-haqi-qoidalari).
 6. **Ish haqi → Ish haqi qoidalari → Hisob davri va sotuv** da **Stol boshqa ofitsiantga o'tsa, sotuv** ni tanlang: **To'lov paytidagi
    ofitsiant** (standart) yoki **Stolning oxirgi ofitsianti** (4-bo'lim). U ish haqiga, umumiy pulning "savdosiga qarab" bo'linishiga va

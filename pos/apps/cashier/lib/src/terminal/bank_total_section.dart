@@ -207,7 +207,7 @@ class _BankTotalSectionState extends State<BankTotalSection> {
           if (!widget.flow.checklistComplete) ...<Widget>[
             const SizedBox(height: 8),
             Text(
-              "Bank terminalini o'rnatish ro'yxati to'liq emas: ega panelda to'ldirsin.",
+              "Bank terminalini o'rnatish ro'yxati to'liq emas: biznes egasi panelda to'ldirsin.",
               key: const ValueKey<String>('bank-checklist'),
               style: RzType.footnote.copyWith(color: c.fgMuted),
             ),

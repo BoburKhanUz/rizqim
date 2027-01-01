@@ -32,7 +32,10 @@ void main() {
         await openApp(tester, w);
         await signInByHand(tester, w, staffId: 40);
         expect(w.session.stage, SessionStage.refused);
-        expect(find.textContaining('ega va menejerlar uchun'), findsOneWidget);
+        expect(
+          find.textContaining('biznes egasi va menejerlar uchun'),
+          findsOneWidget,
+        );
         expect(find.byKey(const Key('shell-settings')), findsNothing);
         expect(w.loudest, 0);
         expect(w.server.requestsTo('/staff/alerts'), isEmpty);
@@ -72,7 +75,10 @@ void main() {
         // The first time the server does not hear it
         w.server.fault('/push-token', kind: FaultKind.noAnswer);
         await read(tester, w);
-        expect(find.textContaining('ega va menejerlar uchun'), findsOneWidget);
+        expect(
+          find.textContaining('biznes egasi va menejerlar uchun'),
+          findsOneWidget,
+        );
         expect(find.byKey(const Key('settings-alarm')), findsNothing);
         expect(w.device(31).pushToken, isNotNull);
         await read(tester, w);

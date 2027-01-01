@@ -36,7 +36,7 @@ use Illuminate\Validation\Rule;
 #[Group('Owner: marketing', "Restoran havolasi, QR kodi va o'z kampaniyalari (T3, 21-qadam).")]
 class OwnerMarketingController extends ManagementController
 {
-    private const STORE_WIDE = "Marketing bo'limi butun restoran uchun: uni faqat egasi yoki butun restoran menejeri ko'radi va o'zgartiradi.";
+    private const STORE_WIDE = "Marketing bo'limi butun restoran uchun: uni faqat restoran egasi yoki butun restoran menejeri ko'radi va o'zgartiradi.";
 
     private const ERROR = 'array{success: false, message: string, data: array{reason: string}}';
 

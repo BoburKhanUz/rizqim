@@ -16,6 +16,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\PartnerContract;
 use Tests\TestCase;
 
 /**
@@ -394,6 +395,29 @@ class DayStoryTest extends TestCase
         $this->burgers(self::DAY, ['12:00' => 101]);
         $this->sweepBoth();
         $this->assertSame(['compared', 'same', self::BASE, '33000.00', [], '33000.00'], $this->comparison());
+    }
+
+    /** The fixtures its fake server answers with: one shape in every state and mode */
+    public function test_the_partner_app_gets_the_shape_of_its_contract(): void
+    {
+        $matches = function (string $state, string $fixture, ?User $user = null): void {
+            Cache::flush();
+            $answer = $this->ask($user ?? $this->owner, '/owner/reports/day-story')->assertOk()->json();
+            $this->assertSame([$state, PartnerContract::response($fixture)['message']], [$answer['data']['state'], $answer['message']]);
+            PartnerContract::assertMatches($fixture, $answer);
+        };
+        $matches('no_sales', 'day_story.no_sales');
+        $this->burgers(self::BASE, ['12:00' => 20]);
+        $this->burgers(self::DAY, ['12:00' => 10]);
+        $this->sweepBoth();
+        $matches('compared', 'day_story');
+        $matches('compared', 'day_story.revenue', $this->withoutCosts());
+        PosShift::where('business_date', self::BASE)->update(['status' => ShiftStatus::OPEN]);
+        $matches('base_open', 'day_story.base_open');
+        // A till has one open shift
+        PosShift::where('business_date', self::BASE)->update(['status' => ShiftStatus::CLOSED]);
+        PosShift::where('business_date', self::DAY)->update(['status' => ShiftStatus::OPEN]);
+        $matches('open', 'day_story.open');
     }
 
     public function test_who_may_read_it(): void

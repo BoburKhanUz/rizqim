@@ -599,8 +599,8 @@ class _BookingSheetState extends State<_BookingSheet> {
                       title: const Text("Yo'lda kelayotgan mehmon"),
                       subtitle: Text(
                         lead > 0
-                            ? 'Kamida $lead daqiqa oldin qoidasi qo\'llanmaydi (ega va menejer).'
-                            : "Oldindan vaqt qoidasi qo'llanmaydi (ega va menejer).",
+                            ? 'Kamida $lead daqiqa oldin qoidasi qo\'llanmaydi (biznes egasi va menejer).'
+                            : "Oldindan vaqt qoidasi qo'llanmaydi (biznes egasi va menejer).",
                       ),
                     ),
                   if (tooSoon)

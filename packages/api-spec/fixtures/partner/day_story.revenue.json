@@ -1,0 +1,65 @@
+{
+  "name": "day_story.revenue",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/owner/reports/day-story",
+    "query": {
+      "branch_id": 12
+    },
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "",
+    "data": {
+      "date": "2027-01-14",
+      "state": "compared",
+      "holiday": false,
+      "mode": "revenue",
+      "value": "9800000.00",
+      "coverage_percent": null,
+      "compared_value": null,
+      "refunded": null,
+      "base_date": "2027-01-07",
+      "base_value": "9180000.00",
+      "difference": "620000.00",
+      "direction": "up",
+      "reasons": [
+        {
+          "kind": "dish_quantity",
+          "amount": "410000.00",
+          "name": "Osh",
+          "branch": null,
+          "channel": null,
+          "at": null,
+          "quantity": "148",
+          "base_quantity": "121",
+          "unit": "piece",
+          "count": null,
+          "base_count": null,
+          "price": null,
+          "base_price": null
+        },
+        {
+          "kind": "channel_orders",
+          "amount": "190000.00",
+          "name": null,
+          "branch": null,
+          "channel": "takeaway",
+          "at": null,
+          "quantity": null,
+          "base_quantity": null,
+          "unit": null,
+          "count": 44,
+          "base_count": 33,
+          "price": null,
+          "base_price": null
+        }
+      ],
+      "other": "20000.00"
+    }
+  },
+  "note": "Without `costs.view` (or when too few dishes have a cost): `mode` `revenue`, the dishes' takings, and nothing tells of costs."
+}

@@ -201,7 +201,7 @@ describe('Zallar va joylar', () => {
   it('is read-only for a cashier: no buttons to add, change or delete', async () => {
     base({}, ['tables.manage'], 'cashier');
     renderPage(<FloorView />);
-    expect(await screen.findByText("Faqat ko'rish: zal va joylarni ega yoki menejer o'zgartiradi.")).toBeInTheDocument();
+    expect(await screen.findByText("Faqat ko'rish: zal va joylarni biznes egasi yoki menejer o'zgartiradi.")).toBeInTheDocument();
     expect(screen.getByText('Xona 1')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: "Zal qo'shish" })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: "Joy qo'shish" })).not.toBeInTheDocument();

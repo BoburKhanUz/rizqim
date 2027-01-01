@@ -20,7 +20,7 @@ enum OpeningReason: string
     public function label(): string
     {
         return match ($this) {
-            self::OWNER => 'egasiga berilgan',
+            self::OWNER => 'restoran egasiga berilgan',
             self::CHANGE => 'maydalash puli keltirilgan',
             self::OTHER => 'boshqa sabab',
         };

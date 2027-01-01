@@ -83,7 +83,7 @@ describe('LoginForm', () => {
     await typing.click(screen.getByRole('button', { name: 'Kirish' }));
 
     expect(await screen.findByText('Qaysi hisobga kirasiz?')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Osh Markazi\s*Ega/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Osh Markazi\s*Biznes egasi/ })).toBeInTheDocument();
     await typing.click(screen.getByRole('button', { name: /Somsa Uyi\s*Menejer · Chilonzor/ }));
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));

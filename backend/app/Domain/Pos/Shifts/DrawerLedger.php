@@ -38,7 +38,7 @@ final class DrawerLedger
         'tip_payouts' => 'Choy puli berildi',
         'expenses' => 'Kassadan chiqim',
         'couriers_out' => 'Kuryerlarga qaytarildi (xarajat emas)',
-        'owner' => 'Egasiga berildi, xarajat emas',
+        'owner' => 'Restoran egasiga berildi, xarajat emas',
         'collection' => 'Inkassatsiya, xarajat emas',
         'count_short' => 'Sanoqda kam chiqdi',
         'between_out' => 'Smenalar orasida olindi',

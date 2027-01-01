@@ -283,12 +283,12 @@ class StoreHealthCalculator
         if ($live) {
             if (($inactiveDays === null || $inactiveDays >= 30) && $ageDays >= 30) {
                 $add('owner_inactive', StoreHealthLevel::CHURN_RISK, 20, $inactiveDays === null
-                    ? "Egasi va menejerlar 30 kundan beri tizimga kirmagan"
-                    : "Egasi va menejerlar {$inactiveDays} kundan beri tizimga kirmagan");
+                    ? "Restoran egasi va menejerlar 30 kundan beri tizimga kirmagan"
+                    : "Restoran egasi va menejerlar {$inactiveDays} kundan beri tizimga kirmagan");
             } elseif (($inactiveDays !== null && $inactiveDays >= 14) || ($inactiveDays === null && $ageDays >= 14)) {
                 $add('owner_inactive', StoreHealthLevel::ATTENTION, 10, $inactiveDays === null
-                    ? "Egasi va menejerlar tizimga kirmagan"
-                    : "Egasi va menejerlar {$inactiveDays} kundan beri tizimga kirmagan");
+                    ? "Restoran egasi va menejerlar tizimga kirmagan"
+                    : "Restoran egasi va menejerlar {$inactiveDays} kundan beri tizimga kirmagan");
             }
         }
 

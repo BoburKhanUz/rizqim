@@ -101,7 +101,7 @@ describe('POST /api/session/login', () => {
 
 describe('signing in when the phone is staff in two stores', () => {
   const accounts = [
-    { user_id: 7, name: 'Aziz', role: 'owner', role_label: 'Ega', store: { id: 1, name: 'Osh Markazi' }, branch: null },
+    { user_id: 7, name: 'Aziz', role: 'owner', role_label: 'Biznes egasi', store: { id: 1, name: 'Osh Markazi' }, branch: null },
     { user_id: 9, name: 'Aziz', role: 'manager', role_label: 'Menejer', store: { id: 2, name: 'Somsa Uyi' }, branch: { id: 5, name: 'Chilonzor' } },
   ];
   const choice = { success: false, message: 'Qaysi biriga kirishni tanlang.', data: { reason: 'account_selection_required', selection_token: 'sel_ticket', selection_expires_in: 300, accounts } };

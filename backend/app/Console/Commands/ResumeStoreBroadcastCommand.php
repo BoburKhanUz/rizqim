@@ -16,7 +16,7 @@ class ResumeStoreBroadcastCommand extends Command
 {
     protected $signature = 'admin:store-broadcast-resume {uuid : the broadcast uuid}';
 
-    protected $description = "To'xtab qolgan ommaviy e'lonni qolgan egalarga yuborishni davom ettiradi";
+    protected $description = "To'xtab qolgan ommaviy e'lonni qolgan biznes egalariga yuborishni davom ettiradi";
 
     public function handle(StoreBroadcastService $broadcasts, AuditLogger $audit): int
     {

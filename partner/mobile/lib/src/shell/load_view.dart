@@ -34,6 +34,11 @@ class LoadViewState<T> extends State<LoadView<T>> {
   DateTime? _until;
   bool _loading = true;
 
+  /// An earlier request may be answered after a later one: of the failures only the last request's counts, of the
+  /// values any that is newer than the one shown ([_applied]).
+  int _asks = 0;
+  int _applied = 0;
+
   @override
   void initState() {
     super.initState();
@@ -46,17 +51,20 @@ class LoadViewState<T> extends State<LoadView<T>> {
   }
 
   Future<void> reload() async {
+    final int ask = ++_asks;
     setState(() => _loading = true);
     try {
       final T value = await widget.load();
-      if (!mounted) return;
+      if (!mounted || ask < _applied) return;
       setState(() {
+        _applied = ask;
         _value = value;
+        if (ask != _asks) return;
         _problem = null;
         _until = null;
       });
     } on PartnerException catch (e) {
-      if (!mounted) return;
+      if (!mounted || ask != _asks) return;
       setState(() {
         _problem = e;
         _until = e.failure == ApiFailure.rateLimited
@@ -66,7 +74,7 @@ class LoadViewState<T> extends State<LoadView<T>> {
             : null;
       });
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && ask == _asks) setState(() => _loading = false);
     }
   }
 

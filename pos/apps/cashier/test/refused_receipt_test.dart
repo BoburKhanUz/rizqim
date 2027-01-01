@@ -120,7 +120,7 @@ void main() {
       for (final (String reason, String said) in <(String, String)>[
         (
           'tax_regime_changed',
-          "Soliq rejimi o'zgargan. Egasi panelda tasdiqlashi kerak.",
+          "Soliq rejimi o'zgargan. Restoran egasi panelda tasdiqlashi kerak.",
         ),
         ('sale_changed', 'chek yuborilmadi'),
         ('receipt_busy', 'Chek hozir yuborilmoqda'),

@@ -6,12 +6,14 @@ const SAME_SPOT_PX = 24;
 // same spot counts only inside `part`; one elsewhere or later counts as always, and a key press (detail 0) has no spot.
 export function ignoreSecondPress(first: MouseEvent, part: HTMLElement | null): void {
   if (first.detail === 0) return;
+  // No timer: it would go off after the page has gone. The first press after the moment takes the guard away
+  const over = performance.now() + DOUBLE_PRESS_MS;
+  const page = window;
   const stop = (event: MouseEvent) => {
+    if (performance.now() >= over) return page.removeEventListener('click', stop, true);
     if (part?.contains(event.target as Node) || Math.hypot(event.clientX - first.clientX, event.clientY - first.clientY) > SAME_SPOT_PX) return;
     event.stopPropagation();
     event.preventDefault();
   };
-  const page = window;
   page.addEventListener('click', stop, true);
-  setTimeout(() => page.removeEventListener('click', stop, true), DOUBLE_PRESS_MS);
 }

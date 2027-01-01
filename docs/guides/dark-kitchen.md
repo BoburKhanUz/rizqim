@@ -1,6 +1,6 @@
 # Dark kitchen: bir oshxonada bir nechta brend, masalliq bo'yicha stop-list, qayerdan qancha tushum
 
-Bu qo'llanma bitta oshxonada bir nechta **brend** bilan ishlaydiganlar uchun (masalan, bitta oshxonadan "Bek Burger", "Osh Markazi" va "Lavash House" sotiladi; buyurtmalar Telegram, mobil ilova, agregator va kassadan keladi). Ega, menejer, kassir va oshpaz uchun.
+Bu qo'llanma bitta oshxonada bir nechta **brend** bilan ishlaydiganlar uchun (masalan, bitta oshxonadan "Bek Burger", "Osh Markazi" va "Lavash House" sotiladi; buyurtmalar Telegram, mobil ilova, agregator va kassadan keladi). Biznes egasi, menejer, kassir va oshpaz uchun.
 
 Asosiy fikr: **oshxona bitta, navbat bitta, brend esa buyurtmada, yorliqda va hisobotda ko'rinadi.** "Tovuq tugadi" deb bir marta bossangiz, tovuq ishlatiladigan hamma taom (hamma brendda va hamma joyda) birdan yopiladi.
 
@@ -28,7 +28,7 @@ Boshqa qo'llanmalar:
 
 ## 1. Qaysi imkoniyat nimani yoqadi
 
-Egasi filial turini **Kassa sozlamalari** → **Filial turi** da tanlaydi ([ega-pos-sozlash.md](ega-pos-sozlash.md#filial-turi-birinchi-qadam)). "Dark kitchen" turida ikkala imkoniyat o'zi yoqiladi; boshqa filial turida ularni alohida yoqish mumkin.
+Biznes egasi filial turini **Kassa sozlamalari** → **Filial turi** da tanlaydi ([ega-pos-sozlash.md](ega-pos-sozlash.md#filial-turi-birinchi-qadam)). "Dark kitchen" turida ikkala imkoniyat o'zi yoqiladi; boshqa filial turida ularni alohida yoqish mumkin.
 
 | Imkoniyat (panelda nomi) | Nima qiladi | Tarif |
 |---|---|---|
@@ -99,7 +99,7 @@ Brendsiz buyurtmada hech narsa o'zgarmaydi.
 
 ### "Masalliq tugadi" (oshpaz)
 
-Oshpazda **stop-list ruxsati** bo'lsa (`stoplist.manage`: menejer, ega yoki shu ruxsat berilgan oshpaz) va imkoniyat yoqiq bo'lsa, ekran tepasida (sarlavha tagida) masalliq lentasi chiqadi:
+Oshpazda **stop-list ruxsati** bo'lsa (`stoplist.manage`: menejer, biznes egasi yoki shu ruxsat berilgan oshpaz) va imkoniyat yoqiq bo'lsa, ekran tepasida (sarlavha tagida) masalliq lentasi chiqadi:
 
 - chapda: **Hamma masalliq bor** yoki **Tugadi: Tovuq, Piyoz**;
 - o'ngda: **Masalliq tugadi** tugmasi.
@@ -157,7 +157,7 @@ Masalliq oddiy stop-list yozuvi bo'lib saqlanadi, shuning uchun **Stop-list** sa
 
 ### Kim to'xtata oladi
 
-`stoplist.manage` ruxsati borlar (menejer, ega), faqat **o'z filialida**. Panelda ro'yxatni menyuni ko'ruvchi ham ko'radi, to'xtatish uchun esa stop-list ruxsati kerak.
+`stoplist.manage` ruxsati borlar (menejer, biznes egasi), faqat **o'z filialida**. Panelda ro'yxatni menyuni ko'ruvchi ham ko'radi, to'xtatish uchun esa stop-list ruxsati kerak.
 
 ## 8. Qayerdan qancha tushum va komissiyalar
 

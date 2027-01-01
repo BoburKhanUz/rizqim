@@ -37,7 +37,7 @@ import { FakeDeliveryPricing } from './deliveryPricing'
 import { FakeZones } from './zones'
 import { fail, ok, unauthenticated, type FakeRequest, type RecordedCall, type Reply } from './types'
 
-export const ROLE_LABELS: Record<string, string> = { owner: 'Ega', manager: 'Menejer', cashier: 'Kassir', waiter: 'Ofitsiant', cook: 'Oshpaz', hostess: 'Hostes', courier: 'Kuryer' }
+export const ROLE_LABELS: Record<string, string> = { owner: 'Biznes egasi', manager: 'Menejer', cashier: 'Kassir', waiter: 'Ofitsiant', cook: 'Oshpaz', hostess: 'Hostes', courier: 'Kuryer' }
 
 // What the owner's role holds by default (App\Services\Auth\RolePermissions), the part the panel looks at
 export const OWNER_PERMISSIONS = [

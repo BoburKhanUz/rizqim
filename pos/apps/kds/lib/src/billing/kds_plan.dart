@@ -116,7 +116,7 @@ class KdsPlanNotice {
         : '$invoiceNumber hisob-faktura. ';
     return locked
         ? "${number}Oshxona ekrani ishlashda davom etadi. To'lov qilinishi bilan yangi sozlamalar darhol ochiladi."
-        : "${number}Oshxona ekrani ishlashda davom etadi. To'lovni ega hamkor panelida («Tarif va to'lov») qiladi.";
+        : "${number}Oshxona ekrani ishlashda davom etadi. To'lovni biznes egasi hamkor panelida («Tarif va to'lov») qiladi.";
   }
 }
 

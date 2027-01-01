@@ -1,4 +1,4 @@
-# Choy puli va ofitsiant ish haqi: ega uchun qo'llanma
+# Choy puli va ofitsiant ish haqi: biznes egasi uchun qo'llanma
 
 Bu qo'llanma restoran, kafe, kabobxona va baliqxona egasi (va uning buxgalteri) uchun. Unda: choy puli kimga va qanday
 bo'linishini tanlash, ofitsiantlar ish haqi qoidalarini yozish, davr oxirida hisob-kitob tuzish va kassadan to'lash.
@@ -62,7 +62,7 @@ Panelda chap menyuda **Choy puli**. Sahifaning to'rt bo'limi bor: **Hisobot**, *
    - **Bo'lish qoidasi**: **Teng**, **Ishlagan soatiga qarab**, **Savdosiga qarab**, **Lavozim ulushiga qarab**.
    - **Davr**: **Savdo kuni** (har kunning puli alohida) yoki **Smena** (har kassa smenasi alohida).
    - **Qatnashadigan lavozimlar**: qaysi lavozimlar umumiy puldan ulush oladi (ofitsiant, oshpaz, kassir, hostes ...). Standart — faqat ofitsiantlar.
-     Ega umumiy puldan ulush olmaydi.
+     Biznes egasi umumiy puldan ulush olmaydi.
    - **Lavozim ulushiga qarab** da har lavozimga ulush (0,01 dan 100 gacha, standart 1), masalan ofitsiant 1, oshpaz 0,5.
 3. **Saqlash**.
 
@@ -158,7 +158,7 @@ Eslab qoling:
 - **Davr qoidasi qat'iy.** **Savdo kuni** davrida umumiy pul butun kun uchun bitta bo'linadi (smena tanlanmaydi). **Smena** davrida har
   smena alohida bo'linadi, butun kunni bitta qilib bo'lib bo'lmaydi. Kunning umumiy puli bilan o'sha kunning smena bo'yicha umumiy puli birga
   bo'lmaydi (aks holda choy puli ikki marta sanalardi): ilova ikkinchisini rad etadi.
-- **Ishtirokchilar** faqat shu filialning **Qatnashadigan lavozimlar** dagi xodimlari bo'ladi (qo'lda ro'yxat berilganda ham; ega bo'lmagan bo'luvchi bunday ro'yxatga
+- **Ishtirokchilar** faqat shu filialning **Qatnashadigan lavozimlar** dagi xodimlari bo'ladi (qo'lda ro'yxat berilganda ham; biznes egasi bo'lmagan bo'luvchi bunday ro'yxatga
   o'zini qo'sha olmaydi). Ro'yxat va ulushlar harakatlar jurnaliga yoziladi.
 - **Ish haqiga umumiy puldan ulush yopilgandan keyin kiradi.** Ish haqi hisob-kitobidagi **Choy pulini qo'shish** qismi bu ulushni faqat
   bo'linish **yopilgan** bo'lsa hisoblaydi; qoralama bo'linish hisobga kirmaydi. Hisob-kitob tuzishdan oldin davrdagi bo'linishlarni yoping.
@@ -388,12 +388,12 @@ Yopilgan hisob-kitobda qator yonidagi **To'lash**:
 3. **To'landi deb belgilash**.
 
 Kassadan to'langanda shu smenada **ish haqi chiqimi** yoziladi (kim, izoh "Ish haqi 01.11–30.11.2026"). U **Ish
-haqi berildi** qatorida X va Z da chiqadi. Kassadagi naqddan **ko'p bo'lmaydi**. Katta chiqim egaga xabar yuboradi (odatdagidek).
+haqi berildi** qatorida X va Z da chiqadi. Kassadagi naqddan **ko'p bo'lmaydi**. Katta chiqim biznes egasiga xabar yuboradi (odatdagidek).
 Qator **bir marta** to'lanadi.
 
 Boshqa yo'l bilan to'langan bo'lsa, faqat **To'landi** deb belgilanadi, kassaga tegilmaydi. Hammasi to'langach hisob-kitob **To'langan** bo'ladi.
 
-Buni **faqat panelda** qilasiz (ega yoki **Ish haqi qoidalari va hisob-kitob** ruxsati bor xodim): kassaga PIN bilan kirib ish haqi sahifasini ochib bo'lmaydi.
+Buni **faqat panelda** qilasiz (biznes egasi yoki **Ish haqi qoidalari va hisob-kitob** ruxsati bor xodim): kassaga PIN bilan kirib ish haqi sahifasini ochib bo'lmaydi.
 
 ### Choy pulini ofitsiantga berish
 
@@ -473,12 +473,12 @@ Imkoniyat o'chirilsa, qoidalar qo'llanmaydi (qatorning o'z foizi ishlaydi), saql
 
 | Ish | Kim |
 |---|---|
-| Choy puli hisoboti | **Hisobotlar** ruxsati (ega, menejer) |
-| Choy puli sozlamasi, xizmat haqi qoidalari | **Restoran sozlamalari** ruxsati (ega) |
-| Choy pulini tuzatish, umumiy pulni bo'lish va yopish | **Choy pulini tuzatish va umumiy choy pulini bo'lish** ruxsati (menejer standart, ega); kassada menejer PIN'i bilan |
+| Choy puli hisoboti | **Hisobotlar** ruxsati (biznes egasi, menejer) |
+| Choy puli sozlamasi, xizmat haqi qoidalari | **Restoran sozlamalari** ruxsati (biznes egasi) |
+| Choy pulini tuzatish, umumiy pulni bo'lish va yopish | **Choy pulini tuzatish va umumiy choy pulini bo'lish** ruxsati (menejer standart, biznes egasi); kassada menejer PIN'i bilan |
 | Kassadan choy pulini berish; choy pulini buyurtma ofitsiantidan boshqa xodimga yozish | Xuddi shu ruxsat, yoki kassada **menejer PIN'i** (bir martalik tasdiq) |
-| Ish haqi qoidalari, ish vaqti va hisob-kitobni **ko'rish** | **Ish haqi hisob-kitobini ko'rish** (ega, menejer) |
-| Qoidalar, davr, ish vaqtini tuzatish, hisob-kitob va to'lash | **Ish haqi qoidalari va hisob-kitob** (ega; boshqa lavozimga berish mumkin) |
+| Ish haqi qoidalari, ish vaqti va hisob-kitobni **ko'rish** | **Ish haqi hisob-kitobini ko'rish** (biznes egasi, menejer) |
+| Qoidalar, davr, ish vaqtini tuzatish, hisob-kitob va to'lash | **Ish haqi qoidalari va hisob-kitob** (biznes egasi; boshqa lavozimga berish mumkin) |
 | O'z choy pulini ko'rish | Ofitsiant ilovasida **Mening choy pulim** (faqat o'ziniki) |
 
 Ruxsatlarni **Ruxsatlar** sahifasida berasiz ([ega-pos-sozlash.md](ega-pos-sozlash.md#ruxsatlar-sahifasi-xodim-nimani-ozi-qiladi)). Ish haqi va choy

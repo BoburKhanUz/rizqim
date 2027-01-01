@@ -58,7 +58,7 @@ final class StoresExport extends ExportDataset
 
     public function headers(): array
     {
-        return ['ID', 'Nomi', 'Holat', 'Viloyat', 'Filiallar', 'Egasi', 'Telefon', 'Tarif', 'Tarif holati', "Qarz, jami (so'm)", "Obuna qarzi (so'm)", "Komissiya qarzi (so'm)", "Kredit limiti (so'm)", 'Limitdan oshgan', "Sog'liq", "Sog'liq bahosi", 'Keyingi aloqa', 'Yaratilgan'];
+        return ['ID', 'Nomi', 'Holat', 'Viloyat', 'Filiallar', 'Restoran egasi', 'Telefon', 'Tarif', 'Tarif holati', "Qarz, jami (so'm)", "Obuna qarzi (so'm)", "Komissiya qarzi (so'm)", "Kredit limiti (so'm)", 'Limitdan oshgan', "Sog'liq", "Sog'liq bahosi", 'Keyingi aloqa', 'Yaratilgan'];
     }
 
     public function query(array $filters, User $viewer): Builder

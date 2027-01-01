@@ -120,7 +120,7 @@ class AdminStoreBroadcastController extends AdminController
             'stores' => (int) $broadcast->stores,
             'status' => $broadcast->status,
             'estimated_seconds' => StoreBroadcastService::estimatedSeconds((int) $broadcast->recipients),
-        ], "E'lon navbatga qo'yildi: {$broadcast->recipients} ta egaga yuboriladi.", 201);
+        ], "E'lon navbatga qo'yildi: {$broadcast->recipients} ta biznes egasiga yuboriladi.", 201);
     }
 
     /**

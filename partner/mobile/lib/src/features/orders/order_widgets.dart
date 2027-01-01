@@ -23,18 +23,30 @@ class TimeBuilder<T> extends StatefulWidget {
   State<TimeBuilder<T>> createState() => _TimeBuilderState<T>();
 }
 
-class _TimeBuilderState<T> extends State<TimeBuilder<T>> {
+class _TimeBuilderState<T> extends State<TimeBuilder<T>>
+    with EverySecond<TimeBuilder<T>> {
   late T _shown;
-  bool _counting = false;
 
-  void _second() {
+  @override
+  void second() {
     if (widget.value() != _shown) setState(() {});
   }
+
+  @override
+  Widget build(BuildContext context) =>
+      widget.builder(context, _shown = widget.value());
+}
+
+/// [second] is called once a second while the widget is seen and the app is in front, and at once on coming back to it.
+mixin EverySecond<W extends StatefulWidget> on State<W> {
+  bool _counting = false;
+
+  void second();
 
   void _count(bool on) {
     if (on == _counting) return;
     _counting = on;
-    on ? Seconds.shared.add(_second) : Seconds.shared.remove(_second);
+    on ? Seconds.shared.add(second) : Seconds.shared.remove(second);
   }
 
   @override
@@ -48,10 +60,6 @@ class _TimeBuilderState<T> extends State<TimeBuilder<T>> {
     _count(false);
     super.dispose();
   }
-
-  @override
-  Widget build(BuildContext context) =>
-      widget.builder(context, _shown = widget.value());
 }
 
 enum NoticeTone { info, success, warning, danger }

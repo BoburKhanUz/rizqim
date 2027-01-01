@@ -306,8 +306,7 @@ class _ManagerApprovalDialogState extends State<ManagerApprovalDialog> {
               ),
               const SizedBox(height: 4),
               Text(
-                widget.reason ??
-                    "Bu amalni menejer yoki ega o'z PIN'i bilan tasdiqlaydi.",
+                widget.reason ?? "Bu amalni menejer yoki biznes egasi o'z PIN'i bilan tasdiqlaydi.",
                 style: RzType.body.copyWith(color: c.fgMuted),
               ),
               const SizedBox(height: 16),

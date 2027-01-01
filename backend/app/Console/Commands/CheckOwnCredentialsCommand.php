@@ -40,7 +40,7 @@ class CheckOwnCredentialsCommand extends Command
             $this->line("  do'kon #{$storeId}: " . implode(', ', $fields));
         }
         if ($found !== []) {
-            $this->warn("Bu do'konlar mijozlarining puli platforma hisobiga tushadi va kassada Payme QR ishlamaydi. Egasi hamkor panelida o'z kalitlarini kiritishi kerak (OPERATIONS.md, 30-bo'lim). Ma'lumot o'zgartirilmadi.");
+            $this->warn("Bu do'konlar mijozlarining puli platforma hisobiga tushadi va kassada Payme QR ishlamaydi. Restoran egasi hamkor panelida o'z kalitlarini kiritishi kerak (OPERATIONS.md, 30-bo'lim). Ma'lumot o'zgartirilmadi.");
         }
         if ($unreadable > 0) {
             $this->error("Xato: {$unreadable} ta do'konning sozlamalarini o'qib bo'lmadi (APP_KEY / APP_PREVIOUS_KEYS): ular tekshirilmadi.");

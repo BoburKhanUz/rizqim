@@ -43,7 +43,7 @@ export interface FakeComplaint {
   createdAt: string
 }
 
-const ROLE_LABEL: Record<FakeUser['role'], string> = { customer: 'Mijoz', courier: 'Kuryer', owner: 'Ega', manager: 'Menejer' }
+const ROLE_LABEL: Record<FakeUser['role'], string> = { customer: 'Mijoz', courier: 'Kuryer', owner: 'Biznes egasi', manager: 'Menejer' }
 
 export class FakeCustomers {
   users: FakeUser[] = [

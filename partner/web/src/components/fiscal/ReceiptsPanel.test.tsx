@@ -447,7 +447,7 @@ describe('the receipt of the other till', () => {
 
   it('does not ask for the photo for someone who may not mark, and says that there is one', async () => {
     const { dialog, calls } = await openReceipt({ now: marked({ has_photo: true }) }, {}, OWNER.filter((key) => key !== 'pos.refund'));
-    expect(dialog.getByText(/^Qo'shilgan, uni egasi yoki menejer/)).toBeInTheDocument();
+    expect(dialog.getByText(/^Qo'shilgan, uni restoran egasi yoki menejer/)).toBeInTheDocument();
     expect(calls.some((call) => call.url.endsWith('/manual/photo'))).toBe(false);
   });
 });

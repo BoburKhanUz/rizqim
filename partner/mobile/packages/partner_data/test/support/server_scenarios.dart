@@ -1259,6 +1259,43 @@ serverScenarios = <String, Future<void> Function(CheckRun)>{
         expect(kept.isEmpty, isTrue);
       },
 
+  // Neither server has a till here: a yesterday with sales is the backend's own test, held to the same fixtures
+  '"Kechagi kun" of a store that sold nothing yesterday, and who may ask':
+      (CheckRun run) async {
+        final CheckStore store = await run.server.store(branches: 2);
+        final CheckStore theirs = await run.server.store();
+        final CheckPhone owner = await run.phone(name: 'Phone of Vali');
+        await owner.signIn(
+          await run.server.person(store, 'Vali', role: 'owner'),
+        );
+        final CheckPhone ali = await run.manager(store);
+        for (final DayStory s in <DayStory>[
+          await owner.data.today.yesterday(),
+          await owner.data.today.yesterday(branchId: store.branches.last),
+          await ali.data.today.yesterday(),
+        ]) {
+          expect(s.state, DayStoryState.noSales);
+          expect(
+            s.date,
+            // A business day begins at 05:00 in the store (UTC+5): its date is the UTC one
+            run.server
+                .now()
+                .toUtc()
+                .subtract(const Duration(days: 1))
+                .toIso8601String()
+                .substring(0, 10),
+          );
+        }
+        await expectLater(
+          ali.data.today.yesterday(branchId: store.branches.last),
+          failure(ApiFailure.refused, 403),
+        );
+        await expectLater(
+          owner.data.today.yesterday(branchId: theirs.branch),
+          failure(ApiFailure.refused, 404),
+        );
+      },
+
   "SMS of the alarm: on and off, a number, its code, away again": (CheckRun run) async {
     final CheckStore store = await run.server.store(branches: 2);
     final int id = store.branch;

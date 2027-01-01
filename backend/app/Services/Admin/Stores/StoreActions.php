@@ -230,7 +230,7 @@ class StoreActions
         }
         if (self::telegramChat($owner) !== null) {
             throw new StoreAdminException(
-                "Egasi Telegramga allaqachon ulangan: yangi havola uning hisobini boshqa Telegramga o'tkazib yuborardi. Egasiga «Xabar yuborish» orqali yozing.",
+                "Restoran egasi Telegramga allaqachon ulangan: yangi havola uning hisobini boshqa Telegramga o'tkazib yuborardi. Restoran egasiga «Xabar yuborish» orqali yozing.",
                 'owner_already_linked',
                 409,
             );
@@ -246,7 +246,7 @@ class StoreActions
             $owner->forceFill(['telegram_invite_token' => $previous])->save();
 
             throw new StoreAdminException(
-                "Havolani egasining telefoniga SMS bilan yuborib bo'lmadi (tasdiqlangan telefon yo'q yoki SMS ketmadi). Havolani ko'rish uchun alohida ruxsat kerak.",
+                "Havolani restoran egasining telefoniga SMS bilan yuborib bo'lmadi (tasdiqlangan telefon yo'q yoki SMS ketmadi). Havolani ko'rish uchun alohida ruxsat kerak.",
                 'link_not_deliverable',
             );
         }

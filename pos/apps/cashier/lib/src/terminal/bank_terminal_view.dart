@@ -78,7 +78,7 @@ class BankTerminalSummary extends StatelessWidget {
           NoticeBanner(
             key: const ValueKey<String>('bank-terminal-alert'),
             message:
-                "Farq ${_signed(difference)}: chegaradan katta, egaga ogohlantirish yuborildi.",
+                "Farq ${_signed(difference)}: chegaradan katta, biznes egasiga ogohlantirish yuborildi.",
             tone: StatusTone.danger,
           ),
         ] else if (r.hasDifference) ...<Widget>[

@@ -12,7 +12,7 @@ export const floor = defineSection({
     floor_tab_guests: 'Choy-non',
     floor_noBranch: 'Filial topilmadi',
     floor_noBranchText: "Zallarni ko'rish uchun filial va ruxsat kerak.",
-    floor_readOnly: "Faqat ko'rish: zal va joylarni ega yoki menejer o'zgartiradi.",
+    floor_readOnly: "Faqat ko'rish: zal va joylarni biznes egasi yoki menejer o'zgartiradi.",
     floor_yes: 'Ha',
     floor_no: "Yo'q",
 

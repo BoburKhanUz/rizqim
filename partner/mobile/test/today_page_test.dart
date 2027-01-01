@@ -262,4 +262,56 @@ void main() {
     expect(_reads(w), 3);
     await closeApp(tester, w);
   });
+
+  testWidgets('a late refusal of an earlier request changes nothing', (
+    WidgetTester tester,
+  ) async {
+    final ShellWorld w = ShellWorld();
+    await openApp(tester, w, signedIn: 30);
+    await tapKey(tester, 'nav-/today');
+    final Completer<void> gate = Completer<void>();
+    w.server.fault(
+      '/partner/today',
+      kind: FaultKind.status,
+      status: 403,
+      gate: gate,
+    );
+    await _back(tester, w);
+    await _back(tester, w);
+    gate.complete();
+    await settle(tester);
+    expect(find.byKey(const Key('today-computed')), findsOneWidget);
+    expect(find.byKey(const Key('today-refused')), findsNothing);
+    await closeApp(tester, w);
+  });
+
+  testWidgets('the first answer is shown although a later request is on its '
+      'way, and stays when that one fails', (WidgetTester tester) async {
+    final ShellWorld w = ShellWorld();
+    await openApp(tester, w, signedIn: 30);
+    final Completer<void> first = Completer<void>();
+    final Completer<void> second = Completer<void>();
+    w.server
+      ..fault('/partner/today', kind: FaultKind.stale, gate: first)
+      ..fault('/partner/today', gate: second);
+    await tapKey(tester, 'nav-/today');
+    await _back(tester, w);
+    expect(find.byKey(const Key('today-computed')), findsNothing);
+    first.complete();
+    await settle(tester);
+    expect(find.byKey(const Key('today-computed')), findsOneWidget);
+    second.complete();
+    await settle(tester);
+    expect(find.byKey(const Key('today-computed')), findsOneWidget);
+    expect(find.byKey(const Key('load-problem')), findsOneWidget);
+    await closeApp(tester, w);
+  });
+}
+
+/// Away for two minutes, and back.
+Future<void> _back(WidgetTester tester, ShellWorld w) async {
+  setAppState(tester, toBackground);
+  w.server.advance(const Duration(minutes: 2));
+  setAppState(tester, toFront);
+  await settle(tester);
 }

@@ -7,7 +7,7 @@ export const marketing = defineSection({
     mk_nav: 'Marketing',
     mk_title: 'Marketing',
     mk_intro: "Restoraningizning mijozlar uchun havolasi, QR kodi va o'z kampaniyalaringiz: nechta mijoz shu havola orqali kelganini ko'ring.",
-    mk_storeWide: "Marketing bo'limi butun restoran uchun: uni faqat egasi yoki butun restoran menejeri ko'radi va o'zgartiradi.",
+    mk_storeWide: "Marketing bo'limi butun restoran uchun: uni faqat restoran egasi yoki butun restoran menejeri ko'radi va o'zgartiradi.",
     mk_forbidden: "Marketing bo'limini ko'rishga ruxsatingiz yo'q.",
     mk_loadError: "Marketing ma'lumoti yuklanmadi",
     mk_notCollecting: "Statistika hali yoqilmagan: havola ishlaydi, lekin mijozlar soni hozircha hisoblanmaydi (0 ko'rinadi).",

@@ -85,7 +85,7 @@ const L10nTable loginL10n = <String, L10nText>{
     ru: 'Ваш номер есть в списках нескольких заведений. Выберите то, заказами которого будете управлять на этом телефоне.',
     en: 'Your number is on the lists of several stores. Choose the one whose orders you will handle on this phone.',
   ),
-  'login.role.owner': L10nText(uz: 'Ega', ru: 'Владелец', en: 'Owner'),
+  'login.role.owner': L10nText(uz: 'Biznes egasi', ru: 'Владелец', en: 'Owner'),
   'login.role.manager': L10nText(uz: 'Menejer', ru: 'Менеджер', en: 'Manager'),
   'login.role.cashier': L10nText(uz: 'Kassir', ru: 'Кассир', en: 'Cashier'),
   'login.role.waiter': L10nText(uz: 'Ofitsiant', ru: 'Официант', en: 'Waiter'),
@@ -168,12 +168,12 @@ const L10nTable loginL10n = <String, L10nText>{
     en: 'The alarm of your other store rings on this phone too. To accept its order, switch the account: sign out and sign in again with an SMS code.',
   ),
   'login.role.title': L10nText(
-    uz: 'Bu ilova ega va menejerlar uchun',
+    uz: 'Bu ilova biznes egasi va menejerlar uchun',
     ru: 'Это приложение для владельцев и менеджеров',
     en: 'This app is for owners and managers',
   ),
   'login.role.text': L10nText(
-    uz: "Hisobingizda ega yoki menejer ruxsati yo'q, shuning uchun buyurtmalar bu yerda ochilmaydi va signal chalmaydi. Kassada Rizqim kassa ilovasida ishlang. Ruxsat kerak bo'lsa, restoran egasiga ayting.",
+    uz: "Hisobingizda biznes egasi yoki menejer ruxsati yo'q, shuning uchun buyurtmalar bu yerda ochilmaydi va signal chalmaydi. Kassada Rizqim kassa ilovasida ishlang. Ruxsat kerak bo'lsa, restoran egasiga ayting.",
     ru: 'У вашей учётной записи нет прав владельца или менеджера, поэтому заказы здесь не открываются и сигнал не звучит. На кассе работайте в приложении Rizqim для кассы. Если права нужны, скажите владельцу заведения.',
     en: 'Your account is not an owner or a manager, so orders do not open here and no alarm rings. At the till use the Rizqim till app. If you need the right, ask the store owner.',
   ),

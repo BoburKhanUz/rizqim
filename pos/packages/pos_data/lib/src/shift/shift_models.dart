@@ -122,7 +122,7 @@ class PosShift {
 
 /// Why a shift opens with another sum than was counted at the last close of its drawer (`opening_reason`).
 enum PosOpeningReason {
-  owner('owner', 'Egasiga berildi'),
+  owner('owner', 'Restoran egasiga berildi'),
   change('change', 'Maydalash puli keltirildi'),
   other('other', 'Boshqa');
 

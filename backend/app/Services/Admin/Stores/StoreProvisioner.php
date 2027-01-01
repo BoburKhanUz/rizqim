@@ -60,7 +60,7 @@ class StoreProvisioner
         }
         $ownerPhone = trim((string) $data['owner_phone']);
         if (!preg_match(StaffPhoneLoginService::PHONE_PATTERN, $ownerPhone)) {
-            throw new StoreAdminException("Egasining telefoni +998XXXXXXXXX ko'rinishida bo'lsin.", 'owner_phone_invalid');
+            throw new StoreAdminException("Restoran egasining telefoni +998XXXXXXXXX ko'rinishida bo'lsin.", 'owner_phone_invalid');
         }
         if (self::phoneTaken($ownerPhone, employees: false)) {
             throw new StoreAdminException("Bu telefon raqami boshqa restoran egasining yoki RIZQIM jamoasi a'zosining hisobida bor.", 'owner_phone_taken', 409);
@@ -176,9 +176,9 @@ class StoreProvisioner
         $text = TelegramText::html("🏢 <b>Yangi restoran qo'shildi{channel}!</b>\n\n"
             . "Nomi: <b>{store}</b>\n"
             . "Komissiya: <b>{commission}</b>\n"
-            . "Egasi: <b>{owner}</b> ({phone})\n"
+            . "Restoran egasi: <b>{owner}</b> ({phone})\n"
             . "Filial: <b>{branch}</b>\n\n"
-            . "🔗 <b>Egasi uchun taklif havolasi:</b>\n{link}", [
+            . "🔗 <b>Restoran egasi uchun taklif havolasi:</b>\n{link}", [
                 'channel' => $channel ? " ({$channel})" : '',
                 'store' => $store->name,
                 'commission' => $store->commission_rate !== null ? "{$store->commission_rate}%" : "kanal bo'yicha (10/10/10/0%)",

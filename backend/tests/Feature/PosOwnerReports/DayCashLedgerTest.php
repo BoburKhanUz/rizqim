@@ -127,7 +127,7 @@ class DayCashLedgerTest extends TestCase
         $this->assertStringContainsString("Qarz qaytarildi: 2 ta, 360 000 so'm (naqd 300 000 so'm; tushum emas)", $z);
         $this->assertStringContainsString("Bron zakladlari: olindi 280 000 so'm (naqd 190 000 so'm; tushum emas), qaytarildi 40 000 so'm", $z);
         $this->assertStringContainsString("Kassadan chiqim: 88 000 so'm", $z);
-        $this->assertStringContainsString("Egasiga berildi, xarajat emas: 250 000 so'm", $z);
+        $this->assertStringContainsString("Restoran egasiga berildi, xarajat emas: 250 000 so'm", $z);
         $this->assertStringContainsString("Inkassatsiya, xarajat emas: 100 000 so'm", $z);
         // A sold certificate and an advance are not takings: the takings are the bills paid
         $this->assertStringContainsString("Tushum: 600 000 so'm", $z);
@@ -140,7 +140,7 @@ class DayCashLedgerTest extends TestCase
         $this->assertStringContainsString("Qarz qaytarildi: 2 ta, 360 000 so'm (naqd 300 000; tushum emas)", $night);
         $this->assertStringContainsString("Bron zakladlari: olindi 280 000 so'm (naqd 190 000; tushum emas), qaytarildi 40 000", $night);
         $this->assertStringContainsString('Kassadan chiqim: 88 000 (bozorlik 60 000, ish haqi 20 000, kommunal 8 000)', $night);
-        $this->assertStringContainsString('Egasiga berildi, xarajat emas: 250 000', $night);
+        $this->assertStringContainsString('Restoran egasiga berildi, xarajat emas: 250 000', $night);
         $this->assertStringContainsString('Smena boshida (2 kassa jami): 150 000', $night);
 
         // The panel's figures: the same drawer, line by line

@@ -66,7 +66,7 @@ void main() {
     await openSection(tester, 'Smena');
     await enter(tester, 'opening-cash', '150000');
     expect(key('opening-difference'), findsOneWidget);
-    await tapText(tester, 'Egasiga berildi');
+    await tapText(tester, 'Restoran egasiga berildi');
     await tapKey(tester, 'shift-open');
     expect(p.state.shift!['opening_check'], <String, Object?>{
       'previous_close': '200000.00',
@@ -77,7 +77,7 @@ void main() {
     expect(
       find.descendant(
         of: key('opening-check'),
-        matching: find.textContaining('egasiga berildi'),
+        matching: find.textContaining('restoran egasiga berildi'),
       ),
       findsOneWidget,
     );

@@ -195,7 +195,7 @@ class AccountingExportTest extends TestCase
         // What the store did not spend stands last, in the words of the day report's page (DrawerLedger)
         $this->assertSame([
             'Chiqim/Mijozga pul qaytarildi' => 20000, 'Xarid/Bozorlik' => 200000, 'Ish haqi/Kunlik ish haqi' => 80000,
-            'Chiqim/Inkassatsiya, xarajat emas' => 300000, 'Chiqim/Kuryerlarga qaytarildi (xarajat emas)' => 15000, 'Chiqim/Egasiga berildi, xarajat emas' => 250000,
+            'Chiqim/Inkassatsiya, xarajat emas' => 300000, 'Chiqim/Kuryerlarga qaytarildi (xarajat emas)' => 15000, 'Chiqim/Restoran egasiga berildi, xarajat emas' => 250000,
         ], $totals);
     }
 

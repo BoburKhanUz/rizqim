@@ -289,7 +289,7 @@ describe('Tahlil: cancellations and quality', () => {
     renderPage(<ReportsView />);
     await openInsight();
     const block = await screen.findByTestId('quality-block');
-    await waitFor(() => expect(within(block).getByText(/shundan egasi tomonidan/).parentElement).toHaveTextContent('60 daq'));
+    await waitFor(() => expect(within(block).getByText(/shundan restoran egasi tomonidan/).parentElement).toHaveTextContent('60 daq'));
     expect(within(block).getByText(/shundan platforma tomonidan/).parentElement).toHaveTextContent('35 daq');
     expect(within(block).getByTestId('closed-from-note')).toHaveTextContent(/Hisob shu kundan boshlab: 3-okt/);
   });

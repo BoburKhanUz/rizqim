@@ -563,7 +563,7 @@ class _OrderPageState extends State<OrderPage> {
                   Expanded(
                     child: Text(
                       _ctl.editingForeign
-                          ? "Tahrirlash yoqildi. Har bir amal uchun menejer yoki ega o'z PIN'ini kiritadi."
+                          ? "Tahrirlash yoqildi. Har bir amal uchun menejer yoki biznes egasi o'z PIN'ini kiritadi."
                           : "Bu buyurtma $name ofitsiantniki: faqat ko'rish mumkin. O'zgartirish uchun menejer tasdig'i kerak.",
                       style: RzType.body.copyWith(color: c.warningSoftFg),
                     ),

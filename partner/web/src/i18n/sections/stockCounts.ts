@@ -31,7 +31,7 @@ const uz = {
   cnt_approvedBy: 'Tasdiqladi: {{name}}',
   cnt_cancelReason: 'Bekor qilish sababi: {{reason}}',
   cnt_reopened: 'Qaytarildi: {{reason}}',
-  cnt_readOnly: "Qoralamani faqat sanoqni ochgan xodim yoki ega tahrirlaydi. Tuzatish kerak bo'lsa, sanoq yuborilgach uni sabab bilan qaytaring.",
+  cnt_readOnly: "Qoralamani faqat sanoqni ochgan xodim yoki biznes egasi tahrirlaydi. Tuzatish kerak bo'lsa, sanoq yuborilgach uni sabab bilan qaytaring.",
   cnt_colEnteredBy: 'Kim kiritdi',
 
   cnt_entryNote: 'Sanoqdan oldin kirimlarni kiriting. Oshxona yopiq paytda sanang.',

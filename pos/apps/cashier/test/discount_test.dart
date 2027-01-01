@@ -101,7 +101,10 @@ void main() {
         find.byKey(const ValueKey<String>('discount-above-limit')),
         findsOneWidget,
       );
-      await tapOn(tester, find.widgetWithText(ChoiceChip, 'Ega ruxsati'));
+      await tapOn(
+        tester,
+        find.widgetWithText(ChoiceChip, 'Biznes egasi ruxsati'),
+      );
       await tapKey(tester, 'discount-submit');
       expect(find.text("Menejer tasdig'i"), findsOneWidget);
       expect(
@@ -305,12 +308,15 @@ void main() {
       await openPlace(tester, '1-xona');
       await tapKey(tester, 'order-discount');
       await tapKey(tester, 'discount-quick-15');
-      await tapOn(tester, find.widgetWithText(ChoiceChip, 'Ega ruxsati'));
+      await tapOn(
+        tester,
+        find.widgetWithText(ChoiceChip, 'Biznes egasi ruxsati'),
+      );
       final String? refusal = o.p.h.data.offline!.discountRefusal(
         o.uuid,
         kind: PosDiscountKind.percent,
         value: '15',
-        reason: 'Ega ruxsati',
+        reason: 'Biznes egasi ruxsati',
       );
       expect(refusal, isNotNull);
       expect(
@@ -361,7 +367,10 @@ void main() {
         findsNothing,
       );
       await tapKey(tester, 'discount-quick-15');
-      await tapOn(tester, find.widgetWithText(ChoiceChip, 'Ega ruxsati'));
+      await tapOn(
+        tester,
+        find.widgetWithText(ChoiceChip, 'Biznes egasi ruxsati'),
+      );
       expect(
         tester
             .widget<Text>(
@@ -396,7 +405,10 @@ void main() {
         'Filialda chegirma chegarasi belgilanmagan: internetsiz chegirma berilmaydi.',
       );
       await tapKey(tester, 'discount-quick-5');
-      await tapOn(tester, find.widgetWithText(ChoiceChip, 'Ega ruxsati'));
+      await tapOn(
+        tester,
+        find.widgetWithText(ChoiceChip, 'Biznes egasi ruxsati'),
+      );
       expect(
         tester
             .widget<RzButton>(
@@ -728,7 +740,10 @@ void main() {
           findsNothing,
         );
         await enter(tester, 'movement-amount', '600000');
-        expect(find.text('Katta chiqim: egaga xabar boradi.'), findsOneWidget);
+        expect(
+          find.text('Katta chiqim: biznes egasiga xabar boradi.'),
+          findsOneWidget,
+        );
         await enter(tester, 'movement-note', 'Inkassatsiya');
         await tapKey(tester, 'movement-submit');
         expect(find.text("Menejer tasdig'i"), findsNothing);

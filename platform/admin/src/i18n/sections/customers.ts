@@ -80,7 +80,7 @@ export const customers = defineSection({
     customers_role: 'Rol',
     customers_loginPhone: 'SMS bilan kirish',
     customers_loginSms: 'Yoqilgan (raqam SMS bilan tasdiqlangan)',
-    customers_loginVouched: "Yoqilgan (raqamni ega yoki menejer kiritgan)",
+    customers_loginVouched: "Yoqilgan (raqamni biznes egasi yoki menejer kiritgan)",
     customers_loginNone: "Yo'q",
     customers_pin: 'Kassa PIN',
     customers_pinSet: "O'rnatilgan",

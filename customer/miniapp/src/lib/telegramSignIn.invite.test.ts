@@ -11,7 +11,7 @@ import { resetSignIn, signInWithTelegram } from './telegramSignIn';
 // invite did nothing: the sign-in is posted once more without the invite, then the server's message is shown.
 
 const user = makeUser({ role: 'owner' });
-const REFUSAL = "Siz boshqa restoranda xodim yoki ega sifatida ro'yxatdan o'tgansiz, shuning uchun bu taklif qabul qilinmadi.";
+const REFUSAL = "Siz boshqa restoranda xodim yoki biznes egasi sifatida ro'yxatdan o'tgansiz, shuning uchun bu taklif qabul qilinmadi.";
 
 function refused(reason: string) {
   return Object.assign(new Error('Request failed with status code 409'), {

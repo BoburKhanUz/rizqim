@@ -1,14 +1,14 @@
-# Tez kassa va telefon rejimi: kassir va ega uchun qo'llanma
+# Tez kassa va telefon rejimi: kassir va biznes egasi uchun qo'llanma
 
 Tez kassa — stolsiz sotuv uchun ekran: mijoz peshtaxtaga keladi, taomni aytadi, **avval to'laydi**, raqamli talon oladi,
 taom tayyor bo'lganda raqami ekranda chiqadi va chaqiriladi. Osh markazi, lag'monxona, somsaxona, tamaddixona,
-stolovaya, kafe va fast food shunday ishlaydi. **Telefon rejimi** — xuddi shu narsa oddiy Android telefonda: ega o'zi
+stolovaya, kafe va fast food shunday ishlaydi. **Telefon rejimi** — xuddi shu narsa oddiy Android telefonda: biznes egasi o'zi
 kassir bo'lgan kichik joy uchun (somsaxona, tamaddixona).
 
 Fast food va qahvaxonada qo'shimcha: kombo, hajm bir bosishda, stiker, qadoq, olib ketish vaqti — [fast-food.md](fast-food.md).
 
 Kassaning qolgan ishlari (ulash, PIN, smena, to'lov turlari, qaytarish, X va Z, printer, internet uzilsa) —
-[kassa.md](kassa.md). Ega uchun sozlash — pastdagi [Ega uchun](#ega-uchun-filial-turini-tanlash-va-sozlash) bo'limi va
+[kassa.md](kassa.md). Biznes egasi uchun sozlash — pastdagi [Biznes egasi uchun](#biznes-egasi-uchun-filial-turini-tanlash-va-sozlash) bo'limi va
 [ega-pos-sozlash.md](ega-pos-sozlash.md).
 
 ## Mundarija
@@ -28,11 +28,11 @@ Kassaning qolgan ishlari (ulash, PIN, smena, to'lov turlari, qaytarish, X va Z, 
 13. [Telefon rejimi](#13-telefon-rejimi)
 14. [Internet uzilsa](#14-internet-uzilsa)
 15. [Muammolar va yechimlar](#15-muammolar-va-yechimlar)
-16. [Ega uchun: filial turini tanlash va sozlash](#ega-uchun-filial-turini-tanlash-va-sozlash)
+16. [Biznes egasi uchun: filial turini tanlash va sozlash](#biznes-egasi-uchun-filial-turini-tanlash-va-sozlash)
 
 ## 1. Birinchi ekran
 
-Kassa qaysi ekrandan boshlanishini ega tanlagan **filial turi** belgilaydi:
+Kassa qaysi ekrandan boshlanishini biznes egasi tanlagan **filial turi** belgilaydi:
 
 | Filial turi | Kassa nimadan boshlanadi |
 |---|---|
@@ -112,7 +112,7 @@ alohida-alohida ko'rinadi. Tarkibdagi taomlardan biri tugasa yoki bugungi menyud
 
 ## 8. Bugungi menyu
 
-Stolovaya va ba'zi osh markazlarida ba'zi taomlar faqat ma'lum kunlari pishiriladi. Ega har kuni **Bugungi menyu**ni
+Stolovaya va ba'zi osh markazlarida ba'zi taomlar faqat ma'lum kunlari pishiriladi. Biznes egasi har kuni **Bugungi menyu**ni
 qo'yadi. Menyuda bo'lmagan kunlik taom kulrang va "**Bugungi menyuda yo'q**" deb turadi — uni sotib bo'lmaydi. Menyu
 qo'yilmagan kunda hamma taom sotiladi, kassa faqat "Bugungi menyu belgilanmagan" deb eslatadi.
 
@@ -122,7 +122,7 @@ Osh qozondan porsiyalab sotiladi: oshpaz qozonni ochganda taxminan nechta porsiy
 sotuv qoldiqdan ayiriladi. Son — taxmin: qoldiq 0 bo'lsa ham qozon ochiq turguncha kassa sotaveradi (100 yozildi, 104 chiqdi:
 hech narsa qilinmaydi). Oshpaz **Tugadi** ni bosgach:
 
-- Taom tugmasi kulrang, ostida **Tugadi**. Ega yoki oshpaz keyingi qozonni rejalashtirgan bo'lsa — "**Yangisi 12:30 da
+- Taom tugmasi kulrang, ostida **Tugadi**. Biznes egasi yoki oshpaz keyingi qozonni rejalashtirgan bo'lsa — "**Yangisi 12:30 da
   chiqadi**". Mijozga shu vaqtni ayting.
 - Shu paytda boshqa kassalar, ofitsiant telefonlari va Telegram menyusi ham "tugadi" ni ko'radi.
 - Oshpaz yangi qozonni ochishi bilan taom yana sotuvga chiqadi (sahifani yangilash shart emas).
@@ -140,7 +140,7 @@ emas, lekin qayerga ketgani yoziladi.
 3. **Hisobdan chiqarish** ni bosing.
 
 Kassirda bu ruxsat yo'q: oynaning tepasida "Hisobdan chiqarishni menejer tasdiqlaydi" yozuvi turadi. **Hisobdan
-chiqarish** bosilganda shu yerning o'zida **Menejer tasdig'i** oynasi ochiladi — menejer (yoki ega) ismini tanlab o'z
+chiqarish** bosilganda shu yerning o'zida **Menejer tasdig'i** oynasi ochiladi — menejer (yoki biznes egasi) ismini tanlab o'z
 PIN'ini teradi, chiqarish yoziladi. Tasdiq faqat shu bitta amal uchun, shu kassada va 60 soniya amal qiladi. Oynani
 yopsangiz hech narsa yozilmaydi, to'ldirganingiz o'chmaydi. Menejer yoki oshpaz o'zi kirgan bo'lsa tasdiq so'ralmaydi.
 
@@ -173,16 +173,16 @@ Kun oxirida ([kassa.md](kassa.md#z--smenani-yopish)):
    smenasini yopayotganda yozing.
 4. **Smenani yopish (Z)**.
 5. Z dan keyin ekranda **Rizqim (karta)**, **Bank terminali** va **Farq (bank − Rizqim)** chiqadi. "**Farq yo'q**" — hammasi
-   joyida. Farq chegaradan katta bo'lsa egaga ogohlantirish ketgan bo'ladi. Umumiy terminalda boshqa smena hali ochiq bo'lsa,
+   joyida. Farq chegaradan katta bo'lsa biznes egasiga ogohlantirish ketgan bo'ladi. Umumiy terminalda boshqa smena hali ochiq bo'lsa,
    solishtirish kunning barcha smenalari yopilgach ko'rinadi.
 
 Farq bo'lsa ham smena **baribir yopiladi**. Odatdagi sabablar: kartani terminalda o'tkazib, kassada naqd deb belgilash;
-RRN'siz karta to'lovi; bir to'lovni ikki marta o'tkazish. Z dan keyin jamini kiritish yoki tuzatishni faqat ega yoki moliya
+RRN'siz karta to'lovi; bir to'lovni ikki marta o'tkazish. Z dan keyin jamini kiritish yoki tuzatishni faqat biznes egasi yoki moliya
 ruxsati bor xodim panelda qiladi.
 
 ## 13. Telefon rejimi
 
-Somsaxona yoki tamaddixonada ega o'zi kassir bo'lsa, kassa oddiy Android telefonda ishlaydi. Tor ekranda tez kassa o'zi
+Somsaxona yoki tamaddixonada biznes egasi o'zi kassir bo'lsa, kassa oddiy Android telefonda ishlaydi. Tor ekranda tez kassa o'zi
 telefon ko'rinishiga o'tadi; filialda **Telefon rejimi** imkoniyati yoqilgan bo'lsa smena ham bir bosishda ochiladi va
 yopiladi:
 
@@ -190,7 +190,7 @@ yopiladi:
 - Smena bir bosishda: tepada **Smenani ochish**, kun oxirida **Smenani yopish (Z)** belgisi.
 - Printer shart emas: Bluetooth printer bo'lsa talon chiqadi; bo'lmasa raqam va chek ekranda — **Chekni ko'rsatish**
   bilan mijozga ko'rsating yoki chek havolasini yuboring.
-- Hisobdan chiqarish (kechqurun qolgan somsa) — 10-bo'limdagidek; ega o'zi kirgani uchun PIN so'ralmaydi.
+- Hisobdan chiqarish (kechqurun qolgan somsa) — 10-bo'limdagidek; biznes egasi o'zi kirgani uchun PIN so'ralmaydi.
 
 ## 14. Internet uzilsa
 
@@ -205,14 +205,14 @@ Raqam kam qolganda (20 tadan kam) kassa aloqa borida o'zi keyingi 100 talikni ol
 | Nima bo'ldi | Nima qilish kerak |
 |---|---|
 | "**...tugadi**" va taom sotilmaydi | Qozon tugagan. Yangisi soat nechada chiqishini ayting yoki oshpazdan yangi qozonni ochishini so'rang |
-| "**Bugungi menyuda yo'q**" | Ega bugungi menyuga qo'ymagan. Kerak bo'lsa menejer panelda qo'shadi |
+| "**Bugungi menyuda yo'q**" | Biznes egasi bugungi menyuga qo'ymagan. Kerak bo'lsa menejer panelda qo'shadi |
 | Raqam ekranda chiqmayapti | Oshpaz oshxona ekranida taomni "tayyor" qilmagan yoki ekran uzilgan ("Aloqa yo'q"). Kassadagi **Tayyor** ro'yxatini tekshiring |
 | Mijoz talonini yo'qotdi | Kassadagi **Tayyor** ro'yxatidan raqamni toping, buyurtmani ayting va **Berildi** |
-| Hisobdan chiqarishda menejer yo'q | Menejer kelguncha kuting yoki ertasi kuni ega panelda chiqaradi (u holda Z da ko'rinmaydi, hisobotda ko'rinadi) |
-| **Farq chegaradan katta** (Z dan keyin) | Bank terminali hisobotini va kassadagi karta to'lovlarini (RRN) solishtiring; egaga ayting |
+| Hisobdan chiqarishda menejer yo'q | Menejer kelguncha kuting yoki ertasi kuni biznes egasi panelda chiqaradi (u holda Z da ko'rinmaydi, hisobotda ko'rinadi) |
+| **Farq chegaradan katta** (Z dan keyin) | Bank terminali hisobotini va kassadagi karta to'lovlarini (RRN) solishtiring; biznes egasiga ayting |
 | "**Kartaning oxirgi 4 raqamini kiriting**" | 4 ta raqam yozing yoki maydonni bo'sh qoldiring |
 
-## Ega uchun: filial turini tanlash va sozlash
+## Biznes egasi uchun: filial turini tanlash va sozlash
 
 Filial turini **Kassa sozlamalari** → **Filial turi** da tanlaysiz — u nimani o'zgartirishi va imkoniyatlar ro'yxati
 [ega-pos-sozlash.md](ega-pos-sozlash.md#filial-turi-birinchi-qadam) da. Quyida uchta tez kassa joyi uchun qisqa
@@ -239,7 +239,7 @@ tartib.
    chiqarish.
 2. Kassani telefonga o'rnating va ulang. Printer ixtiyoriy.
 3. Har safar tandirdan yangisi chiqqanda yangi qozon ochib, sonini kiriting, tugaganda **Tugadi** ni bosing; kechqurun qolganini hisobdan
-   chiqaring. Ega o'zi kassir bo'lsa PIN tasdig'i so'ralmaydi.
+   chiqaring. Biznes egasi o'zi kassir bo'lsa PIN tasdig'i so'ralmaydi.
 
 ### Stolovaya
 

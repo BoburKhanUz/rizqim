@@ -34,7 +34,7 @@ class KdsPlanBar extends StatelessWidget {
       final String title = notice?.title(now()) ?? plan.kdsLockLabel;
       final String text =
           notice?.text ??
-          "Ekran ishlashda davom etadi. Tarifni ega hamkor panelidagi «Tarif va to'lov» sahifasida ko'radi.";
+          "Ekran ishlashda davom etadi. Tarifni biznes egasi hamkor panelidagi «Tarif va to'lov» sahifasida ko'radi.";
       return Semantics(
         liveRegion: true,
         container: true,

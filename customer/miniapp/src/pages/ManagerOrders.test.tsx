@@ -207,7 +207,7 @@ describe('ManagerDashboard: a ready delivery without a courier', () => {
   beforeEach(() => {
     vi.mocked(showAlert).mockClear();
     useAuthStore.getState().setAuth('token', viewer, makeStore(), false);
-    couriers = [{ id: 3, name: 'Ali (Ega / Owner)', role: 'owner' }];
+    couriers = [{ id: 3, name: 'Ali (Biznes egasi / Owner)', role: 'owner' }];
     answer = () => success({ ...orders[0], status: 'on_the_way', courier: { id: viewer.id, name: viewer.name, phone: null } });
     ({ calls } = stubStaffApi((call) => {
       if (call.path === '/staff/orders') return staffOrdersResponse(orders, call.query);

@@ -100,7 +100,7 @@ const L10nTable loginL10n = <String, L10nText>{
     ru: 'На вашем номере несколько учётных записей.',
     en: 'Your number has several accounts.',
   ),
-  'login.role.owner': L10nText(uz: 'Ega', ru: 'Владелец', en: 'Owner'),
+  'login.role.owner': L10nText(uz: 'Biznes egasi', ru: 'Владелец', en: 'Owner'),
   'login.role.manager': L10nText(uz: 'Menejer', ru: 'Менеджер', en: 'Manager'),
   'login.role.cashier': L10nText(uz: 'Kassir', ru: 'Кассир', en: 'Cashier'),
   'login.role.waiter': L10nText(uz: 'Ofitsiant', ru: 'Официант', en: 'Waiter'),

@@ -137,7 +137,7 @@ describe('Huquqlar: the checklist of a role', () => {
     // A cashier who somehow holds it can lose it, not get it back
     await typing.click(screen.getByRole('tab', { name: 'Kassir' }));
     expect(screen.getByRole('switch', { name: "Pul yechish va to'ldirish" })).toBeChecked();
-    expect(screen.getByText('Buni faqat ega bajaradi')).toBeInTheDocument();
+    expect(screen.getByText('Buni faqat biznes egasi bajaradi')).toBeInTheDocument();
   });
 
   it('marks a changed row with the default beside it', async () => {

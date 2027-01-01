@@ -187,7 +187,7 @@ class _IngredientStopDialogState extends State<_IngredientStopDialog> {
                       ? Padding(
                           padding: const EdgeInsets.all(24),
                           child: Text(
-                            "Masalliqlar yo'q. Egasi hamkor panelida qo'shadi.",
+                            "Masalliqlar yo'q. Restoran egasi hamkor panelida qo'shadi.",
                             style: RzType.body.copyWith(color: c.fgMuted),
                           ),
                         )

@@ -215,7 +215,7 @@ class _CashMovementDialogState extends State<_CashMovementDialog> {
               if (_alertsOwner(context)) ...<Widget>[
                 const SizedBox(height: 8),
                 Text(
-                  "Katta chiqim: egaga xabar boradi.",
+                  "Katta chiqim: biznes egasiga xabar boradi.",
                   key: const ValueKey<String>('movement-owner-alert'),
                   style: RzType.footnote.copyWith(color: c.warningSoftFg),
                 ),

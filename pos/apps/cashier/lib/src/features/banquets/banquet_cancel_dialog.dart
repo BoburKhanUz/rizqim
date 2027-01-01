@@ -231,7 +231,8 @@ class _BanquetCancelDialogState extends State<BanquetCancelDialog> {
                       key: const ValueKey<String>('banquet-cancel-override'),
                       controller: _override,
                       decoration: const InputDecoration(
-                        labelText: "O'zgartirish sababi (egaga yuboriladi)",
+                        labelText:
+                            "O'zgartirish sababi (biznes egasiga yuboriladi)",
                       ),
                     ),
                   ],

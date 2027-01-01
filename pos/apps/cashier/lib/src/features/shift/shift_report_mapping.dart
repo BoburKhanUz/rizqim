@@ -115,7 +115,7 @@ class ShiftReportView {
     ('Choy puli berildi', tipPayouts),
     ('Boshqa chiqim', cashOut - toOwner - collected - toCouriers),
     ('Kuryer puli qaytarildi, xarajat emas', toCouriers),
-    ('Egasiga berildi, xarajat emas', toOwner),
+    ('Restoran egasiga berildi, xarajat emas', toOwner),
     ('Inkassatsiya, xarajat emas', collected),
   ]);
 
@@ -410,14 +410,14 @@ const Map<PosCashMovementType, Map<String, String>> movementCategories =
       },
       PosCashMovementType.cashOut: <String, String>{
         'collection': 'Inkassatsiya',
-        'owner': 'Egaga berildi',
+        'owner': 'Restoran egasiga berildi',
         'supplies': "Xo'jalik",
         'utilities': 'Kommunal',
         'other': 'Boshqa',
       },
       PosCashMovementType.cashIn: <String, String>{
         'change_fund': 'Maydalash puli',
-        'owner': 'Egadan',
+        'owner': 'Restoran egasidan',
         'other': 'Boshqa',
       },
     };

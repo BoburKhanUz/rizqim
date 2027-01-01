@@ -346,6 +346,9 @@ kiradimi, do'konning kunlik 20 ta chegarasi tugamaganmi, keyin 5.6-bo'limdagi so
 **«Bugun».** Raqamlar panelning bugungi sotuv hisoboti bilan bir xil (`GET /owner/reports/sales`, faqat onlayn emas, hamma
 buyurtma; tushum — topshirilganlar, qaytarilgani kirmaydi), kesh 60 soniya: yangi buyurtma bir daqiqagacha ko'rinmasligi mumkin.
 
+**«Kechagi kun».** «Bugun» tepasidagi karta va uning sahifasi: panelniki bilan bir xil raqam, sabab va so'zlar (`GET /owner/reports/day-story`,
+`reports.view`; foyda faqat tannarx ruxsati bilan, aks holda tushum). Karta yo'q bo'lsa: kecha sotuv bo'lmagan, ruxsat yo'q yoki javob kelmagan.
+
 **Ilova versiyasi.** Bu ekranlar bor APK — `0.2.0+2` (`0.1.0+1` da faqat signal va buyurtmalar bor edi). Raqam
 `partner/mobile/pubspec.yaml` va `lib/src/app_config.dart` da birga o'zgaradi (`scripts/check-app-versions.sh`). Eski ilova yangi
 serverda ishlayveradi, faqat bu ekranlar ko'rinmaydi.

@@ -27,7 +27,7 @@ use Illuminate\Validation\ValidationException;
 #[Group('Owner: reports', "Savdo hisobotlari: davr, eng ko'p sotilganlar, kanal va filial bo'yicha, CSV eksport (P2-12).")]
 class DailyReportSettingsController extends ManagementController
 {
-    private const STORE_WIDE = "Kunlik hisobot sozlamalari butun restoran uchun: ularni faqat egasi yoki butun restoran menejeri ko'radi va o'zgartiradi.";
+    private const STORE_WIDE = "Kunlik hisobot sozlamalari butun restoran uchun: ularni faqat restoran egasi yoki butun restoran menejeri ko'radi va o'zgartiradi.";
 
     /**
      * Nightly Telegram report settings
@@ -166,7 +166,7 @@ class DailyReportSettingsController extends ManagementController
         }
         $chats = $reports->chats($store, $reports->settings($store));
         if ($chats === []) {
-            return $this->error("Hisobot yuboradigan Telegram chat yo'q: restoran guruhini bog'lang yoki egasi botga kirsin.", ['reason' => 'no_chat'], 422);
+            return $this->error("Hisobot yuboradigan Telegram chat yo'q: restoran guruhini bog'lang yoki restoran egasi botga kirsin.", ['reason' => 'no_chat'], 422);
         }
 
         $date = $request->filled('date') ? (string) $request->input('date') : OwnerDailyReports::businessDateFor(now(), $zone);

@@ -1,4 +1,4 @@
-# Mijoz ekrani: egasi va kassir uchun qo'llanma
+# Mijoz ekrani: biznes egasi va kassir uchun qo'llanma
 
 Mijoz ekrani — mijozga qaragan ekran. U ikki ish qiladi, ikkalasini ham xodimsiz, o'zi bajaradi:
 
@@ -26,17 +26,17 @@ ulashga to'sqinlik qilmaydi (ofitsiant telefonlari kabi).
 
 ## 1. Ekran qachon kerak va qaysi imkoniyat yoqiladi
 
-Ekran **filial turi**ga qarab ishlaydi ([ega qo'llanmasi](ega-pos-sozlash.md#filial-turi-birinchi-qadam)):
+Ekran **filial turi**ga qarab ishlaydi ([biznes egasi qo'llanmasi](ega-pos-sozlash.md#filial-turi-birinchi-qadam)):
 
 | Filial turi | Ikkinchi ekran (`Mijoz ekrani` imkoniyati) | Tayyor raqamlar ekrani (`Raqamni chaqirish` imkoniyati) |
 |---|---|---|
 | Fast food, kafe, qahvaxona | yoqilgan | yoqilgan |
 | Stolovaya | yoqilgan | yo'q (raqam berilmaydi) |
-| Osh markazi, lag'monxona | ixtiyoriy (egasi yoqadi) | yoqilgan |
+| Osh markazi, lag'monxona | ixtiyoriy (biznes egasi yoqadi) | yoqilgan |
 | Choyxona, restoran | yo'q | yo'q |
 
-Imkoniyatni egasi panelda **Sozlamalar** → **Filial turi** sahifasida yoqadi yoki o'chiradi. Ekran ulanayotganda filialda kamida bitta
-imkoniyat yoqilgan bo'lishi kerak. Imkoniyat yoqilmagan bo'lsa, ekran sababini yozadi: "Egasi hamkor panelida Sozlamalar → Filial turi
+Imkoniyatni biznes egasi panelda **Sozlamalar** → **Filial turi** sahifasida yoqadi yoki o'chiradi. Ekran ulanayotganda filialda kamida bitta
+imkoniyat yoqilgan bo'lishi kerak. Imkoniyat yoqilmagan bo'lsa, ekran sababini yozadi: "Restoran egasi hamkor panelida Sozlamalar → Filial turi
 sahifasidan yoqadi".
 
 ## 2. Ekranni ulash (bir marta)
@@ -106,7 +106,7 @@ Ekran oshxona ekranidagi "tayyor" tugmasi bosilishi bilan, odatda **1–2 soniya
 
 - Filialda **Yig'ish** sexi (yig'ish ekrani) bo'lsa, buyurtmaning raqami **Tayyor** ga oxirgi sex tayyor bo'lganda emas, yig'uvchi
   oshxonada **Yig'ildi** ni bosganda o'tadi: shunda ovoz chalinadi va "17 raqam tayyor!" chiqadi. Standart — har bir buyurtma;
-  egasi "faqat 2 va undan ko'p sexli" ni tanlasa, bitta sexli buyurtma oshpaz "tayyor" bosganda tayyor bo'ladi.
+  biznes egasi "faqat 2 va undan ko'p sexli" ni tanlasa, bitta sexli buyurtma oshpaz "tayyor" bosganda tayyor bo'ladi.
 - **Oldindan buyurtma** (mijoz olib ketish vaqtini tanlagan): raqam ekranda olib ketish vaqtigacha ko'rinmaydi. Buyurtma oshxonaga
   chiqqach (vaqtdan tayyorlash vaqti oldin) raqam **Tayyorlanmoqda** ga tushadi.
 
@@ -149,7 +149,7 @@ haqiqatan o'chiq: eski ulanishi endi ishlamaydi.
 | Panelda "… bu filialda o'chirilgan" | filial turida mijoz ekrani ham, raqamni chaqirish ham yoqilmagan | **Sozlamalar** → **Filial turi**: **Mijoz ekrani** (yoki **Raqamni chaqirish**) ni yoqing |
 | Ekranda "Bu ekran hozircha o'chirilgan" | tanlangan rejim uchun imkoniyat yoqilmagan | imkoniyatni yoqing yoki sozlamada rejimni o'zgartiring |
 | Ekranda "Ekran sozlanmagan: Bu qurilma filialga ulanmagan" | ekran filial tanlanmasdan ulangan | panelda o'chirib, filialni tanlab qayta ulang |
-| Kassir taom qo'shyapti, ekran bo'sh | ekran boshqa kassaga bog'langan yoki imkoniyat o'chiq | ekran sozlamalarida rejim **Avto**/**Ikkinchi ekran**; kassa qaysi ekran bilan ishlashini egasi tekshirsin |
+| Kassir taom qo'shyapti, ekran bo'sh | ekran boshqa kassaga bog'langan yoki imkoniyat o'chiq | ekran sozlamalarida rejim **Avto**/**Ikkinchi ekran**; kassa qaysi ekran bilan ishlashini biznes egasi tekshirsin |
 | Raqam tayyor, lekin ovoz yo'q | ovoz o'chirilgan yoki qurilma ovozi pastda | ekran sozlamalarida **Tayyor raqam ovozi**ni yoqing, qurilma ovozini oshiring |
 | Ekran uxlab qolyapti (Windows/Linux) | tizim uyqu rejimi | uyqu va ekran saqlovchini o'chiring (Android'da ilova ekranni o'zi yoqiq tutadi) |
 | Burchakda "Aloqa yo'q" | internet uzilgan yoki Rizqim vaqtincha javob bermayapti | ekran o'zi tiklanadi; uzoq davom etsa qurilmaning internetini tekshiring |

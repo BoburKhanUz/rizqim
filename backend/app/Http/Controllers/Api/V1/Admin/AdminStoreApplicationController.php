@@ -329,7 +329,7 @@ class AdminStoreApplicationController extends AdminController
             'application' => $this->presenter->applicationCard($result['application'], $this->member($request)),
             'store_id' => (int) $result['store']->id,
             'invite_link' => $result['invite_link'],
-        ], 'Restoran yaratildi. Telegram havolani egasiga yuboring.', 201);
+        ], 'Restoran yaratildi. Telegram havolani restoran egasiga yuboring.', 201);
     }
 
     /**

@@ -13,6 +13,21 @@ use PHPUnit\Framework\Assert;
  */
 final class PartnerContract
 {
+    /** What a reason of a day story has besides its money, by `kind`; every other fact is null */
+    private const REASON_FACTS = [
+        'branch_closed' => ['name'], 'branch_opened' => ['name'],
+        'sold_at_loss' => ['name', 'quantity', 'base_quantity', 'unit', 'price'],
+        'sold_out' => ['name', 'at', 'base_quantity', 'unit'], 'taken_off' => ['name', 'at', 'base_quantity', 'unit'], 'not_on_sale' => ['name', 'base_quantity', 'unit'],
+        'dish_quantity' => ['name', 'quantity', 'base_quantity', 'unit'],
+        'channel_orders' => ['channel', 'count', 'base_count'], 'average_bill' => ['channel', 'count', 'price', 'base_price'],
+        'additions' => ['price', 'base_price'], 'discount' => ['price', 'base_price'],
+        'menu_price' => ['name', 'quantity', 'unit', 'price', 'base_price'], 'ingredient_price' => ['name', 'quantity', 'unit', 'price', 'base_price'],
+        'dish_cost' => [],
+    ];
+
+    /** Facts that a kind has in some stores only: a store where one branch sells names none */
+    private const REASON_MAY_HAVE = ['sold_at_loss' => ['branch', 'channel'], 'sold_out' => ['branch'], 'taken_off' => ['branch'], 'not_on_sale' => ['branch']];
+
     public static function dir(): string
     {
         return dirname(base_path()) . '/packages/api-spec/fixtures/partner';
@@ -57,5 +72,36 @@ final class PartnerContract
     {
         $problem = CourierContract::difference(self::response($name), $actual, '$');
         Assert::assertNull($problem, "The answer does not have the shape of fixture [{$name}]: {$problem}");
+    }
+
+    /**
+     * Each reason has the facts of its kind, as the app reads them (DayStoryReason.tryParse). assertMatches() cannot tell:
+     * it holds every row to the first one of the fixture, and a null to anything.
+     *
+     * @param  list<array<string, mixed>>  $reasons
+     */
+    public static function assertReasons(array $reasons): void
+    {
+        $money = fn (mixed $value) => is_string($value) && preg_match('/^-?\d+\.\d{2}$/', $value) === 1;
+        $quantity = fn (mixed $value) => is_string($value) && preg_match('/^\d+(\.\d+)?$/', $value) === 1;
+        $text = fn (mixed $value) => is_string($value) && $value !== '';
+        $facts = [
+            'name' => $text, 'branch' => $text, 'channel' => fn (mixed $value) => in_array($value, ['hall', 'takeaway', 'aggregator', 'online'], true),
+            'at' => fn (mixed $value) => is_string($value) && preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $value) === 1,
+            'quantity' => $quantity, 'base_quantity' => $quantity, 'unit' => fn (mixed $value) => in_array($value, ['piece', 'kg', 'l'], true),
+            'count' => is_int(...), 'base_count' => is_int(...), 'price' => $money, 'base_price' => $money,
+        ];
+        foreach ($reasons as $reason) {
+            $kind = $reason['kind'];
+            Assert::assertArrayHasKey($kind, self::REASON_FACTS, 'A kind of reason the partner app does not know');
+            Assert::assertSame(['kind', 'amount', ...array_keys($facts)], array_keys($reason), $kind);
+            Assert::assertTrue($money($reason['amount']), "{$kind}: amount");
+            foreach ($facts as $fact => $fits) {
+                $value = $reason[$fact];
+                $expected = in_array($fact, self::REASON_FACTS[$kind], true) ? $fits($value)
+                    : $value === null || (in_array($fact, self::REASON_MAY_HAVE[$kind] ?? [], true) && $fits($value));
+                Assert::assertTrue($expected, "{$kind}: {$fact} is " . json_encode($value));
+            }
+        }
     }
 }

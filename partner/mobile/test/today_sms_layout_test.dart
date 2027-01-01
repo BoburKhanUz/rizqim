@@ -28,6 +28,11 @@ void main() {
             const SceneLook(size: bigPhone, themeMode: ThemeMode.dark),
             AppLanguage.uz,
           ),
+          if (scene.key.contains('yesterday'))
+            (
+              const SceneLook(size: Size(320, 640), textScale: 2),
+              AppLanguage.ru,
+            ),
         ]) {
       final String name =
           '${scene.key}_${language.code}_${look.size.width.toInt()}'

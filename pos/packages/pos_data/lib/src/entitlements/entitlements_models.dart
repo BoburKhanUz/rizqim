@@ -149,7 +149,7 @@ class PosBillingNotice {
         : '$invoiceNumber hisob-faktura${outstanding == null ? '' : ', qoldiq ${outstanding!.format()}'}. ';
     return locked
         ? "${invoice}To'lov qilinishi bilan darhol ochiladi. Kassa to'lov qabul qilish, chek chiqarish va smenada davom etadi."
-        : "${invoice}Kassa ishlashda davom etadi. To'lovni ega hamkor panelida («Tarif va to'lov») qiladi.";
+        : "${invoice}Kassa ishlashda davom etadi. To'lovni biznes egasi hamkor panelida («Tarif va to'lov») qiladi.";
   }
 }
 

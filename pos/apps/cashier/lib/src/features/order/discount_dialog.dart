@@ -24,7 +24,7 @@ String hundredthsText(int h) =>
 /// Tez sabablar (egasi qarori, 24.10.2026).
 const List<String> discountReasons = <String>[
   'Doimiy mijoz',
-  'Ega ruxsati',
+  'Biznes egasi ruxsati',
   'Kechikish uchun uzr',
 ];
 

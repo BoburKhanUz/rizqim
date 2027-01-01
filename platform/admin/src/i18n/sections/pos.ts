@@ -4,7 +4,7 @@ import { defineSection } from './define';
 export const pos = defineSection({
   uz: {
     pos_title: 'POS va obunalar',
-    pos_subtitle: "Obunalar, tariflar, hisob-fakturalar, kassalar, smenalar, fiskal cheklar va tekshiriladigan yozuvlar. Egasi nomidan kirish yo'q.",
+    pos_subtitle: "Obunalar, tariflar, hisob-fakturalar, kassalar, smenalar, fiskal cheklar va tekshiriladigan yozuvlar. Restoran egasi nomidan kirish yo'q.",
     pos_tabs: "POS va obunalar bo'limi",
     pos_tab_subscriptions: 'Obunalar',
     pos_tab_plans: 'Tariflar',
@@ -215,7 +215,7 @@ export const pos = defineSection({
     pos_inv_lines: 'Qatorlar',
     pos_inv_dunningHistory: 'Eslatmalar tarixi',
     pos_inv_noDunning: 'Hali eslatma yuborilmagan.',
-    pos_inv_notified: '{{count}} egaga yuborilgan',
+    pos_inv_notified: '{{count}} biznes egasiga yuborilgan',
     pos_inv_debt: 'Restoran qarzi',
     pos_inv_markPaid: "To'langan deb belgilash",
     pos_inv_voidAction: 'Bekor qilish',
@@ -284,7 +284,7 @@ export const pos = defineSection({
     pos_dev_sigMissingPill: 'Imzosiz: {{count}}',
     pos_dev_revoke: "Qurilmani o'chirish",
     pos_dev_revokeTitle: "Qurilmani o'chirish",
-    pos_dev_revokeText: "{{name}} darhol o'chadi va undagi hamma xodim hisobidan chiqariladi. Qurilmani ega yangi kod bilan qayta ulaydi.",
+    pos_dev_revokeText: "{{name}} darhol o'chadi va undagi hamma xodim hisobidan chiqariladi. Qurilmani biznes egasi yangi kod bilan qayta ulaydi.",
     pos_dev_revokeConfirm: "Ha, o'chirish",
     pos_dev_revokePendingText: "Qurilmada yuborilmagan yozuvlar bor: {{count}} ta. Baribir o'chirsangiz, ular kassada qoladi va serverga o'zi yetib bormaydi.",
     pos_dev_revokeAnyway: 'Baribir uzish',

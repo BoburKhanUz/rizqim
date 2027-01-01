@@ -57,7 +57,7 @@ void main() {
 
       expect(byHand(drawer), 62000 * 100);
       for (final (String label, int som) in <(String, int)>[
-        ('Egasiga berildi, xarajat emas', 250000),
+        ('Restoran egasiga berildi, xarajat emas', 250000),
         ('Inkassatsiya, xarajat emas', 100000),
         ('Kuryer puli qaytarildi, xarajat emas', 15000),
         ('Boshqa chiqim', 8000),
@@ -73,7 +73,7 @@ void main() {
       await tapKey(tester, 'x-report');
       await tapButton(tester, 'Chop etish');
       final String slip = p.receipts.last;
-      expect(slip, contains('Egasiga berildi, xarajat'));
+      expect(slip, contains('Restoran egasiga berildi, xarajat'));
       expect(slip, contains('62 000'));
       expect(slip, isNot(contains('Naqd tushum')));
     },
