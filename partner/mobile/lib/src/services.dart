@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:partner_data/partner_data.dart';
 import 'package:url_launcher/url_launcher.dart' as url;
 
+import 'features/stock/photos/paper_photos.dart';
 import 'l10n/l10n.dart';
 import 'platform/alert_platform.dart';
 import 'platform/push.dart';
@@ -24,7 +25,9 @@ class PartnerServices {
     this.fieldTest = false,
     this.serverName = 'fake',
     this.openLink = _open,
+    PaperPhotos? photos,
   }) : language = language ?? LanguageController(),
+       photos = photos ?? PaperPhotos(),
        tokens = TokenSync(server: server, push: push);
 
   final PartnerData? _data;
@@ -68,6 +71,9 @@ class PartnerServices {
 
   /// The server's name for the phone's memory of alerts (`AppConfig.serverName`): `fake` with no server.
   final String serverName;
+
+  /// The camera and the gallery for "Ombor".
+  final PaperPhotos photos;
 
   /// Hands an address to the phone (the browser, the dialer); `false`: nothing opened it.
   final Future<bool> Function(Uri link) openLink;

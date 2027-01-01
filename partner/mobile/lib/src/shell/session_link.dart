@@ -100,6 +100,7 @@ class SessionLink {
         _services.tokens.signedOut();
         _ring(false);
         unawaited(_services.alerts.forget());
+        unawaited(_services.photos.tray.drop());
         ended();
       } else if (before == SessionStage.signedOut) {
         _given = false;

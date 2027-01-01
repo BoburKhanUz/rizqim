@@ -5,6 +5,7 @@ import 'package:partner_data/partner_data.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../features/hours/pause_bar.dart';
+import '../features/orders/order_widgets.dart' show isTight;
 import '../features/settings/routes.dart';
 import '../l10n/l10n.dart';
 import '../registry.dart';
@@ -33,7 +34,9 @@ class ShellPage extends StatelessWidget {
         final Bootstrap? store = session.bootstrap;
         final List<ShellTab> tabs = <ShellTab>[
           for (final ShellTab t in this.tabs)
-            if (t.permission == null || session.can(t.permission!)) t,
+            if ((t.permission == null || session.can(t.permission!)) &&
+                (t.shown?.call(services.data) ?? true))
+              t,
         ];
         return ValueListenableBuilder<String>(
           valueListenable: services.tab,
@@ -46,7 +49,13 @@ class ShellPage extends StatelessWidget {
                 title: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(tr.t(tabs[at].titleKey)),
+                    Text(
+                      tr.t(
+                        // Large letters leave room for one word
+                        (isTight(context) ? tabs[at].labelKey : null) ??
+                            tabs[at].titleKey,
+                      ),
+                    ),
                     if (store != null)
                       Text(
                         store.storeName,
@@ -126,7 +135,7 @@ class ShellPage extends StatelessWidget {
                           NavigationDestination(
                             key: Key('nav-${tab.route}'),
                             icon: Icon(tab.icon),
-                            label: tr.t(tab.titleKey),
+                            label: tr.t(tab.labelKey ?? tab.titleKey),
                           ),
                       ],
                     ),

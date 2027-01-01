@@ -29,7 +29,6 @@ class StockPhotoRepository {
   final PartnerApi _api;
   final SecureKeyValueStore _store;
 
-  /// The person and the store the drafts belong to; `null`: not known yet.
   final ({int user, int store})? Function() _owner;
   final bool Function() _may;
 
@@ -49,6 +48,9 @@ class StockPhotoRepository {
   bool get on => _on && _may();
 
   bool get isForeground => _front;
+
+  /// The person and the store whatever is kept belongs to; `null`: not known yet.
+  ({int user, int store})? get owner => _owner();
 
   /// The work of one branch: the tab and the pages over it look at the same one.
   StockDesk desk(int branchId) =>

@@ -9,9 +9,6 @@ import 'photo_shrink.dart';
 
 /// A photo that was taken or chosen, still to be made ready.
 abstract interface class PickedPhoto {
-  /// What a message calls it.
-  String get name;
-
   /// Makes it ready and leaves no copy of it on the phone. Throws [UnreadablePhoto].
   Future<PaperPhoto> open();
 
@@ -132,9 +129,6 @@ class _File implements PickedPhoto {
   final XFile _file;
 
   String get path => _file.path;
-
-  @override
-  String get name => _file.name;
 
   @override
   Future<PaperPhoto> open() async {

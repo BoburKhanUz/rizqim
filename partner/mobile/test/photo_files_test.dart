@@ -167,7 +167,6 @@ void main() {
         file('${_uuid}123.jpg', <int>[1]),
       ];
       final List<PickedPhoto> picked = await source.choose(4);
-      expect(picked.first.name, 'a.jpg');
       await picked.first.open();
       await expectLater(picked.last.open(), throwsA(isA<UnreadablePhoto>()));
       expect(left(), isEmpty);
