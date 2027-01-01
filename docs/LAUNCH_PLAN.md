@@ -170,6 +170,7 @@ ikkinchi yil oxirida taxminan 1 TB ga yetadi, shuning uchun eski buyurtmalarni a
 | Menyuni rasmdan kiritish | Kod tayyor (PR #112), **o'chiq** (`MENU_PHOTO_ENABLED=0`): qog'oz menyu rasmidan taom, hajm va narxlar ro'yxat bo'lib chiqadi, shubhali qator sariq, bitta tugma bilan menyuga qo'shiladi. Yoqishdan oldin: AI xizmati kaliti va haqiqiy rasmlar bilan `menu-photo:check` ([MENU_PHOTO.md](MENU_PHOTO.md)) |
 | Ombor kirimi rasmdan | Kod tayyor (PR #112), **o'chiq** (`STOCK_PHOTO_ENABLED=0`): nakladnoy yoki bozor ro'yxati rasmidan kirim; qop, bog'lam, kilo, narx sakrashi va ikki marta kiritilgan qog'oz so'raladi; ekrandagi miqdor bilan omborga yoziladigani bir xil. Hamkor mobil ilovasida ham «Ombor» bo'limi bor (PR #114), ilova hali telefonlarga chiqarilmagan, haqiqiy telefonda sinalmagan ([STOCK_PHOTO.md](STOCK_PHOTO.md)) |
 | Kechagi kun | Bajarildi (PR #112): foyda yoki tushum o'tgan haftaning shu kunidan nega farq qilgani, sabablar yig'indisi farqqa teng; sahifa va kechki Telegram xabari; Hamkor mobil ilovasida ham bor (PR #113), ilova hali telefonlarga chiqarilmagan |
+| Cheklarning yangi ko'rinishi | Kod tayyor (PR #115): hisob bitta sodda ko'rinishda, sotuv va oshxona cheklari «Sodda» yoki «To'liq» (kassa sozlamasida tanlanadi), fiskal rejimda sotuv cheki doim to'liq; cheklar rasm bo'lib chiqadi, chizilmasa oddiy harflarda chiqadi. Kassa ilovasining yangi versiyasi bilan qurilmalarga yetadi, **haqiqiy chek printerida sinalmagan** ([HARDWARE_TEST](HARDWARE_TEST.md)) |
 | L | Navbatda |
 
 ## P rejasi (egasi bilan kelishildi, 21.11.2026)
