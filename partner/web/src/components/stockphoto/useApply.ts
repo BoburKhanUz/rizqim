@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { isStaffApiError, newIdempotencyKey, unwrap, useStaffApi } from '@rizqim/staff';
+import { isStaffApiError, newIdempotencyKey, stockIngredientsQuery, unwrap, useStaffApi } from '@rizqim/staff';
 import { useI18n } from '../I18nProvider';
 import { describeError } from '../menu/serverError';
 import { photoKeys, type PhotoKind } from '../photo/kind';
 import type { CheckProps } from '../photo/PhotoFlow';
 import { OTHER_QUANTITY, priceJumps, samePaper, type ApplyBody, type ApplyResult, type SameAs, type StockImport } from './api';
-import { applyBody, isKept, placeErrors, withJumps, type Edits, type Tally } from './check';
+import { applyBody, isKept, placeErrors, withJumps, withTargets, type Edits, type Tally } from './check';
 import { applyImport } from './kind';
 import { sameAsText } from './words';
 
@@ -94,6 +94,7 @@ export function useApply({ kind, current, tally, timezone, setEdits, onRefused, 
       const [other] = Object.keys(byKey).filter((line) => byKey[line]?.quantity === OTHER_QUANTITY);
       if (other !== undefined) {
         const name = tally.rows.find((row) => row.line.key === other)?.target.name ?? '';
+        await readIngredients();
         return refuse([await ask().then(() => t('sph_other_quantity', { name }), (failure: unknown) => describeError(failure, t).message)], {}, other);
       }
       // The message is the sentence of the first field: said once
@@ -105,6 +106,14 @@ export function useApply({ kind, current, tally, timezone, setEdits, onRefused, 
   }
 
   const ask = () => queryClient.fetchQuery({ queryKey: key, queryFn: () => kind.fetchOne(api, current.id), staleTime: 0 });
+
+  // Without them the old ones stay, until a line is opened
+  async function readIngredients() {
+    const query = stockIngredientsQuery(api, current.branch_id);
+    await queryClient.invalidateQueries({ queryKey: query.queryKey, refetchType: 'none' });
+    const now = await queryClient.fetchQuery(query).catch(() => []);
+    setEdits((old) => withTargets(old, now));
+  }
 
   async function send(body: ApplyBody) {
     // Somebody else may have been quicker, on another phone, or our own request before this one arrived after all: then the step says

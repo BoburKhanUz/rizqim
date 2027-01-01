@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createStockReceipt,
   fetchStockIngredients,
@@ -10,6 +10,7 @@ import {
   type StockReceiptSaved,
   type StockReceiptVoided,
 } from '../api/stockReceipts';
+import type { StaffApi } from '../api/client';
 import { costingKeys } from './costing';
 import { useStaffApi } from './context';
 import { stockKeys } from './stock';
@@ -37,10 +38,10 @@ export function useStockPurchases(query: { branch_id: number; from: string; to: 
   });
 }
 
-export function useStockIngredients(branchId: number) {
-  const api = useStaffApi();
-  return useQuery({ queryKey: [...stockKeys.all, 'picker', branchId], queryFn: () => fetchStockIngredients(api, branchId), retry: false });
-}
+export const stockIngredientsQuery = (api: StaffApi, branchId: number) =>
+  queryOptions({ queryKey: [...stockKeys.all, 'picker', branchId], queryFn: () => fetchStockIngredients(api, branchId), retry: false });
+
+export const useStockIngredients = (branchId: number) => useQuery(stockIngredientsQuery(useStaffApi(), branchId));
 
 // A stock-in or a void moves balances, history, the expenses' received sums and (by the price journal) the cost figures
 function useStockMutation<V, R>(run: (variables: V) => Promise<R>, onSuccess?: (result: R) => void) {

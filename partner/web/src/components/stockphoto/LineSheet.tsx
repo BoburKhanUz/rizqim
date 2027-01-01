@@ -85,7 +85,12 @@ export function LineSheet({ line, edit: before, branchId, photo, url, wide, erro
           error={checked && unclear ? t(text.trim() === '' ? 'sph_ingredient_needed' : 'sph_ingredient_choose') : (errors.ingredient_id ?? errors['new.name'] ?? errors.new)}
           onType={(next) => {
             setText(next);
-            if (isNew && next.trim() !== '') set({ target: { id: null, name: next.trim() } });
+            if (!isNew) return;
+            // Emptied, it is as it was before the sheet: its last letter is no name
+            if (next.trim() !== '') return set({ target: { id: null, name: next.trim() } });
+            const others = { ...change };
+            delete others.target;
+            setChange(others);
           }}
           onChoose={(target) => {
             setText(target.name);
