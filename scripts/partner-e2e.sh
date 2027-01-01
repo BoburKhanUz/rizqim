@@ -6,7 +6,7 @@
 #   scripts/partner-e2e.sh -- test/till_first_test.dart      # arguments after `--` go to `dart test`
 #
 # What it starts, all on 127.0.0.1 and on free ports:
-#   Laravel API, Reverb, and two queue workers as in production (--queue=alerts,default,broadcasts; PARTNER_ALERTS_QUEUE=alerts)
+#   Laravel API, Reverb, and the queue workers of production (two --queue=alerts,default,broadcasts; one of photos)
 #   e2e/partner/bin/outside.dart: Google's sign-in, FCM and the SMS gateway, which write down what they are given
 # The partner app is its own data layer (partner/mobile/packages/partner_data) in the tests of e2e/partner. Nobody is
 # called outside this machine: the stack's proxy is a dead end that writes down who came, and one visitor fails the run.
@@ -114,6 +114,8 @@ export PARTNER_ALERTS_QUEUE=alerts FIREBASE_CREDENTIALS='' FIREBASE_CREDENTIALS_
 FIREBASE_CREDENTIALS_JSON="$(php -r '
   openssl_pkey_export(openssl_pkey_new(["private_key_bits" => 2048]), $key);
   echo base64_encode(json_encode(["project_id" => "partner-e2e", "client_email" => "e2e@partner-e2e.test", "private_key" => $key]));')"
+# "Ombor": two fixed papers instead of the service that reads
+export STOCK_PHOTO_ENABLED=1 STOCK_PHOTO_READER=fake
 export SMS_DRIVER=onlinegroup ONLINEGROUP_SMS_BASE_URL="http://127.0.0.1:$OUTSIDE_PORT" ONLINEGROUP_API_KEY
 ONLINEGROUP_API_KEY="$(random)"
 export TELEGRAM_BOT_TOKEN='' TELEGRAM_ALLOW_MOCK_AUTH=false TELEGRAM_WEBHOOK_SECRET SENTRY_LARAVEL_DSN='' SENTRY_DSN=''
@@ -142,17 +144,19 @@ connected="$(php -r '
 log "migrating $DB_NAME"
 php artisan migrate:fresh --force --no-interaction > "$RUN/migrate.log" 2>&1 || { tail -n 30 "$RUN/migrate.log" >&2; die "migrate:fresh failed"; }
 
-# Google's addresses are no settings, on purpose. This run's cached configuration names the stand-in instead
+# Google's addresses are no settings, on purpose. This run's cached configuration names the stand-in instead, and keeps
+# the photos of papers in the run's directory
 php artisan config:cache > "$RUN/config.log" 2>&1 || { tail -n 30 "$RUN/config.log" >&2; die "config:cache failed"; }
 # shellcheck disable=SC2016 # PHP code: the $ are PHP's
 php -r '
-  [, $file, $outside] = $argv;
+  [, $file, $outside, $photos] = $argv;
   require "vendor/autoload.php"; // the cache names classes
   $config = require $file;
   $config["push"]["token_uri"] = "$outside/token";
   $config["push"]["endpoint"] = "$outside/v1/projects/{project}/messages:send";
+  $config["filesystems"]["disks"]["local"]["root"] = $photos;
   file_put_contents($file, "<?php return " . var_export($config, true) . ";\n");
-' "$RUN/config.php" "http://127.0.0.1:$OUTSIDE_PORT"
+' "$RUN/config.php" "http://127.0.0.1:$OUTSIDE_PORT" "$RUN/private"
 
 start() { # name command...  (a session of its own, so that the whole process group can be stopped)
   local name="$1"
@@ -170,13 +174,15 @@ wait_for() { # name url  (any answer will do: Reverb has only a 404 for a plain 
   die "$1 did not come up at $2"
 }
 
-log "starting the API (:$API_PORT), Reverb (:$LIVE_PORT), two workers, Firebase and the SMS gateway (:$OUTSIDE_PORT)"
+log "starting the API (:$API_PORT), Reverb (:$LIVE_PORT), the workers, Firebase and the SMS gateway (:$OUTSIDE_PORT)"
 start outside dart "$E2E/bin/outside.dart" "$OUTSIDE_PORT" "$PROXY_PORT"
 start reverb php artisan reverb:start --host=127.0.0.1 --port="$LIVE_PORT"
 # The queues of docker-compose.yml, in its order; a shorter look at an empty queue than its 3 seconds
 for n in 1 2; do
   start "worker$n" php artisan queue:work --queue=alerts,default,broadcasts --tries=3 --sleep=0.1
 done
+# The compose service `queue-photos`
+start photos php artisan queue:work photos --queue=photos --tries=1 --sleep=0.1
 # The real-time heartbeat of the scheduler; its other jobs are not needed and not run
 # shellcheck disable=SC2016 # the $ are the inner shell's
 start heartbeat bash -c 'while true; do php artisan schedule:test --name=realtime-heartbeat --no-interaction; sleep 15; done'
