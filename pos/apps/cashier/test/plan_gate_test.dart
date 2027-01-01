@@ -264,6 +264,7 @@ void main() {
       'locked: "Sozlamalar yopiq", and the till still takes the payment, prints the receipt and closes the order',
       (WidgetTester tester) async {
         final P22 p = start(locked: true);
+        p.backend.nonFiscal = false;
         p.state.openShift();
         final String uuid = p.state.seedOrder(tableId: 1, guests: 2);
         await pumpHome(tester, p.h);

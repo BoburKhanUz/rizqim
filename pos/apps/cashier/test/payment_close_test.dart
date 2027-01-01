@@ -127,7 +127,7 @@ void main() {
       expect(result, isNotNull);
       expect(result!.bill.uuid, p.backend.bills[order]!.single['uuid']);
       expect(result.orderClosed, isTrue);
-      expect(p.receipts.last, contains('SOTUV CHEKI'));
+      expect(p.receipts.last, contains('Chek #'));
     },
   );
 
@@ -184,7 +184,7 @@ void main() {
       expect(done, isTrue);
       expect(result, isNotNull);
       expect(result!.orderClosed, isTrue);
-      expect(p.receipts.last, contains('SOTUV CHEKI'));
+      expect(p.receipts.last, contains('Chek #'));
     },
   );
 }

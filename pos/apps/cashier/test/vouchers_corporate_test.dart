@@ -61,7 +61,7 @@ void main() {
         expect(tenders(p, order), <String>['voucher', 'cash']);
         expect(v['balance'], '0.00');
         expect(v['status'], 'used');
-        expect(p.receipts.last, contains('SOTUV CHEKI'));
+        expect(p.receipts.last, contains('Chek #'));
         expect(find.byType(PaymentPage), findsNothing);
       },
     );

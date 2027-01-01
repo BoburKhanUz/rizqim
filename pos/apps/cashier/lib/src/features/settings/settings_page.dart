@@ -18,12 +18,14 @@ import '../../shell/routes.dart';
 import '../../shell/unpair_dialog.dart';
 import '../../shell/update_notice.dart';
 import '../billing/cashier_ui.dart';
+import '../billing/receipts.dart';
 import 'cashier_prefs.dart';
+import 'paper_look_card.dart';
 import 'printer_discovery_page.dart';
 import 'zaxira_card.dart';
 
 /// Sozlamalar (13-ekran 17; P3-31: menejerga "Tekshiriladigan yozuvlar"): bootstrap'dagi printerlar (holati, sinov chop etish, xato ishlarni qayta yuborish; shu
-/// qurilmada qog'oz eni va "matnni rasm sifatida"), yangi onlayn buyurtma ovozi, qurilma ma'lumoti va terminalni uzish.
+/// qurilmada qog'oz eni va "matnni rasm sifatida"), cheklar ko'rinishi, yangi onlayn buyurtma ovozi, qurilma ma'lumoti va terminalni uzish.
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
 
@@ -162,6 +164,8 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
           ),
           const SizedBox(height: 16),
+          _paperLook(scope, boot),
+          const SizedBox(height: 16),
           PosCard(
             title: 'Ovoz',
             child: Column(
@@ -200,6 +204,23 @@ class _SettingsPageState extends State<SettingsPage> {
           ScannerCard(scans: scope.services.hardware.scans),
         ],
       ),
+    );
+  }
+
+  Widget _paperLook(PosScope scope, PosBootstrap? boot) {
+    PaperWidth paperOf(PrinterConfig? config) =>
+        config == null ? PaperWidth.mm80 : _prefs.apply(config).paper;
+    PrinterConfig? kitchen;
+    for (final PosPrinterInfo p in boot?.printers ?? const <PosPrinterInfo>[]) {
+      if (p.isKitchen) kitchen ??= scope.printing.configFor(p.id);
+    }
+    return PaperLookCard(
+      header: ReceiptPrinter(scope).header,
+      now: scope.services.now().toStoreTime(),
+      receiptPaper: paperOf(scope.printing.receiptPrinter),
+      kitchenPaper: paperOf(kitchen),
+      fiscalMode:
+          boot != null && (_prefs.fiscalModeOf('${boot.store.id}') ?? false),
     );
   }
 
@@ -243,9 +264,12 @@ class _SettingsPageState extends State<SettingsPage> {
     final int paper = config == null
         ? p.paperWidth
         : (_prefs.paperOf(config.id) ?? p.paperWidth);
-    final bool image = config == null
-        ? p.printAsImage
-        : (_prefs.imageOf(config.id) ?? p.printAsImage);
+    // "Chiroyli" harflarda har qog'oz rasm bo'lib ketadi: bu tanlov faqat "Oddiy" harflarda va yorliq printerida
+    final bool canChoose = _prefs.printerLetters || p.isLabel;
+    final bool image =
+        canChoose &&
+        config != null &&
+        (_prefs.imageOf(config.id) ?? p.printAsImage);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -318,14 +342,15 @@ class _SettingsPageState extends State<SettingsPage> {
                 onSelectionChanged: (Set<int> s) =>
                     unawaited(_prefs.setPaper(config.id, s.first)),
               ),
-              FilterChip(
-                key: ValueKey<String>('image-${p.id}'),
-                label: const Text('Matnni rasm sifatida'),
-                selected: image,
-                materialTapTargetSize: MaterialTapTargetSize.padded,
-                onSelected: (bool v) =>
-                    unawaited(_prefs.setImage(config.id, v)),
-              ),
+              if (canChoose)
+                FilterChip(
+                  key: ValueKey<String>('image-${p.id}'),
+                  label: const Text('Matnni rasm sifatida'),
+                  selected: image,
+                  materialTapTargetSize: MaterialTapTargetSize.padded,
+                  onSelected: (bool v) =>
+                      unawaited(_prefs.setImage(config.id, v)),
+                ),
               RzButton(
                 key: ValueKey<String>('test-print-${p.id}'),
                 label: 'Sinov chop etish',

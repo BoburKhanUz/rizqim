@@ -82,6 +82,7 @@ void main() {
     await pumpHome(tester, p.h);
     exportOn(p);
     await openSection(tester, 'Sozlamalar');
+    await scrollTo(tester, find.byKey(const ValueKey<String>('zaxira-export')));
     expect(find.byKey(const ValueKey<String>('zaxira-card')), findsOneWidget);
 
     await tapReal(tester, find.byKey(const ValueKey<String>('zaxira-export')));
@@ -100,6 +101,7 @@ void main() {
     await pumpHome(tester, p.h);
     exportOn(p);
     await openSection(tester, 'Sozlamalar');
+    await scrollTo(tester, find.byKey(const ValueKey<String>('zaxira-export')));
     String? message;
     await tester.runAsync(() async {
       try {

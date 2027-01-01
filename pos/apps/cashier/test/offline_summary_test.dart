@@ -324,6 +324,7 @@ void main() {
       final Finder button = find.byKey(
         const ValueKey<String>('zaxira-print-summary'),
       );
+      await scrollTo(tester, button);
       expect(find.text('Qisqa hisobotni chop etish'), findsOneWidget);
       await tester.ensureVisible(button);
       await tester.pumpAndSettle();

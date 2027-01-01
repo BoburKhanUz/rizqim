@@ -351,9 +351,14 @@ class _RefundDialogState extends State<_RefundDialog> {
         scope.data,
         refund.fiscal,
       );
-      if (!mounted) return;
       final ReceiptPrinter printer = ReceiptPrinter(scope);
+      final bool fiscalMode = await printer.fiscalModeOf(
+        detail,
+        status: refund.fiscal.status,
+      );
+      if (!mounted) return;
       final FiscalReceipt doc = refundReceiptOf(
+        fiscalMode: fiscalMode,
         refund: refund,
         detail: detail,
         order: widget.order,
@@ -361,9 +366,9 @@ class _RefundDialogState extends State<_RefundDialog> {
         now: scope.services.now(),
         cashier: printer.cashier,
       );
-      await printer.print(
+      await printer.submitReceipt(
         context,
-        (PaperWidth paper) => layoutFiscalReceipt(doc, paper),
+        doc,
         openDrawer: refund.method == 'cash',
       );
       if (!mounted) return;

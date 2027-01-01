@@ -47,7 +47,7 @@ void main() {
       p.backend.announceTicket(order, itemIds: itemsOf(p, order), stationId: 1);
       await wait(tester);
       expect(kitchen(p), hasLength(1));
-      expect(kitchen(p).single, contains('OSH'));
+      expect(kitchen(p).single, contains('Osh  '));
       expect(kitchen(p).single, contains('1-xona'));
       expect(p.backend.kitchenTicketRows.single['printed'], isTrue);
 

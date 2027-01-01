@@ -323,7 +323,7 @@ void main() {
       expect(find.byType(PaymentPage), findsOneWidget);
       await tapKey(tester, 'payment-submit');
       expect(find.byType(PaymentPage), findsNothing);
-      expect(t.receipts.last, contains('SOTUV CHEKI'));
+      expect(t.receipts.last, contains('Chek #'));
       expect(t.receipts.last, contains('Banket paketi: Standart'));
       expect(
         find.byKey(const ValueKey<String>('banquet-settled')),
@@ -800,7 +800,7 @@ void main() {
         final List<String> printed = t.receipts.sublist(t.receipts.length - 2);
         expect(printed[0], contains('QAYTARISH CHEKI'));
         expect(printed[0], contains('8 400 000'));
-        expect(printed[1], contains('SOTUV CHEKI'));
+        expect(printed[1], contains('Chek '));
         expect(printed[1], contains('Bekor qilish haqi'));
         expect(t.p.drawerKicks, 1);
         expect(

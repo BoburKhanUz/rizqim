@@ -70,6 +70,8 @@ class CashierServices {
        hardware = hardware ?? CashierHardware() {
     // Second review N3: what the till prints is dated in the store's zone, not the tablet's
     receiptZone = storeZone;
+    // How the papers look: known before the first of them, whoever asks for it (a locked till prints too)
+    unawaited(CashierPrefs.instance.load());
     final SyncTransport? transport = this.data.offline?.sender.transport;
     if (transport is QrOfflineGuard) qrGuard = transport..attach(this.data);
     // P6 local bridge: from the start (a till reopened offline runs the hub before anyone can sign in)

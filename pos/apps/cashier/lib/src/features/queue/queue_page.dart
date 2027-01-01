@@ -247,7 +247,7 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
         if (now != null &&
             now.isPaid &&
             !(receipt != null && madeElsewhere(receipt))) {
-          await printSale(context, now, null);
+          await printSale(context, now, null, listed: o);
           if (!mounted) return;
           showPosMessage(
             context,
@@ -450,7 +450,7 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
         final PosBillResult r = await _scope.data.billing.fiscalRetry(b.uuid);
         if (r.bill.fiscal.status == 'issued') {
           issued++;
-          if (mounted) await printSale(context, r.bill, null);
+          if (mounted) await printSale(context, r.bill, null, listed: o);
         } else if (r.bill.fiscal.isRefused) {
           refused ??= r.bill.fiscal;
         }

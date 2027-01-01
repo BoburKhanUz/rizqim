@@ -111,7 +111,7 @@ void main() {
       ]);
       // The receipt: one line, its parts below without prices
       final String receipt = p.receipts.firstWhere(
-        (String r) => r.contains('SOTUV CHEKI'),
+        (String r) => r.contains('Chek #'),
       );
       expect(receipt, contains('Lavash kombo'));
       expect(receipt, contains('  Asosiy - Lavash'));
@@ -653,6 +653,7 @@ void main() {
       bill: bill,
       header: header,
       now: DateTime(2026, 10, 22, 18),
+      fiscalMode: true,
     );
     expect(local.lines.first.parts, <String>[
       "1 ta lavash — katta, mol go'shtli",

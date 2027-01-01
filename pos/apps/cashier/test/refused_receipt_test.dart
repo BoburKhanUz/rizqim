@@ -30,6 +30,7 @@ void main() {
     final P22 p = P22();
     p.state.openShift();
     p.backend
+      ..nonFiscal = false
       ..refusedWaysOut = waysOut
       ..fiscalMode = mode;
     return p;

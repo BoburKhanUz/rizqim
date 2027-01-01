@@ -137,9 +137,14 @@ class _VoucherSellDialogState extends State<_VoucherSellDialog> {
           receiptUuid: v.fiscalReceiptUuid,
         ),
       );
-      if (!mounted) return;
       final ReceiptPrinter printer = ReceiptPrinter(scope);
+      final bool fiscalMode = await printer.fiscalModeOf(
+        detail,
+        status: v.fiscalStatus,
+      );
+      if (!mounted) return;
       final FiscalReceipt advance = voucherAdvanceReceiptOf(
+        fiscalMode: fiscalMode,
         voucher: v,
         header: printer.header,
         now: scope.services.now(),
@@ -148,9 +153,9 @@ class _VoucherSellDialogState extends State<_VoucherSellDialog> {
         cardType: sale.cardType,
         transactionId: sale.transactionId,
       );
-      await printer.print(
+      await printer.submitReceipt(
         context,
-        (PaperWidth paper) => layoutFiscalReceipt(advance, paper),
+        advance,
         openDrawer: sale.tender == PosTender.cash,
       );
       if (!mounted) return;

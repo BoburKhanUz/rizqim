@@ -9,6 +9,7 @@ import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../../shell/pos_scope.dart';
 import '../billing/cashier_ui.dart';
+import 'cashier_prefs.dart';
 
 /// Printer nima uchun (sinov chekining turi).
 enum DiscoveryPurpose {
@@ -362,11 +363,13 @@ class _PrinterTestSheetState extends State<PrinterTestSheet> {
   String? _result;
   bool _ok = true;
 
-  PrinterConfig get _config => widget.printer.toConfig(
-    paper: PaperWidth.fromMillimetres(_paper),
-    language: _purpose == DiscoveryPurpose.label
-        ? PrinterLanguage.tspl
-        : PrinterLanguage.escpos,
+  PrinterConfig get _config => CashierPrefs.instance.apply(
+    widget.printer.toConfig(
+      paper: PaperWidth.fromMillimetres(_paper),
+      language: _purpose == DiscoveryPurpose.label
+          ? PrinterLanguage.tspl
+          : PrinterLanguage.escpos,
+    ),
   );
 
   Future<void> _run(Future<PrintJob> Function(PosPrinters p) start) async {

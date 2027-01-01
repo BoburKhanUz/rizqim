@@ -13,6 +13,7 @@ void main() {
   testWidgets('the drawer is kicked before the receipt is read; the receipt then prints without a second '
       'kick', (WidgetTester tester) async {
     final P22 p = P22();
+    p.backend.nonFiscal = false;
     p.state.openShift();
     final String uuid = p.state.seedOrder(tableId: 1, guests: 2);
     await pumpHome(tester, p.h);

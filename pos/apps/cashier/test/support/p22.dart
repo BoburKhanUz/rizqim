@@ -140,6 +140,16 @@ Future<void> tapText(
   await tester.pumpAndSettle();
 }
 
+/// Scrolls the page's lazy list down until [finder] is built.
+Future<void> scrollTo(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(
+    finder,
+    200,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pumpAndSettle();
+}
+
 /// [RzButton] ni yorlig'i bo'yicha bosish (ko'rinmasa — avval aylantiriladi).
 Future<void> tapButton(WidgetTester tester, String label) async {
   final Finder f = buttonLabeled(label).first;

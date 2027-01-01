@@ -7,6 +7,7 @@ import 'package:pos_hardware/pos_hardware.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../../printing/printing_service.dart';
+import '../settings/cashier_prefs.dart';
 import 'order_format.dart';
 
 /// Sex markalari: oshxonaga yuborilgan qatorlar sex (`station_id`) va bosqich bo'yicha markaga bo'linib, shu sexning
@@ -100,9 +101,12 @@ class KitchenTickets {
         (groups[(station, i.roundNo)] ??= <PosOrderItem>[]).add(i);
       }
     }
+    final CashierPrefs prefs = CashierPrefs.instance;
+    final bool tellStation = _severalStations(order, groups, request);
     for (final MapEntry<(int?, int?), List<PosOrderItem>> g in groups.entries) {
-      final PrinterConfig? printer = printing.kitchenPrinterFor(g.key.$1);
-      if (printer == null) continue;
+      final PrinterConfig? config = printing.kitchenPrinterFor(g.key.$1);
+      if (config == null) continue;
+      final PrinterConfig printer = prefs.apply(config);
       final StationTicket ticket = buildStationTicket(
         order,
         g.value,
@@ -115,7 +119,12 @@ class KitchenTickets {
       try {
         final PrintJob job = await printing.printers.print(
           printer,
-          layoutStationTicket(ticket, printer.paper),
+          layoutStationTicket(
+            ticket,
+            printer.paper,
+            look: prefs.kitchenLook,
+            tellStation: tellStation,
+          ),
         );
         issues.watch(printing.printers.queue, job);
         queued.add((g.key.$1, job));
@@ -125,6 +134,30 @@ class KitchenTickets {
       }
     }
     return queued;
+  }
+
+  /// Buyurtma bir necha sexga ketganmi: "Sodda" ko'rinishda ham markalarda sex nomi bo'ladi, aks holda ularni
+  /// ajratib bo'lmaydi.
+  static bool _severalStations(
+    PosOrder order,
+    Map<(int?, int?), List<PosOrderItem>> groups,
+    KitchenTicketRequest? request,
+  ) {
+    final Set<int?> stations = <int?>{
+      for (final (int? station, _) in groups.keys) station,
+    };
+    for (final PosOrderItem i in order.items) {
+      if (!i.wasSent && !(request?.itemIds.contains(i.id) ?? false)) continue;
+      // An online order's line has no station of its own ([_print]): the one on this very paper cooks where it says
+      if (request != null &&
+          i.stationId == null &&
+          request.itemIds.contains(i.id) &&
+          (i.comboParts ?? const <PosComboPart>[]).isEmpty) {
+        continue;
+      }
+      stations.addAll(_stationsOf(i));
+    }
+    return stations.length > 1;
   }
 
   /// Where a line cooks: its own station; a combo's parts, each at its own (an older server does not say where).

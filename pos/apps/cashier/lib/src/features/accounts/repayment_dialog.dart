@@ -67,9 +67,14 @@ class _RepaymentDialogState extends State<_RepaymentDialog> {
       final PosFiscalReceiptDetail? detail = fiscal == null
           ? null
           : await receiptOf(scope.data, fiscal);
-      if (!mounted) return;
       final ReceiptPrinter printer = ReceiptPrinter(scope);
+      final bool fiscalMode = await printer.fiscalModeOf(
+        detail,
+        status: fiscal?.status,
+      );
+      if (!mounted) return;
       final FiscalReceipt doc = creditReceiptOf(
+        fiscalMode: fiscalMode,
         account: r.account,
         entry: r.entries.first,
         detail: detail,
@@ -77,9 +82,9 @@ class _RepaymentDialogState extends State<_RepaymentDialog> {
         now: scope.services.now(),
         cashier: printer.cashier,
       );
-      await printer.print(
+      await printer.submitReceipt(
         context,
-        (PaperWidth paper) => layoutFiscalReceipt(doc, paper),
+        doc,
         openDrawer: _draft.tender == PosTender.cash,
       );
       if (!mounted) return;

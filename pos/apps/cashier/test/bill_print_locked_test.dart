@@ -45,7 +45,7 @@ void main() {
       p.backend.announcePrint(order, bill);
       await wait(tester);
       expect(p.receipts, hasLength(1));
-      expect(p.receipts.single, contains('SCHYOT'));
+      expect(p.receipts.single, contains('Hisob #'));
       expect(claimed(p), <Object?>[FakePosState.deviceUuid]);
 
       // Unlocking catches up: nothing more (it was claimed)

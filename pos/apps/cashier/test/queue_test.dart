@@ -109,7 +109,10 @@ void main() {
     expect(find.text('Fiskal chek kutilmoqda'), findsOneWidget);
     await tapKey(tester, 'fiscal-retry-$uuid');
     expect(find.text('Chek chiqdi va chop etildi.'), findsOneWidget);
-    expect(p.receipts.last, contains('SOTUV CHEKI'));
+    expect(
+      p.receipts.last,
+      contains('Chek #${p.state.orders[uuid]!['short_code']}'),
+    );
     expect(p.state.orders[uuid]!['status'], 'delivered');
     expect(find.textContaining('Fiskal chek kutilmoqda ('), findsNothing);
     expect(find.text('Bugun yopilgan (1)'), findsOneWidget);

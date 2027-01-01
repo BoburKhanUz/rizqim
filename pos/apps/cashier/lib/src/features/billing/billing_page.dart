@@ -1670,6 +1670,7 @@ Future<PrintJob?> printSale(
   BuildContext context,
   PosBill bill,
   PosOrder? order, {
+  PosOpenOrder? listed,
   List<PosRefund> refunds = const <PosRefund>[],
   bool copy = false,
   bool openDrawer = false,
@@ -1688,10 +1689,17 @@ Future<PrintJob?> printSale(
     scope.data,
     bill.fiscal,
   );
+  final bool fiscalMode = await printer.fiscalModeOf(
+    detail,
+    status: bill.fiscal.status,
+    copy: copy,
+  );
   if (!context.mounted) return null;
   final FiscalReceipt doc = saleReceiptOf(
+    fiscalMode: fiscalMode,
     bill: bill,
     order: order,
+    listed: listed,
     detail: detail,
     header: printer.header,
     now: scope.services.now(),
@@ -1699,9 +1707,9 @@ Future<PrintJob?> printSale(
     copy: copy,
     refunds: refunds,
   );
-  return printer.submit(
+  return printer.submitReceipt(
     context,
-    (PaperWidth paper) => layoutFiscalReceipt(doc, paper),
+    doc,
     openDrawer: openDrawer && !kickFirst,
   );
 }
