@@ -10,6 +10,13 @@ enum PaperLook {
   /// Saqlanadigan qiymat.
   final String value;
   final String label;
+
+  static PaperLook? fromValue(String? value) {
+    for (final PaperLook look in values) {
+      if (look.value == value) return look;
+    }
+    return null;
+  }
 }
 
 /// Rasmda chiziladigan shrift: nuqtadagi o'lcham 80 mm ([size]) va 58 mm ([small]) qog'ozda.

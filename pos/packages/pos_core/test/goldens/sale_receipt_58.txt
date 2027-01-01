@@ -63,6 +63,7 @@ B1x2 |JAMI:                  4 480 000|
      |Naqd:                  2 000 000|
      |Karta (Uzcard):        1 480 000|
      |  Tranzaksiya: 612345678901     |
+     |To'lov shakli:           Aralash|
      |--------------------------------|
      |Kassa: VK-000451                |
      |FM: UZ170703100153              |

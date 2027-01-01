@@ -158,6 +158,11 @@ PrintLayout layoutFiscalReceipt(
       w.text('Tranzaksiya: ${p.reference}', indent: 2, font: PaperFont.note);
     }
   }
+  // The fiscal receipt names the form of the payment; one tender already says it
+  final FiscalPaymentForm? form = r.paymentForm;
+  if (r.fiscalMode && form != null && r.payments.length > 1) {
+    w.pair("To'lov shakli:", form.label);
+  }
   if (!r.change.isZero) w.pair('Qaytim:', paperAmount(r.change));
   if (r.remainingDebt != null) {
     w.pair('Qolgan qarz:', paperAmount(r.remainingDebt!), bold: true);
