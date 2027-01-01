@@ -604,7 +604,7 @@ void main() {
   test('the sale receipt puts a combo\'s parts under its server line (single mode)', () {
     final PosBill bill = PosBill.fromJson(
       PosJson.of(<String, Object?>{
-        'uuid': 'b1',
+        'uuid': 'b1000000-0000-4000-8000-000000000001',
         'number': 1,
         'status': 'paid',
         'items': <Object?>[
