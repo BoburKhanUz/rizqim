@@ -285,6 +285,7 @@ class ContractFixturesTest extends TestCase
     {
         foreach (self::STORIES as $name) {
             $data = PartnerContract::response($name)['data'];
+            PartnerContract::assertReasons($data['reasons']);
             $state = StoryState::from($data['state']);
             $this->assertSame($state === StoryState::COMPARED, $data['difference'] !== null, $name);
             $this->assertSame($state === StoryState::OPEN, $data['value'] === null, $name);

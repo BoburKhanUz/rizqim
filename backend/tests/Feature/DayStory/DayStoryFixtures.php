@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Tests\Feature\Stock\Sweep\StockSweepFixtures;
+use Tests\Support\PartnerContract;
 
 /**
  * Two Wednesdays of a restaurant whose Cheeseburger costs 17 000 so'm: 23 December and, a week later, 30 December
@@ -43,7 +44,10 @@ trait DayStoryFixtures
     {
         Cache::flush();
 
-        return $this->ask($user ?? $this->owner, '/owner/reports/day-story' . $query)->assertOk()->json('data');
+        $story = $this->ask($user ?? $this->owner, '/owner/reports/day-story' . $query)->assertOk()->json('data');
+        PartnerContract::assertReasons($story['reasons']);
+
+        return $story;
     }
 
     /** One burger bill per entry, "HH:MM" local time: how many */
