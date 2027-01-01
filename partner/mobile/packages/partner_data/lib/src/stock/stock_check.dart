@@ -70,6 +70,15 @@ class LineEdit {
     answered: answered,
   );
 
+  LineEdit withoutTarget() => LineEdit(
+    skip: skip,
+    unit: unit,
+    quantity: quantity,
+    amount: amount,
+    each: each,
+    answered: answered,
+  );
+
   bool get isEmpty => toJson().isEmpty;
 
   Json toJson() => <String, Object?>{

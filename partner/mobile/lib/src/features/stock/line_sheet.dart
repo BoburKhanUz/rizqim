@@ -202,9 +202,13 @@ class _LineSheetState extends State<_LineSheet> {
                         onChanged: (String text) {
                           _searching = true;
                           final String name = text.trim();
-                          row.target.isNew && name.isNotEmpty
-                              ? _set(LineEdit(target: StockTarget(name: name)))
-                              : setState(() {});
+                          if (!row.target.isNew) return setState(() {});
+                          // Its last letter is no name
+                          name.isEmpty
+                              ? setState(
+                                  () => _change = _change.withoutTarget(),
+                                )
+                              : _set(LineEdit(target: StockTarget(name: name)));
                         },
                       ),
                     ),
@@ -236,7 +240,6 @@ class _LineSheetState extends State<_LineSheet> {
                       field: (InputDecoration decoration) => DecimalField(
                         key: const Key('sheet-quantity'),
                         value: _emptied ? _change.quantity!.text : row.quantity,
-                        decimals: row.unit.unit == StockUnit.piece ? 0 : 3,
                         decoration: decoration,
                         onChanged: (String? v) =>
                             _set(LineEdit(quantity: Typed(v))),
@@ -252,7 +255,6 @@ class _LineSheetState extends State<_LineSheet> {
                         field: (InputDecoration decoration) => DecimalField(
                           key: const Key('sheet-each'),
                           value: row.eachTyped,
-                          decimals: ask.unit == StockUnit.piece ? 0 : 3,
                           decoration: decoration,
                           onChanged: (String? v) {
                             if (_emptied) _change = _change.withoutQuantity();

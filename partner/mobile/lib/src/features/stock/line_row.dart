@@ -150,7 +150,6 @@ class _LineRowState extends State<LineRow> {
             OpenPlace.quantity,
             label: question,
             value: row.quantityTyped,
-            whole: row.unit.unit == StockUnit.piece,
             onChanged: (String? v) =>
                 widget.onEdit(LineEdit(quantity: Typed(v))),
           ),
@@ -166,7 +165,6 @@ class _LineRowState extends State<LineRow> {
             OpenPlace.each,
             label: eachQuestion(tr, ask),
             value: row.eachTyped,
-            whole: ask.unit == StockUnit.piece,
             onChanged: (String? v) => widget.onEdit(LineEdit(each: Typed(v))),
           ),
         ],
@@ -179,7 +177,6 @@ class _LineRowState extends State<LineRow> {
     OpenPlace place, {
     required String label,
     required String? value,
-    required bool whole,
     required ValueChanged<String?> onChanged,
   }) {
     final RzColors c = context.rz;
@@ -195,7 +192,6 @@ class _LineRowState extends State<LineRow> {
         child: DecimalField(
           key: Key('field-${widget.row.line.key}-${place.name}'),
           value: value,
-          decimals: whole ? 0 : 3,
           focusNode: widget.field(place),
           next: TextInputAction.next,
           onNext: () => widget.onNext(place),

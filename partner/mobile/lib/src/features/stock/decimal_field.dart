@@ -24,7 +24,7 @@ class DecimalField extends StatefulWidget {
   final String? value;
   final ValueChanged<String?> onChanged;
 
-  /// 2 for so'm, 0 for what is counted in whole pieces.
+  /// 2 for so'm, 3 for a quantity: of pieces too, or "1,5" of them would be fifteen.
   final int decimals;
   final FocusNode? focusNode;
   final InputDecoration? decoration;
@@ -69,7 +69,7 @@ class _DecimalFieldState extends State<DecimalField> {
   Widget build(BuildContext context) => TextField(
     controller: _text,
     focusNode: widget.focusNode,
-    keyboardType: TextInputType.numberWithOptions(decimal: widget.decimals > 0),
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
     textInputAction: widget.next,
     autocorrect: false,
     enableSuggestions: false,
@@ -84,16 +84,12 @@ class _DecimalFieldState extends State<DecimalField> {
     ),
     // The question above it stays in sight too
     scrollPadding: const EdgeInsets.fromLTRB(20, 96, 20, 40),
-    onChanged: (String text) =>
-        widget.onChanged(_mine = typedDecimal(text, widget.decimals)),
+    onChanged: (String text) => widget.onChanged(
+      _mine = Decimals.typed(text, decimals: widget.decimals),
+    ),
     onEditingComplete: widget.onNext,
   );
 }
-
-/// As `Decimals.typed`; of whole pieces nothing after the comma is taken.
-String? typedDecimal(String raw, int decimals) => decimals > 0
-    ? Decimals.typed(raw, decimals: decimals)
-    : Decimals.typed(raw.split(RegExp('[.,]')).first);
 
 /// Groups the digits while they are typed and keeps the cursor behind the same one.
 class DecimalFormatter extends TextInputFormatter {
@@ -109,7 +105,7 @@ class DecimalFormatter extends TextInputFormatter {
     TextEditingValue before,
     TextEditingValue now,
   ) {
-    final String? value = typedDecimal(now.text, _decimals);
+    final String? value = Decimals.typed(now.text, decimals: _decimals);
     final String text = value == null ? '' : decimalText(_tr, value);
     final int cursor = now.selection.end < 0
         ? now.text.length

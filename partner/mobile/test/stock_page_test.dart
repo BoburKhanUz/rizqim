@@ -535,19 +535,83 @@ void main() {
       await closeApp(t, w);
     });
 
-    testWidgets('pieces are whole', (t) async {
+    testWidgets('a comma stays one key by key and pasted, of pieces too', (
+      t,
+    ) async {
       final ShellWorld w = ShellWorld();
       stockOn(w);
-      w.server.stockPhotos.next.add(FakeStockPhotos.marketList);
+      w.server.stockPhotos.next.add(
+        FakePaper(<Map<String, Object?>>[
+          ...FakeStockPhotos.marketList.lines,
+          FakeStockPhotos.line(
+            'Стакан',
+            'Stakan',
+            null,
+            '90000',
+            unit: 'piece',
+            base: 'piece',
+            pack: ('2', 'box', 'quti', null),
+            ask: 'pack',
+          ),
+        ]),
+      );
       await openStock(t, w);
       await readPaper(t, w);
+      const Map<String, String> pasted = <String, String>{
+        '1,5': '1.5',
+        '1.5': '1.5',
+        '1 500': '1500',
+      };
+      Future<void> both(String field, String? Function() value) async {
+        for (final String keys in const <String>['1,5', '1.5']) {
+          await typeIn(t, field, '');
+          await typeKeys(t, field, keys);
+          expect(value(), '1.5', reason: '$field: $keys');
+        }
+        for (final MapEntry<String, String> one in pasted.entries) {
+          await typeIn(t, field, '');
+          await typeIn(t, field, one.key);
+          expect(value(), one.value, reason: '$field: ${one.key} pasted');
+        }
+      }
+
+      // "How many pieces in one sack", in the list
+      final StockRow cups = rowOf(w, 'Stakan');
+      final String each = fieldOf(cups, OpenPlace.each);
+      await t.ensureVisible(_key(each));
+      await both(each, () => rowOf(w, 'Stakan').eachTyped);
+
+      // The quantity, in the sheet
       final StockRow salt = rowOf(w, 'Tuz');
       await openLine(t, salt);
-      await typeIn(t, 'sheet-quantity', '1,5');
-      expect(find.text('1,5'), findsOneWidget);
       await tapKey(t, 'unit-piece');
-      await typeIn(t, 'sheet-quantity', '12,5');
-      expect(find.text('12'), findsOneWidget);
+      await both('sheet-quantity', () {
+        final EditableText field = t.widget<EditableText>(
+          find.descendant(
+            of: _key('sheet-quantity'),
+            matching: find.byType(EditableText),
+          ),
+        );
+        expect(field.keyboardType.decimal, isTrue);
+        return Decimals.typed(field.controller.text);
+      });
+      await closeApp(t, w);
+    });
+
+    testWidgets('the name of a new ingredient, cleared letter by letter, is '
+        'asked for; left so, it is the one before', (t) async {
+      final ShellWorld w = ShellWorld();
+      stockOn(w);
+      await openStock(t, w);
+      await readPaper(t, w);
+      await openLine(t, rowOf(w, 'Tomat pastasi'));
+      for (final String text in const <String>['Tom', 'To', 'T', '']) {
+        await typeIn(t, 'sheet-name', text);
+      }
+      await tapKey(t, 'sheet-save');
+      expect(_key('sheet-save'), findsOneWidget);
+      await goBack(t);
+      expect(rowOf(w, 'Tomat pastasi').target.isNew, isTrue);
       await closeApp(t, w);
     });
 

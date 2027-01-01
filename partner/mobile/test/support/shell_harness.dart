@@ -156,6 +156,28 @@ Future<void> typeIn(WidgetTester tester, String key, String text) async {
   await settle(tester);
 }
 
+/// Key by key at the end, as the keyboard of a phone sends them: after what the field made of those before.
+Future<void> typeKeys(WidgetTester tester, String key, String keys) async {
+  final Finder field = find.byKey(Key(key));
+  await tester.showKeyboard(field);
+  final TextEditingController shown = tester
+      .widget<EditableText>(
+        find.descendant(of: field, matching: find.byType(EditableText)),
+      )
+      .controller;
+  for (final String one in keys.split('')) {
+    final String text = '${shown.text}$one';
+    tester.testTextInput.updateEditingValue(
+      TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      ),
+    );
+    await tester.pump();
+  }
+  await settle(tester);
+}
+
 /// The number and the code, as a person does it.
 Future<void> signInByHand(
   WidgetTester tester,
