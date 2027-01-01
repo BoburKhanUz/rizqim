@@ -44,12 +44,13 @@ export const withEdit = (edits: Edits, line: StockLine, change: Partial<LineEdit
 
 export const targetOf = ({ id, name, base_unit }: StockIngredient): Target => ({ id, name, base: base_unit });
 
-// The chosen ingredients as the store room has them now: one may be kept in another unit
+// The chosen ingredients as the store room has them now: one may be kept in another unit, and a new one may be there
 export const withTargets = (edits: Edits, all: readonly StockIngredient[]): Edits => ({
   ...edits,
   lines: Object.fromEntries(
     Object.entries(edits.lines).map(([key, edit]) => {
-      const now = all.find((one) => one.id === edit.target?.id);
+      const chosen = edit.target;
+      const now = chosen && all.find((one) => (chosen.id === null ? plain(one.name) === plain(chosen.name) : one.id === chosen.id));
       return [key, now ? { ...edit, target: targetOf(now) } : edit];
     }),
   ),

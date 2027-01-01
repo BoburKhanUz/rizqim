@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTranslator } from '@/i18n';
 import type { ApplyLine, StockLine } from './api';
-import { applyBody, chosenOption, matching, difference, editOf, isKept, isYellow, NO_EDITS, placeErrors, rowOf, tally, withEdit, withJumps, type Edits, type LineEdit } from './check';
+import { applyBody, chosenOption, matching, difference, editOf, isKept, isYellow, NO_EDITS, placeErrors, rowOf, tally, withEdit, withJumps, withTargets, type Edits, type LineEdit } from './check';
 import { decimalText, over, times, typed } from './decimal';
 import { stockDraft } from './draft';
 import { mainWords, optionText, paperLine, paperOf, quantityText, reasonsOf, secondLine, subtitle } from './words';
@@ -461,5 +461,11 @@ describe('the ingredient that is looked for', () => {
   it('is found first by its whole name, then by its beginning', () => {
     expect(matching(store, 'un').map((one) => one.name)).toEqual(['Un', 'Un (oliy nav)', 'Unabi', 'Makaron uni', 'Qovun']);
     expect(matching(store, 'qov').map((one) => one.name)).toEqual(['Qovun']);
+  });
+
+  it('is the one a typed name has in the store by now', () => {
+    const after = (name: string) => editOf(meat, withTargets(withEdit(NO_EDITS, meat, { target: { id: null, name } }), [{ id: 90, name: "Ko‘k PIYOZ", base_unit: 'kg' }]))?.target;
+    expect(after("ko'k piyoz")).toEqual({ id: 90, name: "Ko‘k PIYOZ", base: 'kg' });
+    expect(after("ko'k")).toEqual({ id: null, name: "ko'k" });
   });
 });

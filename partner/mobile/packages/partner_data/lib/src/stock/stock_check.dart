@@ -170,7 +170,7 @@ class StockEdits {
         },
       );
 
-  /// The chosen ingredients as the store room has them now: one may be kept in another unit.
+  /// The chosen ingredients as the store room has them now: one may be kept in another unit, and a new one may be there.
   StockEdits withTargets(List<StockTarget> all) => StockEdits(
     lines: <String, ({String of, LineEdit edit})>{
       for (final MapEntry<String, ({String of, LineEdit edit})> e
@@ -180,7 +180,7 @@ class StockEdits {
           edit: e.value.edit.withChange(
             LineEdit(
               target: all
-                  .where((StockTarget t) => t.id == e.value.edit.target?.id)
+                  .where((StockTarget t) => _isSame(t, e.value.edit.target))
                   .firstOrNull,
             ),
           ),
@@ -188,6 +188,12 @@ class StockEdits {
     },
     jumps: _jumps,
   );
+
+  static bool _isSame(StockTarget there, StockTarget? chosen) =>
+      chosen != null &&
+      (chosen.isNew
+          ? plainName(there.name) == plainName(chosen.name)
+          : there.id == chosen.id);
 
   PriceJump? jumpOf(StockRow row) {
     final ({String as, PriceJump jump})? found = _jumps[row.line.key];
@@ -694,6 +700,11 @@ bool isKept(Json body, List<ReceiptLine> kept) {
   final Map<String, int> byName = <String, int>{
     for (final ReceiptLine l in kept) plainName(l.name ?? ''): l.ingredientId,
   };
+  int? idOf(Json l) =>
+      intOf(l['ingredient_id']) ??
+      byName[plainName(stringOf(jsonOf(l['new'])?['name']) ?? '')];
+  // The server finds a new one in the store under another spelling too: it is the one nobody else asked for
+  final Set<int> others = byName.values.toSet()..removeAll(sent.map(idOf));
   final Map<int, (BigInt, BigInt)> left = <int, (BigInt, BigInt)>{};
   void add(int id, String? quantity, String? amount, int sign) {
     final (BigInt q, BigInt a) = left[id] ?? (BigInt.zero, BigInt.zero);
@@ -709,9 +720,8 @@ bool isKept(Json body, List<ReceiptLine> kept) {
     add(l.ingredientId, l.quantity, l.amount, 1);
   }
   for (final Json l in sent) {
-    final String name = stringOf(jsonOf(l['new'])?['name']) ?? '';
     add(
-      intOf(l['ingredient_id']) ?? byName[plainName(name)] ?? 0,
+      idOf(l) ?? (others.length == 1 ? others.single : 0),
       stringOf(l['stock_quantity']),
       money ? stringOf(l['amount']) : null,
       -1,
