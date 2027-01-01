@@ -1,8 +1,10 @@
 import '../../l10n/l10n.dart';
+import 'day_story_l10n.dart';
 
 /// Texts of the `today` feature. Keys start with `today.`; every text is written in the three languages
 /// (test/l10n_test.dart checks it).
 const L10nTable todayL10n = <String, L10nText>{
+  ...dayStoryL10n,
   'today.title': L10nText(uz: 'Bugun', ru: 'Сегодня', en: 'Today'),
   'today.scope': L10nText(
     uz: '{day} · {branch}',

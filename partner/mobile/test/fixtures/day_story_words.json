@@ -1,0 +1,4809 @@
+{
+ "texts": {
+  "ds_title": {
+   "uz": "Kechagi kun",
+   "ru": "Вчерашний день",
+   "en": "Yesterday"
+  },
+  "ds_profit": {
+   "uz": "Foyda",
+   "ru": "Прибыль",
+   "en": "Profit"
+  },
+  "ds_revenue": {
+   "uz": "Taomlar tushumi",
+   "ru": "Выручка с блюд",
+   "en": "Dish sales"
+  },
+  "ds_cardProfit": {
+   "uz": "Kechagi kun, foyda",
+   "ru": "Вчерашний день, прибыль",
+   "en": "Yesterday, profit"
+  },
+  "ds_cardRevenue": {
+   "uz": "Kechagi kun, taomlar tushumi",
+   "ru": "Вчерашний день, выручка с блюд",
+   "en": "Yesterday, dish sales"
+  },
+  "ds_more": {
+   "uz": "{{sum}} ko'p",
+   "ru": "на {{sum}} больше",
+   "en": "{{sum}} more"
+  },
+  "ds_less": {
+   "uz": "{{sum}} kam",
+   "ru": "на {{sum}} меньше",
+   "en": "{{sum}} less"
+  },
+  "ds_same": {
+   "uz": "Deyarli o'zgarmadi",
+   "ru": "Почти не изменилось",
+   "en": "Almost no change"
+  },
+  "ds_whyMore": {
+   "uz": "Nega ko'paydi",
+   "ru": "Почему больше",
+   "en": "Why it went up"
+  },
+  "ds_whyLess": {
+   "uz": "Nega kamaydi",
+   "ru": "Почему меньше",
+   "en": "Why it went down"
+  },
+  "ds_noBigReason": {
+   "uz": "Bitta katta sabab topilmadi.",
+   "ru": "Одной большой причины не нашлось.",
+   "en": "No single big reason was found."
+  },
+  "ds_other": {
+   "uz": "Boshqa sabablar",
+   "ru": "Другие причины",
+   "en": "Other reasons"
+  },
+  "ds_noBase": {
+   "uz": "Solishtirib bo'lmaydi: oldingi to'rt haftaning shu kunida sotuv bo'lmagan yoki bayram bo'lgan.",
+   "ru": "Сравнить не с чем: в этот день недели за последние четыре недели продаж не было или был праздник.",
+   "en": "Nothing to compare with: on this weekday in the last four weeks there were no sales, or it was a holiday."
+  },
+  "ds_noSales": {
+   "uz": "Bu kuni sotuv bo'lmagan",
+   "ru": "В этот день продаж не было",
+   "en": "There were no sales on this day"
+  },
+  "ds_open": {
+   "uz": "Smena hali yopilmagan",
+   "ru": "Смена ещё не закрыта",
+   "en": "The shift is not closed yet"
+  },
+  "ds_openText": {
+   "uz": "Smena yopilgach, kun natijasi shu yerda ko'rinadi.",
+   "ru": "Когда смену закроют, итог дня появится здесь.",
+   "en": "Once the shift is closed, the day's result appears here."
+  },
+  "ds_unit_piece": {
+   "uz": "{{n}} ta",
+   "ru": "{{n}} шт.",
+   "en": "{{n}}"
+  },
+  "ds_unit_kg": {
+   "uz": "{{n}} kg",
+   "ru": "{{n}} кг",
+   "en": "{{n}} kg"
+  },
+  "ds_unit_l": {
+   "uz": "{{n}} l",
+   "ru": "{{n}} л",
+   "en": "{{n}} l"
+  },
+  "ds_per_piece": {
+   "uz": "Donasi",
+   "ru": "за штуку",
+   "en": "One piece"
+  },
+  "ds_per_kg": {
+   "uz": "Kilosi",
+   "ru": "за килограмм",
+   "en": "A kilogram"
+  },
+  "ds_per_l": {
+   "uz": "Litri",
+   "ru": "за литр",
+   "en": "A litre"
+  },
+  "ds_sold": {
+   "uz": "{{n}} sotilgan.",
+   "ru": "Продано {{n}}.",
+   "en": "{{n}} sold."
+  },
+  "ds_soldNone": {
+   "uz": "Bu kuni sotilmagan.",
+   "ru": "В этот день не продавалось.",
+   "en": "None sold on this day."
+  },
+  "ds_before": {
+   "uz": "{{when}} {{n}} edi.",
+   "ru": "{{when}} было {{n}}.",
+   "en": "{{when}} it was {{n}}."
+  },
+  "ds_beforeNone": {
+   "uz": "{{when}} sotilmagan.",
+   "ru": "{{when}} не продавалось.",
+   "en": "{{when}} none were sold."
+  },
+  "ds_soldBefore": {
+   "uz": "{{when}} {{n}} sotilgan.",
+   "ru": "{{when}} продано {{n}}.",
+   "en": "{{when}} it sold {{n}}."
+  },
+  "ds_lossMore": {
+   "uz": "Zarar keltiradigan {{name}} ko'p sotildi",
+   "ru": "Убыточное блюдо {{name}}: продано больше",
+   "en": "Loss-making {{name}} sold more"
+  },
+  "ds_lossLess": {
+   "uz": "Zarar keltiradigan {{name}} kam sotildi",
+   "ru": "Убыточное блюдо {{name}}: продано меньше",
+   "en": "Loss-making {{name}} sold less"
+  },
+  "ds_lossSold": {
+   "uz": "{{before}} edi, {{now}} sotildi.",
+   "ru": "Было {{before}}, продано {{now}}.",
+   "en": "It was {{before}}, now {{now}} sold."
+  },
+  "ds_lossNew": {
+   "uz": "Oldin sotilmagan edi, {{now}} sotildi.",
+   "ru": "Раньше не продавалось, продано {{now}}.",
+   "en": "None were sold before, now {{now}} sold."
+  },
+  "ds_lossNone": {
+   "uz": "{{before}} edi, bu kuni sotilmadi.",
+   "ru": "Было {{before}}, в этот день не продавалось.",
+   "en": "It was {{before}}, none sold on this day."
+  },
+  "ds_loss_piece": {
+   "uz": "Har biri {{sum}} zarar keltiradi.",
+   "ru": "Каждая штука приносит убыток {{sum}}.",
+   "en": "Each one loses {{sum}}."
+  },
+  "ds_loss_kg": {
+   "uz": "Har kilosi {{sum}} zarar keltiradi.",
+   "ru": "Каждый килограмм приносит убыток {{sum}}.",
+   "en": "Each kilogram loses {{sum}}."
+  },
+  "ds_loss_l": {
+   "uz": "Har litri {{sum}} zarar keltiradi.",
+   "ru": "Каждый литр приносит убыток {{sum}}.",
+   "en": "Each litre loses {{sum}}."
+  },
+  "ds_soldOut": {
+   "uz": "{{name}} erta tugadi",
+   "ru": "{{name}}: закончилось рано",
+   "en": "{{name}} ran out early"
+  },
+  "ds_soldOutAt": {
+   "uz": "{{at}} dan keyin sotilmagan.",
+   "ru": "После {{at}} не продавалось.",
+   "en": "Not sold after {{at}}."
+  },
+  "ds_notOnSale": {
+   "uz": "{{name}} sotuvda bo'lmadi",
+   "ru": "{{name}}: не было в продаже",
+   "en": "{{name}} was not on sale"
+  },
+  "ds_notOnSaleText": {
+   "uz": "Kun bo'yi buyurtma qilib bo'lmagan.",
+   "ru": "Весь день нельзя было заказать.",
+   "en": "It could not be ordered all day."
+  },
+  "ds_dishMore": {
+   "uz": "{{name}} ko'p sotildi",
+   "ru": "{{name}}: продано больше",
+   "en": "{{name}} sold more"
+  },
+  "ds_dishLess": {
+   "uz": "{{name}} kam sotildi",
+   "ru": "{{name}}: продано меньше",
+   "en": "{{name}} sold less"
+  },
+  "ds_channel_hall": {
+   "uz": "Zalda buyurtma",
+   "ru": "в зале",
+   "en": "Dine-in"
+  },
+  "ds_channel_takeaway": {
+   "uz": "Olib ketish",
+   "ru": "навынос",
+   "en": "Takeaway"
+  },
+  "ds_channel_aggregator": {
+   "uz": "Agregator buyurtmasi",
+   "ru": "из агрегаторов",
+   "en": "Aggregator"
+  },
+  "ds_channel_online": {
+   "uz": "Onlayn buyurtma",
+   "ru": "онлайн",
+   "en": "Online"
+  },
+  "ds_channelMore": {
+   "uz": "{{channel}} ko'paydi",
+   "ru": "Заказов {{channel}} стало больше",
+   "en": "{{channel}} orders went up"
+  },
+  "ds_channelLess": {
+   "uz": "{{channel}} kamaydi",
+   "ru": "Заказов {{channel}} стало меньше",
+   "en": "{{channel}} orders went down"
+  },
+  "ds_orders": {
+   "uz": "{{n}} ta.",
+   "ru": "Заказов: {{n}}.",
+   "en": "Orders: {{n}}."
+  },
+  "ds_discountMore": {
+   "uz": "Chegirma ko'p berildi",
+   "ru": "Скидок дали больше",
+   "en": "More discounts were given"
+  },
+  "ds_discountLess": {
+   "uz": "Chegirma kam berildi",
+   "ru": "Скидок дали меньше",
+   "en": "Fewer discounts were given"
+  },
+  "ds_discountNow": {
+   "uz": "{{sum}} berilgan.",
+   "ru": "Дали {{sum}}.",
+   "en": "{{sum}} given."
+  },
+  "ds_discountNone": {
+   "uz": "Bu kuni chegirma bo'lmagan.",
+   "ru": "В этот день скидок не было.",
+   "en": "No discounts on this day."
+  },
+  "ds_discountBeforeNone": {
+   "uz": "O'tgan safar chegirma bo'lmagan.",
+   "ru": "В прошлый раз скидок не было.",
+   "en": "Last time there were none."
+  },
+  "ds_priceUp": {
+   "uz": "{{name}} narxi oshdi",
+   "ru": "{{name}}: цена выросла",
+   "en": "{{name}} price went up"
+  },
+  "ds_priceDown": {
+   "uz": "{{name}} narxi tushdi",
+   "ru": "{{name}}: цена снизилась",
+   "en": "{{name}} price went down"
+  },
+  "ds_priceUpText": {
+   "uz": "{{from}} dan {{to}} so'mga chiqqan. Shundan keyin bu kuni {{n}} sotilgan.",
+   "ru": "Была {{from}}, стала {{to}} сум. После этого за день продано {{n}}.",
+   "en": "From {{from}} to {{to}} UZS. After that {{n}} sold on this day."
+  },
+  "ds_priceDownText": {
+   "uz": "{{from}} dan {{to}} so'mga tushgan. Shundan keyin bu kuni {{n}} sotilgan.",
+   "ru": "Была {{from}}, стала {{to}} сум. После этого за день продано {{n}}.",
+   "en": "From {{from}} to {{to}} UZS. After that {{n}} sold on this day."
+  },
+  "ds_dearer": {
+   "uz": "{{name}} qimmatlashdi",
+   "ru": "{{name}}: стало дороже",
+   "en": "{{name}} got dearer"
+  },
+  "ds_cheaper": {
+   "uz": "{{name}} arzonlashdi",
+   "ru": "{{name}}: стало дешевле",
+   "en": "{{name}} got cheaper"
+  },
+  "ds_dearerText": {
+   "uz": "{{per}} {{from}} dan {{to}} so'mga chiqqan, {{n}} ishlatilgan.",
+   "ru": "Цена {{per}} была {{from}}, стала {{to}} сум, ушло {{n}}.",
+   "en": "{{per}} went from {{from}} to {{to}} UZS, {{n}} used."
+  },
+  "ds_cheaperText": {
+   "uz": "{{per}} {{from}} dan {{to}} so'mga tushgan, {{n}} ishlatilgan.",
+   "ru": "Цена {{per}} была {{from}}, стала {{to}} сум, ушло {{n}}.",
+   "en": "{{per}} went from {{from}} to {{to}} UZS, {{n}} used."
+  },
+  "ds_costUp": {
+   "uz": "Taomlar tannarxi oshdi",
+   "ru": "Себестоимость блюд выросла",
+   "en": "Dishes cost more to make"
+  },
+  "ds_costDown": {
+   "uz": "Taomlar tannarxi tushdi",
+   "ru": "Себестоимость блюд снизилась",
+   "en": "Dishes cost less to make"
+  },
+  "ds_costUpText": {
+   "uz": "Shuncha taomga o'tgan safardagidan ko'proq masalliq puli ketgan.",
+   "ru": "На столько же блюд ушло больше денег за продукты, чем в прошлый раз.",
+   "en": "The same dishes took more money for ingredients than last time."
+  },
+  "ds_costDownText": {
+   "uz": "Shuncha taomga o'tgan safardagidan kamroq masalliq puli ketgan.",
+   "ru": "На столько же блюд ушло меньше денег за продукты, чем в прошлый раз.",
+   "en": "The same dishes took less money for ingredients than last time."
+  },
+  "ds_profitPart": {
+   "uz": "Taxminiy foyda",
+   "ru": "Примерная прибыль",
+   "en": "Estimated profit"
+  },
+  "ds_cardProfitPart": {
+   "uz": "Kechagi kun, taxminiy foyda",
+   "ru": "Вчерашний день, примерная прибыль",
+   "en": "Yesterday, estimated profit"
+  },
+  "ds_coverage": {
+   "uz": "Tannarxi kiritilgan taomlar bo'yicha: sotuvning {{n}} %",
+   "ru": "По блюдам, у которых указана себестоимость: {{n}} % продаж",
+   "en": "From dishes with a known cost: {{n}}% of sales"
+  },
+  "ds_knownOnBoth": {
+   "uz": "Faqat retsepti o'zgarmagan taomlar solishtirildi.",
+   "ru": "Сравнили только блюда, у которых рецепт не менялся.",
+   "en": "Only dishes whose recipe did not change were compared."
+  },
+  "ds_refunded": {
+   "uz": "Qaytarilgan pul ayirilmagan: {{sum}}",
+   "ru": "Возвращённые деньги не вычтены: {{sum}}",
+   "en": "Refunds are not taken off: {{sum}}"
+  },
+  "ds_holiday": {
+   "uz": "Bu kuni bayram edi.",
+   "ru": "В этот день был праздник.",
+   "en": "This day was a holiday."
+  },
+  "ds_baseOpen": {
+   "uz": "Solishtirib bo'lmaydi: {{day}} kunidagi smena hali yopilmagan.",
+   "ru": "Сравнить не с чем: смена за день «{{day}}» ещё не закрыта.",
+   "en": "Nothing to compare with: the shift of {{day}} is not closed yet."
+  },
+  "ds_future": {
+   "uz": "Bu kun hali kelmagan",
+   "ru": "Этот день ещё не наступил",
+   "en": "This day has not come yet"
+  },
+  "ds_branchClosed": {
+   "uz": "{{name}}: sotuv bo'lmadi",
+   "ru": "{{name}}: продаж не было",
+   "en": "{{name}}: no sales"
+  },
+  "ds_branchClosedText": {
+   "uz": "{{when}} bu filialda sotuv bo'lgan.",
+   "ru": "{{when}} в этом филиале продажи были.",
+   "en": "{{when}} this branch had sales."
+  },
+  "ds_branchOpened": {
+   "uz": "{{name}}: sotuv qo'shildi",
+   "ru": "{{name}}: добавились продажи",
+   "en": "{{name}}: sales added"
+  },
+  "ds_branchOpenedText": {
+   "uz": "{{when}} bu filialda sotuv bo'lmagan.",
+   "ru": "{{when}} в этом филиале продаж не было.",
+   "en": "{{when}} this branch had no sales."
+  },
+  "ds_takenOff": {
+   "uz": "{{name}} sotuvdan olindi",
+   "ru": "{{name}}: сняли с продажи",
+   "en": "{{name}} was taken off sale"
+  },
+  "ds_takenOffAt": {
+   "uz": "{{at}} dan keyin sotilmagan.",
+   "ru": "После {{at}} не продавалось.",
+   "en": "Not sold after {{at}}."
+  },
+  "ds_soldAfter": {
+   "uz": "{{when}} shu soatdan keyin {{n}} sotilgan.",
+   "ru": "{{when}} после этого часа продано {{n}}.",
+   "en": "{{when}} it sold {{n}} after that hour."
+  },
+  "ds_ordersBefore": {
+   "uz": "{{when}} {{n}} ta edi.",
+   "ru": "{{when}} было {{n}}.",
+   "en": "{{when}} it was {{n}}."
+  },
+  "ds_ordersNone": {
+   "uz": "Bu kuni bunday buyurtma bo'lmagan.",
+   "ru": "В этот день таких заказов не было.",
+   "en": "No such orders on this day."
+  },
+  "ds_ordersBeforeNone": {
+   "uz": "{{when}} bunday buyurtma bo'lmagan.",
+   "ru": "{{when}} таких заказов не было.",
+   "en": "{{when}} there were no such orders."
+  },
+  "ds_bill_hall": {
+   "uz": "Zalda",
+   "ru": "в зале",
+   "en": "Dine-in"
+  },
+  "ds_bill_takeaway": {
+   "uz": "Olib ketishda",
+   "ru": "навынос",
+   "en": "Takeaway"
+  },
+  "ds_bill_aggregator": {
+   "uz": "Agregatorda",
+   "ru": "в агрегаторах",
+   "en": "Aggregator"
+  },
+  "ds_bill_online": {
+   "uz": "Onlayn buyurtmada",
+   "ru": "онлайн",
+   "en": "Online"
+  },
+  "ds_billUp": {
+   "uz": "{{channel}} o'rtacha chek kattalashdi",
+   "ru": "Средний чек {{channel}} вырос",
+   "en": "{{channel}} average bill went up"
+  },
+  "ds_billDown": {
+   "uz": "{{channel}} o'rtacha chek kichraydi",
+   "ru": "Средний чек {{channel}} снизился",
+   "en": "{{channel}} average bill went down"
+  },
+  "ds_billUpText": {
+   "uz": "{{from}} dan {{to}} so'mga chiqqan, {{n}} ta buyurtma bo'lgan.",
+   "ru": "Был {{from}}, стал {{to}} сум, заказов: {{n}}.",
+   "en": "From {{from}} to {{to}} UZS, orders: {{n}}."
+  },
+  "ds_billDownText": {
+   "uz": "{{from}} dan {{to}} so'mga tushgan, {{n}} ta buyurtma bo'lgan.",
+   "ru": "Был {{from}}, стал {{to}} сум, заказов: {{n}}.",
+   "en": "From {{from}} to {{to}} UZS, orders: {{n}}."
+  },
+  "ds_additionsProfitUp": {
+   "uz": "Qo'shimchalar foydasi ko'paydi",
+   "ru": "Прибыль с добавок выросла",
+   "en": "Profit from additions went up"
+  },
+  "ds_additionsProfitDown": {
+   "uz": "Qo'shimchalar foydasi kamaydi",
+   "ru": "Прибыль с добавок снизилась",
+   "en": "Profit from additions went down"
+  },
+  "ds_additionsUp": {
+   "uz": "Qo'shimchalar tushumi ko'paydi",
+   "ru": "Выручка с добавок выросла",
+   "en": "Sales of additions went up"
+  },
+  "ds_additionsDown": {
+   "uz": "Qo'shimchalar tushumi kamaydi",
+   "ru": "Выручка с добавок снизилась",
+   "en": "Sales of additions went down"
+  },
+  "ds_sumNow": {
+   "uz": "Bu kuni {{sum}} bo'lgan.",
+   "ru": "В этот день: {{sum}}.",
+   "en": "On this day: {{sum}}."
+  },
+  "ds_sumBefore": {
+   "uz": "O'tgan safar {{sum}} edi.",
+   "ru": "В прошлый раз: {{sum}}.",
+   "en": "Last time: {{sum}}."
+  }
+ },
+ "days": [
+  {
+   "day": "2026-12-28",
+   "base": "2026-12-21",
+   "words": {
+    "uz": {
+     "day": "28-dekabr, dushanba",
+     "compared": "o'tgan dushanbaga nisbatan",
+     "when": "O'tgan dushanba"
+    },
+    "ru": {
+     "day": "28 декабря, понедельник",
+     "compared": "по сравнению с прошлым понедельником",
+     "when": "В прошлый понедельник"
+    },
+    "en": {
+     "day": "Monday, December 28",
+     "compared": "compared with the Monday before",
+     "when": "The Monday before"
+    }
+   }
+  },
+  {
+   "day": "2026-12-28",
+   "base": "2026-12-14",
+   "words": {
+    "uz": {
+     "day": "28-dekabr, dushanba",
+     "compared": "14-dekabr, dushanbaga nisbatan",
+     "when": "14-dekabr, dushanba kuni"
+    },
+    "ru": {
+     "day": "28 декабря, понедельник",
+     "compared": "по сравнению с понедельником, 14 декабря",
+     "when": "В понедельник, 14 декабря,"
+    },
+    "en": {
+     "day": "Monday, December 28",
+     "compared": "compared with Monday, December 14",
+     "when": "On Monday, December 14,"
+    }
+   }
+  },
+  {
+   "day": "2026-12-29",
+   "base": "2026-12-22",
+   "words": {
+    "uz": {
+     "day": "29-dekabr, seshanba",
+     "compared": "o'tgan seshanbaga nisbatan",
+     "when": "O'tgan seshanba"
+    },
+    "ru": {
+     "day": "29 декабря, вторник",
+     "compared": "по сравнению с прошлым вторником",
+     "when": "В прошлый вторник"
+    },
+    "en": {
+     "day": "Tuesday, December 29",
+     "compared": "compared with the Tuesday before",
+     "when": "The Tuesday before"
+    }
+   }
+  },
+  {
+   "day": "2026-12-29",
+   "base": "2026-12-15",
+   "words": {
+    "uz": {
+     "day": "29-dekabr, seshanba",
+     "compared": "15-dekabr, seshanbaga nisbatan",
+     "when": "15-dekabr, seshanba kuni"
+    },
+    "ru": {
+     "day": "29 декабря, вторник",
+     "compared": "по сравнению со вторником, 15 декабря",
+     "when": "Во вторник, 15 декабря,"
+    },
+    "en": {
+     "day": "Tuesday, December 29",
+     "compared": "compared with Tuesday, December 15",
+     "when": "On Tuesday, December 15,"
+    }
+   }
+  },
+  {
+   "day": "2026-12-30",
+   "base": "2026-12-23",
+   "words": {
+    "uz": {
+     "day": "30-dekabr, chorshanba",
+     "compared": "o'tgan chorshanbaga nisbatan",
+     "when": "O'tgan chorshanba"
+    },
+    "ru": {
+     "day": "30 декабря, среда",
+     "compared": "по сравнению с прошлой средой",
+     "when": "В прошлую среду"
+    },
+    "en": {
+     "day": "Wednesday, December 30",
+     "compared": "compared with the Wednesday before",
+     "when": "The Wednesday before"
+    }
+   }
+  },
+  {
+   "day": "2026-12-30",
+   "base": "2026-12-16",
+   "words": {
+    "uz": {
+     "day": "30-dekabr, chorshanba",
+     "compared": "16-dekabr, chorshanbaga nisbatan",
+     "when": "16-dekabr, chorshanba kuni"
+    },
+    "ru": {
+     "day": "30 декабря, среда",
+     "compared": "по сравнению со средой, 16 декабря",
+     "when": "В среду, 16 декабря,"
+    },
+    "en": {
+     "day": "Wednesday, December 30",
+     "compared": "compared with Wednesday, December 16",
+     "when": "On Wednesday, December 16,"
+    }
+   }
+  },
+  {
+   "day": "2026-12-31",
+   "base": "2026-12-24",
+   "words": {
+    "uz": {
+     "day": "31-dekabr, payshanba",
+     "compared": "o'tgan payshanbaga nisbatan",
+     "when": "O'tgan payshanba"
+    },
+    "ru": {
+     "day": "31 декабря, четверг",
+     "compared": "по сравнению с прошлым четвергом",
+     "when": "В прошлый четверг"
+    },
+    "en": {
+     "day": "Thursday, December 31",
+     "compared": "compared with the Thursday before",
+     "when": "The Thursday before"
+    }
+   }
+  },
+  {
+   "day": "2026-12-31",
+   "base": "2026-12-17",
+   "words": {
+    "uz": {
+     "day": "31-dekabr, payshanba",
+     "compared": "17-dekabr, payshanbaga nisbatan",
+     "when": "17-dekabr, payshanba kuni"
+    },
+    "ru": {
+     "day": "31 декабря, четверг",
+     "compared": "по сравнению с четвергом, 17 декабря",
+     "when": "В четверг, 17 декабря,"
+    },
+    "en": {
+     "day": "Thursday, December 31",
+     "compared": "compared with Thursday, December 17",
+     "when": "On Thursday, December 17,"
+    }
+   }
+  },
+  {
+   "day": "2027-01-01",
+   "base": "2026-12-25",
+   "words": {
+    "uz": {
+     "day": "1-yanvar, juma",
+     "compared": "o'tgan jumaga nisbatan",
+     "when": "O'tgan juma"
+    },
+    "ru": {
+     "day": "1 января, пятница",
+     "compared": "по сравнению с прошлой пятницей",
+     "when": "В прошлую пятницу"
+    },
+    "en": {
+     "day": "Friday, January 1",
+     "compared": "compared with the Friday before",
+     "when": "The Friday before"
+    }
+   }
+  },
+  {
+   "day": "2027-01-01",
+   "base": "2026-12-18",
+   "words": {
+    "uz": {
+     "day": "1-yanvar, juma",
+     "compared": "18-dekabr, jumaga nisbatan",
+     "when": "18-dekabr, juma kuni"
+    },
+    "ru": {
+     "day": "1 января, пятница",
+     "compared": "по сравнению с пятницей, 18 декабря",
+     "when": "В пятницу, 18 декабря,"
+    },
+    "en": {
+     "day": "Friday, January 1",
+     "compared": "compared with Friday, December 18",
+     "when": "On Friday, December 18,"
+    }
+   }
+  },
+  {
+   "day": "2027-01-02",
+   "base": "2026-12-26",
+   "words": {
+    "uz": {
+     "day": "2-yanvar, shanba",
+     "compared": "o'tgan shanbaga nisbatan",
+     "when": "O'tgan shanba"
+    },
+    "ru": {
+     "day": "2 января, суббота",
+     "compared": "по сравнению с прошлой субботой",
+     "when": "В прошлую субботу"
+    },
+    "en": {
+     "day": "Saturday, January 2",
+     "compared": "compared with the Saturday before",
+     "when": "The Saturday before"
+    }
+   }
+  },
+  {
+   "day": "2027-01-02",
+   "base": "2026-12-19",
+   "words": {
+    "uz": {
+     "day": "2-yanvar, shanba",
+     "compared": "19-dekabr, shanbaga nisbatan",
+     "when": "19-dekabr, shanba kuni"
+    },
+    "ru": {
+     "day": "2 января, суббота",
+     "compared": "по сравнению с субботой, 19 декабря",
+     "when": "В субботу, 19 декабря,"
+    },
+    "en": {
+     "day": "Saturday, January 2",
+     "compared": "compared with Saturday, December 19",
+     "when": "On Saturday, December 19,"
+    }
+   }
+  },
+  {
+   "day": "2027-01-03",
+   "base": "2026-12-27",
+   "words": {
+    "uz": {
+     "day": "3-yanvar, yakshanba",
+     "compared": "o'tgan yakshanbaga nisbatan",
+     "when": "O'tgan yakshanba"
+    },
+    "ru": {
+     "day": "3 января, воскресенье",
+     "compared": "по сравнению с прошлым воскресеньем",
+     "when": "В прошлое воскресенье"
+    },
+    "en": {
+     "day": "Sunday, January 3",
+     "compared": "compared with the Sunday before",
+     "when": "The Sunday before"
+    }
+   }
+  },
+  {
+   "day": "2027-01-03",
+   "base": "2026-12-20",
+   "words": {
+    "uz": {
+     "day": "3-yanvar, yakshanba",
+     "compared": "20-dekabr, yakshanbaga nisbatan",
+     "when": "20-dekabr, yakshanba kuni"
+    },
+    "ru": {
+     "day": "3 января, воскресенье",
+     "compared": "по сравнению с воскресеньем, 20 декабря",
+     "when": "В воскресенье, 20 декабря,"
+    },
+    "en": {
+     "day": "Sunday, January 3",
+     "compared": "compared with Sunday, December 20",
+     "when": "On Sunday, December 20,"
+    }
+   }
+  },
+  {
+   "day": "2027-01-15",
+   "base": "2027-01-08",
+   "words": {
+    "uz": {
+     "day": "15-yanvar, juma",
+     "compared": "o'tgan jumaga nisbatan",
+     "when": "O'tgan juma"
+    },
+    "ru": {
+     "day": "15 января, пятница",
+     "compared": "по сравнению с прошлой пятницей",
+     "when": "В прошлую пятницу"
+    },
+    "en": {
+     "day": "Friday, January 15",
+     "compared": "compared with the Friday before",
+     "when": "The Friday before"
+    }
+   }
+  },
+  {
+   "day": "2027-01-15",
+   "base": "2027-01-01",
+   "words": {
+    "uz": {
+     "day": "15-yanvar, juma",
+     "compared": "1-yanvar, jumaga nisbatan",
+     "when": "1-yanvar, juma kuni"
+    },
+    "ru": {
+     "day": "15 января, пятница",
+     "compared": "по сравнению с пятницей, 1 января",
+     "when": "В пятницу, 1 января,"
+    },
+    "en": {
+     "day": "Friday, January 15",
+     "compared": "compared with Friday, January 1",
+     "when": "On Friday, January 1,"
+    }
+   }
+  },
+  {
+   "day": "2027-02-15",
+   "base": "2027-02-08",
+   "words": {
+    "uz": {
+     "day": "15-fevral, dushanba",
+     "compared": "o'tgan dushanbaga nisbatan",
+     "when": "O'tgan dushanba"
+    },
+    "ru": {
+     "day": "15 февраля, понедельник",
+     "compared": "по сравнению с прошлым понедельником",
+     "when": "В прошлый понедельник"
+    },
+    "en": {
+     "day": "Monday, February 15",
+     "compared": "compared with the Monday before",
+     "when": "The Monday before"
+    }
+   }
+  },
+  {
+   "day": "2027-02-15",
+   "base": "2027-02-01",
+   "words": {
+    "uz": {
+     "day": "15-fevral, dushanba",
+     "compared": "1-fevral, dushanbaga nisbatan",
+     "when": "1-fevral, dushanba kuni"
+    },
+    "ru": {
+     "day": "15 февраля, понедельник",
+     "compared": "по сравнению с понедельником, 1 февраля",
+     "when": "В понедельник, 1 февраля,"
+    },
+    "en": {
+     "day": "Monday, February 15",
+     "compared": "compared with Monday, February 1",
+     "when": "On Monday, February 1,"
+    }
+   }
+  },
+  {
+   "day": "2027-03-15",
+   "base": "2027-03-08",
+   "words": {
+    "uz": {
+     "day": "15-mart, dushanba",
+     "compared": "o'tgan dushanbaga nisbatan",
+     "when": "O'tgan dushanba"
+    },
+    "ru": {
+     "day": "15 марта, понедельник",
+     "compared": "по сравнению с прошлым понедельником",
+     "when": "В прошлый понедельник"
+    },
+    "en": {
+     "day": "Monday, March 15",
+     "compared": "compared with the Monday before",
+     "when": "The Monday before"
+    }
+   }
+  },
+  {
+   "day": "2027-03-15",
+   "base": "2027-03-01",
+   "words": {
+    "uz": {
+     "day": "15-mart, dushanba",
+     "compared": "1-mart, dushanbaga nisbatan",
+     "when": "1-mart, dushanba kuni"
+    },
+    "ru": {
+     "day": "15 марта, понедельник",
+     "compared": "по сравнению с понедельником, 1 марта",
+     "when": "В понедельник, 1 марта,"
+    },
+    "en": {
+     "day": "Monday, March 15",
+     "compared": "compared with Monday, March 1",
+     "when": "On Monday, March 1,"
+    }
+   }
+  },
+  {
+   "day": "2027-04-15",
+   "base": "2027-04-08",
+   "words": {
+    "uz": {
+     "day": "15-aprel, payshanba",
+     "compared": "o'tgan payshanbaga nisbatan",
+     "when": "O'tgan payshanba"
+    },
+    "ru": {
+     "day": "15 апреля, четверг",
+     "compared": "по сравнению с прошлым четвергом",
+     "when": "В прошлый четверг"
+    },
+    "en": {
+     "day": "Thursday, April 15",
+     "compared": "compared with the Thursday before",
+     "when": "The Thursday before"
+    }
+   }
+  },
+  {
+   "day": "2027-04-15",
+   "base": "2027-04-01",
+   "words": {
+    "uz": {
+     "day": "15-aprel, payshanba",
+     "compared": "1-aprel, payshanbaga nisbatan",
+     "when": "1-aprel, payshanba kuni"
+    },
+    "ru": {
+     "day": "15 апреля, четверг",
+     "compared": "по сравнению с четвергом, 1 апреля",
+     "when": "В четверг, 1 апреля,"
+    },
+    "en": {
+     "day": "Thursday, April 15",
+     "compared": "compared with Thursday, April 1",
+     "when": "On Thursday, April 1,"
+    }
+   }
+  },
+  {
+   "day": "2027-05-15",
+   "base": "2027-05-08",
+   "words": {
+    "uz": {
+     "day": "15-may, shanba",
+     "compared": "o'tgan shanbaga nisbatan",
+     "when": "O'tgan shanba"
+    },
+    "ru": {
+     "day": "15 мая, суббота",
+     "compared": "по сравнению с прошлой субботой",
+     "when": "В прошлую субботу"
+    },
+    "en": {
+     "day": "Saturday, May 15",
+     "compared": "compared with the Saturday before",
+     "when": "The Saturday before"
+    }
+   }
+  },
+  {
+   "day": "2027-05-15",
+   "base": "2027-05-01",
+   "words": {
+    "uz": {
+     "day": "15-may, shanba",
+     "compared": "1-may, shanbaga nisbatan",
+     "when": "1-may, shanba kuni"
+    },
+    "ru": {
+     "day": "15 мая, суббота",
+     "compared": "по сравнению с субботой, 1 мая",
+     "when": "В субботу, 1 мая,"
+    },
+    "en": {
+     "day": "Saturday, May 15",
+     "compared": "compared with Saturday, May 1",
+     "when": "On Saturday, May 1,"
+    }
+   }
+  },
+  {
+   "day": "2027-06-15",
+   "base": "2027-06-08",
+   "words": {
+    "uz": {
+     "day": "15-iyun, seshanba",
+     "compared": "o'tgan seshanbaga nisbatan",
+     "when": "O'tgan seshanba"
+    },
+    "ru": {
+     "day": "15 июня, вторник",
+     "compared": "по сравнению с прошлым вторником",
+     "when": "В прошлый вторник"
+    },
+    "en": {
+     "day": "Tuesday, June 15",
+     "compared": "compared with the Tuesday before",
+     "when": "The Tuesday before"
+    }
+   }
+  },
+  {
+   "day": "2027-06-15",
+   "base": "2027-06-01",
+   "words": {
+    "uz": {
+     "day": "15-iyun, seshanba",
+     "compared": "1-iyun, seshanbaga nisbatan",
+     "when": "1-iyun, seshanba kuni"
+    },
+    "ru": {
+     "day": "15 июня, вторник",
+     "compared": "по сравнению со вторником, 1 июня",
+     "when": "Во вторник, 1 июня,"
+    },
+    "en": {
+     "day": "Tuesday, June 15",
+     "compared": "compared with Tuesday, June 1",
+     "when": "On Tuesday, June 1,"
+    }
+   }
+  },
+  {
+   "day": "2027-07-15",
+   "base": "2027-07-08",
+   "words": {
+    "uz": {
+     "day": "15-iyul, payshanba",
+     "compared": "o'tgan payshanbaga nisbatan",
+     "when": "O'tgan payshanba"
+    },
+    "ru": {
+     "day": "15 июля, четверг",
+     "compared": "по сравнению с прошлым четвергом",
+     "when": "В прошлый четверг"
+    },
+    "en": {
+     "day": "Thursday, July 15",
+     "compared": "compared with the Thursday before",
+     "when": "The Thursday before"
+    }
+   }
+  },
+  {
+   "day": "2027-07-15",
+   "base": "2027-07-01",
+   "words": {
+    "uz": {
+     "day": "15-iyul, payshanba",
+     "compared": "1-iyul, payshanbaga nisbatan",
+     "when": "1-iyul, payshanba kuni"
+    },
+    "ru": {
+     "day": "15 июля, четверг",
+     "compared": "по сравнению с четвергом, 1 июля",
+     "when": "В четверг, 1 июля,"
+    },
+    "en": {
+     "day": "Thursday, July 15",
+     "compared": "compared with Thursday, July 1",
+     "when": "On Thursday, July 1,"
+    }
+   }
+  },
+  {
+   "day": "2027-08-15",
+   "base": "2027-08-08",
+   "words": {
+    "uz": {
+     "day": "15-avgust, yakshanba",
+     "compared": "o'tgan yakshanbaga nisbatan",
+     "when": "O'tgan yakshanba"
+    },
+    "ru": {
+     "day": "15 августа, воскресенье",
+     "compared": "по сравнению с прошлым воскресеньем",
+     "when": "В прошлое воскресенье"
+    },
+    "en": {
+     "day": "Sunday, August 15",
+     "compared": "compared with the Sunday before",
+     "when": "The Sunday before"
+    }
+   }
+  },
+  {
+   "day": "2027-08-15",
+   "base": "2027-08-01",
+   "words": {
+    "uz": {
+     "day": "15-avgust, yakshanba",
+     "compared": "1-avgust, yakshanbaga nisbatan",
+     "when": "1-avgust, yakshanba kuni"
+    },
+    "ru": {
+     "day": "15 августа, воскресенье",
+     "compared": "по сравнению с воскресеньем, 1 августа",
+     "when": "В воскресенье, 1 августа,"
+    },
+    "en": {
+     "day": "Sunday, August 15",
+     "compared": "compared with Sunday, August 1",
+     "when": "On Sunday, August 1,"
+    }
+   }
+  },
+  {
+   "day": "2027-09-15",
+   "base": "2027-09-08",
+   "words": {
+    "uz": {
+     "day": "15-sentabr, chorshanba",
+     "compared": "o'tgan chorshanbaga nisbatan",
+     "when": "O'tgan chorshanba"
+    },
+    "ru": {
+     "day": "15 сентября, среда",
+     "compared": "по сравнению с прошлой средой",
+     "when": "В прошлую среду"
+    },
+    "en": {
+     "day": "Wednesday, September 15",
+     "compared": "compared with the Wednesday before",
+     "when": "The Wednesday before"
+    }
+   }
+  },
+  {
+   "day": "2027-09-15",
+   "base": "2027-09-01",
+   "words": {
+    "uz": {
+     "day": "15-sentabr, chorshanba",
+     "compared": "1-sentabr, chorshanbaga nisbatan",
+     "when": "1-sentabr, chorshanba kuni"
+    },
+    "ru": {
+     "day": "15 сентября, среда",
+     "compared": "по сравнению со средой, 1 сентября",
+     "when": "В среду, 1 сентября,"
+    },
+    "en": {
+     "day": "Wednesday, September 15",
+     "compared": "compared with Wednesday, September 1",
+     "when": "On Wednesday, September 1,"
+    }
+   }
+  },
+  {
+   "day": "2027-10-15",
+   "base": "2027-10-08",
+   "words": {
+    "uz": {
+     "day": "15-oktabr, juma",
+     "compared": "o'tgan jumaga nisbatan",
+     "when": "O'tgan juma"
+    },
+    "ru": {
+     "day": "15 октября, пятница",
+     "compared": "по сравнению с прошлой пятницей",
+     "when": "В прошлую пятницу"
+    },
+    "en": {
+     "day": "Friday, October 15",
+     "compared": "compared with the Friday before",
+     "when": "The Friday before"
+    }
+   }
+  },
+  {
+   "day": "2027-10-15",
+   "base": "2027-10-01",
+   "words": {
+    "uz": {
+     "day": "15-oktabr, juma",
+     "compared": "1-oktabr, jumaga nisbatan",
+     "when": "1-oktabr, juma kuni"
+    },
+    "ru": {
+     "day": "15 октября, пятница",
+     "compared": "по сравнению с пятницей, 1 октября",
+     "when": "В пятницу, 1 октября,"
+    },
+    "en": {
+     "day": "Friday, October 15",
+     "compared": "compared with Friday, October 1",
+     "when": "On Friday, October 1,"
+    }
+   }
+  },
+  {
+   "day": "2027-11-15",
+   "base": "2027-11-08",
+   "words": {
+    "uz": {
+     "day": "15-noyabr, dushanba",
+     "compared": "o'tgan dushanbaga nisbatan",
+     "when": "O'tgan dushanba"
+    },
+    "ru": {
+     "day": "15 ноября, понедельник",
+     "compared": "по сравнению с прошлым понедельником",
+     "when": "В прошлый понедельник"
+    },
+    "en": {
+     "day": "Monday, November 15",
+     "compared": "compared with the Monday before",
+     "when": "The Monday before"
+    }
+   }
+  },
+  {
+   "day": "2027-11-15",
+   "base": "2027-11-01",
+   "words": {
+    "uz": {
+     "day": "15-noyabr, dushanba",
+     "compared": "1-noyabr, dushanbaga nisbatan",
+     "when": "1-noyabr, dushanba kuni"
+    },
+    "ru": {
+     "day": "15 ноября, понедельник",
+     "compared": "по сравнению с понедельником, 1 ноября",
+     "when": "В понедельник, 1 ноября,"
+    },
+    "en": {
+     "day": "Monday, November 15",
+     "compared": "compared with Monday, November 1",
+     "when": "On Monday, November 1,"
+    }
+   }
+  },
+  {
+   "day": "2027-12-15",
+   "base": "2027-12-08",
+   "words": {
+    "uz": {
+     "day": "15-dekabr, chorshanba",
+     "compared": "o'tgan chorshanbaga nisbatan",
+     "when": "O'tgan chorshanba"
+    },
+    "ru": {
+     "day": "15 декабря, среда",
+     "compared": "по сравнению с прошлой средой",
+     "when": "В прошлую среду"
+    },
+    "en": {
+     "day": "Wednesday, December 15",
+     "compared": "compared with the Wednesday before",
+     "when": "The Wednesday before"
+    }
+   }
+  },
+  {
+   "day": "2027-12-15",
+   "base": "2027-12-01",
+   "words": {
+    "uz": {
+     "day": "15-dekabr, chorshanba",
+     "compared": "1-dekabr, chorshanbaga nisbatan",
+     "when": "1-dekabr, chorshanba kuni"
+    },
+    "ru": {
+     "day": "15 декабря, среда",
+     "compared": "по сравнению со средой, 1 декабря",
+     "when": "В среду, 1 декабря,"
+    },
+    "en": {
+     "day": "Wednesday, December 15",
+     "compared": "compared with Wednesday, December 1",
+     "when": "On Wednesday, December 1,"
+    }
+   }
+  }
+ ],
+ "stories": [
+  {
+   "name": "the approved drawing",
+   "story": {
+    "date": "2026-12-30",
+    "state": "compared",
+    "holiday": false,
+    "mode": "profit",
+    "value": "4120000.00",
+    "coverage_percent": null,
+    "compared_value": null,
+    "refunded": null,
+    "base_date": "2026-12-23",
+    "base_value": "5090000.00",
+    "difference": "-970000.00",
+    "direction": "down",
+    "reasons": [
+     {
+      "name": "Lag'mon",
+      "branch": null,
+      "channel": null,
+      "at": "14:10",
+      "quantity": null,
+      "base_quantity": "22",
+      "unit": "piece",
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "sold_out",
+      "amount": "-585200.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": null,
+      "base_count": null,
+      "price": "346800.00",
+      "base_price": "50000.00",
+      "kind": "discount",
+      "amount": "-296800.00"
+     },
+     {
+      "name": "Go'sht",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "34.2",
+      "base_quantity": null,
+      "unit": "kg",
+      "count": null,
+      "base_count": null,
+      "price": "102000.00",
+      "base_price": "95000.00",
+      "kind": "ingredient_price",
+      "amount": "-238000.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": "online",
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": 31,
+      "base_count": 25,
+      "price": null,
+      "base_price": null,
+      "kind": "channel_orders",
+      "amount": "150000.00"
+     }
+    ],
+    "other": "0.00"
+   },
+   "words": {
+    "uz": {
+     "card": "Kechagi kun, foyda",
+     "title": "Foyda",
+     "sum": "4 120 000 so'm",
+     "coverage": null,
+     "refunded": null,
+     "difference": "970 000 so'm kam",
+     "compared": "o'tgan chorshanbaga nisbatan",
+     "reasons": [
+      {
+       "title": "Lag'mon erta tugadi",
+       "text": "14:10 dan keyin sotilmagan. O'tgan chorshanba shu soatdan keyin 22 ta sotilgan.",
+       "amount": "−585 200"
+      },
+      {
+       "title": "Chegirma ko'p berildi",
+       "text": "346 800 so'm berilgan. O'tgan safar 50 000 so'm edi.",
+       "amount": "−296 800"
+      },
+      {
+       "title": "Go'sht qimmatlashdi",
+       "text": "Kilosi 95 000 dan 102 000 so'mga chiqqan, 34 kg ishlatilgan.",
+       "amount": "−238 000"
+      },
+      {
+       "title": "Onlayn buyurtma ko'paydi",
+       "text": "31 ta. O'tgan chorshanba 25 ta edi.",
+       "amount": "+150 000"
+      }
+     ],
+     "other": null
+    },
+    "ru": {
+     "card": "Вчерашний день, прибыль",
+     "title": "Прибыль",
+     "sum": "4 120 000 сум",
+     "coverage": null,
+     "refunded": null,
+     "difference": "на 970 000 сум меньше",
+     "compared": "по сравнению с прошлой средой",
+     "reasons": [
+      {
+       "title": "Lag'mon: закончилось рано",
+       "text": "После 14:10 не продавалось. В прошлую среду после этого часа продано 22 шт.",
+       "amount": "−585 200"
+      },
+      {
+       "title": "Скидок дали больше",
+       "text": "Дали 346 800 сум. В прошлый раз: 50 000 сум.",
+       "amount": "−296 800"
+      },
+      {
+       "title": "Go'sht: стало дороже",
+       "text": "Цена за килограмм была 95 000, стала 102 000 сум, ушло 34 кг.",
+       "amount": "−238 000"
+      },
+      {
+       "title": "Заказов онлайн стало больше",
+       "text": "Заказов: 31. В прошлую среду было 25.",
+       "amount": "+150 000"
+      }
+     ],
+     "other": null
+    },
+    "en": {
+     "card": "Yesterday, profit",
+     "title": "Profit",
+     "sum": "4,120,000 UZS",
+     "coverage": null,
+     "refunded": null,
+     "difference": "970,000 UZS less",
+     "compared": "compared with the Wednesday before",
+     "reasons": [
+      {
+       "title": "Lag'mon ran out early",
+       "text": "Not sold after 14:10. The Wednesday before it sold 22 after that hour.",
+       "amount": "−585,200"
+      },
+      {
+       "title": "More discounts were given",
+       "text": "346,800 UZS given. Last time: 50,000 UZS.",
+       "amount": "−296,800"
+      },
+      {
+       "title": "Go'sht got dearer",
+       "text": "A kilogram went from 95,000 to 102,000 UZS, 34 kg used.",
+       "amount": "−238,000"
+      },
+      {
+       "title": "Online orders went up",
+       "text": "Orders: 31. The Wednesday before it was 25.",
+       "amount": "+150,000"
+      }
+     ],
+     "other": null
+    }
+   }
+  },
+  {
+   "name": "every channel, more than the week before",
+   "story": {
+    "date": "2026-12-30",
+    "state": "compared",
+    "holiday": false,
+    "mode": "profit",
+    "value": "4120000.00",
+    "coverage_percent": null,
+    "compared_value": null,
+    "refunded": null,
+    "base_date": "2026-12-23",
+    "base_value": "5090000.00",
+    "difference": "620000.00",
+    "direction": "up",
+    "reasons": [
+     {
+      "name": null,
+      "branch": null,
+      "channel": "hall",
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": 1231,
+      "base_count": 25,
+      "price": null,
+      "base_price": null,
+      "kind": "channel_orders",
+      "amount": "150000.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": "hall",
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": 1231,
+      "base_count": 25,
+      "price": null,
+      "base_price": null,
+      "kind": "channel_orders",
+      "amount": "-150000.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": "hall",
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": 1031,
+      "base_count": null,
+      "price": "52000.00",
+      "base_price": "61000.00",
+      "kind": "average_bill",
+      "amount": "-64000.40"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": "hall",
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": 1031,
+      "base_count": null,
+      "price": "52000.00",
+      "base_price": "61000.00",
+      "kind": "average_bill",
+      "amount": "64000.40"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": "takeaway",
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": 1231,
+      "base_count": 25,
+      "price": null,
+      "base_price": null,
+      "kind": "channel_orders",
+      "amount": "150000.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": "takeaway",
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": 1231,
+      "base_count": 25,
+      "price": null,
+      "base_price": null,
+      "kind": "channel_orders",
+      "amount": "-150000.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": "takeaway",
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": 1031,
+      "base_count": null,
+      "price": "52000.00",
+      "base_price": "61000.00",
+      "kind": "average_bill",
+      "amount": "-64000.40"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": "takeaway",
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": 1031,
+      "base_count": null,
+      "price": "52000.00",
+      "base_price": "61000.00",
+      "kind": "average_bill",
+      "amount": "64000.40"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": "aggregator",
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": 1231,
+      "base_count": 25,
+      "price": null,
+      "base_price": null,
+      "kind": "channel_orders",
+      "amount": "150000.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": "aggregator",
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": 1231,
+      "base_count": 25,
+      "price": null,
+      "base_price": null,
+      "kind": "channel_orders",
+      "amount": "-150000.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": "aggregator",
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": 1031,
+      "base_count": null,
+      "price": "52000.00",
+      "base_price": "61000.00",
+      "kind": "average_bill",
+      "amount": "-64000.40"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": "aggregator",
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": 1031,
+      "base_count": null,
+      "price": "52000.00",
+      "base_price": "61000.00",
+      "kind": "average_bill",
+      "amount": "64000.40"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": "online",
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": 1231,
+      "base_count": 25,
+      "price": null,
+      "base_price": null,
+      "kind": "channel_orders",
+      "amount": "150000.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": "online",
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": 1231,
+      "base_count": 25,
+      "price": null,
+      "base_price": null,
+      "kind": "channel_orders",
+      "amount": "-150000.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": "online",
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": 1031,
+      "base_count": null,
+      "price": "52000.00",
+      "base_price": "61000.00",
+      "kind": "average_bill",
+      "amount": "-64000.40"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": "online",
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": 1031,
+      "base_count": null,
+      "price": "52000.00",
+      "base_price": "61000.00",
+      "kind": "average_bill",
+      "amount": "64000.40"
+     }
+    ],
+    "other": "0.00"
+   },
+   "words": {
+    "uz": {
+     "card": "Kechagi kun, foyda",
+     "title": "Foyda",
+     "sum": "4 120 000 so'm",
+     "coverage": null,
+     "refunded": null,
+     "difference": "620 000 so'm ko'p",
+     "compared": "o'tgan chorshanbaga nisbatan",
+     "reasons": [
+      {
+       "title": "Zalda buyurtma ko'paydi",
+       "text": "1 231 ta. O'tgan chorshanba 25 ta edi.",
+       "amount": "+150 000"
+      },
+      {
+       "title": "Zalda buyurtma kamaydi",
+       "text": "1 231 ta. O'tgan chorshanba 25 ta edi.",
+       "amount": "−150 000"
+      },
+      {
+       "title": "Zalda o'rtacha chek kichraydi",
+       "text": "61 000 dan 52 000 so'mga tushgan, 1 031 ta buyurtma bo'lgan.",
+       "amount": "−64 000"
+      },
+      {
+       "title": "Zalda o'rtacha chek kattalashdi",
+       "text": "61 000 dan 52 000 so'mga chiqqan, 1 031 ta buyurtma bo'lgan.",
+       "amount": "+64 000"
+      },
+      {
+       "title": "Olib ketish ko'paydi",
+       "text": "1 231 ta. O'tgan chorshanba 25 ta edi.",
+       "amount": "+150 000"
+      },
+      {
+       "title": "Olib ketish kamaydi",
+       "text": "1 231 ta. O'tgan chorshanba 25 ta edi.",
+       "amount": "−150 000"
+      },
+      {
+       "title": "Olib ketishda o'rtacha chek kichraydi",
+       "text": "61 000 dan 52 000 so'mga tushgan, 1 031 ta buyurtma bo'lgan.",
+       "amount": "−64 000"
+      },
+      {
+       "title": "Olib ketishda o'rtacha chek kattalashdi",
+       "text": "61 000 dan 52 000 so'mga chiqqan, 1 031 ta buyurtma bo'lgan.",
+       "amount": "+64 000"
+      },
+      {
+       "title": "Agregator buyurtmasi ko'paydi",
+       "text": "1 231 ta. O'tgan chorshanba 25 ta edi.",
+       "amount": "+150 000"
+      },
+      {
+       "title": "Agregator buyurtmasi kamaydi",
+       "text": "1 231 ta. O'tgan chorshanba 25 ta edi.",
+       "amount": "−150 000"
+      },
+      {
+       "title": "Agregatorda o'rtacha chek kichraydi",
+       "text": "61 000 dan 52 000 so'mga tushgan, 1 031 ta buyurtma bo'lgan.",
+       "amount": "−64 000"
+      },
+      {
+       "title": "Agregatorda o'rtacha chek kattalashdi",
+       "text": "61 000 dan 52 000 so'mga chiqqan, 1 031 ta buyurtma bo'lgan.",
+       "amount": "+64 000"
+      },
+      {
+       "title": "Onlayn buyurtma ko'paydi",
+       "text": "1 231 ta. O'tgan chorshanba 25 ta edi.",
+       "amount": "+150 000"
+      },
+      {
+       "title": "Onlayn buyurtma kamaydi",
+       "text": "1 231 ta. O'tgan chorshanba 25 ta edi.",
+       "amount": "−150 000"
+      },
+      {
+       "title": "Onlayn buyurtmada o'rtacha chek kichraydi",
+       "text": "61 000 dan 52 000 so'mga tushgan, 1 031 ta buyurtma bo'lgan.",
+       "amount": "−64 000"
+      },
+      {
+       "title": "Onlayn buyurtmada o'rtacha chek kattalashdi",
+       "text": "61 000 dan 52 000 so'mga chiqqan, 1 031 ta buyurtma bo'lgan.",
+       "amount": "+64 000"
+      }
+     ],
+     "other": null
+    },
+    "ru": {
+     "card": "Вчерашний день, прибыль",
+     "title": "Прибыль",
+     "sum": "4 120 000 сум",
+     "coverage": null,
+     "refunded": null,
+     "difference": "на 620 000 сум больше",
+     "compared": "по сравнению с прошлой средой",
+     "reasons": [
+      {
+       "title": "Заказов в зале стало больше",
+       "text": "Заказов: 1 231. В прошлую среду было 25.",
+       "amount": "+150 000"
+      },
+      {
+       "title": "Заказов в зале стало меньше",
+       "text": "Заказов: 1 231. В прошлую среду было 25.",
+       "amount": "−150 000"
+      },
+      {
+       "title": "Средний чек в зале снизился",
+       "text": "Был 61 000, стал 52 000 сум, заказов: 1 031.",
+       "amount": "−64 000"
+      },
+      {
+       "title": "Средний чек в зале вырос",
+       "text": "Был 61 000, стал 52 000 сум, заказов: 1 031.",
+       "amount": "+64 000"
+      },
+      {
+       "title": "Заказов навынос стало больше",
+       "text": "Заказов: 1 231. В прошлую среду было 25.",
+       "amount": "+150 000"
+      },
+      {
+       "title": "Заказов навынос стало меньше",
+       "text": "Заказов: 1 231. В прошлую среду было 25.",
+       "amount": "−150 000"
+      },
+      {
+       "title": "Средний чек навынос снизился",
+       "text": "Был 61 000, стал 52 000 сум, заказов: 1 031.",
+       "amount": "−64 000"
+      },
+      {
+       "title": "Средний чек навынос вырос",
+       "text": "Был 61 000, стал 52 000 сум, заказов: 1 031.",
+       "amount": "+64 000"
+      },
+      {
+       "title": "Заказов из агрегаторов стало больше",
+       "text": "Заказов: 1 231. В прошлую среду было 25.",
+       "amount": "+150 000"
+      },
+      {
+       "title": "Заказов из агрегаторов стало меньше",
+       "text": "Заказов: 1 231. В прошлую среду было 25.",
+       "amount": "−150 000"
+      },
+      {
+       "title": "Средний чек в агрегаторах снизился",
+       "text": "Был 61 000, стал 52 000 сум, заказов: 1 031.",
+       "amount": "−64 000"
+      },
+      {
+       "title": "Средний чек в агрегаторах вырос",
+       "text": "Был 61 000, стал 52 000 сум, заказов: 1 031.",
+       "amount": "+64 000"
+      },
+      {
+       "title": "Заказов онлайн стало больше",
+       "text": "Заказов: 1 231. В прошлую среду было 25.",
+       "amount": "+150 000"
+      },
+      {
+       "title": "Заказов онлайн стало меньше",
+       "text": "Заказов: 1 231. В прошлую среду было 25.",
+       "amount": "−150 000"
+      },
+      {
+       "title": "Средний чек онлайн снизился",
+       "text": "Был 61 000, стал 52 000 сум, заказов: 1 031.",
+       "amount": "−64 000"
+      },
+      {
+       "title": "Средний чек онлайн вырос",
+       "text": "Был 61 000, стал 52 000 сум, заказов: 1 031.",
+       "amount": "+64 000"
+      }
+     ],
+     "other": null
+    },
+    "en": {
+     "card": "Yesterday, profit",
+     "title": "Profit",
+     "sum": "4,120,000 UZS",
+     "coverage": null,
+     "refunded": null,
+     "difference": "620,000 UZS more",
+     "compared": "compared with the Wednesday before",
+     "reasons": [
+      {
+       "title": "Dine-in orders went up",
+       "text": "Orders: 1,231. The Wednesday before it was 25.",
+       "amount": "+150,000"
+      },
+      {
+       "title": "Dine-in orders went down",
+       "text": "Orders: 1,231. The Wednesday before it was 25.",
+       "amount": "−150,000"
+      },
+      {
+       "title": "Dine-in average bill went down",
+       "text": "From 61,000 to 52,000 UZS, orders: 1,031.",
+       "amount": "−64,000"
+      },
+      {
+       "title": "Dine-in average bill went up",
+       "text": "From 61,000 to 52,000 UZS, orders: 1,031.",
+       "amount": "+64,000"
+      },
+      {
+       "title": "Takeaway orders went up",
+       "text": "Orders: 1,231. The Wednesday before it was 25.",
+       "amount": "+150,000"
+      },
+      {
+       "title": "Takeaway orders went down",
+       "text": "Orders: 1,231. The Wednesday before it was 25.",
+       "amount": "−150,000"
+      },
+      {
+       "title": "Takeaway average bill went down",
+       "text": "From 61,000 to 52,000 UZS, orders: 1,031.",
+       "amount": "−64,000"
+      },
+      {
+       "title": "Takeaway average bill went up",
+       "text": "From 61,000 to 52,000 UZS, orders: 1,031.",
+       "amount": "+64,000"
+      },
+      {
+       "title": "Aggregator orders went up",
+       "text": "Orders: 1,231. The Wednesday before it was 25.",
+       "amount": "+150,000"
+      },
+      {
+       "title": "Aggregator orders went down",
+       "text": "Orders: 1,231. The Wednesday before it was 25.",
+       "amount": "−150,000"
+      },
+      {
+       "title": "Aggregator average bill went down",
+       "text": "From 61,000 to 52,000 UZS, orders: 1,031.",
+       "amount": "−64,000"
+      },
+      {
+       "title": "Aggregator average bill went up",
+       "text": "From 61,000 to 52,000 UZS, orders: 1,031.",
+       "amount": "+64,000"
+      },
+      {
+       "title": "Online orders went up",
+       "text": "Orders: 1,231. The Wednesday before it was 25.",
+       "amount": "+150,000"
+      },
+      {
+       "title": "Online orders went down",
+       "text": "Orders: 1,231. The Wednesday before it was 25.",
+       "amount": "−150,000"
+      },
+      {
+       "title": "Online average bill went down",
+       "text": "From 61,000 to 52,000 UZS, orders: 1,031.",
+       "amount": "−64,000"
+      },
+      {
+       "title": "Online average bill went up",
+       "text": "From 61,000 to 52,000 UZS, orders: 1,031.",
+       "amount": "+64,000"
+      }
+     ],
+     "other": null
+    }
+   }
+  },
+  {
+   "name": "every unit, compared with two weeks before",
+   "story": {
+    "date": "2026-12-30",
+    "state": "compared",
+    "holiday": false,
+    "mode": "profit",
+    "value": "4120000.00",
+    "coverage_percent": "86.5",
+    "compared_value": "3900000.00",
+    "refunded": null,
+    "base_date": "2026-12-16",
+    "base_value": "5090000.00",
+    "difference": "-970000.00",
+    "direction": "down",
+    "reasons": [
+     {
+      "name": "Osh",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "18",
+      "base_quantity": "40",
+      "unit": "piece",
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "dish_quantity",
+      "amount": "-90000.00"
+     },
+     {
+      "name": "Osh",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "18",
+      "base_quantity": "40",
+      "unit": "piece",
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "dish_quantity",
+      "amount": "90000.00"
+     },
+     {
+      "name": "Qazi",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "1.525",
+      "base_quantity": "0",
+      "unit": "piece",
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "dish_quantity",
+      "amount": "90000.00"
+     },
+     {
+      "name": "Qazi",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "1.525",
+      "base_quantity": "0",
+      "unit": "piece",
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "dish_quantity",
+      "amount": "-90000.00"
+     },
+     {
+      "name": "Somsa",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "0",
+      "base_quantity": "1200",
+      "unit": "piece",
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "dish_quantity",
+      "amount": "-90000.00"
+     },
+     {
+      "name": "Lag'mon",
+      "branch": "Chilonzor",
+      "channel": null,
+      "at": "14:10",
+      "quantity": null,
+      "base_quantity": "22",
+      "unit": "piece",
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "sold_out",
+      "amount": "-585200.00"
+     },
+     {
+      "name": "Manti",
+      "branch": null,
+      "channel": null,
+      "at": "09:05",
+      "quantity": null,
+      "base_quantity": "2.5",
+      "unit": "piece",
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "taken_off",
+      "amount": "-90000.00"
+     },
+     {
+      "name": "Norin",
+      "branch": "Yunusobod",
+      "channel": null,
+      "at": null,
+      "quantity": null,
+      "base_quantity": "7",
+      "unit": "piece",
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "not_on_sale",
+      "amount": "-90000.00"
+     },
+     {
+      "name": "Choy",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "30",
+      "base_quantity": "10",
+      "unit": "piece",
+      "count": null,
+      "base_count": null,
+      "price": "3000.00",
+      "base_price": null,
+      "kind": "sold_at_loss",
+      "amount": "-60000.00"
+     },
+     {
+      "name": "Choy",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "30",
+      "base_quantity": "10",
+      "unit": "piece",
+      "count": null,
+      "base_count": null,
+      "price": "3000.00",
+      "base_price": null,
+      "kind": "sold_at_loss",
+      "amount": "60000.00"
+     },
+     {
+      "name": "Choy",
+      "branch": "Chilonzor",
+      "channel": "aggregator",
+      "at": null,
+      "quantity": "30",
+      "base_quantity": "0",
+      "unit": "piece",
+      "count": null,
+      "base_count": null,
+      "price": "3000.00",
+      "base_price": null,
+      "kind": "sold_at_loss",
+      "amount": "-60000.00"
+     },
+     {
+      "name": "Choy",
+      "branch": null,
+      "channel": "hall",
+      "at": null,
+      "quantity": "0",
+      "base_quantity": "12",
+      "unit": "piece",
+      "count": null,
+      "base_count": null,
+      "price": "3000.00",
+      "base_price": null,
+      "kind": "sold_at_loss",
+      "amount": "60000.00"
+     },
+     {
+      "name": "Osh",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "35",
+      "base_quantity": null,
+      "unit": "piece",
+      "count": null,
+      "base_count": null,
+      "price": "32000.00",
+      "base_price": "30000.00",
+      "kind": "menu_price",
+      "amount": "70000.00"
+     },
+     {
+      "name": "Osh",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "35",
+      "base_quantity": null,
+      "unit": "piece",
+      "count": null,
+      "base_count": null,
+      "price": "32000.00",
+      "base_price": "30000.00",
+      "kind": "menu_price",
+      "amount": "-70000.00"
+     },
+     {
+      "name": "Go'sht",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "34.2",
+      "base_quantity": null,
+      "unit": "piece",
+      "count": null,
+      "base_count": null,
+      "price": "102000.00",
+      "base_price": "95000.00",
+      "kind": "ingredient_price",
+      "amount": "-238000.00"
+     },
+     {
+      "name": "Go'sht",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "34.2",
+      "base_quantity": null,
+      "unit": "piece",
+      "count": null,
+      "base_count": null,
+      "price": "102000.00",
+      "base_price": "95000.00",
+      "kind": "ingredient_price",
+      "amount": "238000.00"
+     },
+     {
+      "name": "Yog'",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "3.456",
+      "base_quantity": null,
+      "unit": "piece",
+      "count": null,
+      "base_count": null,
+      "price": "18000.40",
+      "base_price": "18000.1",
+      "kind": "ingredient_price",
+      "amount": "-900.00"
+     },
+     {
+      "name": "Zira",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "0.0355",
+      "base_quantity": null,
+      "unit": "piece",
+      "count": null,
+      "base_count": null,
+      "price": "120000.00",
+      "base_price": "100000.00",
+      "kind": "ingredient_price",
+      "amount": "-900.00"
+     },
+     {
+      "name": "Osh",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "18",
+      "base_quantity": "40",
+      "unit": "kg",
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "dish_quantity",
+      "amount": "-90000.00"
+     },
+     {
+      "name": "Osh",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "18",
+      "base_quantity": "40",
+      "unit": "kg",
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "dish_quantity",
+      "amount": "90000.00"
+     },
+     {
+      "name": "Qazi",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "1.525",
+      "base_quantity": "0",
+      "unit": "kg",
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "dish_quantity",
+      "amount": "90000.00"
+     },
+     {
+      "name": "Qazi",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "1.525",
+      "base_quantity": "0",
+      "unit": "kg",
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "dish_quantity",
+      "amount": "-90000.00"
+     },
+     {
+      "name": "Somsa",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "0",
+      "base_quantity": "1200",
+      "unit": "kg",
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "dish_quantity",
+      "amount": "-90000.00"
+     },
+     {
+      "name": "Lag'mon",
+      "branch": "Chilonzor",
+      "channel": null,
+      "at": "14:10",
+      "quantity": null,
+      "base_quantity": "22",
+      "unit": "kg",
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "sold_out",
+      "amount": "-585200.00"
+     },
+     {
+      "name": "Manti",
+      "branch": null,
+      "channel": null,
+      "at": "09:05",
+      "quantity": null,
+      "base_quantity": "2.5",
+      "unit": "kg",
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "taken_off",
+      "amount": "-90000.00"
+     },
+     {
+      "name": "Norin",
+      "branch": "Yunusobod",
+      "channel": null,
+      "at": null,
+      "quantity": null,
+      "base_quantity": "7",
+      "unit": "kg",
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "not_on_sale",
+      "amount": "-90000.00"
+     },
+     {
+      "name": "Choy",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "30",
+      "base_quantity": "10",
+      "unit": "kg",
+      "count": null,
+      "base_count": null,
+      "price": "3000.00",
+      "base_price": null,
+      "kind": "sold_at_loss",
+      "amount": "-60000.00"
+     },
+     {
+      "name": "Choy",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "30",
+      "base_quantity": "10",
+      "unit": "kg",
+      "count": null,
+      "base_count": null,
+      "price": "3000.00",
+      "base_price": null,
+      "kind": "sold_at_loss",
+      "amount": "60000.00"
+     },
+     {
+      "name": "Choy",
+      "branch": "Chilonzor",
+      "channel": "aggregator",
+      "at": null,
+      "quantity": "30",
+      "base_quantity": "0",
+      "unit": "kg",
+      "count": null,
+      "base_count": null,
+      "price": "3000.00",
+      "base_price": null,
+      "kind": "sold_at_loss",
+      "amount": "-60000.00"
+     },
+     {
+      "name": "Choy",
+      "branch": null,
+      "channel": "hall",
+      "at": null,
+      "quantity": "0",
+      "base_quantity": "12",
+      "unit": "kg",
+      "count": null,
+      "base_count": null,
+      "price": "3000.00",
+      "base_price": null,
+      "kind": "sold_at_loss",
+      "amount": "60000.00"
+     },
+     {
+      "name": "Osh",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "35",
+      "base_quantity": null,
+      "unit": "kg",
+      "count": null,
+      "base_count": null,
+      "price": "32000.00",
+      "base_price": "30000.00",
+      "kind": "menu_price",
+      "amount": "70000.00"
+     },
+     {
+      "name": "Osh",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "35",
+      "base_quantity": null,
+      "unit": "kg",
+      "count": null,
+      "base_count": null,
+      "price": "32000.00",
+      "base_price": "30000.00",
+      "kind": "menu_price",
+      "amount": "-70000.00"
+     },
+     {
+      "name": "Go'sht",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "34.2",
+      "base_quantity": null,
+      "unit": "kg",
+      "count": null,
+      "base_count": null,
+      "price": "102000.00",
+      "base_price": "95000.00",
+      "kind": "ingredient_price",
+      "amount": "-238000.00"
+     },
+     {
+      "name": "Go'sht",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "34.2",
+      "base_quantity": null,
+      "unit": "kg",
+      "count": null,
+      "base_count": null,
+      "price": "102000.00",
+      "base_price": "95000.00",
+      "kind": "ingredient_price",
+      "amount": "238000.00"
+     },
+     {
+      "name": "Yog'",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "3.456",
+      "base_quantity": null,
+      "unit": "kg",
+      "count": null,
+      "base_count": null,
+      "price": "18000.40",
+      "base_price": "18000.1",
+      "kind": "ingredient_price",
+      "amount": "-900.00"
+     },
+     {
+      "name": "Zira",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "0.0355",
+      "base_quantity": null,
+      "unit": "kg",
+      "count": null,
+      "base_count": null,
+      "price": "120000.00",
+      "base_price": "100000.00",
+      "kind": "ingredient_price",
+      "amount": "-900.00"
+     },
+     {
+      "name": "Osh",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "18",
+      "base_quantity": "40",
+      "unit": "l",
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "dish_quantity",
+      "amount": "-90000.00"
+     },
+     {
+      "name": "Osh",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "18",
+      "base_quantity": "40",
+      "unit": "l",
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "dish_quantity",
+      "amount": "90000.00"
+     },
+     {
+      "name": "Qazi",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "1.525",
+      "base_quantity": "0",
+      "unit": "l",
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "dish_quantity",
+      "amount": "90000.00"
+     },
+     {
+      "name": "Qazi",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "1.525",
+      "base_quantity": "0",
+      "unit": "l",
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "dish_quantity",
+      "amount": "-90000.00"
+     },
+     {
+      "name": "Somsa",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "0",
+      "base_quantity": "1200",
+      "unit": "l",
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "dish_quantity",
+      "amount": "-90000.00"
+     },
+     {
+      "name": "Lag'mon",
+      "branch": "Chilonzor",
+      "channel": null,
+      "at": "14:10",
+      "quantity": null,
+      "base_quantity": "22",
+      "unit": "l",
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "sold_out",
+      "amount": "-585200.00"
+     },
+     {
+      "name": "Manti",
+      "branch": null,
+      "channel": null,
+      "at": "09:05",
+      "quantity": null,
+      "base_quantity": "2.5",
+      "unit": "l",
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "taken_off",
+      "amount": "-90000.00"
+     },
+     {
+      "name": "Norin",
+      "branch": "Yunusobod",
+      "channel": null,
+      "at": null,
+      "quantity": null,
+      "base_quantity": "7",
+      "unit": "l",
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "not_on_sale",
+      "amount": "-90000.00"
+     },
+     {
+      "name": "Choy",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "30",
+      "base_quantity": "10",
+      "unit": "l",
+      "count": null,
+      "base_count": null,
+      "price": "3000.00",
+      "base_price": null,
+      "kind": "sold_at_loss",
+      "amount": "-60000.00"
+     },
+     {
+      "name": "Choy",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "30",
+      "base_quantity": "10",
+      "unit": "l",
+      "count": null,
+      "base_count": null,
+      "price": "3000.00",
+      "base_price": null,
+      "kind": "sold_at_loss",
+      "amount": "60000.00"
+     },
+     {
+      "name": "Choy",
+      "branch": "Chilonzor",
+      "channel": "aggregator",
+      "at": null,
+      "quantity": "30",
+      "base_quantity": "0",
+      "unit": "l",
+      "count": null,
+      "base_count": null,
+      "price": "3000.00",
+      "base_price": null,
+      "kind": "sold_at_loss",
+      "amount": "-60000.00"
+     },
+     {
+      "name": "Choy",
+      "branch": null,
+      "channel": "hall",
+      "at": null,
+      "quantity": "0",
+      "base_quantity": "12",
+      "unit": "l",
+      "count": null,
+      "base_count": null,
+      "price": "3000.00",
+      "base_price": null,
+      "kind": "sold_at_loss",
+      "amount": "60000.00"
+     },
+     {
+      "name": "Osh",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "35",
+      "base_quantity": null,
+      "unit": "l",
+      "count": null,
+      "base_count": null,
+      "price": "32000.00",
+      "base_price": "30000.00",
+      "kind": "menu_price",
+      "amount": "70000.00"
+     },
+     {
+      "name": "Osh",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "35",
+      "base_quantity": null,
+      "unit": "l",
+      "count": null,
+      "base_count": null,
+      "price": "32000.00",
+      "base_price": "30000.00",
+      "kind": "menu_price",
+      "amount": "-70000.00"
+     },
+     {
+      "name": "Go'sht",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "34.2",
+      "base_quantity": null,
+      "unit": "l",
+      "count": null,
+      "base_count": null,
+      "price": "102000.00",
+      "base_price": "95000.00",
+      "kind": "ingredient_price",
+      "amount": "-238000.00"
+     },
+     {
+      "name": "Go'sht",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "34.2",
+      "base_quantity": null,
+      "unit": "l",
+      "count": null,
+      "base_count": null,
+      "price": "102000.00",
+      "base_price": "95000.00",
+      "kind": "ingredient_price",
+      "amount": "238000.00"
+     },
+     {
+      "name": "Yog'",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "3.456",
+      "base_quantity": null,
+      "unit": "l",
+      "count": null,
+      "base_count": null,
+      "price": "18000.40",
+      "base_price": "18000.1",
+      "kind": "ingredient_price",
+      "amount": "-900.00"
+     },
+     {
+      "name": "Zira",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "0.0355",
+      "base_quantity": null,
+      "unit": "l",
+      "count": null,
+      "base_count": null,
+      "price": "120000.00",
+      "base_price": "100000.00",
+      "kind": "ingredient_price",
+      "amount": "-900.00"
+     }
+    ],
+    "other": "-25000.00"
+   },
+   "words": {
+    "uz": {
+     "card": "Kechagi kun, taxminiy foyda",
+     "title": "Taxminiy foyda",
+     "sum": "4 120 000 so'm",
+     "coverage": "Tannarxi kiritilgan taomlar bo'yicha: sotuvning 86,5 %",
+     "refunded": null,
+     "difference": "970 000 so'm kam",
+     "compared": "16-dekabr, chorshanbaga nisbatan",
+     "reasons": [
+      {
+       "title": "Osh kam sotildi",
+       "text": "18 ta sotilgan. 16-dekabr, chorshanba kuni 40 ta edi.",
+       "amount": "−90 000"
+      },
+      {
+       "title": "Osh ko'p sotildi",
+       "text": "18 ta sotilgan. 16-dekabr, chorshanba kuni 40 ta edi.",
+       "amount": "+90 000"
+      },
+      {
+       "title": "Qazi ko'p sotildi",
+       "text": "1,525 ta sotilgan. 16-dekabr, chorshanba kuni sotilmagan.",
+       "amount": "+90 000"
+      },
+      {
+       "title": "Qazi kam sotildi",
+       "text": "1,525 ta sotilgan. 16-dekabr, chorshanba kuni sotilmagan.",
+       "amount": "−90 000"
+      },
+      {
+       "title": "Somsa kam sotildi",
+       "text": "Bu kuni sotilmagan. 16-dekabr, chorshanba kuni 1 200 ta edi.",
+       "amount": "−90 000"
+      },
+      {
+       "title": "Lag'mon (Chilonzor) erta tugadi",
+       "text": "14:10 dan keyin sotilmagan. 16-dekabr, chorshanba kuni shu soatdan keyin 22 ta sotilgan.",
+       "amount": "−585 200"
+      },
+      {
+       "title": "Manti sotuvdan olindi",
+       "text": "09:05 dan keyin sotilmagan. 16-dekabr, chorshanba kuni shu soatdan keyin 2,5 ta sotilgan.",
+       "amount": "−90 000"
+      },
+      {
+       "title": "Norin (Yunusobod) sotuvda bo'lmadi",
+       "text": "Kun bo'yi buyurtma qilib bo'lmagan. 16-dekabr, chorshanba kuni 7 ta sotilgan.",
+       "amount": "−90 000"
+      },
+      {
+       "title": "Zarar keltiradigan Choy ko'p sotildi",
+       "text": "Har biri 3 000 so'm zarar keltiradi. 10 ta edi, 30 ta sotildi.",
+       "amount": "−60 000"
+      },
+      {
+       "title": "Zarar keltiradigan Choy kam sotildi",
+       "text": "Har biri 3 000 so'm zarar keltiradi. 10 ta edi, 30 ta sotildi.",
+       "amount": "+60 000"
+      },
+      {
+       "title": "Zarar keltiradigan Choy (Agregatorda, Chilonzor) ko'p sotildi",
+       "text": "Har biri 3 000 so'm zarar keltiradi. Oldin sotilmagan edi, 30 ta sotildi.",
+       "amount": "−60 000"
+      },
+      {
+       "title": "Zarar keltiradigan Choy (Zalda) kam sotildi",
+       "text": "Har biri 3 000 so'm zarar keltiradi. 12 ta edi, bu kuni sotilmadi.",
+       "amount": "+60 000"
+      },
+      {
+       "title": "Osh narxi oshdi",
+       "text": "30 000 dan 32 000 so'mga chiqqan. Shundan keyin bu kuni 35 ta sotilgan.",
+       "amount": "+70 000"
+      },
+      {
+       "title": "Osh narxi tushdi",
+       "text": "30 000 dan 32 000 so'mga tushgan. Shundan keyin bu kuni 35 ta sotilgan.",
+       "amount": "−70 000"
+      },
+      {
+       "title": "Go'sht qimmatlashdi",
+       "text": "Donasi 95 000 dan 102 000 so'mga chiqqan, 34 ta ishlatilgan.",
+       "amount": "−238 000"
+      },
+      {
+       "title": "Go'sht arzonlashdi",
+       "text": "Donasi 95 000 dan 102 000 so'mga tushgan, 34 ta ishlatilgan.",
+       "amount": "+238 000"
+      },
+      {
+       "title": "Yog' qimmatlashdi",
+       "text": "Donasi 18000,1 dan 18000,4 so'mga chiqqan, 3,5 ta ishlatilgan.",
+       "amount": "−900"
+      },
+      {
+       "title": "Zira qimmatlashdi",
+       "text": "Donasi 100 000 dan 120 000 so'mga chiqqan, 0,036 ta ishlatilgan.",
+       "amount": "−900"
+      },
+      {
+       "title": "Osh kam sotildi",
+       "text": "18 kg sotilgan. 16-dekabr, chorshanba kuni 40 kg edi.",
+       "amount": "−90 000"
+      },
+      {
+       "title": "Osh ko'p sotildi",
+       "text": "18 kg sotilgan. 16-dekabr, chorshanba kuni 40 kg edi.",
+       "amount": "+90 000"
+      },
+      {
+       "title": "Qazi ko'p sotildi",
+       "text": "1,525 kg sotilgan. 16-dekabr, chorshanba kuni sotilmagan.",
+       "amount": "+90 000"
+      },
+      {
+       "title": "Qazi kam sotildi",
+       "text": "1,525 kg sotilgan. 16-dekabr, chorshanba kuni sotilmagan.",
+       "amount": "−90 000"
+      },
+      {
+       "title": "Somsa kam sotildi",
+       "text": "Bu kuni sotilmagan. 16-dekabr, chorshanba kuni 1 200 kg edi.",
+       "amount": "−90 000"
+      },
+      {
+       "title": "Lag'mon (Chilonzor) erta tugadi",
+       "text": "14:10 dan keyin sotilmagan. 16-dekabr, chorshanba kuni shu soatdan keyin 22 kg sotilgan.",
+       "amount": "−585 200"
+      },
+      {
+       "title": "Manti sotuvdan olindi",
+       "text": "09:05 dan keyin sotilmagan. 16-dekabr, chorshanba kuni shu soatdan keyin 2,5 kg sotilgan.",
+       "amount": "−90 000"
+      },
+      {
+       "title": "Norin (Yunusobod) sotuvda bo'lmadi",
+       "text": "Kun bo'yi buyurtma qilib bo'lmagan. 16-dekabr, chorshanba kuni 7 kg sotilgan.",
+       "amount": "−90 000"
+      },
+      {
+       "title": "Zarar keltiradigan Choy ko'p sotildi",
+       "text": "Har kilosi 3 000 so'm zarar keltiradi. 10 kg edi, 30 kg sotildi.",
+       "amount": "−60 000"
+      },
+      {
+       "title": "Zarar keltiradigan Choy kam sotildi",
+       "text": "Har kilosi 3 000 so'm zarar keltiradi. 10 kg edi, 30 kg sotildi.",
+       "amount": "+60 000"
+      },
+      {
+       "title": "Zarar keltiradigan Choy (Agregatorda, Chilonzor) ko'p sotildi",
+       "text": "Har kilosi 3 000 so'm zarar keltiradi. Oldin sotilmagan edi, 30 kg sotildi.",
+       "amount": "−60 000"
+      },
+      {
+       "title": "Zarar keltiradigan Choy (Zalda) kam sotildi",
+       "text": "Har kilosi 3 000 so'm zarar keltiradi. 12 kg edi, bu kuni sotilmadi.",
+       "amount": "+60 000"
+      },
+      {
+       "title": "Osh narxi oshdi",
+       "text": "30 000 dan 32 000 so'mga chiqqan. Shundan keyin bu kuni 35 kg sotilgan.",
+       "amount": "+70 000"
+      },
+      {
+       "title": "Osh narxi tushdi",
+       "text": "30 000 dan 32 000 so'mga tushgan. Shundan keyin bu kuni 35 kg sotilgan.",
+       "amount": "−70 000"
+      },
+      {
+       "title": "Go'sht qimmatlashdi",
+       "text": "Kilosi 95 000 dan 102 000 so'mga chiqqan, 34 kg ishlatilgan.",
+       "amount": "−238 000"
+      },
+      {
+       "title": "Go'sht arzonlashdi",
+       "text": "Kilosi 95 000 dan 102 000 so'mga tushgan, 34 kg ishlatilgan.",
+       "amount": "+238 000"
+      },
+      {
+       "title": "Yog' qimmatlashdi",
+       "text": "Kilosi 18000,1 dan 18000,4 so'mga chiqqan, 3,5 kg ishlatilgan.",
+       "amount": "−900"
+      },
+      {
+       "title": "Zira qimmatlashdi",
+       "text": "Kilosi 100 000 dan 120 000 so'mga chiqqan, 0,036 kg ishlatilgan.",
+       "amount": "−900"
+      },
+      {
+       "title": "Osh kam sotildi",
+       "text": "18 l sotilgan. 16-dekabr, chorshanba kuni 40 l edi.",
+       "amount": "−90 000"
+      },
+      {
+       "title": "Osh ko'p sotildi",
+       "text": "18 l sotilgan. 16-dekabr, chorshanba kuni 40 l edi.",
+       "amount": "+90 000"
+      },
+      {
+       "title": "Qazi ko'p sotildi",
+       "text": "1,525 l sotilgan. 16-dekabr, chorshanba kuni sotilmagan.",
+       "amount": "+90 000"
+      },
+      {
+       "title": "Qazi kam sotildi",
+       "text": "1,525 l sotilgan. 16-dekabr, chorshanba kuni sotilmagan.",
+       "amount": "−90 000"
+      },
+      {
+       "title": "Somsa kam sotildi",
+       "text": "Bu kuni sotilmagan. 16-dekabr, chorshanba kuni 1 200 l edi.",
+       "amount": "−90 000"
+      },
+      {
+       "title": "Lag'mon (Chilonzor) erta tugadi",
+       "text": "14:10 dan keyin sotilmagan. 16-dekabr, chorshanba kuni shu soatdan keyin 22 l sotilgan.",
+       "amount": "−585 200"
+      },
+      {
+       "title": "Manti sotuvdan olindi",
+       "text": "09:05 dan keyin sotilmagan. 16-dekabr, chorshanba kuni shu soatdan keyin 2,5 l sotilgan.",
+       "amount": "−90 000"
+      },
+      {
+       "title": "Norin (Yunusobod) sotuvda bo'lmadi",
+       "text": "Kun bo'yi buyurtma qilib bo'lmagan. 16-dekabr, chorshanba kuni 7 l sotilgan.",
+       "amount": "−90 000"
+      },
+      {
+       "title": "Zarar keltiradigan Choy ko'p sotildi",
+       "text": "Har litri 3 000 so'm zarar keltiradi. 10 l edi, 30 l sotildi.",
+       "amount": "−60 000"
+      },
+      {
+       "title": "Zarar keltiradigan Choy kam sotildi",
+       "text": "Har litri 3 000 so'm zarar keltiradi. 10 l edi, 30 l sotildi.",
+       "amount": "+60 000"
+      },
+      {
+       "title": "Zarar keltiradigan Choy (Agregatorda, Chilonzor) ko'p sotildi",
+       "text": "Har litri 3 000 so'm zarar keltiradi. Oldin sotilmagan edi, 30 l sotildi.",
+       "amount": "−60 000"
+      },
+      {
+       "title": "Zarar keltiradigan Choy (Zalda) kam sotildi",
+       "text": "Har litri 3 000 so'm zarar keltiradi. 12 l edi, bu kuni sotilmadi.",
+       "amount": "+60 000"
+      },
+      {
+       "title": "Osh narxi oshdi",
+       "text": "30 000 dan 32 000 so'mga chiqqan. Shundan keyin bu kuni 35 l sotilgan.",
+       "amount": "+70 000"
+      },
+      {
+       "title": "Osh narxi tushdi",
+       "text": "30 000 dan 32 000 so'mga tushgan. Shundan keyin bu kuni 35 l sotilgan.",
+       "amount": "−70 000"
+      },
+      {
+       "title": "Go'sht qimmatlashdi",
+       "text": "Litri 95 000 dan 102 000 so'mga chiqqan, 34 l ishlatilgan.",
+       "amount": "−238 000"
+      },
+      {
+       "title": "Go'sht arzonlashdi",
+       "text": "Litri 95 000 dan 102 000 so'mga tushgan, 34 l ishlatilgan.",
+       "amount": "+238 000"
+      },
+      {
+       "title": "Yog' qimmatlashdi",
+       "text": "Litri 18000,1 dan 18000,4 so'mga chiqqan, 3,5 l ishlatilgan.",
+       "amount": "−900"
+      },
+      {
+       "title": "Zira qimmatlashdi",
+       "text": "Litri 100 000 dan 120 000 so'mga chiqqan, 0,036 l ishlatilgan.",
+       "amount": "−900"
+      }
+     ],
+     "other": "−25 000"
+    },
+    "ru": {
+     "card": "Вчерашний день, примерная прибыль",
+     "title": "Примерная прибыль",
+     "sum": "4 120 000 сум",
+     "coverage": "По блюдам, у которых указана себестоимость: 86,5 % продаж",
+     "refunded": null,
+     "difference": "на 970 000 сум меньше",
+     "compared": "по сравнению со средой, 16 декабря",
+     "reasons": [
+      {
+       "title": "Osh: продано меньше",
+       "text": "Продано 18 шт. В среду, 16 декабря, было 40 шт.",
+       "amount": "−90 000"
+      },
+      {
+       "title": "Osh: продано больше",
+       "text": "Продано 18 шт. В среду, 16 декабря, было 40 шт.",
+       "amount": "+90 000"
+      },
+      {
+       "title": "Qazi: продано больше",
+       "text": "Продано 1,525 шт. В среду, 16 декабря, не продавалось.",
+       "amount": "+90 000"
+      },
+      {
+       "title": "Qazi: продано меньше",
+       "text": "Продано 1,525 шт. В среду, 16 декабря, не продавалось.",
+       "amount": "−90 000"
+      },
+      {
+       "title": "Somsa: продано меньше",
+       "text": "В этот день не продавалось. В среду, 16 декабря, было 1 200 шт.",
+       "amount": "−90 000"
+      },
+      {
+       "title": "Lag'mon (Chilonzor): закончилось рано",
+       "text": "После 14:10 не продавалось. В среду, 16 декабря, после этого часа продано 22 шт.",
+       "amount": "−585 200"
+      },
+      {
+       "title": "Manti: сняли с продажи",
+       "text": "После 09:05 не продавалось. В среду, 16 декабря, после этого часа продано 2,5 шт.",
+       "amount": "−90 000"
+      },
+      {
+       "title": "Norin (Yunusobod): не было в продаже",
+       "text": "Весь день нельзя было заказать. В среду, 16 декабря, продано 7 шт.",
+       "amount": "−90 000"
+      },
+      {
+       "title": "Убыточное блюдо Choy: продано больше",
+       "text": "Каждая штука приносит убыток 3 000 сум. Было 10 шт., продано 30 шт.",
+       "amount": "−60 000"
+      },
+      {
+       "title": "Убыточное блюдо Choy: продано меньше",
+       "text": "Каждая штука приносит убыток 3 000 сум. Было 10 шт., продано 30 шт.",
+       "amount": "+60 000"
+      },
+      {
+       "title": "Убыточное блюдо Choy (в агрегаторах, Chilonzor): продано больше",
+       "text": "Каждая штука приносит убыток 3 000 сум. Раньше не продавалось, продано 30 шт.",
+       "amount": "−60 000"
+      },
+      {
+       "title": "Убыточное блюдо Choy (в зале): продано меньше",
+       "text": "Каждая штука приносит убыток 3 000 сум. Было 12 шт., в этот день не продавалось.",
+       "amount": "+60 000"
+      },
+      {
+       "title": "Osh: цена выросла",
+       "text": "Была 30 000, стала 32 000 сум. После этого за день продано 35 шт.",
+       "amount": "+70 000"
+      },
+      {
+       "title": "Osh: цена снизилась",
+       "text": "Была 30 000, стала 32 000 сум. После этого за день продано 35 шт.",
+       "amount": "−70 000"
+      },
+      {
+       "title": "Go'sht: стало дороже",
+       "text": "Цена за штуку была 95 000, стала 102 000 сум, ушло 34 шт.",
+       "amount": "−238 000"
+      },
+      {
+       "title": "Go'sht: стало дешевле",
+       "text": "Цена за штуку была 95 000, стала 102 000 сум, ушло 34 шт.",
+       "amount": "+238 000"
+      },
+      {
+       "title": "Yog': стало дороже",
+       "text": "Цена за штуку была 18000,1, стала 18000,4 сум, ушло 3,5 шт.",
+       "amount": "−900"
+      },
+      {
+       "title": "Zira: стало дороже",
+       "text": "Цена за штуку была 100 000, стала 120 000 сум, ушло 0,036 шт.",
+       "amount": "−900"
+      },
+      {
+       "title": "Osh: продано меньше",
+       "text": "Продано 18 кг. В среду, 16 декабря, было 40 кг.",
+       "amount": "−90 000"
+      },
+      {
+       "title": "Osh: продано больше",
+       "text": "Продано 18 кг. В среду, 16 декабря, было 40 кг.",
+       "amount": "+90 000"
+      },
+      {
+       "title": "Qazi: продано больше",
+       "text": "Продано 1,525 кг. В среду, 16 декабря, не продавалось.",
+       "amount": "+90 000"
+      },
+      {
+       "title": "Qazi: продано меньше",
+       "text": "Продано 1,525 кг. В среду, 16 декабря, не продавалось.",
+       "amount": "−90 000"
+      },
+      {
+       "title": "Somsa: продано меньше",
+       "text": "В этот день не продавалось. В среду, 16 декабря, было 1 200 кг.",
+       "amount": "−90 000"
+      },
+      {
+       "title": "Lag'mon (Chilonzor): закончилось рано",
+       "text": "После 14:10 не продавалось. В среду, 16 декабря, после этого часа продано 22 кг.",
+       "amount": "−585 200"
+      },
+      {
+       "title": "Manti: сняли с продажи",
+       "text": "После 09:05 не продавалось. В среду, 16 декабря, после этого часа продано 2,5 кг.",
+       "amount": "−90 000"
+      },
+      {
+       "title": "Norin (Yunusobod): не было в продаже",
+       "text": "Весь день нельзя было заказать. В среду, 16 декабря, продано 7 кг.",
+       "amount": "−90 000"
+      },
+      {
+       "title": "Убыточное блюдо Choy: продано больше",
+       "text": "Каждый килограмм приносит убыток 3 000 сум. Было 10 кг, продано 30 кг.",
+       "amount": "−60 000"
+      },
+      {
+       "title": "Убыточное блюдо Choy: продано меньше",
+       "text": "Каждый килограмм приносит убыток 3 000 сум. Было 10 кг, продано 30 кг.",
+       "amount": "+60 000"
+      },
+      {
+       "title": "Убыточное блюдо Choy (в агрегаторах, Chilonzor): продано больше",
+       "text": "Каждый килограмм приносит убыток 3 000 сум. Раньше не продавалось, продано 30 кг.",
+       "amount": "−60 000"
+      },
+      {
+       "title": "Убыточное блюдо Choy (в зале): продано меньше",
+       "text": "Каждый килограмм приносит убыток 3 000 сум. Было 12 кг, в этот день не продавалось.",
+       "amount": "+60 000"
+      },
+      {
+       "title": "Osh: цена выросла",
+       "text": "Была 30 000, стала 32 000 сум. После этого за день продано 35 кг.",
+       "amount": "+70 000"
+      },
+      {
+       "title": "Osh: цена снизилась",
+       "text": "Была 30 000, стала 32 000 сум. После этого за день продано 35 кг.",
+       "amount": "−70 000"
+      },
+      {
+       "title": "Go'sht: стало дороже",
+       "text": "Цена за килограмм была 95 000, стала 102 000 сум, ушло 34 кг.",
+       "amount": "−238 000"
+      },
+      {
+       "title": "Go'sht: стало дешевле",
+       "text": "Цена за килограмм была 95 000, стала 102 000 сум, ушло 34 кг.",
+       "amount": "+238 000"
+      },
+      {
+       "title": "Yog': стало дороже",
+       "text": "Цена за килограмм была 18000,1, стала 18000,4 сум, ушло 3,5 кг.",
+       "amount": "−900"
+      },
+      {
+       "title": "Zira: стало дороже",
+       "text": "Цена за килограмм была 100 000, стала 120 000 сум, ушло 0,036 кг.",
+       "amount": "−900"
+      },
+      {
+       "title": "Osh: продано меньше",
+       "text": "Продано 18 л. В среду, 16 декабря, было 40 л.",
+       "amount": "−90 000"
+      },
+      {
+       "title": "Osh: продано больше",
+       "text": "Продано 18 л. В среду, 16 декабря, было 40 л.",
+       "amount": "+90 000"
+      },
+      {
+       "title": "Qazi: продано больше",
+       "text": "Продано 1,525 л. В среду, 16 декабря, не продавалось.",
+       "amount": "+90 000"
+      },
+      {
+       "title": "Qazi: продано меньше",
+       "text": "Продано 1,525 л. В среду, 16 декабря, не продавалось.",
+       "amount": "−90 000"
+      },
+      {
+       "title": "Somsa: продано меньше",
+       "text": "В этот день не продавалось. В среду, 16 декабря, было 1 200 л.",
+       "amount": "−90 000"
+      },
+      {
+       "title": "Lag'mon (Chilonzor): закончилось рано",
+       "text": "После 14:10 не продавалось. В среду, 16 декабря, после этого часа продано 22 л.",
+       "amount": "−585 200"
+      },
+      {
+       "title": "Manti: сняли с продажи",
+       "text": "После 09:05 не продавалось. В среду, 16 декабря, после этого часа продано 2,5 л.",
+       "amount": "−90 000"
+      },
+      {
+       "title": "Norin (Yunusobod): не было в продаже",
+       "text": "Весь день нельзя было заказать. В среду, 16 декабря, продано 7 л.",
+       "amount": "−90 000"
+      },
+      {
+       "title": "Убыточное блюдо Choy: продано больше",
+       "text": "Каждый литр приносит убыток 3 000 сум. Было 10 л, продано 30 л.",
+       "amount": "−60 000"
+      },
+      {
+       "title": "Убыточное блюдо Choy: продано меньше",
+       "text": "Каждый литр приносит убыток 3 000 сум. Было 10 л, продано 30 л.",
+       "amount": "+60 000"
+      },
+      {
+       "title": "Убыточное блюдо Choy (в агрегаторах, Chilonzor): продано больше",
+       "text": "Каждый литр приносит убыток 3 000 сум. Раньше не продавалось, продано 30 л.",
+       "amount": "−60 000"
+      },
+      {
+       "title": "Убыточное блюдо Choy (в зале): продано меньше",
+       "text": "Каждый литр приносит убыток 3 000 сум. Было 12 л, в этот день не продавалось.",
+       "amount": "+60 000"
+      },
+      {
+       "title": "Osh: цена выросла",
+       "text": "Была 30 000, стала 32 000 сум. После этого за день продано 35 л.",
+       "amount": "+70 000"
+      },
+      {
+       "title": "Osh: цена снизилась",
+       "text": "Была 30 000, стала 32 000 сум. После этого за день продано 35 л.",
+       "amount": "−70 000"
+      },
+      {
+       "title": "Go'sht: стало дороже",
+       "text": "Цена за литр была 95 000, стала 102 000 сум, ушло 34 л.",
+       "amount": "−238 000"
+      },
+      {
+       "title": "Go'sht: стало дешевле",
+       "text": "Цена за литр была 95 000, стала 102 000 сум, ушло 34 л.",
+       "amount": "+238 000"
+      },
+      {
+       "title": "Yog': стало дороже",
+       "text": "Цена за литр была 18000,1, стала 18000,4 сум, ушло 3,5 л.",
+       "amount": "−900"
+      },
+      {
+       "title": "Zira: стало дороже",
+       "text": "Цена за литр была 100 000, стала 120 000 сум, ушло 0,036 л.",
+       "amount": "−900"
+      }
+     ],
+     "other": "−25 000"
+    },
+    "en": {
+     "card": "Yesterday, estimated profit",
+     "title": "Estimated profit",
+     "sum": "4,120,000 UZS",
+     "coverage": "From dishes with a known cost: 86.5% of sales",
+     "refunded": null,
+     "difference": "970,000 UZS less",
+     "compared": "compared with Wednesday, December 16",
+     "reasons": [
+      {
+       "title": "Osh sold less",
+       "text": "18 sold. On Wednesday, December 16, it was 40.",
+       "amount": "−90,000"
+      },
+      {
+       "title": "Osh sold more",
+       "text": "18 sold. On Wednesday, December 16, it was 40.",
+       "amount": "+90,000"
+      },
+      {
+       "title": "Qazi sold more",
+       "text": "1.525 sold. On Wednesday, December 16, none were sold.",
+       "amount": "+90,000"
+      },
+      {
+       "title": "Qazi sold less",
+       "text": "1.525 sold. On Wednesday, December 16, none were sold.",
+       "amount": "−90,000"
+      },
+      {
+       "title": "Somsa sold less",
+       "text": "None sold on this day. On Wednesday, December 16, it was 1,200.",
+       "amount": "−90,000"
+      },
+      {
+       "title": "Lag'mon (Chilonzor) ran out early",
+       "text": "Not sold after 14:10. On Wednesday, December 16, it sold 22 after that hour.",
+       "amount": "−585,200"
+      },
+      {
+       "title": "Manti was taken off sale",
+       "text": "Not sold after 09:05. On Wednesday, December 16, it sold 2.5 after that hour.",
+       "amount": "−90,000"
+      },
+      {
+       "title": "Norin (Yunusobod) was not on sale",
+       "text": "It could not be ordered all day. On Wednesday, December 16, it sold 7.",
+       "amount": "−90,000"
+      },
+      {
+       "title": "Loss-making Choy sold more",
+       "text": "Each one loses 3,000 UZS. It was 10, now 30 sold.",
+       "amount": "−60,000"
+      },
+      {
+       "title": "Loss-making Choy sold less",
+       "text": "Each one loses 3,000 UZS. It was 10, now 30 sold.",
+       "amount": "+60,000"
+      },
+      {
+       "title": "Loss-making Choy (Aggregator, Chilonzor) sold more",
+       "text": "Each one loses 3,000 UZS. None were sold before, now 30 sold.",
+       "amount": "−60,000"
+      },
+      {
+       "title": "Loss-making Choy (Dine-in) sold less",
+       "text": "Each one loses 3,000 UZS. It was 12, none sold on this day.",
+       "amount": "+60,000"
+      },
+      {
+       "title": "Osh price went up",
+       "text": "From 30,000 to 32,000 UZS. After that 35 sold on this day.",
+       "amount": "+70,000"
+      },
+      {
+       "title": "Osh price went down",
+       "text": "From 30,000 to 32,000 UZS. After that 35 sold on this day.",
+       "amount": "−70,000"
+      },
+      {
+       "title": "Go'sht got dearer",
+       "text": "One piece went from 95,000 to 102,000 UZS, 34 used.",
+       "amount": "−238,000"
+      },
+      {
+       "title": "Go'sht got cheaper",
+       "text": "One piece went from 95,000 to 102,000 UZS, 34 used.",
+       "amount": "+238,000"
+      },
+      {
+       "title": "Yog' got dearer",
+       "text": "One piece went from 18000.1 to 18000.4 UZS, 3.5 used.",
+       "amount": "−900"
+      },
+      {
+       "title": "Zira got dearer",
+       "text": "One piece went from 100,000 to 120,000 UZS, 0.036 used.",
+       "amount": "−900"
+      },
+      {
+       "title": "Osh sold less",
+       "text": "18 kg sold. On Wednesday, December 16, it was 40 kg.",
+       "amount": "−90,000"
+      },
+      {
+       "title": "Osh sold more",
+       "text": "18 kg sold. On Wednesday, December 16, it was 40 kg.",
+       "amount": "+90,000"
+      },
+      {
+       "title": "Qazi sold more",
+       "text": "1.525 kg sold. On Wednesday, December 16, none were sold.",
+       "amount": "+90,000"
+      },
+      {
+       "title": "Qazi sold less",
+       "text": "1.525 kg sold. On Wednesday, December 16, none were sold.",
+       "amount": "−90,000"
+      },
+      {
+       "title": "Somsa sold less",
+       "text": "None sold on this day. On Wednesday, December 16, it was 1,200 kg.",
+       "amount": "−90,000"
+      },
+      {
+       "title": "Lag'mon (Chilonzor) ran out early",
+       "text": "Not sold after 14:10. On Wednesday, December 16, it sold 22 kg after that hour.",
+       "amount": "−585,200"
+      },
+      {
+       "title": "Manti was taken off sale",
+       "text": "Not sold after 09:05. On Wednesday, December 16, it sold 2.5 kg after that hour.",
+       "amount": "−90,000"
+      },
+      {
+       "title": "Norin (Yunusobod) was not on sale",
+       "text": "It could not be ordered all day. On Wednesday, December 16, it sold 7 kg.",
+       "amount": "−90,000"
+      },
+      {
+       "title": "Loss-making Choy sold more",
+       "text": "Each kilogram loses 3,000 UZS. It was 10 kg, now 30 kg sold.",
+       "amount": "−60,000"
+      },
+      {
+       "title": "Loss-making Choy sold less",
+       "text": "Each kilogram loses 3,000 UZS. It was 10 kg, now 30 kg sold.",
+       "amount": "+60,000"
+      },
+      {
+       "title": "Loss-making Choy (Aggregator, Chilonzor) sold more",
+       "text": "Each kilogram loses 3,000 UZS. None were sold before, now 30 kg sold.",
+       "amount": "−60,000"
+      },
+      {
+       "title": "Loss-making Choy (Dine-in) sold less",
+       "text": "Each kilogram loses 3,000 UZS. It was 12 kg, none sold on this day.",
+       "amount": "+60,000"
+      },
+      {
+       "title": "Osh price went up",
+       "text": "From 30,000 to 32,000 UZS. After that 35 kg sold on this day.",
+       "amount": "+70,000"
+      },
+      {
+       "title": "Osh price went down",
+       "text": "From 30,000 to 32,000 UZS. After that 35 kg sold on this day.",
+       "amount": "−70,000"
+      },
+      {
+       "title": "Go'sht got dearer",
+       "text": "A kilogram went from 95,000 to 102,000 UZS, 34 kg used.",
+       "amount": "−238,000"
+      },
+      {
+       "title": "Go'sht got cheaper",
+       "text": "A kilogram went from 95,000 to 102,000 UZS, 34 kg used.",
+       "amount": "+238,000"
+      },
+      {
+       "title": "Yog' got dearer",
+       "text": "A kilogram went from 18000.1 to 18000.4 UZS, 3.5 kg used.",
+       "amount": "−900"
+      },
+      {
+       "title": "Zira got dearer",
+       "text": "A kilogram went from 100,000 to 120,000 UZS, 0.036 kg used.",
+       "amount": "−900"
+      },
+      {
+       "title": "Osh sold less",
+       "text": "18 l sold. On Wednesday, December 16, it was 40 l.",
+       "amount": "−90,000"
+      },
+      {
+       "title": "Osh sold more",
+       "text": "18 l sold. On Wednesday, December 16, it was 40 l.",
+       "amount": "+90,000"
+      },
+      {
+       "title": "Qazi sold more",
+       "text": "1.525 l sold. On Wednesday, December 16, none were sold.",
+       "amount": "+90,000"
+      },
+      {
+       "title": "Qazi sold less",
+       "text": "1.525 l sold. On Wednesday, December 16, none were sold.",
+       "amount": "−90,000"
+      },
+      {
+       "title": "Somsa sold less",
+       "text": "None sold on this day. On Wednesday, December 16, it was 1,200 l.",
+       "amount": "−90,000"
+      },
+      {
+       "title": "Lag'mon (Chilonzor) ran out early",
+       "text": "Not sold after 14:10. On Wednesday, December 16, it sold 22 l after that hour.",
+       "amount": "−585,200"
+      },
+      {
+       "title": "Manti was taken off sale",
+       "text": "Not sold after 09:05. On Wednesday, December 16, it sold 2.5 l after that hour.",
+       "amount": "−90,000"
+      },
+      {
+       "title": "Norin (Yunusobod) was not on sale",
+       "text": "It could not be ordered all day. On Wednesday, December 16, it sold 7 l.",
+       "amount": "−90,000"
+      },
+      {
+       "title": "Loss-making Choy sold more",
+       "text": "Each litre loses 3,000 UZS. It was 10 l, now 30 l sold.",
+       "amount": "−60,000"
+      },
+      {
+       "title": "Loss-making Choy sold less",
+       "text": "Each litre loses 3,000 UZS. It was 10 l, now 30 l sold.",
+       "amount": "+60,000"
+      },
+      {
+       "title": "Loss-making Choy (Aggregator, Chilonzor) sold more",
+       "text": "Each litre loses 3,000 UZS. None were sold before, now 30 l sold.",
+       "amount": "−60,000"
+      },
+      {
+       "title": "Loss-making Choy (Dine-in) sold less",
+       "text": "Each litre loses 3,000 UZS. It was 12 l, none sold on this day.",
+       "amount": "+60,000"
+      },
+      {
+       "title": "Osh price went up",
+       "text": "From 30,000 to 32,000 UZS. After that 35 l sold on this day.",
+       "amount": "+70,000"
+      },
+      {
+       "title": "Osh price went down",
+       "text": "From 30,000 to 32,000 UZS. After that 35 l sold on this day.",
+       "amount": "−70,000"
+      },
+      {
+       "title": "Go'sht got dearer",
+       "text": "A litre went from 95,000 to 102,000 UZS, 34 l used.",
+       "amount": "−238,000"
+      },
+      {
+       "title": "Go'sht got cheaper",
+       "text": "A litre went from 95,000 to 102,000 UZS, 34 l used.",
+       "amount": "+238,000"
+      },
+      {
+       "title": "Yog' got dearer",
+       "text": "A litre went from 18000.1 to 18000.4 UZS, 3.5 l used.",
+       "amount": "−900"
+      },
+      {
+       "title": "Zira got dearer",
+       "text": "A litre went from 100,000 to 120,000 UZS, 0.036 l used.",
+       "amount": "−900"
+      }
+     ],
+     "other": "−25,000"
+    }
+   }
+  },
+  {
+   "name": "the other reasons of a profit",
+   "story": {
+    "date": "2026-12-30",
+    "state": "compared",
+    "holiday": false,
+    "mode": "profit",
+    "value": "4120000.00",
+    "coverage_percent": null,
+    "compared_value": null,
+    "refunded": null,
+    "base_date": "2026-12-23",
+    "base_value": "5090000.00",
+    "difference": "-970000.00",
+    "direction": "down",
+    "reasons": [
+     {
+      "name": "Chilonzor",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "branch_closed",
+      "amount": "-900000.00"
+     },
+     {
+      "name": "Yunusobod",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "branch_opened",
+      "amount": "900000.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": null,
+      "base_count": null,
+      "price": "42000.00",
+      "base_price": "30000.00",
+      "kind": "additions",
+      "amount": "12000.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": null,
+      "base_count": null,
+      "price": "42000.00",
+      "base_price": "30000.00",
+      "kind": "additions",
+      "amount": "-12000.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": null,
+      "base_count": null,
+      "price": "-4000.00",
+      "base_price": "30000.00",
+      "kind": "additions",
+      "amount": "-34000.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": null,
+      "base_count": null,
+      "price": "346800.00",
+      "base_price": "50000.00",
+      "kind": "discount",
+      "amount": "-296800.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": null,
+      "base_count": null,
+      "price": "346800.00",
+      "base_price": "50000.00",
+      "kind": "discount",
+      "amount": "296800.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": null,
+      "base_count": null,
+      "price": "0.00",
+      "base_price": "50000.00",
+      "kind": "discount",
+      "amount": "50000.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": null,
+      "base_count": null,
+      "price": "50000.00",
+      "base_price": "0",
+      "kind": "discount",
+      "amount": "-50000.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "dish_cost",
+      "amount": "-30000.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "dish_cost",
+      "amount": "30000.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": "online",
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": 4,
+      "base_count": 0,
+      "price": null,
+      "base_price": null,
+      "kind": "channel_orders",
+      "amount": "40000.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": "online",
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": 0,
+      "base_count": 4,
+      "price": null,
+      "base_price": null,
+      "kind": "channel_orders",
+      "amount": "-40000.00"
+     },
+     {
+      "name": "Non",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "2",
+      "base_quantity": "1",
+      "unit": "piece",
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "dish_quantity",
+      "amount": "0.40"
+     },
+     {
+      "name": "Non",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "2",
+      "base_quantity": "1",
+      "unit": "piece",
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "dish_quantity",
+      "amount": "-0.40"
+     }
+    ],
+    "other": "0.40"
+   },
+   "words": {
+    "uz": {
+     "card": "Kechagi kun, foyda",
+     "title": "Foyda",
+     "sum": "4 120 000 so'm",
+     "coverage": null,
+     "refunded": null,
+     "difference": "970 000 so'm kam",
+     "compared": "o'tgan chorshanbaga nisbatan",
+     "reasons": [
+      {
+       "title": "Chilonzor: sotuv bo'lmadi",
+       "text": "O'tgan chorshanba bu filialda sotuv bo'lgan.",
+       "amount": "−900 000"
+      },
+      {
+       "title": "Yunusobod: sotuv qo'shildi",
+       "text": "O'tgan chorshanba bu filialda sotuv bo'lmagan.",
+       "amount": "+900 000"
+      },
+      {
+       "title": "Qo'shimchalar foydasi ko'paydi",
+       "text": "Bu kuni 42 000 so'm bo'lgan. O'tgan safar 30 000 so'm edi.",
+       "amount": "+12 000"
+      },
+      {
+       "title": "Qo'shimchalar foydasi kamaydi",
+       "text": "Bu kuni 42 000 so'm bo'lgan. O'tgan safar 30 000 so'm edi.",
+       "amount": "−12 000"
+      },
+      {
+       "title": "Qo'shimchalar foydasi kamaydi",
+       "text": "Bu kuni −4 000 so'm bo'lgan. O'tgan safar 30 000 so'm edi.",
+       "amount": "−34 000"
+      },
+      {
+       "title": "Chegirma ko'p berildi",
+       "text": "346 800 so'm berilgan. O'tgan safar 50 000 so'm edi.",
+       "amount": "−296 800"
+      },
+      {
+       "title": "Chegirma kam berildi",
+       "text": "346 800 so'm berilgan. O'tgan safar 50 000 so'm edi.",
+       "amount": "+296 800"
+      },
+      {
+       "title": "Chegirma kam berildi",
+       "text": "Bu kuni chegirma bo'lmagan. O'tgan safar 50 000 so'm edi.",
+       "amount": "+50 000"
+      },
+      {
+       "title": "Chegirma ko'p berildi",
+       "text": "50 000 so'm berilgan. O'tgan safar chegirma bo'lmagan.",
+       "amount": "−50 000"
+      },
+      {
+       "title": "Taomlar tannarxi oshdi",
+       "text": "Shuncha taomga o'tgan safardagidan ko'proq masalliq puli ketgan.",
+       "amount": "−30 000"
+      },
+      {
+       "title": "Taomlar tannarxi tushdi",
+       "text": "Shuncha taomga o'tgan safardagidan kamroq masalliq puli ketgan.",
+       "amount": "+30 000"
+      },
+      {
+       "title": "Onlayn buyurtma ko'paydi",
+       "text": "4 ta. O'tgan chorshanba bunday buyurtma bo'lmagan.",
+       "amount": "+40 000"
+      },
+      {
+       "title": "Onlayn buyurtma kamaydi",
+       "text": "Bu kuni bunday buyurtma bo'lmagan. O'tgan chorshanba 4 ta edi.",
+       "amount": "−40 000"
+      },
+      {
+       "title": "Non ko'p sotildi",
+       "text": "2 ta sotilgan. O'tgan chorshanba 1 ta edi.",
+       "amount": null
+      },
+      {
+       "title": "Non kam sotildi",
+       "text": "2 ta sotilgan. O'tgan chorshanba 1 ta edi.",
+       "amount": null
+      }
+     ],
+     "other": null
+    },
+    "ru": {
+     "card": "Вчерашний день, прибыль",
+     "title": "Прибыль",
+     "sum": "4 120 000 сум",
+     "coverage": null,
+     "refunded": null,
+     "difference": "на 970 000 сум меньше",
+     "compared": "по сравнению с прошлой средой",
+     "reasons": [
+      {
+       "title": "Chilonzor: продаж не было",
+       "text": "В прошлую среду в этом филиале продажи были.",
+       "amount": "−900 000"
+      },
+      {
+       "title": "Yunusobod: добавились продажи",
+       "text": "В прошлую среду в этом филиале продаж не было.",
+       "amount": "+900 000"
+      },
+      {
+       "title": "Прибыль с добавок выросла",
+       "text": "В этот день: 42 000 сум. В прошлый раз: 30 000 сум.",
+       "amount": "+12 000"
+      },
+      {
+       "title": "Прибыль с добавок снизилась",
+       "text": "В этот день: 42 000 сум. В прошлый раз: 30 000 сум.",
+       "amount": "−12 000"
+      },
+      {
+       "title": "Прибыль с добавок снизилась",
+       "text": "В этот день: −4 000 сум. В прошлый раз: 30 000 сум.",
+       "amount": "−34 000"
+      },
+      {
+       "title": "Скидок дали больше",
+       "text": "Дали 346 800 сум. В прошлый раз: 50 000 сум.",
+       "amount": "−296 800"
+      },
+      {
+       "title": "Скидок дали меньше",
+       "text": "Дали 346 800 сум. В прошлый раз: 50 000 сум.",
+       "amount": "+296 800"
+      },
+      {
+       "title": "Скидок дали меньше",
+       "text": "В этот день скидок не было. В прошлый раз: 50 000 сум.",
+       "amount": "+50 000"
+      },
+      {
+       "title": "Скидок дали больше",
+       "text": "Дали 50 000 сум. В прошлый раз скидок не было.",
+       "amount": "−50 000"
+      },
+      {
+       "title": "Себестоимость блюд выросла",
+       "text": "На столько же блюд ушло больше денег за продукты, чем в прошлый раз.",
+       "amount": "−30 000"
+      },
+      {
+       "title": "Себестоимость блюд снизилась",
+       "text": "На столько же блюд ушло меньше денег за продукты, чем в прошлый раз.",
+       "amount": "+30 000"
+      },
+      {
+       "title": "Заказов онлайн стало больше",
+       "text": "Заказов: 4. В прошлую среду таких заказов не было.",
+       "amount": "+40 000"
+      },
+      {
+       "title": "Заказов онлайн стало меньше",
+       "text": "В этот день таких заказов не было. В прошлую среду было 4.",
+       "amount": "−40 000"
+      },
+      {
+       "title": "Non: продано больше",
+       "text": "Продано 2 шт. В прошлую среду было 1 шт.",
+       "amount": null
+      },
+      {
+       "title": "Non: продано меньше",
+       "text": "Продано 2 шт. В прошлую среду было 1 шт.",
+       "amount": null
+      }
+     ],
+     "other": null
+    },
+    "en": {
+     "card": "Yesterday, profit",
+     "title": "Profit",
+     "sum": "4,120,000 UZS",
+     "coverage": null,
+     "refunded": null,
+     "difference": "970,000 UZS less",
+     "compared": "compared with the Wednesday before",
+     "reasons": [
+      {
+       "title": "Chilonzor: no sales",
+       "text": "The Wednesday before this branch had sales.",
+       "amount": "−900,000"
+      },
+      {
+       "title": "Yunusobod: sales added",
+       "text": "The Wednesday before this branch had no sales.",
+       "amount": "+900,000"
+      },
+      {
+       "title": "Profit from additions went up",
+       "text": "On this day: 42,000 UZS. Last time: 30,000 UZS.",
+       "amount": "+12,000"
+      },
+      {
+       "title": "Profit from additions went down",
+       "text": "On this day: 42,000 UZS. Last time: 30,000 UZS.",
+       "amount": "−12,000"
+      },
+      {
+       "title": "Profit from additions went down",
+       "text": "On this day: −4,000 UZS. Last time: 30,000 UZS.",
+       "amount": "−34,000"
+      },
+      {
+       "title": "More discounts were given",
+       "text": "346,800 UZS given. Last time: 50,000 UZS.",
+       "amount": "−296,800"
+      },
+      {
+       "title": "Fewer discounts were given",
+       "text": "346,800 UZS given. Last time: 50,000 UZS.",
+       "amount": "+296,800"
+      },
+      {
+       "title": "Fewer discounts were given",
+       "text": "No discounts on this day. Last time: 50,000 UZS.",
+       "amount": "+50,000"
+      },
+      {
+       "title": "More discounts were given",
+       "text": "50,000 UZS given. Last time there were none.",
+       "amount": "−50,000"
+      },
+      {
+       "title": "Dishes cost more to make",
+       "text": "The same dishes took more money for ingredients than last time.",
+       "amount": "−30,000"
+      },
+      {
+       "title": "Dishes cost less to make",
+       "text": "The same dishes took less money for ingredients than last time.",
+       "amount": "+30,000"
+      },
+      {
+       "title": "Online orders went up",
+       "text": "Orders: 4. The Wednesday before there were no such orders.",
+       "amount": "+40,000"
+      },
+      {
+       "title": "Online orders went down",
+       "text": "No such orders on this day. The Wednesday before it was 4.",
+       "amount": "−40,000"
+      },
+      {
+       "title": "Non sold more",
+       "text": "2 sold. The Wednesday before it was 1.",
+       "amount": null
+      },
+      {
+       "title": "Non sold less",
+       "text": "2 sold. The Wednesday before it was 1.",
+       "amount": null
+      }
+     ],
+     "other": null
+    }
+   }
+  },
+  {
+   "name": "the other reasons of the dishes' takings",
+   "story": {
+    "date": "2026-12-30",
+    "state": "compared",
+    "holiday": false,
+    "mode": "revenue",
+    "value": "12345678.50",
+    "coverage_percent": null,
+    "compared_value": null,
+    "refunded": null,
+    "base_date": "2026-12-23",
+    "base_value": "5090000.00",
+    "difference": "-970000.00",
+    "direction": "down",
+    "reasons": [
+     {
+      "name": "Chilonzor",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "branch_closed",
+      "amount": "-900000.00"
+     },
+     {
+      "name": "Yunusobod",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "branch_opened",
+      "amount": "900000.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": null,
+      "base_count": null,
+      "price": "42000.00",
+      "base_price": "30000.00",
+      "kind": "additions",
+      "amount": "12000.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": null,
+      "base_count": null,
+      "price": "42000.00",
+      "base_price": "30000.00",
+      "kind": "additions",
+      "amount": "-12000.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": null,
+      "base_count": null,
+      "price": "-4000.00",
+      "base_price": "30000.00",
+      "kind": "additions",
+      "amount": "-34000.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": null,
+      "base_count": null,
+      "price": "346800.00",
+      "base_price": "50000.00",
+      "kind": "discount",
+      "amount": "-296800.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": null,
+      "base_count": null,
+      "price": "346800.00",
+      "base_price": "50000.00",
+      "kind": "discount",
+      "amount": "296800.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": null,
+      "base_count": null,
+      "price": "0.00",
+      "base_price": "50000.00",
+      "kind": "discount",
+      "amount": "50000.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": null,
+      "base_count": null,
+      "price": "50000.00",
+      "base_price": "0",
+      "kind": "discount",
+      "amount": "-50000.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "dish_cost",
+      "amount": "-30000.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "dish_cost",
+      "amount": "30000.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": "online",
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": 4,
+      "base_count": 0,
+      "price": null,
+      "base_price": null,
+      "kind": "channel_orders",
+      "amount": "40000.00"
+     },
+     {
+      "name": null,
+      "branch": null,
+      "channel": "online",
+      "at": null,
+      "quantity": null,
+      "base_quantity": null,
+      "unit": null,
+      "count": 0,
+      "base_count": 4,
+      "price": null,
+      "base_price": null,
+      "kind": "channel_orders",
+      "amount": "-40000.00"
+     },
+     {
+      "name": "Non",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "2",
+      "base_quantity": "1",
+      "unit": "piece",
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "dish_quantity",
+      "amount": "0.40"
+     },
+     {
+      "name": "Non",
+      "branch": null,
+      "channel": null,
+      "at": null,
+      "quantity": "2",
+      "base_quantity": "1",
+      "unit": "piece",
+      "count": null,
+      "base_count": null,
+      "price": null,
+      "base_price": null,
+      "kind": "dish_quantity",
+      "amount": "-0.40"
+     }
+    ],
+    "other": "1234567.50"
+   },
+   "words": {
+    "uz": {
+     "card": "Kechagi kun, taomlar tushumi",
+     "title": "Taomlar tushumi",
+     "sum": "12 345 679 so'm",
+     "coverage": null,
+     "refunded": null,
+     "difference": "970 000 so'm kam",
+     "compared": "o'tgan chorshanbaga nisbatan",
+     "reasons": [
+      {
+       "title": "Chilonzor: sotuv bo'lmadi",
+       "text": "O'tgan chorshanba bu filialda sotuv bo'lgan.",
+       "amount": "−900 000"
+      },
+      {
+       "title": "Yunusobod: sotuv qo'shildi",
+       "text": "O'tgan chorshanba bu filialda sotuv bo'lmagan.",
+       "amount": "+900 000"
+      },
+      {
+       "title": "Qo'shimchalar tushumi ko'paydi",
+       "text": "Bu kuni 42 000 so'm bo'lgan. O'tgan safar 30 000 so'm edi.",
+       "amount": "+12 000"
+      },
+      {
+       "title": "Qo'shimchalar tushumi kamaydi",
+       "text": "Bu kuni 42 000 so'm bo'lgan. O'tgan safar 30 000 so'm edi.",
+       "amount": "−12 000"
+      },
+      {
+       "title": "Qo'shimchalar tushumi kamaydi",
+       "text": "Bu kuni −4 000 so'm bo'lgan. O'tgan safar 30 000 so'm edi.",
+       "amount": "−34 000"
+      },
+      {
+       "title": "Chegirma ko'p berildi",
+       "text": "346 800 so'm berilgan. O'tgan safar 50 000 so'm edi.",
+       "amount": "−296 800"
+      },
+      {
+       "title": "Chegirma kam berildi",
+       "text": "346 800 so'm berilgan. O'tgan safar 50 000 so'm edi.",
+       "amount": "+296 800"
+      },
+      {
+       "title": "Chegirma kam berildi",
+       "text": "Bu kuni chegirma bo'lmagan. O'tgan safar 50 000 so'm edi.",
+       "amount": "+50 000"
+      },
+      {
+       "title": "Chegirma ko'p berildi",
+       "text": "50 000 so'm berilgan. O'tgan safar chegirma bo'lmagan.",
+       "amount": "−50 000"
+      },
+      {
+       "title": "Taomlar tannarxi oshdi",
+       "text": "Shuncha taomga o'tgan safardagidan ko'proq masalliq puli ketgan.",
+       "amount": "−30 000"
+      },
+      {
+       "title": "Taomlar tannarxi tushdi",
+       "text": "Shuncha taomga o'tgan safardagidan kamroq masalliq puli ketgan.",
+       "amount": "+30 000"
+      },
+      {
+       "title": "Onlayn buyurtma ko'paydi",
+       "text": "4 ta. O'tgan chorshanba bunday buyurtma bo'lmagan.",
+       "amount": "+40 000"
+      },
+      {
+       "title": "Onlayn buyurtma kamaydi",
+       "text": "Bu kuni bunday buyurtma bo'lmagan. O'tgan chorshanba 4 ta edi.",
+       "amount": "−40 000"
+      },
+      {
+       "title": "Non ko'p sotildi",
+       "text": "2 ta sotilgan. O'tgan chorshanba 1 ta edi.",
+       "amount": null
+      },
+      {
+       "title": "Non kam sotildi",
+       "text": "2 ta sotilgan. O'tgan chorshanba 1 ta edi.",
+       "amount": null
+      }
+     ],
+     "other": "+1 234 568"
+    },
+    "ru": {
+     "card": "Вчерашний день, выручка с блюд",
+     "title": "Выручка с блюд",
+     "sum": "12 345 679 сум",
+     "coverage": null,
+     "refunded": null,
+     "difference": "на 970 000 сум меньше",
+     "compared": "по сравнению с прошлой средой",
+     "reasons": [
+      {
+       "title": "Chilonzor: продаж не было",
+       "text": "В прошлую среду в этом филиале продажи были.",
+       "amount": "−900 000"
+      },
+      {
+       "title": "Yunusobod: добавились продажи",
+       "text": "В прошлую среду в этом филиале продаж не было.",
+       "amount": "+900 000"
+      },
+      {
+       "title": "Выручка с добавок выросла",
+       "text": "В этот день: 42 000 сум. В прошлый раз: 30 000 сум.",
+       "amount": "+12 000"
+      },
+      {
+       "title": "Выручка с добавок снизилась",
+       "text": "В этот день: 42 000 сум. В прошлый раз: 30 000 сум.",
+       "amount": "−12 000"
+      },
+      {
+       "title": "Выручка с добавок снизилась",
+       "text": "В этот день: −4 000 сум. В прошлый раз: 30 000 сум.",
+       "amount": "−34 000"
+      },
+      {
+       "title": "Скидок дали больше",
+       "text": "Дали 346 800 сум. В прошлый раз: 50 000 сум.",
+       "amount": "−296 800"
+      },
+      {
+       "title": "Скидок дали меньше",
+       "text": "Дали 346 800 сум. В прошлый раз: 50 000 сум.",
+       "amount": "+296 800"
+      },
+      {
+       "title": "Скидок дали меньше",
+       "text": "В этот день скидок не было. В прошлый раз: 50 000 сум.",
+       "amount": "+50 000"
+      },
+      {
+       "title": "Скидок дали больше",
+       "text": "Дали 50 000 сум. В прошлый раз скидок не было.",
+       "amount": "−50 000"
+      },
+      {
+       "title": "Себестоимость блюд выросла",
+       "text": "На столько же блюд ушло больше денег за продукты, чем в прошлый раз.",
+       "amount": "−30 000"
+      },
+      {
+       "title": "Себестоимость блюд снизилась",
+       "text": "На столько же блюд ушло меньше денег за продукты, чем в прошлый раз.",
+       "amount": "+30 000"
+      },
+      {
+       "title": "Заказов онлайн стало больше",
+       "text": "Заказов: 4. В прошлую среду таких заказов не было.",
+       "amount": "+40 000"
+      },
+      {
+       "title": "Заказов онлайн стало меньше",
+       "text": "В этот день таких заказов не было. В прошлую среду было 4.",
+       "amount": "−40 000"
+      },
+      {
+       "title": "Non: продано больше",
+       "text": "Продано 2 шт. В прошлую среду было 1 шт.",
+       "amount": null
+      },
+      {
+       "title": "Non: продано меньше",
+       "text": "Продано 2 шт. В прошлую среду было 1 шт.",
+       "amount": null
+      }
+     ],
+     "other": "+1 234 568"
+    },
+    "en": {
+     "card": "Yesterday, dish sales",
+     "title": "Dish sales",
+     "sum": "12,345,679 UZS",
+     "coverage": null,
+     "refunded": null,
+     "difference": "970,000 UZS less",
+     "compared": "compared with the Wednesday before",
+     "reasons": [
+      {
+       "title": "Chilonzor: no sales",
+       "text": "The Wednesday before this branch had sales.",
+       "amount": "−900,000"
+      },
+      {
+       "title": "Yunusobod: sales added",
+       "text": "The Wednesday before this branch had no sales.",
+       "amount": "+900,000"
+      },
+      {
+       "title": "Sales of additions went up",
+       "text": "On this day: 42,000 UZS. Last time: 30,000 UZS.",
+       "amount": "+12,000"
+      },
+      {
+       "title": "Sales of additions went down",
+       "text": "On this day: 42,000 UZS. Last time: 30,000 UZS.",
+       "amount": "−12,000"
+      },
+      {
+       "title": "Sales of additions went down",
+       "text": "On this day: −4,000 UZS. Last time: 30,000 UZS.",
+       "amount": "−34,000"
+      },
+      {
+       "title": "More discounts were given",
+       "text": "346,800 UZS given. Last time: 50,000 UZS.",
+       "amount": "−296,800"
+      },
+      {
+       "title": "Fewer discounts were given",
+       "text": "346,800 UZS given. Last time: 50,000 UZS.",
+       "amount": "+296,800"
+      },
+      {
+       "title": "Fewer discounts were given",
+       "text": "No discounts on this day. Last time: 50,000 UZS.",
+       "amount": "+50,000"
+      },
+      {
+       "title": "More discounts were given",
+       "text": "50,000 UZS given. Last time there were none.",
+       "amount": "−50,000"
+      },
+      {
+       "title": "Dishes cost more to make",
+       "text": "The same dishes took more money for ingredients than last time.",
+       "amount": "−30,000"
+      },
+      {
+       "title": "Dishes cost less to make",
+       "text": "The same dishes took less money for ingredients than last time.",
+       "amount": "+30,000"
+      },
+      {
+       "title": "Online orders went up",
+       "text": "Orders: 4. The Wednesday before there were no such orders.",
+       "amount": "+40,000"
+      },
+      {
+       "title": "Online orders went down",
+       "text": "No such orders on this day. The Wednesday before it was 4.",
+       "amount": "−40,000"
+      },
+      {
+       "title": "Non sold more",
+       "text": "2 sold. The Wednesday before it was 1.",
+       "amount": null
+      },
+      {
+       "title": "Non sold less",
+       "text": "2 sold. The Wednesday before it was 1.",
+       "amount": null
+      }
+     ],
+     "other": "+1,234,568"
+    }
+   }
+  },
+  {
+   "name": "almost the same",
+   "story": {
+    "date": "2026-12-30",
+    "state": "compared",
+    "holiday": false,
+    "mode": "profit",
+    "value": "-120000.00",
+    "coverage_percent": null,
+    "compared_value": null,
+    "refunded": "2500000.00",
+    "base_date": "2026-12-23",
+    "base_value": "5090000.00",
+    "difference": "900.00",
+    "direction": "same",
+    "reasons": [],
+    "other": "900.00"
+   },
+   "words": {
+    "uz": {
+     "card": "Kechagi kun, foyda",
+     "title": "Foyda",
+     "sum": "−120 000 so'm",
+     "coverage": null,
+     "refunded": "Qaytarilgan pul ayirilmagan: 2 500 000 so'm",
+     "difference": "Deyarli o'zgarmadi",
+     "compared": "o'tgan chorshanbaga nisbatan",
+     "reasons": [],
+     "other": "+900"
+    },
+    "ru": {
+     "card": "Вчерашний день, прибыль",
+     "title": "Прибыль",
+     "sum": "−120 000 сум",
+     "coverage": null,
+     "refunded": "Возвращённые деньги не вычтены: 2 500 000 сум",
+     "difference": "Почти не изменилось",
+     "compared": "по сравнению с прошлой средой",
+     "reasons": [],
+     "other": "+900"
+    },
+    "en": {
+     "card": "Yesterday, profit",
+     "title": "Profit",
+     "sum": "−120,000 UZS",
+     "coverage": null,
+     "refunded": "Refunds are not taken off: 2,500,000 UZS",
+     "difference": "Almost no change",
+     "compared": "compared with the Wednesday before",
+     "reasons": [],
+     "other": "+900"
+    }
+   }
+  },
+  {
+   "name": "the shift of the base day is open",
+   "story": {
+    "date": "2026-12-30",
+    "state": "base_open",
+    "holiday": true,
+    "mode": "profit",
+    "value": "4120000.00",
+    "coverage_percent": "99.9",
+    "compared_value": null,
+    "refunded": null,
+    "base_date": "2026-12-23",
+    "base_value": null,
+    "difference": null,
+    "direction": "none",
+    "reasons": [],
+    "other": null
+   },
+   "words": {
+    "uz": {
+     "card": "Kechagi kun, taxminiy foyda",
+     "title": "Taxminiy foyda",
+     "sum": "4 120 000 so'm",
+     "coverage": "Tannarxi kiritilgan taomlar bo'yicha: sotuvning 99,9 %",
+     "refunded": null,
+     "difference": null,
+     "compared": "o'tgan chorshanbaga nisbatan",
+     "reasons": [],
+     "other": null
+    },
+    "ru": {
+     "card": "Вчерашний день, примерная прибыль",
+     "title": "Примерная прибыль",
+     "sum": "4 120 000 сум",
+     "coverage": "По блюдам, у которых указана себестоимость: 99,9 % продаж",
+     "refunded": null,
+     "difference": null,
+     "compared": "по сравнению с прошлой средой",
+     "reasons": [],
+     "other": null
+    },
+    "en": {
+     "card": "Yesterday, estimated profit",
+     "title": "Estimated profit",
+     "sum": "4,120,000 UZS",
+     "coverage": "From dishes with a known cost: 99.9% of sales",
+     "refunded": null,
+     "difference": null,
+     "compared": "compared with the Wednesday before",
+     "reasons": [],
+     "other": null
+    }
+   }
+  }
+ ]
+}

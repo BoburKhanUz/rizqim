@@ -160,7 +160,8 @@ class DayStory {
   /// A reason this build has no words for (a newer server's) is not dropped in silence: its money goes to [other], so
   /// what is shown still adds up to [difference].
   static DayStory? tryParse(Json j) {
-    final String? date = stringOf(j['date']);
+    final String? date = _dayOf(j['date']);
+    final String? baseDate = _dayOf(j['base_date']);
     final DayStoryState state = DayStoryState.values.firstWhere(
       (DayStoryState s) => s.wire == j['state'],
       orElse: () => DayStoryState.unknown,
@@ -171,7 +172,6 @@ class DayStory {
         state == DayStoryState.open ||
         state == DayStoryState.noSales;
     if (date == null ||
-        DateTime.tryParse(date) == null ||
         !figureless && (value == null || _tiyin(value) == null)) {
       return null;
     }
@@ -179,7 +179,7 @@ class DayStory {
     // Words of a comparison need both its day and its money
     final bool compared =
         state == DayStoryState.compared &&
-        DateTime.tryParse(stringOf(j['base_date']) ?? '') != null &&
+        baseDate != null &&
         _tiyin(difference) != null;
     final List<Json> told = jsonListOf(j['reasons']);
     final List<DayStoryReason> reasons = <DayStoryReason>[
@@ -196,7 +196,7 @@ class DayStory {
       coveragePercent: doubleOf(j['coverage_percent']),
       isPartCompared: j['compared_value'] != null,
       refunded: moneyOf(j['refunded']),
-      baseDate: stringOf(j['base_date']),
+      baseDate: baseDate,
       difference: compared ? difference : null,
       direction: compared
           ? DayStoryDirection.values.asNameMap()[j['direction']] ??
@@ -252,6 +252,13 @@ class DayStory {
         '${(whole % 100).toString().padLeft(2, '0')}';
   }
 }
+
+String? _dayOf(Object? v) =>
+    v is String &&
+        RegExp(r'^\d{4}-\d\d-\d\d$').hasMatch(v) &&
+        DateTime.tryParse(v) != null
+    ? v
+    : null;
 
 int? _tiyin(String? money) {
   final RegExpMatch? m = RegExp(r'^(-?)(\d{1,15})(?:\.(\d{1,2}))?$')
