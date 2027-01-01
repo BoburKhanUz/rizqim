@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:partner_data/partner_data.dart';
 import 'package:rizqim_core/rizqim_core.dart' show nbsp;
@@ -8,46 +10,106 @@ import '../../shell/store_time.dart';
 import '../orders/order_widgets.dart' show TimeBuilder;
 import 'day_story_words.dart';
 
+/// A phone left open over the night has a new yesterday, and an open shift gets closed: asked again so often, as the
+/// panel does.
+const Duration yesterdayAgain = Duration(minutes: 10);
+
+/// Whether [story], asked for at [asked], may still be called yesterday. The server's yesterday changes when the
+/// branch's business day begins (at five, if it chose no other hour; the app is not told), not at midnight: a day that is
+/// not the calendar's yesterday is taken from a fresh answer only. The minute is for the next answer to come.
+bool isYesterday(
+  DayStory story, {
+  required DateTime asked,
+  required DateTime now,
+  required String timezone,
+}) {
+  final DateTime before = storeTime(
+    now,
+    timezone,
+  ).subtract(const Duration(days: 1));
+  return story.date == before.toIso8601String().substring(0, 10) ||
+      now.difference(asked) < yesterdayAgain + const Duration(minutes: 1);
+}
+
+/// Whether the person is shown profits: an answer for one who was must not stay when they no longer are.
+bool seesCosts(Bootstrap me) =>
+    me.permissions.contains('costs.view') ||
+    me.permissions.contains('costs.manage');
+
 /// Yesterday for the card above today's figures, of one branch or of all. Asked for beside them, never before them: no
 /// figure waits for it, and no failure of it is shown.
 class YesterdayTeller extends ChangeNotifier {
-  YesterdayTeller(this._data, {required this.branchId, required this.timezone});
+  YesterdayTeller(
+    this._data, {
+    required this.branchId,
+    required this.timezone,
+    this.waiting = true,
+  });
 
   final PartnerData _data;
   final int? branchId;
   final String timezone;
 
   DayStory? _story;
-  late DateTime _askedAt;
+
+  /// When [_story] was asked for.
+  late DateTime _storyAt;
+
+  /// The last request; an answer to an earlier one comes too late.
+  int _asks = 0;
+  DateTime? _askedAt;
+  bool _asking = false;
   bool _gone = false;
 
-  /// Nothing is known of it yet.
-  bool waiting = true;
+  /// Nothing is known of it yet, and its place is kept.
+  bool waiting;
 
-  /// `null` also for a day that is not yesterday any more, however good its answer was: the card has no date on it.
   DayStory? get story {
     final DayStory? s = _story;
-    if (s == null) return null;
-    final DateTime now = storeTime(_data.clock.now(), timezone);
-    // The server's yesterday may be an earlier day after midnight: a branch's business day may begin at five
-    return DateUtils.isSameDay(storeTime(_askedAt, timezone), now) ||
-            s.date == _dayOf(now.subtract(const Duration(days: 1)))
+    return s != null &&
+            isYesterday(
+              s,
+              asked: _storyAt,
+              now: _data.clock.now(),
+              timezone: timezone,
+            )
         ? s
         : null;
   }
 
+  bool get hasCard =>
+      (story?.state ?? DayStoryState.noSales) != DayStoryState.noSales;
+
+  /// Once [yesterdayAgain] has gone by since the last request.
+  void loadAgain() {
+    final DateTime? asked = _askedAt;
+    if (asked != null &&
+        _data.clock.now().difference(asked) >= yesterdayAgain) {
+      unawaited(load());
+    }
+  }
+
   Future<void> load() async {
-    final DateTime asked = _data.clock.now();
+    final DateTime now = _data.clock.now();
+    // Back in front, the second hand and today's figures ask at one moment
+    if (_asking && now.difference(_askedAt!) < const Duration(seconds: 1)) {
+      return;
+    }
+    _asking = true;
+    _askedAt = now;
+    final int ask = ++_asks;
     try {
       final DayStory s = await _data.today.yesterday(branchId: branchId);
+      if (_gone || ask != _asks) return;
       _story = s;
-      _askedAt = asked;
+      _storyAt = now;
     } on PartnerException catch (e) {
+      if (_gone || ask != _asks) return;
       // Not the person's to see, or a server that does not know the question. Without an answer the card stays
       if (e.failure == ApiFailure.refused) _story = null;
     }
-    waiting = false;
-    if (!_gone) notifyListeners();
+    _asking = waiting = false;
+    notifyListeners();
   }
 
   @override
@@ -55,8 +117,6 @@ class YesterdayTeller extends ChangeNotifier {
     _gone = true;
     super.dispose();
   }
-
-  static String _dayOf(DateTime t) => t.toIso8601String().substring(0, 10);
 }
 
 /// "Kechagi kun, foyda": the sum, and how it differs from the same weekday before. Nothing for a day without a sale.
@@ -74,7 +134,7 @@ class YesterdayCard extends StatelessWidget {
       builder: (BuildContext context, DayStory? story) {
         // Its place is kept, or today's figures would jump down under the reader's eyes
         if (teller.waiting) return const _Frame(child: _Waiting());
-        if (story == null || story.state == DayStoryState.noSales) {
+        if (story == null || !teller.hasCard) {
           return const SizedBox.shrink();
         }
         final AppL10n tr = context.tr;

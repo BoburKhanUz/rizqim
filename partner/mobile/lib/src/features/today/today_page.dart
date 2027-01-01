@@ -9,6 +9,7 @@ import '../../services.dart';
 import '../../shell/load_view.dart';
 import '../../shell/session_builder.dart';
 import '../../shell/store_time.dart';
+import '../orders/order_widgets.dart' show EverySecond;
 import '../orders/order_words.dart' show statusWord;
 import 'routes.dart';
 import 'today_words.dart';
@@ -27,17 +28,20 @@ class TodayPage extends StatefulWidget {
   State<TodayPage> createState() => _TodayPageState();
 }
 
-class _TodayPageState extends State<TodayPage> {
+class _TodayPageState extends State<TodayPage> with EverySecond<TodayPage> {
   late final AppLifecycleListener _lifecycle;
   PartnerServices? _services;
 
-  /// The person, the store and the branch the figures are of.
-  (int, int, int?)? _scope;
+  /// The person, the store and the branch the figures are of, and whether costs may be seen.
+  (int, int, int?, bool)? _scope;
 
   /// Another one with every scope: an answer for the branch before has nowhere to go then.
   GlobalKey<LoadViewState<TodaySummary>> _view =
       GlobalKey<LoadViewState<TodaySummary>>();
   YesterdayTeller? _yesterday;
+
+  /// Those that had no card when they were left: no place is kept for it the next time.
+  final Set<(int, int, int?, bool)> _cardless = <(int, int, int?, bool)>{};
   bool _opened = false;
   DateTime? _askedAt;
 
@@ -72,6 +76,9 @@ class _TodayPageState extends State<TodayPage> {
   }
 
   bool get _onScreen => _services!.tab.value == todayRoute;
+
+  @override
+  void second() => _yesterday?.loadAgain();
 
   void _look() {
     if (!mounted || !_onScreen) return;
@@ -110,14 +117,23 @@ class _TodayPageState extends State<TodayPage> {
     builder: (BuildContext context, SessionRepository session) {
       final Bootstrap? me = session.bootstrap;
       if (me == null) return const SizedBox.shrink();
-      final (int, int, int?) scope = (me.userId, me.storeId, session.branchId);
+      final (int, int, int?, bool) scope = (
+        me.userId,
+        me.storeId,
+        session.branchId,
+        seesCosts(me),
+      );
       if (scope != _scope) {
+        if (_yesterday case final YesterdayTeller left when !left.waiting) {
+          left.hasCard ? _cardless.remove(_scope) : _cardless.add(_scope!);
+        }
         _scope = scope;
         _yesterday?.dispose();
         _yesterday = YesterdayTeller(
           _services!.data,
           branchId: scope.$3,
           timezone: me.timezone,
+          waiting: !_cardless.contains(scope),
         );
         _view = GlobalKey<LoadViewState<TodaySummary>>();
         _refused = null;

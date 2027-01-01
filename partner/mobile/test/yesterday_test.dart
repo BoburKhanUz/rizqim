@@ -38,6 +38,32 @@ int _asked(ShellWorld w) => w.server.requestsTo(_route).length;
 _Day _day(ShellWorld w, [_Day over = const <String, Object?>{}]) =>
     <String, Object?>{...w.server.fixtures.data('day_story'), ...over};
 
+/// [hour] in the store, the night of the 15th to the 16th; the 14th and the 15th had their sales.
+ShellWorld _at(int hour, [int minute = 0]) {
+  final ShellWorld w = ShellWorld(
+    server: FakePartnerServer(
+      now: DateTime.utc(2027, 1, hour < 12 ? 16 : 15, hour - 5, minute),
+    ),
+  );
+  w.server
+    ..dayStory.tell(_day(w))
+    ..dayStory.tell(
+      _day(w, const <String, Object?>{
+        'date': '2027-01-15',
+        'base_date': '2027-01-08',
+        'value': '3000000.00',
+      }),
+    );
+  return w;
+}
+
+/// The app stays open on the same screen.
+Future<void> _later(WidgetTester tester, ShellWorld w, Duration time) async {
+  w.server.advance(time);
+  await tester.pump(const Duration(seconds: 1));
+  await settle(tester);
+}
+
 /// The owner's phone with "Bugun" open.
 Future<void> _open(WidgetTester tester, ShellWorld w, {int as = 30}) async {
   await openApp(tester, w, signedIn: as, size: const Size(412, 1400));
@@ -248,32 +274,154 @@ void main() {
       await closeApp(tester, w);
     });
 
-    testWidgets('after midnight yesterday is another day', (
+    testWidgets('midnight is not the end of the business day: the card stays, '
+        'asked for again, and at five it is the next one', (
+      WidgetTester tester,
+    ) async {
+      final ShellWorld w = _at(23, 55);
+      await _open(tester, w);
+      await _later(tester, w, const Duration(minutes: 6));
+      expect(_textIn(tester, 'yesterday-card'), contains("4 120 000 so'm"));
+      expect(_asked(w), 1);
+      await _later(tester, w, const Duration(minutes: 4));
+      expect(_asked(w), 2);
+      // Till 04:55
+      for (int m = 15; m < 5 * 60; m += 10) {
+        await _later(tester, w, const Duration(minutes: 10));
+        expect(_textIn(tester, 'yesterday-card'), contains("4 120 000 so'm"));
+      }
+      await _later(tester, w, const Duration(minutes: 10));
+      expect(_textIn(tester, 'yesterday-card'), contains("3 000 000 so'm"));
+      await closeApp(tester, w);
+    });
+
+    testWidgets('opened in the night: never the day before yesterday in the '
+        'morning, answer or no answer', (WidgetTester tester) async {
+      final ShellWorld w = _at(1);
+      await _open(tester, w);
+      expect(_textIn(tester, 'yesterday-card'), contains("4 120 000 so'm"));
+      w.server.fault(_route, times: -1);
+      await _later(tester, w, const Duration(minutes: 9));
+      expect(_key('yesterday-card'), findsOneWidget);
+      await _later(tester, w, const Duration(minutes: 3));
+      expect(_key('yesterday-card'), findsNothing);
+      await _away(tester, w, const Duration(hours: 9));
+      expect(_key('yesterday-card'), findsNothing);
+      w.server.faults.clear();
+      await _later(tester, w, const Duration(minutes: 10));
+      expect(_textIn(tester, 'yesterday-card'), contains("3 000 000 so'm"));
+      await closeApp(tester, w);
+    });
+
+    testWidgets('asked for every ten minutes while it is looked at, the old '
+        'one staying until the answer', (WidgetTester tester) async {
+      final ShellWorld w = _at(1);
+      await _open(tester, w);
+      final Completer<void> gate = Completer<void>();
+      w.server.fault(_route, kind: FaultKind.slow, gate: gate);
+      await _later(tester, w, const Duration(minutes: 10));
+      expect(_asked(w), 2);
+      expect(_key('yesterday-card'), findsOneWidget);
+      gate.complete();
+      await settle(tester);
+
+      // Another section, then the background: nobody looks
+      await tapKey(tester, 'nav-/orders');
+      await _later(tester, w, const Duration(hours: 1));
+      expect(_asked(w), 2);
+      await tapKey(tester, 'nav-/today');
+      expect(_asked(w), 3);
+      setAppState(tester, toBackground);
+      await _later(tester, w, const Duration(hours: 1));
+      expect(_asked(w), 3);
+      // Back: today's figures and the second hand ask at one moment, once
+      setAppState(tester, toFront);
+      await settle(tester);
+      expect(_asked(w), 4);
+      await closeApp(tester, w);
+    });
+
+    for (final (String name, FaultKind kind, int status)
+        in <(String, FaultKind, int)>[
+          ('answer', FaultKind.stale, 200),
+          ('403', FaultKind.status, 403),
+          ('404', FaultKind.status, 404),
+        ]) {
+      testWidgets('a late $name of an earlier request changes nothing', (
+        WidgetTester tester,
+      ) async {
+        final ShellWorld w = ShellWorld();
+        w.server.dayStory.tell(_day(w));
+        final Completer<void> gate = Completer<void>();
+        w.server.fault(_route, kind: kind, status: status, gate: gate);
+        await _open(tester, w);
+        w.server.dayStory.tell(
+          _day(w, const <String, Object?>{'value': '3000000.00'}),
+        );
+        await _away(tester, w, const Duration(minutes: 2));
+        expect(_textIn(tester, 'yesterday-card'), contains("3 000 000 so'm"));
+        gate.complete();
+        await settle(tester);
+        expect(_textIn(tester, 'yesterday-card'), contains("3 000 000 so'm"));
+        await closeApp(tester, w);
+      });
+    }
+
+    testWidgets(
+      'the right to see costs is taken away: the profit goes at once',
+      (WidgetTester tester) async {
+        final ShellWorld w = ShellWorld();
+        w.server.staff[31]!.permissions = <String>{
+          ...w.server.staff[31]!.permissions,
+          'costs.view',
+        };
+        w.server.dayStory.tell(
+          _day(w),
+          branchId: 12,
+          withoutCosts: w.server.fixtures.data('day_story.revenue'),
+        );
+        await _open(tester, w, as: 31);
+        expect(_textIn(tester, 'yesterday-card'), contains('foyda'));
+        await tapKey(tester, 'yesterday-card');
+        w.server.staff[31]!.permissions = <String>{
+          ...w.server.staff[31]!.permissions,
+        }..remove('costs.view');
+        w.server.fault(_route, times: -1);
+        await read(tester, w);
+        expect(_key('yesterday-figure'), findsNothing);
+        await goBack(tester);
+        expect(_key('yesterday-card'), findsNothing);
+        w.server.faults.clear();
+        await _pull(tester, 'today-computed');
+        expect(_textIn(tester, 'yesterday-card'), contains('taomlar tushumi'));
+        await closeApp(tester, w);
+      },
+    );
+
+    testWidgets('no place is kept for a branch that had no card before', (
       WidgetTester tester,
     ) async {
       final ShellWorld w = ShellWorld();
       w.server
-        ..dayStory.tell(_day(w))
-        ..dayStory.tell(
-          _day(w, const <String, Object?>{
-            'date': '2027-01-15',
-            'value': '3000000.00',
-          }),
-        );
+        ..addBranch(id: 13)
+        ..dayStory.tell(_day(w), branchId: 12);
       await _open(tester, w);
-      expect(_textIn(tester, 'yesterday-card'), contains("4 120 000 so'm"));
+      expect(_cardHeight(tester), 0);
+      Future<double> waiting(int? branch) async {
+        final Completer<void> gate = Completer<void>();
+        w.server.fault(_route, kind: FaultKind.slow, gate: gate);
+        w.session.selectBranch(branch);
+        await settle(tester);
+        final double height = _cardHeight(tester);
+        gate.complete();
+        await settle(tester);
+        return height;
+      }
 
-      // 13:00; past midnight nobody has asked again yet: the card names no day, so it goes
-      w.server.advance(const Duration(hours: 11, minutes: 1));
-      await tester.pump(const Duration(seconds: 2));
-      expect(_key('yesterday-card'), findsNothing);
-
-      // No answer in the morning: still not the day before yesterday
-      w.server.fault(_route);
-      await _away(tester, w, const Duration(hours: 8));
-      expect(_key('yesterday-card'), findsNothing);
-      await _away(tester, w, const Duration(minutes: 1));
-      expect(_textIn(tester, 'yesterday-card'), contains("3 000 000 so'm"));
+      expect(await waiting(12), greaterThan(0));
+      expect(_key('yesterday-card'), findsOneWidget);
+      expect(await waiting(null), 0);
+      expect(await waiting(12), greaterThan(0));
       await closeApp(tester, w);
     });
 
@@ -515,6 +663,61 @@ void main() {
       );
       await closeApp(tester, w);
     });
+
+    testWidgets('left open over the change of the day: the new day, or a '
+        'failure, never the old one for long', (WidgetTester tester) async {
+      final ShellWorld w = _at(4, 51);
+      await open(tester, w);
+      String day() => tester.widget<Text>(_key('yesterday-day')).data!;
+      expect(day(), '14-yanvar, payshanba');
+      // At midnight and until five it is still the same day
+      await _later(tester, w, const Duration(minutes: 8));
+      expect(day(), '14-yanvar, payshanba');
+      w.server.fault(_route, times: -1);
+      await _later(tester, w, const Duration(minutes: 2));
+      expect(_key('load-problem'), findsOneWidget);
+      expect(day(), '14-yanvar, payshanba');
+      await _later(tester, w, const Duration(minutes: 10));
+      expect(_key('load-problem'), findsOneWidget);
+      expect(_key('yesterday-day'), findsNothing);
+      w.server.faults.clear();
+      await _later(tester, w, const Duration(minutes: 10));
+      expect(day(), '15-yanvar, juma');
+      await closeApp(tester, w);
+    });
+
+    for (final (String name, FaultKind kind, int status)
+        in <(String, FaultKind, int)>[
+          ('answer', FaultKind.stale, 200),
+          ('403', FaultKind.status, 403),
+        ]) {
+      testWidgets('a late $name of an earlier request changes nothing', (
+        WidgetTester tester,
+      ) async {
+        final ShellWorld w = ShellWorld();
+        w.server.dayStory.tell(_day(w));
+        await open(tester, w);
+        final Completer<void> gate = Completer<void>();
+        // The card below asks too
+        w.server.fault(
+          _route,
+          kind: kind,
+          status: status,
+          gate: gate,
+          times: 2,
+        );
+        await _away(tester, w, const Duration(minutes: 2));
+        w.server.dayStory.tell(
+          _day(w, const <String, Object?>{'value': '3000000.00'}),
+        );
+        await _away(tester, w, const Duration(minutes: 2));
+        expect(_textIn(tester, 'yesterday-figure'), contains("3 000 000 so'm"));
+        gate.complete();
+        await settle(tester);
+        expect(_textIn(tester, 'yesterday-figure'), contains("3 000 000 so'm"));
+        await closeApp(tester, w);
+      });
+    }
 
     testWidgets('the right is taken away: the figures go at once', (
       WidgetTester tester,
