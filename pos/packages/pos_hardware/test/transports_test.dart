@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_core/pos_core.dart';
@@ -101,6 +103,111 @@ void main() {
       final Future<void> sent = transport.send(Uint8List(20000));
       emu.paperOutAfter = 10000;
       await expectLater(sent, fails(PrinterErrorKind.interrupted));
+    });
+
+    group('a printer that answers the status once per connection', () {
+      setUp(() => emu.answerStatusOnce = true);
+
+      LanPrinterTransport quick({
+        PrinterLanguage language = PrinterLanguage.escpos,
+      }) => LanPrinterTransport(
+        LanPrinterTarget('127.0.0.1', port: emu.port),
+        connectTimeout: const Duration(seconds: 1),
+        writeTimeout: const Duration(seconds: 2),
+        statusTimeout: const Duration(milliseconds: 200),
+        language: language,
+      );
+
+      Future<Duration> time(Future<void> Function() run) async {
+        final Stopwatch w = Stopwatch()..start();
+        await run();
+        return w.elapsed;
+      }
+
+      for (final PrinterLanguage language in PrinterLanguage.values) {
+        test('the paper is done (${language.name})', () async {
+          await quick(language: language).send(ticket('A'));
+          expect(emu.connections, 2);
+          expect(emu.mostAtOnce, 1, reason: 'one client at a time');
+        });
+      }
+
+      test('the paper nearly ends: done', () async {
+        emu.paperNearEnd = true;
+        await quick().send(ticket('A'));
+      });
+
+      test('the next papers do not wait out the limit first', () async {
+        await quick().send(ticket('A'));
+        // (the queue makes a new transport when the settings come anew)
+        final LanPrinterTransport next = quick();
+        expect(
+          await time(() => next.send(ticket('B'))),
+          lessThan(const Duration(seconds: 1)),
+        );
+        expect(emu.mostAtOnce, 1);
+      });
+
+      test(
+        'the paper or the cover on the second question: interrupted',
+        () async {
+          final Future<void> sent = quick().send(Uint8List(5000));
+          emu.paperOutAfter = 4000;
+          await expectLater(sent, fails(PrinterErrorKind.interrupted));
+          emu
+            ..paperOutAfter = null
+            ..paperOut = false;
+          final Future<void> again = quick().send(Uint8List(5000));
+          Timer(const Duration(milliseconds: 100), () => emu.coverOpen = true);
+          await expectLater(again, fails(PrinterErrorKind.interrupted));
+        },
+      );
+
+      test('no answer on the new connection either: interrupted, in a bounded time', () async {
+        final Future<void> sent = quick().send(ticket('A'));
+        Timer(
+          const Duration(milliseconds: 100),
+          () => emu.answerStatus = false,
+        );
+        expect(
+          await time(
+            () => expectLater(sent, fails(PrinterErrorKind.interrupted)),
+          ),
+          lessThan(const Duration(seconds: 5)),
+        );
+      });
+
+      test('switched off after the paper: interrupted', () async {
+        final Future<void> sent = quick().send(ticket('A'));
+        Timer(
+          const Duration(milliseconds: 100),
+          () => emu.refuseConnections = true,
+        );
+        await expectLater(sent, fails(PrinterErrorKind.interrupted));
+      });
+
+      test('busy with the first client for a moment: asked again', () async {
+        await quick().send(ticket('A'));
+        final Future<void> sent = quick().send(ticket('B'));
+        Timer(
+          const Duration(milliseconds: 100),
+          () => emu.refuseConnections = true,
+        );
+        Timer(
+          const Duration(milliseconds: 900),
+          () => emu.refuseConnections = false,
+        );
+        await sent;
+      });
+
+      test('the connection breaks in the middle of a picture: interrupted, not asked anew', () async {
+        emu.dropAfter = 12000;
+        await expectLater(
+          quick().send(Uint8List(250000)),
+          fails(PrinterErrorKind.interrupted),
+        );
+        expect(emu.connections, 1);
+      });
     });
 
     test('the cash drawer opens even when the paper is out', () async {

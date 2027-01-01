@@ -12,10 +12,13 @@ import 'printer.dart';
 /// tugagan printerga marka "jim" yo'qolmasin. Javob bermaydigan printerda bu tekshiruv o'tkazib yuboriladi.
 ///
 /// Javob bergan printerdan hujjatdan keyin ham so'raladi: yozuv tugagani faqat baytlar tizim buferiga tushganini
-/// bildiradi. Javob kelmasa — `interrupted` (navbat o'zi qayta yubormaydi). Javob nimani isbotlaydi:
+/// bildiradi. Ba'zi printer bitta ulanishda holatga faqat bir marta javob beradi: jim qolsa o'sha savol yangi
+/// ulanishda yana bir marta beriladi. Unda ham javob kelmasa — `interrupted` (navbat o'zi qayta yubormaydi). Javob
+/// nimani isbotlaydi:
 ///
 /// * buyruqlarni tartib bilan bajaradigan printerda — hujjat printerga to'liq yetgan;
 /// * holatga navbatsiz javob beradigan printerda — faqat aloqa uzilmagan;
+/// * yangi ulanishdagi javob — faqat printer hujjatdan keyin ham ishlab turgani (hujjat to'liq yetganini emas);
 /// * qog'oz chiqqanini hech qachon isbotlamaydi (faqat qog'oz tugagani yoki qopqoq ochilgani ko'rinadi).
 class LanPrinterTransport implements PrinterTransport {
   LanPrinterTransport(
@@ -36,12 +39,16 @@ class LanPrinterTransport implements PrinterTransport {
   final Duration statusTimeout;
   final bool checkPaperBeforePrint;
 
-  Future<Socket> _connect() async {
+  /// Bitta ulanishda holatga bir marta javob beradigan printerlar. Umumiy: navbat sozlama kelganda transportni
+  /// yangidan yaratadi.
+  static final Set<LanPrinterTarget> _answerOnce = <LanPrinterTarget>{};
+
+  Future<Socket> _connect([Duration? timeout]) async {
     try {
       final Socket socket = await Socket.connect(
         target.host,
         target.port,
-        timeout: connectTimeout,
+        timeout: timeout ?? connectTimeout,
       );
       socket.setOption(SocketOption.tcpNoDelay, true);
       return socket;
@@ -104,14 +111,70 @@ class LanPrinterTransport implements PrinterTransport {
 
   /// Hujjatdan keyingi so'rov (nimani isbotlashi — sinf izohida).
   Future<void> _confirm(Socket socket, _Reader reader, Duration limit) async {
+    final bool once = _answerOnce.contains(target);
     // (a printer may send its status by itself while it prints)
     reader.clear();
-    final PrinterStatus? s = await _ask(socket, reader, limit).timeout(limit);
-    if (s == null) throw _interrupted('printer javob bermay qoldi');
+    // A known one is still asked here for a moment: that shows a broken connection, or that it does answer
+    final Duration wait = once ? statusTimeout : limit;
+    PrinterStatus? s = await _ask(
+      socket,
+      reader,
+      wait,
+    ).timeout(limit, onTimeout: () => null);
+    if (s != null) {
+      _answerOnce.remove(target);
+    } else {
+      if (reader.closed) throw _interrupted('printer bilan aloqa uzildi');
+      // Many printers take one client at a time
+      await reader.cancel();
+      await _close(socket);
+      // The full limit has passed already, unless the printer was known
+      s = await _askAnew(once ? limit : connectTimeout);
+      switch (s) {
+        case PrinterStatus.ready || PrinterStatus.paperNearEnd:
+          _answerOnce.add(target);
+        case PrinterStatus.paperOut || PrinterStatus.coverOpen:
+          break;
+        default:
+          throw _interrupted('printer javob bermay qoldi');
+      }
+    }
     if (s == PrinterStatus.paperOut) throw _interrupted("qog'oz tugadi");
     if (s == PrinterStatus.coverOpen) {
       throw _interrupted("printer qopqog'i ochiq");
     }
+  }
+
+  /// [_ask] yangi ulanishda, hammasi [wait] ichida. Oldingi mijoz bilan band printer ulanishni rad etishi yoki darhol
+  /// yopishi mumkin: biroz kutib yana ulanadi.
+  Future<PrinterStatus?> _askAnew(Duration wait) async {
+    final DateTime deadline = DateTime.now().add(wait);
+    Duration left() => deadline.difference(DateTime.now());
+    while (left() > Duration.zero) {
+      try {
+        final Socket socket = await _connect(
+          left() < connectTimeout ? left() : connectTimeout,
+        );
+        final _Reader reader = _Reader(socket);
+        try {
+          final PrinterStatus? s = await _ask(
+            socket,
+            reader,
+            left(),
+          ).timeout(wait, onTimeout: () => null);
+          if (s != null || !reader.closed) return s;
+        } finally {
+          await reader.cancel();
+          await _close(socket);
+        }
+      } on PrinterException {
+        // (refused)
+      } on SocketException {
+        // (closed at once)
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+    return null;
   }
 
   static PrinterException _interrupted(String why) => PrinterException(
@@ -236,6 +299,9 @@ class _Reader {
     _waiter = null;
     if (w != null && !w.isCompleted) w.complete();
   }
+
+  /// Ulanish yopilgan yoki uzilgan.
+  bool get closed => _done;
 
   void clear() => _buffer.clear();
 
