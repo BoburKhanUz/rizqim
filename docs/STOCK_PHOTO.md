@@ -120,3 +120,25 @@ nomi `stock_import_photos`.
 - Boshqa xizmatga o'tish: `Reader\StockReader` ning yangi sinfi; javob shakli `ClaudeStockReader::schema()`, uni `Printed\Paper` tekshiradi.
 - Mahalliy sinov va e2e: `STOCK_PHOTO_ENABLED=1`, `STOCK_PHOTO_READER=fake` (production'da ishlamaydi): tik rasm — № 418 nakladnoy (7 qator),
   yotiq rasm — bozor ro'yxati (5 qator, ko'katning miqdori yozilmagan), eni 300 px dan tor rasm — o'qilmaydi.
+
+## 7. Telefondagi ilova
+
+Hamkor ilovasidagi «Ombor» bo'limi (`partner/mobile/lib/src/features/stock`) shu API bilan ishlaydi, qoidalari va so'zlari paneldagi
+bilan bir xil. Bo'lim faqat `stock.manage` huquqi bor odamga va `GET /features` da `stock_photo` yoqiq restoranda ko'rinadi.
+
+- **Ruxsat so'ralmaydi.** Rasmni telefonning o'z kamera ilovasi oladi, galereyadan tizimning rasm tanlash oynasi beradi
+  (`image_picker_android`): `CAMERA`, xotira va media ruxsatlari manifestda yo'q va qo'shilmasin: `CAMERA` e'lon qilinsa, Android uni
+  so'rashga majbur qiladi. Play'dagi Data safety shaklida «Photos» bor ([PLAY_CONSOLE.md](PLAY_CONSOLE.md), 5-bo'lim).
+- Rasm yuborilishidan oldin telefonda kichraytiriladi, GPS va boshqa belgilari olib tashlanadi (paneldagi o'lchamlar).
+- **Telefonda nima qoladi:** yuborilmagan rasmlar va ro'yxatga kiritilgan tuzatishlar faqat ilovaning yopiq papkasida, ilova yopilib
+  qolsa ham davom etish uchun. Rasm yuborilishi yoki tashlanishi bilan, ikkisi ham hisobdan chiqilganda o'chadi.
+
+**Haqiqiy telefonda qo'lda tekshiriladi** (sinovlar buni ko'rmaydi), Samsung va Xiaomi'da:
+
+1. «Rasmga olish»: kamera darhol ochiladi, rasm olingach sahifada tik turadi; telefon galereyasida nusxasi qolmaydi.
+2. «Galereyadan tanlash»: ruxsat so'ralmaydi; Telegram'dan saqlangan rasm va HEIC ochiladi.
+3. Kamera ochiq turganda ilova o'ldirilsa (Developer options → «Don't keep activities»), qaytganda rasm joyida.
+4. Kamera ochiqligida va ro'yxat tekshirilayotganda buyurtma keladi: signal chaladi, javob berilgach yozilgan sonlar turibdi.
+5. Sonlar klaviaturasida vergul bor, «Omborga kirim qilish» klaviatura ustida turadi.
+6. Ro'yxat to'ldirilayotganda ilova yopib ochiladi: yozilganlari turibdi. Aloqa o'chirilib «Omborga kirim qilish» bosiladi, yoqilib yana
+   bosiladi: kirim bitta.
