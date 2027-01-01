@@ -293,6 +293,40 @@ final Map<String, SceneOpener> stockScenes = <String, SceneOpener>{
     gate.complete();
     await settle(t);
   },
+  'stock_on_its_way': (WidgetTester t, ShellWorld w, SceneLook l) async {
+    _before(w);
+    w.server.faults.add(
+      FakeFault(
+        path: RegExp(r'/stock/imports$'),
+        method: 'POST',
+        kind: FaultKind.noAnswer,
+        gate: Completer<void>(),
+      ),
+    );
+    await openStock(t, w, l);
+    await tapKey(t, 'stock-take');
+    await tapKey(t, 'papers-read');
+    await t.binding.handlePopRoute();
+    await settle(t);
+  },
+  'stock_which_unsent': (WidgetTester t, ShellWorld w, SceneLook l) async {
+    _before(w);
+    w.server.faults.add(
+      FakeFault(
+        path: RegExp(r'/stock/imports$'),
+        method: 'POST',
+        kind: FaultKind.noAnswer,
+      ),
+    );
+    await openStock(t, w, l, 30);
+    await tapKey(t, 'stock-branch-12');
+    await tapKey(t, 'stock-take');
+    await tapKey(t, 'papers-read');
+    await t.binding.handlePopRoute();
+    await settle(t);
+    w.data.session.selectBranch(null);
+    await settle(t);
+  },
   'stock_failed': (WidgetTester t, ShellWorld w, SceneLook l) async {
     _before(w);
     w.server.stockPhotos.next

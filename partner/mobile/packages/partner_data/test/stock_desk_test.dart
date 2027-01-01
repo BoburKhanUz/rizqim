@@ -160,18 +160,57 @@ void main() {
         FakeFault(path: '/imports', method: 'POST', kind: FaultKind.lostAnswer),
       );
       final PaperAttempt paper = PaperAttempt(<Uint8List>[page(1)]);
-      String? key;
+      ({String key, DateTime at})? sent;
       await expectLater(
-        desk().start(paper, onSend: () async => key = paper.key),
+        desk().start(paper, onSend: () async => sent = paper.sent),
         throwsA(isA<PartnerException>()),
       );
-      expect(paper.key, isNotNull);
+      expect(paper.sent, isNotNull);
       final int? made = photos().openOf(31, 12);
       expect(made, isNotNull);
       // Android closed the app as well
       await restart();
-      expect(await desk().start(PaperAttempt(paper.photos, key: key)), isNull);
+      expect(
+        await desk().start(PaperAttempt(paper.photos, sent: sent)),
+        isNull,
+      );
       expect(desk().current!.id, made);
+      // It was there: nothing is sent twice
+      expect(server.requestsTo('/imports', method: 'POST'), hasLength(1));
+    });
+
+    test('a lost answer, and the import is thrown away elsewhere: the same '
+        'photos go again as another request', () async {
+      server.faults.add(
+        FakeFault(path: '/imports', method: 'POST', kind: FaultKind.lostAnswer),
+      );
+      final PaperAttempt paper = PaperAttempt(<Uint8List>[page(1)]);
+      await expectLater(desk().start(paper), throwsA(isA<PartnerException>()));
+      final int old = photos().openOf(31, 12)!;
+      await data.api.discardStockImport(old);
+      expect(await desk().start(paper), isNull);
+      expect(desk().step, StockStep.reading);
+      expect(desk().current!.id, isNot(old));
+      await desk().read();
+      expect(desk().step, StockStep.check);
+      expect(photos().openOf(31, 12), desk().current!.id);
+    });
+
+    test('somebody else signs in while the phone asks what is open: the paper '
+        'does not go as theirs', () async {
+      final Completer<void> gate = Completer<void>();
+      server.faults.add(
+        FakeFault(path: '/imports/open', kind: FaultKind.slow, gate: gate),
+      );
+      final Future<StockImport?> first = desk().start(
+        PaperAttempt(<Uint8List>[page(1)]),
+      );
+      await pumpEventQueue();
+      await server.signIn(data, staffId: 32);
+      gate.complete();
+      await first.then<void>((StockImport? _) {}, onError: (Object _) {});
+      await settled(server);
+      expect(server.requestsTo('/imports', method: 'POST'), isEmpty);
     });
 
     test('a paper that goes while another one waits for its answer has a key '
@@ -217,7 +256,7 @@ void main() {
           desk().start(paper),
           throwsA(isA<PartnerException>()),
         );
-        expect(paper.key != null, unsure);
+        expect(paper.sent != null, unsure);
       }
     });
 

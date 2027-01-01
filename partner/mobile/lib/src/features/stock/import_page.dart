@@ -13,7 +13,6 @@ import '../orders/order_widgets.dart'
     show BusyButton, LoadingPanel, ReadFailedPanel, askSure, closeRoute;
 import 'check_view.dart';
 import 'photos/paper_photos.dart';
-import 'photos/photo_source.dart';
 import 'photos_view.dart';
 import 'stock_widgets.dart';
 import 'stock_words.dart';
@@ -24,7 +23,7 @@ class ImportArgs {
   final int branchId;
 
   /// A failed photo that was taken again when Android closed the app.
-  final ({int import, int n, PickedPhoto photo})? retaken;
+  final RetakenPhoto? retaken;
 }
 
 /// The photos of a paper on their way into the stock: being read, a photo that gave nothing, the lines to check. Which
@@ -45,7 +44,7 @@ class _ImportPageState extends State<ImportPage> {
   late final void Function() _release;
   Route<Object?>? _route;
   bool _closing = false;
-  late ({int import, int n, PickedPhoto photo})? _retaken = widget.args.retaken;
+  late RetakenPhoto? _retaken = widget.args.retaken;
 
   @override
   void didChangeDependencies() {
@@ -65,7 +64,7 @@ class _ImportPageState extends State<ImportPage> {
 
   /// Once the server has said whether the photo is still wanted.
   Future<void> _sendRetaken() async {
-    final ({int import, int n, PickedPhoto photo})? retaken = _retaken;
+    final RetakenPhoto? retaken = _retaken;
     if (retaken == null || _desk.step == StockStep.loading) return;
     _retaken = null;
     final bool wanted =

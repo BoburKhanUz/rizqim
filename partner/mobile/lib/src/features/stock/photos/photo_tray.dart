@@ -6,44 +6,41 @@ import 'package:path_provider/path_provider.dart';
 
 import 'photo_shrink.dart';
 
-/// What the person was doing with photos, so that it can go on when Android closed the app under the camera.
+/// What is kept of the work with photos in one branch, so that it can go on when Android closed the app.
 class TrayState {
   const TrayState({
-    required this.id,
     required this.user,
     required this.store,
     required this.branch,
     required this.at,
     this.pages = const <PaperPhoto>[],
-    this.key,
-    this.waits = false,
+    this.sent,
+    this.picking = false,
     this.retake,
   });
 
-  /// Each paper has a place of its own in the tray: the end of one leaves the others alone.
-  final String id;
   final int user;
   final int store;
   final int branch;
   final DateTime at;
 
-  /// The photos of a paper that is not sent yet, or has no answer yet.
+  /// The photos of its paper.
   final List<PaperPhoto> pages;
 
-  /// They were sent with this key, and nobody knows whether they arrived.
-  final String? key;
+  /// They were sent so, and nobody knows whether they arrived.
+  final ({String key, DateTime at})? sent;
 
-  /// They were left and did not go through: the section says so, and nothing opens by itself.
-  final bool waits;
+  /// The camera or the gallery was open.
+  final bool picking;
 
-  /// A failed photo of an open import was being taken again.
+  /// It was open for a failed photo of an open import.
   final ({int import, int n})? retake;
 }
 
 abstract interface class PhotoTray {
   Future<List<TrayState>> read();
   Future<void> keep(TrayState state);
-  Future<void> drop(String id);
+  Future<void> drop(int branch);
   Future<void> clear();
 }
 
@@ -55,9 +52,9 @@ class DiskPhotoTray implements PhotoTray {
   final Future<Directory> Function() _folder;
   Future<void> _last = Future<void>.value();
 
-  /// The files of the pages that are written, by the paper and the page.
-  final Map<String, Map<PaperPhoto, String>> _files =
-      <String, Map<PaperPhoto, String>>{};
+  /// The files of the pages that are written, by the branch and the page.
+  final Map<int, Map<PaperPhoto, String>> _files =
+      <int, Map<PaperPhoto, String>>{};
   int _next = 0;
 
   Future<Directory> _dir() async =>
@@ -98,24 +95,27 @@ class DiskPhotoTray implements PhotoTray {
     final Map<String, Object?> j = jsonDecode(
       await File('${dir.path}/list.json').readAsString(),
     ) as Map<String, Object?>;
-    final String id = j['id']! as String;
-    final Map<PaperPhoto, String> files = _files[id] = <PaperPhoto, String>{};
+    final int branch = j['branch']! as int;
+    final Map<PaperPhoto, String> files = _files[branch] =
+        <PaperPhoto, String>{};
     for (final Object? raw in j['pages']! as List<Object?>) {
       final Map<String, Object?> page = raw! as Map<String, Object?>;
       final String name = page['file']! as String;
       final Uint8List jpeg = await File('${dir.path}/$name').readAsBytes();
       files[PaperPhoto(jpeg, isSmall: page['small'] == true)] = name;
     }
+    final List<Object?>? sent = j['sent'] as List<Object?>?;
     final List<Object?>? retake = j['retake'] as List<Object?>?;
     return TrayState(
-      id: id,
       user: j['user']! as int,
       store: j['store']! as int,
-      branch: j['branch']! as int,
+      branch: branch,
       at: DateTime.parse(j['at']! as String),
       pages: files.keys.toList(),
-      key: j['key'] as String?,
-      waits: j['waits'] == true,
+      sent: sent == null
+          ? null
+          : (key: sent[0]! as String, at: DateTime.parse(sent[1]! as String)),
+      picking: j['picking'] == true,
       retake: retake == null
           ? null
           : (import: retake[0]! as int, n: retake[1]! as int),
@@ -124,8 +124,8 @@ class DiskPhotoTray implements PhotoTray {
 
   @override
   Future<void> keep(TrayState state) => _turn<void>((Directory all) async {
-    final Directory dir = Directory('${all.path}/${state.id}');
-    final Map<PaperPhoto, String> files = _files[state.id] ??=
+    final Directory dir = Directory('${all.path}/${state.branch}');
+    final Map<PaperPhoto, String> files = _files[state.branch] ??=
         <PaperPhoto, String>{};
     await dir.create(recursive: true);
     for (final PaperPhoto page in state.pages) {
@@ -137,7 +137,6 @@ class DiskPhotoTray implements PhotoTray {
     final File written = File('${dir.path}/list.new');
     await written.writeAsString(
       jsonEncode(<String, Object?>{
-        'id': state.id,
         'user': state.user,
         'store': state.store,
         'branch': state.branch,
@@ -146,8 +145,9 @@ class DiskPhotoTray implements PhotoTray {
           for (final PaperPhoto page in state.pages)
             <String, Object?>{'file': files[page], 'small': page.isSmall},
         ],
-        'key': state.key,
-        'waits': state.waits,
+        if (state.sent case (:final String key, :final DateTime at))
+          'sent': <String>[key, at.toUtc().toIso8601String()],
+        'picking': state.picking,
         if (state.retake case (:final int import, :final int n))
           'retake': <int>[import, n],
       }),
@@ -161,9 +161,9 @@ class DiskPhotoTray implements PhotoTray {
   });
 
   @override
-  Future<void> drop(String id) => _turn<void>((Directory all) async {
-    _files.remove(id);
-    final Directory dir = Directory('${all.path}/$id');
+  Future<void> drop(int branch) => _turn<void>((Directory all) async {
+    _files.remove(branch);
+    final Directory dir = Directory('${all.path}/$branch');
     if (dir.existsSync()) await dir.delete(recursive: true);
   });
 

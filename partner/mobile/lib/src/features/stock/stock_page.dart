@@ -8,12 +8,9 @@ import '../../l10n/l10n.dart';
 import '../../services.dart';
 import '../../shell/notice.dart';
 import '../../shell/session_builder.dart';
-import '../orders/order_widgets.dart' show BusyButton, LoadingPanel;
+import '../orders/order_widgets.dart' show BusyButton, LoadingPanel, askSure;
 import 'import_page.dart';
-import 'papers_page.dart';
 import 'photos/paper_photos.dart';
-import 'photos/photo_source.dart';
-import 'photos/photo_tray.dart';
 import 'receipts_list.dart';
 import 'routes.dart';
 import 'stock_widgets.dart';
@@ -30,88 +27,58 @@ class StockPage extends StatefulWidget {
 
 class _StockPageState extends State<StockPage> {
   PartnerServices? _services;
-
-  /// Waits until nothing stands above the section: an open order or a half-typed text is not closed for it.
-  (TrayState, List<PickedPhoto>)? _found;
+  late final PaperPhotos _photos;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _services = PartnerScope.of(context);
-    if ((ModalRoute.of(context)?.isCurrent ?? true) && _found != null) {
-      WidgetsBinding.instance.addPostFrameCallback((Duration _) {
-        if (mounted) _goOn();
-      });
+    if (_services == null) {
+      _services = PartnerScope.of(context);
+      _photos = _services!.photos..addListener(_changed);
+    }
+    if ((ModalRoute.of(context)?.isCurrent ?? true) && _photos.found != null) {
+      WidgetsBinding.instance.addPostFrameCallback((Duration _) => _goOn());
     }
   }
 
   @override
   void dispose() {
-    _drop();
+    _photos.removeListener(_changed);
     super.dispose();
   }
 
-  void _drop() {
-    final (TrayState, List<PickedPhoto>)? found = _found;
-    if (found == null) return;
-    _found = null;
-    for (final PickedPhoto photo in found.$2) {
-      unawaited(photo.drop());
-    }
-    unawaited(_services!.photos.drop(found.$1.id));
+  void _changed() {
+    setState(() {});
+    _goOn();
   }
 
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((Duration _) {
-      if (mounted) unawaited(_recover());
-    });
-  }
-
-  /// Android closed the app while its camera was open: the photo is there, and the work goes on where it was.
-  Future<void> _recover() async {
-    final PartnerServices services = _services!;
-    final PartnerData data = services.data;
-    final ({int user, int store})? owner = data.stockPhotos.owner;
-    if (owner == null) return;
-    _found = await services.photos.recover(owner: owner, now: data.clock.now());
-    mounted ? _goOn() : _drop();
-  }
-
+  /// Android closed the app while its camera was open: the work goes on where it was, once nothing stands above the
+  /// section. An open order or a half-typed text is not closed for it.
   void _goOn() {
-    final (TrayState, List<PickedPhoto>)? found = _found;
-    if (found == null || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
-    final PartnerServices services = _services!;
-    final PartnerData data = services.data;
-    final (TrayState was, List<PickedPhoto> lost) = found;
-    final List<PartnerBranch> branches =
-        data.session.bootstrap?.branches ?? const <PartnerBranch>[];
-    if (!branches.any((PartnerBranch b) => b.id == was.branch)) return _drop();
-    _found = null;
-    if (branches.length > 1) data.session.selectBranch(was.branch);
-    services.tab.value = stockRoute;
-    final ({int import, int n})? retake = was.retake;
-    if (retake != null) {
-      unawaited(services.photos.drop(was.id));
-      unawaited(
-        Navigator.of(context).pushNamed<Object?>(
-          importRoute,
-          arguments: ImportArgs(
-            was.branch,
-            retaken: (import: retake.import, n: retake.n, photo: lost.first),
-          ),
-        ),
-      );
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    final ({int branch, RetakenPhoto? retaken})? found = _photos.found;
+    final SessionRepository session = _services!.data.session;
+    final List<PartnerBranch>? branches = session.bootstrap?.branches;
+    if (found == null || branches == null) return;
+    _photos.found = null;
+    final (:int branch, :RetakenPhoto? retaken) = found;
+    final Paper? paper = _photos.of(branch);
+    if (!branches.any((PartnerBranch b) => b.id == branch)) {
+      unawaited(retaken?.photo.drop());
       return;
     }
-    unawaited(
-      Navigator.of(context).pushNamed<Object?>(
-        papersRoute,
-        arguments: PapersArgs(was, picked: lost),
-      ),
-    );
+    if (branches.length > 1) session.selectBranch(branch);
+    _services!.tab.value = stockRoute;
+    if (retaken != null) {
+      _open(importRoute, ImportArgs(branch, retaken: retaken));
+    } else if (paper != null) {
+      _open(papersRoute, paper);
+    }
   }
+
+  void _open(String route, Object args) => unawaited(
+    Navigator.of(context).pushNamed<Object?>(route, arguments: args),
+  );
 
   @override
   Widget build(BuildContext context) => SessionBuilder(
@@ -137,6 +104,13 @@ class _StockPageState extends State<StockPage> {
               contentPadding: EdgeInsets.zero,
               minTileHeight: 56,
               title: Text(b.name, style: RzType.headline),
+              subtitle: switch (_photos.waiting(b.id)) {
+                final Paper paper? => Text(
+                  paperState(context.tr, paper),
+                  style: RzType.body.copyWith(color: context.rz.fgMuted),
+                ),
+                null => null,
+              },
               trailing: const Icon(Icons.chevron_right),
               onTap: () => session.selectBranch(b.id),
             ),
@@ -158,7 +132,8 @@ class _Branch extends StatefulWidget {
 class _BranchState extends State<_Branch> {
   final GlobalKey<ReceiptsListState> _receipts = GlobalKey<ReceiptsListState>();
   PartnerServices? _services;
-  late StockDesk _desk;
+  late final PaperPhotos _photos;
+  late final StockDesk _desk;
   StreamSubscription<void>? _changes;
 
   /// Given back when nobody sees this section: photos are asked about only while somebody looks.
@@ -174,6 +149,7 @@ class _BranchState extends State<_Branch> {
       _desk = _services!.data.stockPhotos.desk(widget.id);
       _stock = _desk.stockVersion;
       _changes = _desk.changes.listen((void _) => _changed());
+      _photos = _services!.photos..addListener(_meet);
     }
     final bool seen = Visibility.of(context);
     if (seen && _release == null) {
@@ -194,6 +170,7 @@ class _BranchState extends State<_Branch> {
   @override
   void dispose() {
     unawaited(_changes?.cancel());
+    _photos.removeListener(_meet);
     _leave();
     super.dispose();
   }
@@ -204,7 +181,13 @@ class _BranchState extends State<_Branch> {
       _stock = _desk.stockVersion;
       unawaited(_receipts.currentState?.reload());
     }
+    _meet();
     setState(() {});
+  }
+
+  /// A paper nobody was sure of may be this very import.
+  void _meet() {
+    if (_desk.current case final StockImport import?) _photos.met(import);
   }
 
   Future<void> _refresh() async {
@@ -216,78 +199,35 @@ class _BranchState extends State<_Branch> {
   }
 
   Future<void> _add({required bool camera}) async {
-    final PaperPhotos photos = _services!.photos;
-    final NavigatorState navigator = Navigator.of(context);
-    final TrayState paper = PaperPhotos.state(_services!.data, widget.id);
     _desk.told();
-    final (
-      photos: List<PickedPhoto> picked,
-      :PickTrouble? trouble,
-    ) = await photos.pick(
-      camera: camera,
-      max: StockDesk.photosMax,
-      before: paper,
-    );
-    if (picked.isEmpty || !mounted) {
-      for (final PickedPhoto photo in picked) {
-        unawaited(photo.drop());
-      }
-      unawaited(photos.drop(paper.id));
-      if (mounted) setState(() => _trouble = trouble);
-      return;
-    }
-    _trouble = null;
-    await navigator.pushNamed<Object?>(
-      papersRoute,
-      arguments: PapersArgs(paper, picked: picked),
-    );
+    final PickTrouble? trouble = await _photos.add(widget.id, camera: camera);
+    if (!mounted) return;
+    setState(() => _trouble = trouble);
+    if (_photos.of(widget.id) case final Paper paper?) _openPaper(paper);
   }
 
-  void _reopen(TrayState paper) {
-    _services!.photos.take(paper.id);
-    unawaited(
-      Navigator.of(context)
-          .pushNamed<Object?>(papersRoute, arguments: PapersArgs(paper)),
+  void _openPaper(Paper paper) => unawaited(
+    Navigator.of(context).pushNamed<Object?>(papersRoute, arguments: paper),
+  );
+
+  /// Photos that are ready are not thrown away by one wrong press.
+  Future<void> _drop(Paper paper) async {
+    final AppL10n tr = context.tr;
+    final bool sure = await askSure(
+      context,
+      title: tr.t('stock.photo.discardTitle'),
+      yes: tr.t('stock.photo.discardYes'),
+      no: tr.t('stock.photo.discardNo'),
+      danger: true,
     );
+    if (sure) await _photos.drop(paper);
   }
-
-  Future<void> _discard(TrayState paper) async {
-    final PaperPhotos photos = _services!.photos;
-    if (await askDiscard(context)) await photos.drop(paper.id);
-  }
-
-  Widget _unsent(BuildContext context) =>
-      ValueListenableBuilder<List<TrayState>>(
-        valueListenable: _services!.photos.waiting,
-        builder: (BuildContext context, List<TrayState> papers, Widget? _) {
-          final AppL10n tr = context.tr;
-          return Column(
-            children: <Widget>[
-              for (final TrayState paper in papers)
-                if (paper.branch == widget.id)
-                  Padding(
-                    key: ValueKey<String>(paper.id),
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Notice(
-                      tone: NoticeTone.warning,
-                      text: unsentText(tr, paper),
-                      otherKey: const Key('unsent-drop'),
-                      otherLabel: tr.t('stock.photo.discardYes'),
-                      onOther: () => unawaited(_discard(paper)),
-                      actionKey: const Key('unsent-open'),
-                      actionLabel: tr.t('stock.papers'),
-                      onAction: () => _reopen(paper),
-                    ),
-                  ),
-            ],
-          );
-        },
-      );
 
   @override
   Widget build(BuildContext context) {
     final AppL10n tr = context.tr;
     final StockResult? done = _desk.done;
+    final Paper? waiting = _photos.waiting(widget.id);
     final String of = paperOf(
       tr,
       _desk.newsPaper,
@@ -304,7 +244,25 @@ class _BranchState extends State<_Branch> {
             _Done(result: done),
             const SizedBox(height: 12),
           ],
-          _unsent(context),
+          if (waiting != null) ...<Widget>[
+            _Line(
+              key: const Key('stock-paper'),
+              busy: waiting.sending,
+              icon: Icons.error_outline,
+              text: paperText(tr, waiting),
+              onTap: () => _openPaper(waiting),
+            ),
+            if (!waiting.sending)
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: QuietButton(
+                  key: const Key('stock-paper-drop'),
+                  label: tr.t('stock.photo.discardYes'),
+                  onPressed: () => unawaited(_drop(waiting)),
+                ),
+              ),
+            const SizedBox(height: 12),
+          ],
           if (_desk.news case final StockNews news?) ...<Widget>[
             Notice(
               key: const Key('stock-news'),
@@ -322,7 +280,8 @@ class _BranchState extends State<_Branch> {
             const SizedBox(height: 12),
           ],
           if (_desk.current case final StockImport open?
-              when !open.isClosed) ...<Widget>[
+              // What is on its way may take its place
+              when !open.isClosed && !(waiting?.sending ?? false)) ...<Widget>[
             _OpenLine(
               import: open,
               onTap: () => unawaited(
@@ -349,22 +308,24 @@ class _BranchState extends State<_Branch> {
             ),
             const SizedBox(height: 12),
           ],
-          BusyButton(
-            key: const Key('stock-take'),
-            label: tr.t('stock.take'),
-            icon: Icons.photo_camera_outlined,
-            onPressed: () => unawaited(_add(camera: true)),
-          ),
-          const SizedBox(height: 8),
-          Center(
-            child: QuietButton(
-              key: const Key('stock-choose'),
-              label: tr.t('stock.choose'),
-              icon: Icons.image_outlined,
-              color: context.rz.fg,
-              onPressed: () => unawaited(_add(camera: false)),
+          if (waiting == null) ...<Widget>[
+            BusyButton(
+              key: const Key('stock-take'),
+              label: tr.t('stock.take'),
+              icon: Icons.photo_camera_outlined,
+              onPressed: () => unawaited(_add(camera: true)),
             ),
-          ),
+            const SizedBox(height: 8),
+            Center(
+              child: QuietButton(
+                key: const Key('stock-choose'),
+                label: tr.t('stock.choose'),
+                icon: Icons.image_outlined,
+                color: context.rz.fg,
+                onPressed: () => unawaited(_add(camera: false)),
+              ),
+            ),
+          ],
           ReceiptsList(key: _receipts, branchId: widget.id),
         ],
       ),
@@ -434,33 +395,59 @@ class _OpenLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppL10n tr = context.tr;
-    final RzColors c = context.rz;
     final int lines = import.lines.length;
     final bool reading = import.status == StockImportStatus.reading;
+    return _Line(
+      key: const Key('stock-open'),
+      busy: reading,
+      icon: Icons.photo_library_outlined,
+      text: reading
+          ? tr.t('stock.photo.lineReading')
+          : import.status == StockImportStatus.failed || lines == 0
+          ? tr.t('stock.photo.lineFailed')
+          : tr.t('stock.lineReady', <String, Object?>{'n': lines}),
+      onTap: onTap,
+    );
+  }
+}
+
+/// Work with photos that goes on where it was.
+class _Line extends StatelessWidget {
+  const _Line({
+    super.key,
+    required this.busy,
+    required this.icon,
+    required this.text,
+    required this.onTap,
+  });
+
+  final bool busy;
+  final IconData icon;
+  final String text;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final RzColors c = context.rz;
     return Semantics(
       button: true,
       child: StockCard(
-        key: const Key('stock-open'),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(
             children: <Widget>[
-              if (reading)
+              if (busy)
                 const SizedBox.square(
                   dimension: 22,
                   child: CircularProgressIndicator(strokeWidth: 3),
                 )
               else
-                Icon(Icons.photo_library_outlined, size: 22, color: c.brand),
+                Icon(icon, size: 22, color: c.brand),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  reading
-                      ? tr.t('stock.photo.lineReading')
-                      : import.status == StockImportStatus.failed || lines == 0
-                      ? tr.t('stock.photo.lineFailed')
-                      : tr.t('stock.lineReady', <String, Object?>{'n': lines}),
+                  text,
                   style: RzType.body.copyWith(
                     color: c.fg,
                     fontWeight: FontWeight.w700,

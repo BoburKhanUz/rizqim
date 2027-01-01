@@ -251,21 +251,24 @@ void main() {
       expect(w.tray.state!.pages, hasLength(3));
       // No copy of any of them stays on the phone
       expect(w.photos.given.every((FakePickedPhoto p) => p.gone), isTrue);
-      // Ready photos are not thrown away by one wrong press
-      await t.binding.handlePopRoute();
-      await settle(t);
+      // Left: they wait in the section, and no wrong press throws them away
+      await _back(t);
+      expect(find.text('Rasmlar yuborilmadi.'), findsOneWidget);
+      expect(_key('stock-take'), findsNothing);
+      expect(_key('stock-choose'), findsNothing);
+      await tapKey(t, 'stock-paper-drop');
       await tapKey(t, 'sure-no');
       expect(w.tray.state!.pages, hasLength(3));
-      await t.binding.handlePopRoute();
-      await settle(t);
+      await tapKey(t, 'stock-paper-drop');
       await tapKey(t, 'sure-yes');
-      expect(_key('papers-read'), findsNothing);
+      expect(_key('stock-paper'), findsNothing);
+      expect(_key('stock-take'), findsOneWidget);
       expect(w.tray.state, isNull);
       await closeApp(t, w);
     });
 
     testWidgets('one is made ready after another: no other is asked for '
-        'meanwhile, and none stays when the page is left', (t) async {
+        'meanwhile, and it goes on when the page is left', (t) async {
       final ShellWorld w = ShellWorld();
       stockOn(w);
       final Completer<void> ready = Completer<void>();
@@ -289,15 +292,48 @@ void main() {
           true, true, true, //
         ],
       );
+      expect(w.tray.state!.pages, hasLength(2));
+      await tapKey(t, 'stock-paper');
+      expect(_key('paper-remove-2'), findsOneWidget);
+      expect(_key('paper-remove-3'), findsNothing);
+      await tapKey(t, 'paper-remove-2');
+      await tapKey(t, 'paper-remove-1');
+      // Nothing of it is left
+      await _back(t);
+      expect(_key('stock-paper'), findsNothing);
+      expect(w.tray.state, isNull);
       await closeApp(t, w);
     });
 
-    testWidgets('on their way: said, and one can go back', (t) async {
+    testWidgets('the only one cannot be opened, and its page is left before '
+        'that is known: nothing waits', (t) async {
+      final ShellWorld w = ShellWorld();
+      stockOn(w);
+      final Completer<void> ready = Completer<void>();
+      w.photos.next.add(<FakePickedPhoto>[
+        FakePickedPhoto.bad()..wait = ready.future,
+      ]);
+      await openStock(t, w);
+      await tapKey(t, 'stock-take');
+      await _back(t);
+      expect(_key('stock-paper'), findsOneWidget);
+      ready.complete();
+      await settle(t);
+      expect(_key('stock-paper'), findsNothing);
+      await tapKey(t, 'stock-take');
+      await tapKey(t, 'papers-read');
+      await untilRead(t);
+      expect(_key('check-main'), findsOneWidget);
+      await closeApp(t, w);
+    });
+
+    testWidgets('on their way: said, one can go back, and there is no second '
+        'paper meanwhile', (t) async {
       final ShellWorld w = ShellWorld();
       stockOn(w);
       await openStock(t, w);
+      await tapKey(t, 'stock-take');
       for (final bool arrives in const <bool>[false, true]) {
-        await tapKey(t, 'stock-take');
         final Completer<void> gate = _onStart(
           w,
           arrives ? FaultKind.slow : FaultKind.noAnswer,
@@ -308,67 +344,130 @@ void main() {
           findsOneWidget,
         );
         await _back(t);
-        expect(_key('stock-take'), findsOneWidget);
+        expect(find.text('Rasmlar yuborilmoqda.'), findsOneWidget);
+        for (final String other in const <String>[
+          'stock-take',
+          'stock-choose',
+          'stock-paper-drop',
+        ]) {
+          expect(_key(other), findsNothing);
+        }
+        // Its page shows the same
+        await tapKey(t, 'stock-paper');
+        expect(find.textContaining('Rasmlar yuborilmoqda.'), findsOneWidget);
+        await _back(t);
         expect(w.tray.state!.pages, hasLength(1));
         gate.complete();
         await settle(t);
-        if (arrives) {
-          expect(w.tray.state, isNull);
-          expect(_key('stock-open'), findsOneWidget);
-          continue;
-        }
+        if (arrives) break;
         // Not lost without a word, and nobody knows whether they arrived
-        expect(find.text("Rasmlar yetib borgani noma'lum."), findsOneWidget);
+        expect(
+          find.textContaining("Rasmlar yetib borgani noma'lum."),
+          findsOneWidget,
+        );
         expect(find.byType(SnackBar), findsNothing);
-        await tapKey(t, 'unsent-open');
+        await tapKey(t, 'stock-paper');
         expect(_key('paper-remove-1'), findsOneWidget);
-        await _back(t);
-        await tapKey(t, 'sure-yes');
-        expect(_key('unsent-open'), findsNothing);
-        expect(w.tray.state, isNull);
       }
+      expect(w.tray.state, isNull);
+      expect(_key('stock-paper'), findsNothing);
+      expect(_key('stock-open'), findsOneWidget);
+      expect(_key('stock-take'), findsOneWidget);
+      expect(_starts(w).toSet(), hasLength(1));
       await closeApp(t, w);
     });
 
-    testWidgets('a slow answer of a page that was left: the next paper does '
-        'not go as the one before', (t) async {
-      final ShellWorld w = ShellWorld();
-      stockOn(w);
-      await openStock(t, w);
-      await tapKey(t, 'stock-take');
-      final Completer<void> gate = Completer<void>();
-      w.server.faults.add(
-        FakeFault(path: '/imports/open', kind: FaultKind.slow, gate: gate),
-      );
-      await tapKey(t, 'papers-read');
-      await _back(t);
-      await tapKey(t, 'stock-take');
-      // The first one arrives, and its answer is lost
-      _onStart(w, FaultKind.lostAnswer).complete();
-      gate.complete();
-      await settle(t);
-      await tapKey(t, 'papers-read');
-      await tapKey(t, 'other-new');
-      await untilRead(t);
-      expect(_starts(w).toSet(), hasLength(2));
-      await closeApp(t, w);
-    });
-
-    testWidgets('a paper that was opened again and thrown away leaves nothing '
-        'to the next one', (t) async {
+    testWidgets('an answer that is lost: the line goes as soon as their import '
+        'is seen', (t) async {
       final ShellWorld w = ShellWorld();
       stockOn(w);
       await openStock(t, w);
       await tapKey(t, 'stock-take');
       await _failLeft(t, w, FaultKind.lostAnswer);
-      await tapKey(t, 'unsent-open');
+      expect(_key('stock-paper'), findsNothing);
+      expect(w.tray.state, isNull);
+      await tapKey(t, 'stock-open');
+      await untilRead(t);
+      await tapKey(t, 'check-main');
+      expect(_key('stock-done'), findsOneWidget);
+      expect(_key('stock-paper'), findsNothing);
+      expect(_receipts(w), 1);
+      await closeApp(t, w);
+    });
+
+    testWidgets('an answer that is lost, and the import is thrown away on '
+        'another phone: the same photos are sent again', (t) async {
+      final ShellWorld w = ShellWorld();
+      stockOn(w);
+      await openStock(t, w);
+      await tapKey(t, 'stock-take');
+      // What is open is asked before they go, and after the lost answer
+      final Completer<void> gate = _onStart(w, FaultKind.lostAnswer);
+      await tapKey(t, 'papers-read');
       await _back(t);
+      w.server.faults.add(
+        FakeFault(path: '/imports/open', kind: FaultKind.noAnswer),
+      );
+      gate.complete();
+      await settle(t);
+      expect(
+        find.textContaining("Rasmlar yetib borgani noma'lum."),
+        findsOneWidget,
+      );
+      final int old = w.server.stockPhotos.openOf(31, 12)!;
+      unawaited(w.data.api.discardStockImport(old));
+      await settle(t);
+      await tapKey(t, 'stock-paper');
+      await tapKey(t, 'papers-read');
+      await untilRead(t);
+      expect(_key('check-main'), findsOneWidget);
+      expect(w.server.stockPhotos.openOf(31, 12), isNot(old));
+      expect(_starts(w).toSet(), hasLength(2));
+      expect(w.tray.state, isNull);
+      await closeApp(t, w);
+    });
+
+    testWidgets('thrown away, they leave nothing to the next paper', (t) async {
+      final ShellWorld w = ShellWorld();
+      stockOn(w);
+      await openStock(t, w);
+      await tapKey(t, 'stock-take');
+      await _failLeft(t, w, FaultKind.noAnswer);
+      await tapKey(t, 'stock-paper-drop');
       await tapKey(t, 'sure-yes');
       await tapKey(t, 'stock-take');
       await tapKey(t, 'papers-read');
-      await tapKey(t, 'other-new');
       await untilRead(t);
       expect(_starts(w).toSet(), hasLength(2));
+      await closeApp(t, w);
+    });
+
+    testWidgets('an import that is being corrected stays, whatever waits '
+        'beside it', (t) async {
+      final ShellWorld w = ShellWorld();
+      stockOn(w);
+      w.server.stockPhotos.next.add(invoiceAsking());
+      await openStock(t, w);
+      await readPaper(t, w);
+      final int open = deskOf(w).current!.id;
+      await goBack(t);
+      await tapKey(t, 'stock-take');
+      await tapKey(t, 'papers-read');
+      await tapKey(t, 'other-open');
+      final String field = fieldOf(rowOf(w, 'Un (oliy nav)'), OpenPlace.each);
+      await typeIn(t, field, '50');
+      await untilRead(t);
+      expect(deskOf(w).current!.id, open);
+      await goBack(t);
+      // The other paper was not thrown away for it
+      expect(_key('stock-open'), findsOneWidget);
+      expect(_key('stock-paper'), findsOneWidget);
+      expect(w.tray.state!.pages, hasLength(1));
+      await tapKey(t, 'stock-open');
+      expect(
+        find.descendant(of: _key(field), matching: find.text('50')),
+        findsOneWidget,
+      );
       await closeApp(t, w);
     });
 
@@ -389,44 +488,6 @@ void main() {
       expect(keys, hasLength(3));
       expect(keys[1], keys[0]);
       expect(keys[2], isNot(keys[0]));
-      await closeApp(t, w);
-    });
-
-    testWidgets('two papers that did not go through: each stays and is sent or '
-        'thrown away by itself', (t) async {
-      final ShellWorld w = ShellWorld();
-      stockOn(w);
-      await openStock(t, w);
-      await tapKey(t, 'stock-take');
-      await _failLeft(t, w, FaultKind.noAnswer);
-      await tapKey(t, 'stock-choose');
-      await tapKey(t, 'papers-add');
-      await _failLeft(t, w, FaultKind.status);
-      // Nothing chosen: they wait on
-      w.photos.next.add(<FakePickedPhoto>[]);
-      await tapKey(t, 'stock-take');
-      expect(_key('unsent-open'), findsNWidgets(2));
-      expect(w.tray.states, hasLength(2));
-      // The newest is on top: the server said no
-      expect(find.text('Rasmlar yuborilmadi.'), findsOneWidget);
-      await t.ensureVisible(_key('unsent-open').first);
-      await t.pump(const Duration(milliseconds: 300));
-      await t.tap(_key('unsent-open').first);
-      await settle(t);
-      expect(_key('paper-remove-2'), findsOneWidget);
-      await tapKey(t, 'papers-read');
-      await untilRead(t);
-      expect(_key('check-main'), findsOneWidget);
-      await goBack(t);
-      expect(_key('unsent-open'), findsOneWidget);
-      expect(w.tray.state!.pages, hasLength(1));
-      await tapKey(t, 'unsent-drop');
-      await tapKey(t, 'sure-no');
-      expect(_key('unsent-open'), findsOneWidget);
-      await tapKey(t, 'unsent-drop');
-      await tapKey(t, 'sure-yes');
-      expect(_key('unsent-open'), findsNothing);
-      expect(w.tray.state, isNull);
       await closeApp(t, w);
     });
 
@@ -452,11 +513,46 @@ void main() {
       expect(find.byType(SnackBarAction), findsNothing);
       await t.pump(const Duration(minutes: 14));
       await tapKey(t, 'nav-/stock');
-      expect(_key('unsent-open'), findsOneWidget);
+      expect(_key('stock-paper'), findsOneWidget);
       await t.pump(const Duration(minutes: 1));
       await settle(t);
-      expect(_key('unsent-open'), findsNothing);
+      expect(_key('stock-paper'), findsNothing);
       expect(w.tray.state, isNull);
+      await closeApp(t, w);
+    });
+
+    testWidgets('that did not go through are said where all branches are '
+        'shown, and their branch is marked', (t) async {
+      final ShellWorld w = ShellWorld();
+      w.server.addBranch(id: 13, name: 'Yunusobod');
+      stockOn(w);
+      await openStock(t, w, bigLook, 30);
+      await tapKey(t, 'stock-branch-13');
+      await tapKey(t, 'stock-take');
+      final Completer<void> gate = _onStart(w, FaultKind.status);
+      await tapKey(t, 'papers-read');
+      await _back(t);
+      w.data.session.selectBranch(null);
+      await settle(t);
+      Finder mark(String text) => find.descendant(
+        of: _key('stock-branch-13'),
+        matching: find.text(text),
+      );
+      expect(mark('Rasmlar yuborilmoqda.'), findsOneWidget);
+      gate.complete();
+      await settle(t);
+      expect(
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.textContaining('Rasmlar yuborilmadi.'),
+        ),
+        findsOneWidget,
+      );
+      expect(mark('Rasmlar yuborilmadi.'), findsOneWidget);
+      // Another branch has nothing to do with it
+      await tapKey(t, 'stock-branch-12');
+      expect(_key('stock-take'), findsOneWidget);
+      expect(_key('stock-paper'), findsNothing);
       await closeApp(t, w);
     });
 
@@ -518,7 +614,7 @@ void main() {
         expect(deskOf(w).current!.id, first);
         expect(_key('check-main'), findsOneWidget);
         await goBack(t);
-        await tapKey(t, 'stock-take');
+        await tapKey(t, 'stock-paper');
         await tapKey(t, 'papers-read');
         await tapKey(t, 'other-new');
         await untilRead(t);
@@ -627,13 +723,12 @@ void main() {
       stockOn(w);
       await openStock(t, w);
       await tapKey(t, 'stock-take');
-      _onStart(w, FaultKind.lostAnswer).complete();
+      _onStart(w, FaultKind.noAnswer).complete();
       await tapKey(t, 'papers-read');
       final ShellWorld next = await killed(t, w, 'papers-add');
       await openApp(t, next);
       expect(_key('paper-remove-2'), findsOneWidget);
       await tapKey(t, 'papers-read');
-      await tapKey(t, 'other-new');
       await untilRead(t);
       expect(_starts(next).toSet(), hasLength(2));
       await closeApp(t, next);
@@ -668,32 +763,54 @@ void main() {
       await closeApp(t, next);
     });
 
-    testWidgets('by the camera: a paper that did not go through before waits '
-        'on, for the rest of its time', (t) async {
+    testWidgets('while the photos were on their way: they wait, and go as the '
+        'same request', (t) async {
       final ShellWorld w = ShellWorld();
       stockOn(w);
       await openStock(t, w);
       await tapKey(t, 'stock-take');
-      await _failLeft(t, w, FaultKind.lostAnswer);
-      w.server.advance(const Duration(minutes: 5));
-      w.photos.whileOpen = () => Completer<void>().future;
-      await tapKey(t, 'stock-take');
-      final Map<String, TrayState> kept = <String, TrayState>{...w.tray.states};
+      // The server has them, and the app does not live to hear it
+      _onStart(w, FaultKind.lostAnswer);
+      await tapKey(t, 'papers-read');
+      final TrayState? kept = w.tray.state;
       await closeApp(t, w);
-      w.tray.states.addAll(kept);
+      w.tray.state = kept;
+      w.server.faults.clear();
       final ShellWorld next = w.again();
-      next.photos.lostPhotos = <FakePickedPhoto>[FakePickedPhoto(9)];
       await openApp(t, next);
-      expect(_key('paper-remove-1'), findsOneWidget);
-      await _back(t);
-      await tapKey(t, 'sure-yes');
-      await tapKey(t, 'unsent-open');
+      expect(_key('papers-read'), findsNothing);
+      await tapKey(t, 'nav-/stock');
+      expect(
+        find.textContaining("Rasmlar yetib borgani noma'lum."),
+        findsOneWidget,
+      );
+      await tapKey(t, 'stock-paper');
       await tapKey(t, 'papers-read');
       await untilRead(t);
-      // The same request: the server had them
       expect(_key('check-main'), findsOneWidget);
-      expect(_starts(next).toSet(), hasLength(1));
+      expect(_starts(next).toSet(), <String>{kept!.sent!.key});
       expect(next.tray.state, isNull);
+      await closeApp(t, next);
+    });
+
+    testWidgets('by the camera for a photo that is taken again, and a paper '
+        'waits beside it: each has its own', (t) async {
+      final ShellWorld w = ShellWorld();
+      stockOn(w);
+      w.server.stockPhotos.next.add(const FakePaper.failed('unreadable'));
+      await openStock(t, w);
+      await readPaper(t, w);
+      await goBack(t);
+      await tapKey(t, 'stock-take');
+      await _back(t);
+      await tapKey(t, 'stock-open');
+      final ShellWorld next = await killed(t, w, 'failed-again');
+      await openApp(t, next);
+      await untilRead(t);
+      expect(_key('check-main'), findsOneWidget);
+      await goBack(t);
+      expect(_key('stock-paper'), findsOneWidget);
+      expect(next.tray.state!.pages, hasLength(1));
       await closeApp(t, next);
     });
 
@@ -724,10 +841,13 @@ void main() {
       await openStock(t, w);
       final ShellWorld next = await killed(t, w, 'stock-take');
       // The section comes after the person has gone to the settings
-      next.server.stores[7]!.stockPhoto = false;
+      next.server.faults.add(
+        FakeFault(path: '/features', kind: FaultKind.noAnswer, times: 9),
+      );
       await openApp(t, next);
+      expect(find.byKey(_tab), findsNothing);
       await tapKey(t, 'shell-settings');
-      next.server.stores[7]!.stockPhoto = true;
+      next.server.faults.clear();
       await read(t, next);
       expect(_key('papers-read'), findsNothing);
       await goBack(t);
@@ -745,12 +865,12 @@ void main() {
         final ShellWorld next = await killed(t, w, 'stock-take');
         final TrayState was = next.tray.state!;
         next.tray.state = TrayState(
-          id: was.id,
           user: other ? 99 : was.user,
           store: was.store,
           branch: was.branch,
           at: other ? was.at : was.at.subtract(const Duration(hours: 1)),
           pages: was.pages,
+          picking: was.picking,
         );
         await openApp(t, next);
         expect(_key('papers-read'), findsNothing);
@@ -758,6 +878,20 @@ void main() {
         expect(next.photos.given.single.gone, isTrue);
         await closeApp(t, next);
       }
+    });
+
+    testWidgets('and the store has no photos any more: none stays', (t) async {
+      final ShellWorld w = ShellWorld();
+      stockOn(w);
+      await openStock(t, w);
+      await tapKey(t, 'stock-take');
+      final ShellWorld next = await killed(t, w, 'papers-add');
+      next.server.stores[7]!.stockPhoto = false;
+      await openApp(t, next);
+      expect(find.byKey(_tab), findsNothing);
+      expect(next.tray.state, isNull);
+      expect(next.photos.given.every((FakePickedPhoto p) => p.gone), isTrue);
+      await closeApp(t, next);
     });
 
     testWidgets('while checking: what was typed is there', (t) async {
@@ -795,6 +929,37 @@ void main() {
       await read(t, w);
       expect(w.tray.state, isNull);
       expect(late.gone, isTrue);
+      await closeApp(t, w);
+    });
+
+    testWidgets('the feature is taken away: no photo stays, and the page is '
+        'closed', (t) async {
+      final ShellWorld w = ShellWorld();
+      stockOn(w);
+      await openStock(t, w);
+      await tapKey(t, 'stock-take');
+      w.server.stores[7]!.stockPhoto = false;
+      await read(t, w);
+      expect(_key('papers-read'), findsNothing);
+      expect(w.tray.state, isNull);
+      await closeApp(t, w);
+    });
+
+    testWidgets('somebody else signs in over them: nothing of the one before '
+        'is there', (t) async {
+      final ShellWorld w = ShellWorld();
+      stockOn(w);
+      await openStock(t, w);
+      await tapKey(t, 'stock-take');
+      await _failLeft(t, w, FaultKind.noAnswer);
+      expect(_key('stock-paper'), findsOneWidget);
+      unawaited(w.server.signIn(w.data, staffId: 30));
+      await settle(t);
+      await leaveChecks(t);
+      await tapKey(t, 'nav-/stock');
+      expect(_key('stock-paper'), findsNothing);
+      expect(_key('stock-take'), findsOneWidget);
+      expect(w.tray.state, isNull);
       await closeApp(t, w);
     });
   });

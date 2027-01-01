@@ -28,7 +28,11 @@ class PartnerServices {
     PaperPhotos? photos,
   }) : language = language ?? LanguageController(),
        photos = photos ?? PaperPhotos(),
-       tokens = TokenSync(server: server, push: push);
+       tokens = TokenSync(server: server, push: push) {
+    if (_data case final PartnerData data?) {
+      this.photos.stock = data.stockPhotos;
+    }
+  }
 
   final PartnerData? _data;
 

@@ -13,9 +13,6 @@ class Notice extends StatelessWidget {
     this.actionKey,
     this.actionLabel,
     this.onAction,
-    this.otherKey,
-    this.otherLabel,
-    this.onOther,
   });
 
   final String text;
@@ -25,11 +22,6 @@ class Notice extends StatelessWidget {
 
   /// `null` with a label: the button is there but cannot be pressed now.
   final VoidCallback? onAction;
-
-  /// Before the action.
-  final Key? otherKey;
-  final String? otherLabel;
-  final VoidCallback? onOther;
 
   @override
   Widget build(BuildContext context) {
@@ -72,26 +64,15 @@ class Notice extends StatelessWidget {
               if (actionLabel != null)
                 Align(
                   alignment: AlignmentDirectional.centerEnd,
-                  child: Wrap(
-                    alignment: WrapAlignment.end,
-                    children: <Widget>[
-                      for (final (Key? key, String label, VoidCallback? press)
-                          in <(Key?, String, VoidCallback?)>[
-                            if (otherLabel case final String other?)
-                              (otherKey, other, onOther),
-                            (actionKey, actionLabel!, onAction),
-                          ])
-                        TextButton(
-                          key: key,
-                          onPressed: press,
-                          style: TextButton.styleFrom(
-                            foregroundColor: front,
-                            minimumSize: const Size(64, 48),
-                            textStyle: RzType.headline,
-                          ),
-                          child: Text(label, textAlign: TextAlign.center),
-                        ),
-                    ],
+                  child: TextButton(
+                    key: actionKey,
+                    onPressed: onAction,
+                    style: TextButton.styleFrom(
+                      foregroundColor: front,
+                      minimumSize: const Size(64, 48),
+                      textStyle: RzType.headline,
+                    ),
+                    child: Text(actionLabel!, textAlign: TextAlign.center),
                   ),
                 ),
             ],

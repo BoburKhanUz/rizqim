@@ -43,9 +43,14 @@ const L10nTable stockL10n = <String, L10nText>{
     en: 'The phone did not open the photo window. Close the app and open it again.',
   ),
   'stock.sending': L10nText(
-    uz: 'Rasmlar yuborilmoqda. Orqaga qaytsangiz ham yuborish davom etadi.',
-    ru: 'Фото отправляются. Можно вернуться назад, отправка продолжится.',
-    en: 'The photos are being sent. You can go back, it goes on.',
+    uz: 'Rasmlar yuborilmoqda.',
+    ru: 'Фото отправляются.',
+    en: 'The photos are being sent.',
+  ),
+  'stock.sendingOn': L10nText(
+    uz: 'Orqaga qaytsangiz ham yuborish davom etadi.',
+    ru: 'Можно вернуться назад, отправка продолжится.',
+    en: 'You can go back, it goes on.',
   ),
   'stock.notSent': L10nText(
     uz: 'Rasmlar yuborilmadi.',

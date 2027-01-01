@@ -132,23 +132,23 @@ class FakePhotoSource implements PhotoSource {
 }
 
 class MemoryPhotoTray implements PhotoTray {
-  final Map<String, TrayState> states = <String, TrayState>{};
+  final Map<int, TrayState> states = <int, TrayState>{};
 
-  /// The one that was begun last.
-  TrayState? get state => states.values.lastOrNull;
+  /// The one of the only branch with something.
+  TrayState? get state => states.values.singleOrNull;
   set state(TrayState? s) {
     states.clear();
-    if (s != null) states[s.id] = s;
+    if (s != null) states[s.branch] = s;
   }
 
   @override
   Future<List<TrayState>> read() async => states.values.toList();
 
   @override
-  Future<void> keep(TrayState s) async => states[s.id] = s;
+  Future<void> keep(TrayState s) async => states[s.branch] = s;
 
   @override
-  Future<void> drop(String id) async => states.remove(id);
+  Future<void> drop(int branch) async => states.remove(branch);
 
   @override
   Future<void> clear() async => states.clear();

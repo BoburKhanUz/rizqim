@@ -42,12 +42,15 @@ class StockPhotoRepository {
   final bool timers;
   final Random _random;
 
-  bool _on = false;
+  bool? _on;
   bool _front = true;
   final Map<int, StockDesk> _desks = <int, StockDesk>{};
 
   /// The store has the feature and the person may do it. Unknown (an older server, no answer yet) is no.
-  bool get on => _on && _may();
+  bool get on => (_on ?? false) && _may();
+
+  /// The server has said no, or the person may not.
+  bool get isOff => _on == false;
 
   bool get isForeground => _front;
 
@@ -163,7 +166,7 @@ class StockPhotoRepository {
 
   /// The person is gone: nothing of theirs stays, on the disk either.
   void clear() {
-    _on = false;
+    _on = null;
     for (final StockDesk d in _desks.values) {
       d.dispose();
     }

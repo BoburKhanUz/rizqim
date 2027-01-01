@@ -85,16 +85,26 @@ class StockTrouble {
 const String _otherQuantity =
     'Miqdor ekrandagidan boshqacha chiqdi. Sahifani yangilang.';
 
-/// The photos of one paper, sent to be read. While nobody knows whether they arrived they go again with the same [key]:
+/// The photos of one paper, sent to be read. While nobody knows whether they arrived they go again with the same key:
 /// the server then opens what it has under it, and does not compare the photos. Other photos are another attempt.
 class PaperAttempt {
-  PaperAttempt(this.photos, {this._key});
+  PaperAttempt(this.photos, {this._sent});
 
   final List<Uint8List> photos;
-  String? _key;
+  ({String key, DateTime at})? _sent;
 
   /// `null`: the server surely has nothing of them.
-  String? get key => _key;
+  ({String key, DateTime at})? get sent => _sent;
+
+  /// Whether [open] is what these very photos became: the person has one open import in a branch, and this one is no
+  /// older than the request. The server's clock has whole seconds.
+  bool isIn(StockImport open) {
+    final DateTime? made = open.createdAt;
+    return _sent != null &&
+        made != null &&
+        !made.isBefore(_sent!.at.subtract(const Duration(seconds: 2))) &&
+        open.photos.length == photos.length;
+  }
 }
 
 /// The photos of one branch on their way into its stock: what is open, the corrections, and taking it in once, whatever
@@ -504,33 +514,49 @@ class StockDesk {
 
   // --- the photos ---------------------------------------------------------------------------------------------------
 
-  /// Starts the reading. Completes with the import that is open already and would be thrown away by this: it is asked
-  /// first, unless [anyway]. [onSend] is called before anything leaves, with the key set. Throws `PartnerException`.
+  /// Starts the reading, or goes on with it when the photos had arrived. Completes with another import that is open and
+  /// would be thrown away by this: it is asked first, unless [anyway]. [onSend] is called before anything leaves, with
+  /// [PaperAttempt.sent] set. Throws `PartnerException`.
   Future<StockImport?> start(
     PaperAttempt paper, {
     bool anyway = false,
     Future<void> Function()? onSend,
   }) async {
+    bool posting = false;
     try {
-      if (!anyway && paper._key == null) {
-        final StockImport? open = await _api.openStockImport(branchId);
-        if (open != null) return open;
+      StockImport? mine;
+      if (!anyway) {
+        mine = await _api.openStockImport(branchId);
+        if (mine != null && !paper.isIn(mine)) return mine;
       }
-      final String key = paper._key ??= _repo.newKey();
-      await onSend?.call();
-      final StockImport opened = await _api.startStockImport(
-        branchId,
-        paper.photos,
-        key,
-      );
-      await openWith(opened);
+      if (mine == null) {
+        final bool again = paper._sent != null;
+        final String key = (paper._sent ??= (
+          key: _repo.newKey(),
+          at: _repo.now(),
+        )).key;
+        await onSend?.call();
+        // Somebody else is signed in by now
+        if (_disposed) return null;
+        posting = true;
+        mine = await _api.startStockImport(branchId, paper.photos, key);
+        posting = false;
+        // To a repeated key the server says what it said then
+        if (again) mine = await _one(mine.id);
+        if (mine == null || mine.status == StockImportStatus.discarded) {
+          // Thrown away meanwhile, the photos were not: another request
+          paper._sent = null;
+          return await start(paper, anyway: anyway, onSend: onSend);
+        }
+      }
+      await openWith(mine);
       _pictures.addAll(<int, Uint8List>{
         for (final (int i, Uint8List p) in paper.photos.indexed) i + 1: p,
       });
       return null;
     } on PartnerException catch (e) {
       // An answer that says no is an end: the next press is a new request
-      if (!e.leavesUnsure) paper._key = null;
+      if (posting && !e.leavesUnsure) paper._sent = null;
       _repo.heard(e);
       rethrow;
     }

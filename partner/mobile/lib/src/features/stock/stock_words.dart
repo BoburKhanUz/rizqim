@@ -5,7 +5,6 @@ import '../../l10n/l10n.dart';
 import '../../shell/error_text.dart';
 import '../../shell/store_time.dart';
 import 'photos/paper_photos.dart';
-import 'photos/photo_tray.dart';
 
 // The sentences of "Ombor", made from what a line is: the panel's `stockphoto/words.ts` in Dart.
 
@@ -297,12 +296,32 @@ String pickTroubleText(AppL10n tr, PickTrouble trouble) => switch (trouble) {
   PickTrouble.unreadable => tr.t('stock.photo.fileBad', <String, Object?>{
     'name': tr.t('stock.photoName'),
   }),
+  PickTrouble.tooMany => tr.t('stock.photo.tooMany', <String, Object?>{
+    'n': StockDesk.photosMax,
+  }),
   PickTrouble.stuck => tr.t('stock.pickStuck'),
 };
 
-/// Of a paper that did not go through.
-String unsentText(AppL10n tr, TrayState paper) =>
-    tr.t(paper.key == null ? 'stock.notSent' : 'stock.unsure');
+/// Why a paper is no import yet, as far as there is a reason.
+List<String> paperProblems(AppL10n tr, Paper paper) => <String>[
+  for (final PickTrouble trouble in paper.troubles)
+    pickTroubleText(tr, trouble),
+  if (paper.error case final PartnerException e?) photoErrorText(tr, e),
+  if (paper.other != null) tr.t('stock.photo.otherTitle'),
+];
+
+/// Where a paper is that is no import yet.
+String paperState(AppL10n tr, Paper paper) => tr.t(
+  paper.sending
+      ? 'stock.sending'
+      : paper.isUnsure
+      ? 'stock.unsure'
+      : 'stock.notSent',
+);
+
+/// The same with the reasons.
+String paperText(AppL10n tr, Paper paper) =>
+    <String>[paperState(tr, paper), ...paperProblems(tr, paper)].join(' ');
 
 /// Why the last press took nothing into the stock.
 List<String> troubleTexts(

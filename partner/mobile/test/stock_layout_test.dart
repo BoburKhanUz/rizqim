@@ -27,6 +27,17 @@ void main() {
             const SceneLook(size: bigPhone, themeMode: ThemeMode.dark),
             AppLanguage.uz,
           ),
+          // The line of a paper, in place of the buttons
+          if (const <String>{
+            'stock_unsent',
+            'stock_on_its_way',
+          }.contains(scene.key)) ...<(SceneLook, AppLanguage)>[
+            (
+              const SceneLook(size: Size(320, 640), textScale: 2),
+              AppLanguage.uz,
+            ),
+            (const SceneLook(size: Size(640, 360)), AppLanguage.uz),
+          ],
         ]) {
       final String name =
           '${scene.key}_${language.code}_${look.size.width.toInt()}'

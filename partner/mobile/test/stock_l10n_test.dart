@@ -20,6 +20,7 @@ const Set<String> _own = <String>{
   'stock.unsure',
   'stock.pickStuck',
   'stock.sending',
+  'stock.sendingOn',
   'stock.photoName',
   'stock.byHand',
 };

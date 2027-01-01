@@ -68,7 +68,7 @@ class FakeStockPhotos {
   final FakePartnerServer _server;
   int _serial = 0;
   final Map<int, _Import> _imports = <int, _Import>{};
-  final Map<String, int> _starts = <String, int>{};
+  final Map<String, Json> _starts = <String, Json>{};
   final List<Json> _receipts = <Json>[];
 
   /// By person, branch and ingredient: what they typed last, all that somebody is compared with who sees no costs.
@@ -273,9 +273,9 @@ class FakeStockPhotos {
   ) {
     if (subscriptionLocked) return _locked;
     final String? key = o.headers['Idempotency-Key'] as String?;
-    final int? before = _starts['${me.id} $key'];
+    final Json? before = _starts['${me.id} $key'];
     // The middleware answers with what it answered then
-    if (before != null) return _ok(_show(_imports[before]!, me), status: 201);
+    if (before != null) return _ok(before, status: 201);
     if (branch == null ||
         _server.branches[branch]?.storeId != me.storeId ||
         files.isEmpty ||
@@ -304,8 +304,9 @@ class FakeStockPhotos {
       i.photos[n + 1] = _photo(file.$2);
     }
     _imports[i.id] = i;
-    if (key != null) _starts['${me.id} $key'] = i.id;
-    return _ok(_show(i, me, now: true), status: 201);
+    final Json shown = _show(i, me, now: true);
+    if (key != null) _starts['${me.id} $key'] = shown;
+    return _ok(shown, status: 201);
   }
 
   _Photo _photo(Uint8List jpeg) {

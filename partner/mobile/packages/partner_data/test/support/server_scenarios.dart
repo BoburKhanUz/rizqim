@@ -1570,6 +1570,41 @@ serverScenarios = <String, Future<void> Function(CheckRun)>{
     expect(page.receipts, hasLength(2));
   },
 
+  'the answer to the photos is lost: the same import, and another one once it '
+      'was thrown away': (CheckRun run) async {
+    final CheckStore store = await run.server.store();
+    final CheckPerson vali = await run.server.person(
+      store,
+      'Vali',
+      role: 'owner',
+    );
+    await run.server.stockPhotosOn(store);
+    final CheckPhone phone = await run.phone();
+    await phone.signIn(vali);
+    final CheckPhone other = await run.phone();
+    await other.signIn(vali);
+    final StockDesk desk = phone.data.stockPhotos.desk(store.branch);
+    final StockDesk there = other.data.stockPhotos.desk(store.branch);
+    final PaperAttempt paper = PaperAttempt(<Uint8List>[flatJpeg(600, 800)]);
+    phone.line.loses = '/stock/imports';
+    await expectLater(
+      desk.start(paper, anyway: true),
+      throwsA(isA<PartnerException>()),
+    );
+    await there.look();
+    final int first = there.current!.id;
+    expect(paper.isIn(there.current!), isTrue);
+    expect(await desk.start(paper), isNull);
+    expect(desk.current!.id, first);
+
+    // The server answers a key it knows with what it said then
+    await there.discard();
+    expect(await desk.start(paper), isNull);
+    expect(desk.current!.id, isNot(first));
+    expect(desk.current!.isClosed, isFalse);
+    await desk.discard();
+  },
+
   'the store room changed meanwhile, a price is far from the usual one, and '
       'two phones: one receipt': (CheckRun run) async {
     final CheckStore store = await run.server.store();

@@ -391,6 +391,7 @@ class StockImport {
     required this.id,
     required this.status,
     required this.branchId,
+    this.createdAt,
     this.seesMoney = false,
     this.photos = const <StockPhoto>[],
     this.paper = const StockPaper(),
@@ -419,6 +420,7 @@ class StockImport {
       id: id,
       status: status,
       branchId: branch,
+      createdAt: timeOf(j['created_at']),
       seesMoney: boolOf(j['sees_money']),
       photos: <StockPhoto>[
         for (final Json p in jsonListOf(j['photos'])) StockPhoto.fromJson(p),
@@ -435,6 +437,7 @@ class StockImport {
   final int id;
   final StockImportStatus status;
   final int branchId;
+  final DateTime? createdAt;
   final bool seesMoney;
   final List<StockPhoto> photos;
   final StockPaper paper;

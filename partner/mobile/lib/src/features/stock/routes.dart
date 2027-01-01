@@ -4,11 +4,12 @@ import '../../feature.dart';
 import '../../services.dart';
 import 'import_page.dart';
 import 'papers_page.dart';
+import 'photos/paper_photos.dart';
 import 'stock_page.dart';
 
 const String stockRoute = '/stock';
 
-/// Takes a [PapersArgs].
+/// Takes a [Paper].
 const String papersRoute = '/stock/photos';
 
 /// Takes an [ImportArgs].
@@ -25,7 +26,7 @@ Widget _tab(BuildContext context, PartnerServices services, Object? _) =>
     const StockPage();
 
 Widget _papers(BuildContext context, PartnerServices services, Object? args) =>
-    PapersPage(args: args! as PapersArgs);
+    PapersPage(paper: args! as Paper);
 
 Widget _import(BuildContext context, PartnerServices services, Object? args) =>
     ImportPage(args: args! as ImportArgs);
