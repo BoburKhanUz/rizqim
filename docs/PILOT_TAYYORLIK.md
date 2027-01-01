@@ -69,7 +69,7 @@ Qo'llanmalar: [kassa.md](guides/kassa.md), [ofitsiant.md](guides/ofitsiant.md), 
 | 5 | Oshxona ekranida taomlarni **tayyor** qiling. Kassada (yoki ofitsiant telefonida) **Berildi**. | Qator belgisi "tayyor", keyin "berildi" bo'ladi. |
 | 6 | Ikkinchi bosqich: osh (kg bilan) va shashlik qo'shing → **Yuborish**. | Yangi bosqich alohida ko'rinadi, kg'li osh narxi og'irlikka qarab hisoblangan. |
 | 7 | Yuborilgan bitta taomni o'chiring: qator → **O'chirish** → sabab → menejer PIN'i. | Oshxonada **O'CHIRILDI** belgisi. Taom jamidan chiqdi. |
-| 8 | **Schyot tuzish** → **Schyotni chiqarish**. | Qog'ozda taomlar, xona puli, xizmat haqi, jami va "Bu fiskal chek emas". |
+| 8 | **Schyot tuzish** → **Schyotni chiqarish**. | Qog'ozda restoran nomi, "Hisob #...", taomlar, xona puli, xizmat haqi va jami. |
 | 9 | **To'lash** → bir qismini **Naqd**, qolganini **Karta** (karta turi va terminal chekidagi raqam). | Fiskal chek chiqadi (sinov rejimi). Xona bo'shaydi. |
 | 10 | Yana bitta xonani oching, 2–3 taom, **QR** yoki naqd bilan to'lang. | Ikkinchi chek. |
 | 11 | **Navbat** → **Bugun yopilgan** → birinchi buyurtma → **Pulni qaytarish** → naqd to'lovdan 20 000 → sabab → menejer PIN'i. | Qaytarish cheki chiqadi. |

@@ -1012,7 +1012,7 @@ void main() {
           ]),
           reason: t.name,
         );
-        expect(text, contains('SCHYOT'));
+        expect(text, contains('Hisob #'));
         expect(text, contains(t.name));
         expect(text, contains('JAMI:'));
         expect(text, contains(t.waiter.staff!.name));

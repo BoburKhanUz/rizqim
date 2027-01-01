@@ -580,7 +580,7 @@ tuzasiz.
 ### Schyotni chiqarish
 
 **Schyotni chiqarish** — mehmonga beriladigan qog'oz. Unda taomlar, xona puli, xizmat haqi, chegirma, zaklad, to'lanadigan qoldiq, jami
-va **Kishi boshiga** summa yoziladi. Pastida **Bu fiskal chek emas** deb turadi: bu to'lov cheki emas.
+va **Kishi boshiga** summa yoziladi. O'ng tepasida **Hisob #21** deb turadi: bu to'lov cheki emas.
 
 - Schyotni to'lashdan oldin chiqarish shart emas.
 - **Birinchi marta chiqqandan keyin buyurtma qulflanadi**: taom qo'shish mumkin (yangi schyot kerak bo'ladi), lekin o'chirish,
@@ -634,10 +634,11 @@ dan buyurtma holatini ko'ring.
 ## 13. Fiskal chek va "Fiskal chek kutilmoqda"
 
 Schyot to'liq to'langach, tizim avtomatik **sotuv cheki**ni so'raydi. Chek qog'ozda chop etiladi: unda taomlar, xona puli va
-xizmat haqi alohida qatorlarda, QQS, to'lov shakli, fiskal belgi va QR bo'ladi.
+xizmat haqi alohida qatorlarda va to'lov shakli, fiskal rejim yoqiq bo'lsa QQS, fiskal belgi va QR bo'ladi. Fiskal rejim o'chiq
+bo'lsa, chek "Sodda" yoki "To'liq" bo'lib chiqadi ([19-bo'lim](#19-printer-sozlamalari)).
 
-> **Muhim.** Hozir fiskal ulanish **sinov (sandbox)** rejimida. Chek qog'ozida **Bu fiskal chek emas (sinov rejimi)** deb yozilishi
-> mumkin. Haqiqiy soliq tizimiga ulanish keyinroq qo'shiladi. Biznes egasi bilan tekshiring:
+> **Muhim.** Hozir fiskal ulanish **sinov (sandbox)** rejimida. Bunday chek qog'ozida fiskal belgi, QR va fiskal haqida
+> yozuv bo'lmaydi. Haqiqiy soliq tizimiga ulanish keyinroq qo'shiladi. Biznes egasi bilan tekshiring:
 > [biznes egasi qo'llanmasi](ega-pos-sozlash.md#ikki-marta-hisoblamaslik). Eski kassa apparati ishlatilsa, **bir sotuvga ikkita chek chiqarmang**.
 
 ### "Fiskal chek kutilmoqda"
@@ -1140,8 +1141,18 @@ Tugmalar:
 - **Holatini tekshirish** — printer javob beryaptimi.
 - **Sinov chop etish** — sinov sahifasi chiqadi. Printer o'zgargach yoki chek qiyshiq chiqsa foydali.
 - **Qayta yuborish** — chop etilmay qolgan ishlarni qayta yuboradi ("Chop etilmadi: 2 ta").
-- **Matnni rasm sifatida** — printer o'zbek harflarini noto'g'ri chiqarsa (savol belgilari, "kvadratlar") yoqing. Shu kassada saqlanadi.
+- **Matnni rasm sifatida** — faqat "Oddiy" harflarda (quyida) va yorliq printerida ko'rinadi: printer o'zbek harflarini noto'g'ri
+  chiqarsa (savol belgilari, "kvadratlar") yoqing. Shu kassada saqlanadi.
 - Qog'oz eni — 58 yoki 80 mm. Chek tor yoki keng chiqsa o'zgartiring. Chek qog'ozi kamida 55 mm bo'lsin.
+
+**Cheklar ko'rinishi** (shu kassada saqlanadi, namunasi yonida ko'rinadi):
+
+- **Sotuv cheki: Sodda / To'liq.** Sodda — restoran nomi, joy, taomlar, jami va to'lov. To'liq — manzil va taomlarning MXIK, QQS
+  ma'lumoti bilan. Qaytarish, bo'nak va kredit cheklari ham shunday. Restoran fiskal chek bera boshlagach chek doim to'liq chiqadi.
+- **Oshxona cheki: Sodda / To'liq.** To'liqda sex nomi va "1-yuborish" yoziladi. Yuborish — taomlar oshxonaga nechanchi marta
+  ketgani: mehmon keyin yana buyurtma bersa, oshpaz "2-yuborish" ni ko'rib, bu yangi taomlar ekanini biladi. Shuning uchun
+  "2-yuborish" Soddada ham yoziladi; buyurtma bir necha sexga ketsa, sex nomi ham.
+- **Harflar: Chiroyli / Oddiy.** Chek juda sekin chiqsa yoki printer eski bo'lsa "Oddiy" ni tanlang.
 
 Chop etishni kassaning o'zi bajaradi (LAN yoki USB orqali), server emas: internet uzilsa ham oshxona cheki chiqaveradi.
 
@@ -1379,7 +1390,7 @@ qayta bosing** — u ikki marta yozilmaydi va menejer PIN'i qayta so'ralmaydi.
 | **Oshxona cheki chiqmadi (N)** | Oshxona cheki o'z vaqtida o'zi chiqmagan. Oshxona bilmasa **Chiqarish**, bilsa **Yopish** |
 | Chekdagi harflar noto'g'ri | **Sozlamalar** → printer → **Matnni rasm sifatida** |
 | **Fiskal chek kutilmoqda** | [13-bo'lim](#13-fiskal-chek-va-fiskal-chek-kutilmoqda). **Qayta urinish**; chiqmasa menejerga ayting |
-| Chekda **Bu fiskal chek emas (sinov rejimi)** | Hozircha fiskal ulanish sinov rejimida; biznes egasi bilan gaplashing |
+| Chekda fiskal belgi va QR yo'q | Hozircha fiskal ulanish sinov rejimida; biznes egasi bilan gaplashing |
 | Smena yopilmayapti | Ochiq buyurtmalar yoki kutayotgan cheklar bor — [18-bo'lim](#18-kirim-chiqim-x-va-z-hisobot) |
 | Kassada kamomad yoki ortiqcha | Kirim-chiqim yozilganini tekshiring (bozorlik, ish haqi). Z hisobotdagi **Farq** ni menejerga ko'rsating |
 | Onlayn buyurtma chiqmayapti | Aloqa belgisini tekshiring. **Navbat** da **Yangilash**. Ovoz yoqilganini ko'ring |

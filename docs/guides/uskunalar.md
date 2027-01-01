@@ -133,7 +133,7 @@ kassa ilovasining o'zi ichida chek va jamini ko'rsatadi, alohida qurilma kerak e
 <!-- TEKSHIRILMAGAN: avtomatik schyot chop etish emulyator va soxta printer bilan tekshirilgan, haqiqiy printerda sinalmagan -->
 
 Ofitsiant mehmon hisob so'raganda **Schyot so'rash** ni bosadi. Filialda **Schyotni avtomatik chiqarish** yoqiq bo'lsa (standart),
-Rizqim schyotni o'zi tuzadi va kassa uni **o'zi chop etadi** — kassir hech narsani bosmaydi. Schyot **fiskal chek emas** ("Bu fiskal chek emas"):
+Rizqim schyotni o'zi tuzadi va kassa uni **o'zi chop etadi** — kassir hech narsani bosmaydi. Schyot **fiskal chek emas**, qog'ozda "Hisob #..." deb yoziladi:
 bu faqat mehmonga ko'rsatiladigan hisob. To'lovni kassir oladi, fiskal chekni to'lovdan keyin kassa chiqaradi.
 
 ### Biznes egasi: sozlash

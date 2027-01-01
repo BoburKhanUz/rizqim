@@ -105,7 +105,7 @@ P3-21 da. Bog'liqliklar `PosScope.of(context)` dan: `data` (`PosData`), `session
 ## Schyot va to'lov (`features/billing`)
 
 - Schyot (pre-check): qatorlar, xona puli, minimal summaga qo'shimcha, xizmat haqi, joy puli, chegirma, jami, avans,
-  kishi boshiga, «Bu fiskal chek emas». Bo'lish: bitta, teng N (qoldiq tiyin 1-schyotga), taom bo'yicha (kg ulushi —
+  kishi boshiga (qog'ozda «Hisob #21»). Bo'lish: bitta, teng N (qoldiq tiyin 1-schyotga), taom bo'yicha (kg ulushi —
   «Ulush»). Chop etish — `layoutPreCheck`; qayta — «NUSXA» (`pos.reprint_bill` yoki menejer tasdig'i).
 - To'lov (`PaymentPage`): naqd (berilgan pul, qaytim, tez summalar), karta (turi va tranzaksiya raqami majburiy), QR,
   bron avansidan (birinchi taklif qilinadi), nasiyaga (hisob qidirish yoki ochish, limit, menejer tasdig'i); aralash
@@ -151,7 +151,9 @@ P3-21 da. Bog'liqliklar `PosScope.of(context)` dan: `data` (`PosData`), `session
   etish — `orders.cancel`), «Fiskal chek kutilmoqda» ro'yxati (qayta urinish), ochiq buyurtmalar (kanal bo'yicha), bugun
   yopilganlar.
 - **Sozlamalar:** printerlar (holati, sinov chop etish, xato ishlarni qayta yuborish; shu qurilmada qog'oz eni va
-  «matnni rasm sifatida»), ovoz, qurilma ma'lumoti va terminalni uzish.
+  «matnni rasm sifatida»), cheklar ko'rinishi (`CashierPrefs`: sotuv va oshxona cheki «Sodda» yoki «To'liq», harflar
+  «Chiroyli» yoki «Oddiy»), ovoz, qurilma ma'lumoti va terminalni uzish. «Chiroyli» harflar — `assets/fonts` dagi
+  Montserrat. Testlarda standart — «Oddiy» (`flutter_test_config.dart`): qog'oz matni printerga ketgan baytlardan o'qiladi.
 
 ## Internetsiz rejim (P3-31)
 

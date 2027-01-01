@@ -50,7 +50,7 @@ faqat haqiqiy qurilmada tekshiriladi (emulyator, CI yoki soxta printer bilan tek
 | **Oshxona ekrani** | 10" va undan katta planshet yoki monitor, devorga mahkamlanadi, doimiy quvvat | Ekran o'chmasligi; masofadan o'qiladigan shrift **[HQ]**; ilova yangilash xabari — kichik belgi | 4, 8, 12 |
 | **Mijoz ekrani** | Sunmi D2 ikkinchi ekrani, planshet, televizor yoki Windows'ning ikkinchi monitori | To'liq ekran, avtomatik ochilish, kassaga ulanish **[HQ]** | 1.4, 5.2, 8 |
 | **Chek printeri USB** | 80 mm termal (ESC/POS), avtokesgich, kassa qutisi porti; Android uchun USB OTG, Windows uchun drayver | Windows'da printer nomi panelda **aynan** bir xil; kabel uzilsa chek yo'qolmaydi **[HQ]** | 3, 5.1 |
-| **Chek printeri LAN** | 80 mm, port 9100, routerda doimiy IP | O'zi chop etadi: internet uzilsa ham marka chiqadi **[HQ]**; o'zbek harflari kod sahifasi (`cp866`/`cp1251` yoki "Matnni rasm sifatida") **[HQ]** | 4.1, 8 |
+| **Chek printeri LAN** | 80 mm, port 9100, routerda doimiy IP | O'zi chop etadi: internet uzilsa ham marka chiqadi **[HQ]**; o'zbek harflari kod sahifasi (`cp866`/`cp1251` yoki "Harflar: Chiroyli") **[HQ]** | 4.1, 8 |
 | **Chek printeri Bluetooth** | 58 mm, Android sozlamalarida avval juftlanadi | Android 12+ ruxsati; 5-8 m masofa; 20 chek ketma-ket **[HQ]** | 2 |
 | **Yorliq printeri** | Xprinter/Gprinter (TSPL), LAN, 40×30 mm yorliq | Haqiqiy TSPL printerda hali sinalmagan **[HQ]**; kalibrlash | 4.2 |
 | **Kassa qutisi** | Printerga RJ11 bilan ulanadi | Naqd to'lovda ochiladi **[HQ]** | 1.2, 5.1 |
@@ -104,11 +104,12 @@ Qurilma: Sunmi V2 / V2 Pro / D2 (qaysi biri bo'lsa).
 
 - [ ] Kassa ilovasini ulang (ulash kodi) va PIN bilan kiring. **Sozlamalar** → **Printerlar**: ichki printer (**Ichki printer (Sunmi)**)
   ro'yxatda.
-- [ ] **Sinov chop etish** (yoki **Sinov cheki**): sahifa chiqadi — do'kon nomi, printer nomi, kod sahifasi qatori, QR, kesish.
+- [ ] **Sinov chop etish** (yoki **Sinov cheki**): sahifa chiqadi — do'kon nomi, printer nomi, o'zbek va kirill harflari, QR, kesish. "Oddiy" harflarda kod sahifasi qatori ham bor.
   Tekshiring: matn o'qiladi; **QR telefon bilan o'qiladi**; qog'oz kesiladi (yoki yirtish chizig'i joyida).
 - [ ] O'zbek harflari (`o'`, `g'`) to'g'ri chiqdi. Chiqmasa: **Matnni rasm sifatida** ni yoqing, qayta sinang — chiqdimi?
-- [ ] 58 mm chek: matn qirqilmagan, ustunlar tekis (nom va narx bir qatorda).
-- [ ] Haqiqiy sotuv: bitta buyurtma, to'lov → chek chiqdi. Chek fiskal emas yozuvi ("sinov rejimi") bor.
+- [ ] 58 mm chek: matn qirqilmagan; taom nomi, ostida "2 × 45 000" va o'ngda summa.
+- [ ] **Sozlamalar → Cheklar ko'rinishi → Harflar**: "Chiroyli" da 60 qatorli schyot bir tekis, to'xtamasdan chiqadi. Printer uzoq o'ylasa, sakrab chiqarsa yoki tushunarsiz belgi bossa — "Oddiy" ga o'tkazing va printer modelini yozib qo'ying.
+- [ ] Haqiqiy sotuv: bitta buyurtma, to'lov → chek chiqdi. Fiskal rejim o'chiq yoki sinovda bo'lsa, chekda fiskal so'z yo'q.
 - [ ] Qog'ozni oling (qopqoqni oching) va chop eting: "Chop etilmadi" banneri chiqadi. Qog'oz qo'ying → **Qayta urinish** → chek chiqdi.
 
 ### 1.2. Kassa qutisi
@@ -352,7 +353,7 @@ qadam qiyin bo'ldi.
 
 - [ ] Panelda **Kassa sozlamalari** → **Schyotni avtomatik chiqarish** yoqiq (standart), **Schyot printeri** = kassa chek printeri.
 - [ ] Ofitsiant telefonida buyurtmada **Schyot so'rash** → **So'rash**: **3 soniya ichida** kassa printerida schyot chiqdi.
-  Schyotda "Bu fiskal chek emas", taomlar, xizmat haqi, jami to'g'ri. "NUSXA" yozuvi **yo'q**.
+  Qog'ozda "Hisob #...", taomlar, xizmat haqi, jami to'g'ri. "NUSXA" yozuvi **yo'q**.
 - [ ] Faqat **bitta** schyot chiqdi (ikkita kassa bo'lsa — faqat tanlangani). Ilovani qayta ochish yoki Wi-Fi uzib-ulash schyotni qayta chiqarmaydi.
 - [ ] Ofitsiantda **Schyotni qayta chiqarish**: menejer PIN so'raydi (ofitsiantda ruxsat yo'q). PIN'dan keyin **nusxa** chiqdi, "NUSXA" yozuvi bor.
   Kassir o'zida (ruxsati bor) PIN'siz.

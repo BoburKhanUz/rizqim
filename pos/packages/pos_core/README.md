@@ -12,12 +12,14 @@ Kassa, ofitsiant va KDS ilovalari shu paketdan foydalanadi; uskunaga bog'liq kod
 - **`PosQuantity`**, **`PosUnit`** — uch kasr raqamgacha miqdor (`1.5 kg`, `0.75`), tez tugmalar
   `PosQuantity.presets` (0.5, 0.7, 0.75, 1, 2), `label(PosUnit.kg, unitLabel: 'kg (guruch)')`.
 - **Hujjatlar:** `FiscalReceipt` (sotuv, qaytarish, bo'nak, kredit; MXIK, QQS, to'lov turlari, fiskal belgi va QR;
-  bo'nak va kredit chekida QR yo'q), `PreCheck` (schyot: "Bu fiskal chek emas", xona puli, xizmat haqi, minimal
+  bo'nak va kredit chekida QR yo'q), `PreCheck` (schyot, qog'ozda "Hisob": xona puli, xizmat haqi, minimal
   summaga to'ldirish va chegirma alohida qatorda, avans, kishi boshiga, qayta chop etilsa "NUSXA"), `StationTicket`
   (sex markasi: xona, ofitsiant, bosqich, vaqt, modifikator, izoh, "ushlab turish" va tayyor bo'lish vaqti,
   "O'CHIRILDI"), `ShiftReport` (X/Z: to'lov turlari, avans va nasiya, kassa, kupyuralar, farq), `QueueSlip`.
 - **Joylashuv:** `layoutFiscalReceipt`, `layoutPreCheck`, `layoutStationTicket`, `layoutShiftReport`,
-  `layoutQueueSlip` → `PrintLayout` (58 mm — 32 belgi, 80 mm — 48 belgi). `PrintWriter` o'zingizning hujjatingiz
+  `layoutQueueSlip` → `PrintLayout`: bitta hujjat ikki xil — `lines` (printerning o'z harflari: 58 mm — 32 belgi,
+  80 mm — 48 belgi) va `blocks` (rasm bo'lib chiziladigan bo'laklar); ma'lumoti bir xil. Cheklar va sex markasi `PaperLook`
+  ("Sodda" yoki "To'liq") oladi; fiskal chek doim to'liq. `PrintWriter` o'zingizning hujjatingiz
   uchun (so'zlarni bo'lish, "nom ...... summa" qatorlari). `renderPlainText(layout)` — oldindan ko'rish va snapshot.
 - **Zal:** `FloorTableKind` (stol, xona, tapchan), `FloorTableStatus` (bo'sh, band, bron, schyot chiqdi, uzoq ochiq).
 

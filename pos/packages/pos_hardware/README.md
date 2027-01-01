@@ -55,9 +55,12 @@ qilinadi; haqiqiy qurilmadagi tekshiruv — `docs/HARDWARE_TEST.md`.
 - Jadvallar: `cp866` (`ESC t 17`), `cp1251` (`ESC t 46`), `ascii`. Raqam printer modeliga bog'liq — sozlamada
   `codePage.withTable(n)`; sinov sahifasi bilan tekshiring.
 - **Matnni rasm sifatida** (`PrintTextMode.auto`, standart): matnda jadvalda yo'q belgi bo'lsa (oʻ, gʻ, ʼ, Қ, Ғ, Ҳ)
-  hujjat 1 bitli rasm bo'lib chiqadi (384/576 nuqta), QR va kesish esa oddiy buyruq. `text` — doim matn ("oʻ" →
-  "o'"), `image` — doim rasm. Rasm uchun ilovaga ʻ belgisi bor monospace shrift qo'shish tavsiya etiladi
-  (`PrinterConfig.fontFamily`); har belgi o'z katagiga chiziladi, shuning uchun ustunlar shrift qanday bo'lsa ham tekis.
+  hujjat 1 bitli rasm bo'lib chiqadi (384/576 nuqta), kesish va kassa qutisi esa oddiy buyruq. `text` — doim matn
+  ("oʻ" → "o'"), `image` — doim rasm.
+- Rasmni `PaperRasterizer` `PrintLayout.blocks` dan chizadi (harf kengligi bo'yicha, QR ham ichida). Shriftni ilova o'zi
+  qo'shadi: oila nomi `Montserrat` (600 va 800) yoki `PrinterConfig.fontFamily`; topilmasa tizim shrifti.
+- Rasm printerga 128 qatordan oshmaydigan bo'laklarda ketadi, oq qatorlar deyarli joy olmaydi. Chizib bo'lmasa yoki
+  3 soniyadan oshsa (`PosPrinters.drawLimit`) hujjat bir marta matn bo'lib chiqadi.
 
 ## Navbat
 

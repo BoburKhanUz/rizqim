@@ -2108,7 +2108,8 @@ qatorlar, avans ofseti (bir vaqtdagi ikki schyot), nasiya limiti va kredit cheki
 (VM 393). Shuning uchun Rizqim'da har bir sotuv, qaytarish, bo'nak (avans) va kredit (nasiya to'lovi) cheki
 `fiscal_receipts` jadvaliga yoziladi va provayderga (virtual kassa) yuboriladi. Provayder hali tanlanmagan: hozir
 ikki drayver bor — `sandbox` (soxta, lekin haqiqiyga o'xshash javob) va `null` (fiskal emas). Ikkalasining cheki ham
-`non_fiscal: true` — qog'ozda "Bu fiskal chek emas" yoziladi. Haqiqiy drayver P3-32 da qo'shiladi.
+`non_fiscal: true` — qog'ozda fiskal ma'lumot ham, u haqda so'z ham bo'lmaydi. Kassa restoran fiskal chek berishini
+shu maydondan biladi (bootstrap'da alohida belgi yo'q). Haqiqiy drayver P3-32 da qo'shiladi.
 
 **Chek turlari** (VM 943, 1-ilova, 7-band): `sale` (sotuv), `refund` (qaytarish — asl sotuv yoki bo'nak chekiga
 bog'lanadi), `advance` (bo'nak: bron avansi; bitta "avans" qatori, fiskal belgi va QR yo'q), `credit` (nasiya

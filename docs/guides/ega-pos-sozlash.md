@@ -16,7 +16,7 @@ To'yxona va banket zalini sozlash — [toyxona.md](toyxona.md); bitta oshxonada 
 > hisoblanadi, va bu soliq bo'yicha muammo tug'diradi.
 >
 > **Hozirgi holat: fiskal chek sinov (sandbox) rejimida.** Rizqim'dagi hozirgi fiskal ulanish — sinov drayveri. Cheklar haqiqiy
-> soliq tizimiga **yuborilmaydi**, chek qog'ozida "Bu fiskal chek emas" deb yoziladi. Rizqim haqiqiy soliq tizimiga ulanmaguncha
+> soliq tizimiga **yuborilmaydi** va chek qog'ozida fiskal ma'lumot bo'lmaydi. Rizqim haqiqiy soliq tizimiga ulanmaguncha
 > Rizqim'ni **asosiy kassa sifatida ishlatmang** va eski kassani **o'chirmang**: sotuvlarning rasmiy cheki eski kassadan chiqishda
 > davom etadi. Rizqim'da o'rgating, sinang, lekin real tushum bilan ishlashga o'tish uchun haqiqiy ulanishni kuting. Hisob-kitob
 > dasturlari soliq tizimi bilan integratsiya qilinishi talabi 22.10.2026 dan kuchga kirgan (Vazirlar Mahkamasining 393-qarori):
@@ -430,7 +430,7 @@ Chek printeri — kassada; oshxona printeri — har bir sexda.
 - **Qog'oz kengligi**: 58 yoki 80 mm. Chek qog'ozi kamida 55 mm bo'lsin.
 - **Sex** — oshxona printeri qaysi sexniki (chek printeri uchun bo'sh).
 - **Kodlash (kod sahifasi)** — printer shrift talab qilsa (masalan, `cp866`). Bo'sh — oddiy.
-- **Matnni rasm sifatida chop etish** — printer o'zbek harflarini chiqara olmasa yoqing.
+- **Matnni rasm sifatida chop etish** — kassada "Oddiy" harflar tanlangan bo'lsa va printer o'zbek harflarini chiqara olmasa yoqing. "Chiroyli" harflarda (standart) kerak emas ([kassa.md](kassa.md#19-printer-sozlamalari)).
 - **Printer faol**.
 
 Printer qo'shilmasa, cheklar va oshxona cheklari **chop etilmaydi**. Kassada bu **Sozlamalar** → **Printerlar** da "Bu kassa uchun
@@ -749,7 +749,7 @@ Telefonda: Mini App → **Profil** → **Qarzdorlar**: kim qancha qarz (eng katt
 | Smena yopilmayapti | Ochiq buyurtmalar yoki kutayotgan cheklar bor. Menejer **Majburan yopish**ni sabab bilan qo'llashi mumkin |
 | Kassada kamomad | **Smenalar** → Z → **Kassa harakatlari** va **Farq**. Bozorlik, ish haqi yozilganmi |
 | Eski kassa bilan ikki marta chek chiqyapti | Darhol to'xtating: [Ikki marta hisoblamaslik](#ikki-marta-hisoblamaslik). Buxgalterga ayting |
-| Chekda "Bu fiskal chek emas" | Hozir fiskal ulanish sinov rejimida (3-bo'lim). Bu normal |
+| Chekda fiskal belgi va QR yo'q | Hozir fiskal ulanish sinov rejimida yoki o'chiq (3-bo'lim). Bu normal |
 | Zal xaritasi kassada bo'sh | **Zal va xonalar** da zal va joylar qo'shilmagan yoki zal yopiq (**Zal ochiq** o'chiq) |
 | Tugma o'chiq, yonida **Asosiy tarifda bor** (bron, zaklad, nasiya, xizmat haqi, oshxona ekrani) | Tarifda bu imkoniyat yo'q. [Tarif va to'lov](hamkor-panel.md#tarif-va-tolov-sahifasi) sahifasida tarifni ko'ring; o'zgartirishni Rizqim jamoasi qiladi |
 | Kassa va panel tepasida sariq yoki qizil lenta | Hisob-faktura to'lanmagan. Moliya → **Balansni to'ldirish**; to'lov tushishi bilan darhol yo'qoladi. Kassa to'lov qabul qilishda davom etadi |
