@@ -8,8 +8,10 @@ environment:
   sdk: ^3.13.0
   flutter: '>=3.47.0'
 
-# The courier app's package set, same versions, and no other external package (docs/PHASE8_PLAN.md section 3,
-# "Paketlar"; test/dependencies_test.dart). Declared once here, in step P, so the workspace pubspec.lock stays frozen.
+# The courier app's package set, same versions (docs/PHASE8_PLAN.md section 3, "Paketlar"), and what "Ombor" needs
+# besides: image_picker_android (the camera and the system's photo picker; the Android part alone, since the app is for
+# Android only), its interface, and image (the JPEG a photo is sent as). Any other external package fails
+# test/dependencies_test.dart.
 dependencies:
   flutter:
     sdk: flutter
@@ -20,6 +22,9 @@ dependencies:
   firebase_messaging: ^17.2.0
   flutter_local_notifications: ^23.2.0
   flutter_secure_storage: ^11.2.0
+  image: ^4.15.1
+  image_picker_android: ^0.8.13+26
+  image_picker_platform_interface: ^2.11.0
   partner_data:
     path: packages/partner_data
   path_provider: ^2.1.6
