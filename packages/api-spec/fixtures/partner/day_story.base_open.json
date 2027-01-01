@@ -1,0 +1,32 @@
+{
+  "name": "day_story.base_open",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/owner/reports/day-story",
+    "query": {},
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "",
+    "data": {
+      "date": "2027-01-14",
+      "state": "base_open",
+      "holiday": true,
+      "mode": "profit",
+      "value": "4120000.00",
+      "coverage_percent": "86.5",
+      "compared_value": null,
+      "refunded": "250000.00",
+      "base_date": "2027-01-07",
+      "base_value": null,
+      "difference": null,
+      "direction": "none",
+      "reasons": [],
+      "other": null
+    }
+  },
+  "note": "The day to compare with (`base_date`) has a shift nobody closed: the figure alone. `no_base` is the same with `base_date` null. `coverage_percent`: the profit of this share of the sales; `refunded`: taken off no figure."
+}

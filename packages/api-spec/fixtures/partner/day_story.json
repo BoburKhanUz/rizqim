@@ -1,0 +1,93 @@
+{
+  "name": "day_story",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/owner/reports/day-story",
+    "query": {},
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "",
+    "data": {
+      "date": "2027-01-14",
+      "state": "compared",
+      "holiday": false,
+      "mode": "profit",
+      "value": "4120000.00",
+      "coverage_percent": null,
+      "compared_value": null,
+      "refunded": null,
+      "base_date": "2027-01-07",
+      "base_value": "5090000.00",
+      "difference": "-970000.00",
+      "direction": "down",
+      "reasons": [
+        {
+          "kind": "sold_out",
+          "amount": "-560200.00",
+          "name": "Lag'mon",
+          "branch": "Chilonzor",
+          "channel": null,
+          "at": "14:10",
+          "quantity": null,
+          "base_quantity": "22",
+          "unit": "piece",
+          "count": null,
+          "base_count": null,
+          "price": null,
+          "base_price": null
+        },
+        {
+          "kind": "discount",
+          "amount": "-296800.00",
+          "name": null,
+          "branch": null,
+          "channel": null,
+          "at": null,
+          "quantity": null,
+          "base_quantity": null,
+          "unit": null,
+          "count": null,
+          "base_count": null,
+          "price": "346800.00",
+          "base_price": "50000.00"
+        },
+        {
+          "kind": "ingredient_price",
+          "amount": "-238000.00",
+          "name": "Go'sht",
+          "branch": null,
+          "channel": null,
+          "at": null,
+          "quantity": "34.2",
+          "base_quantity": null,
+          "unit": "kg",
+          "count": null,
+          "base_count": null,
+          "price": "102000.00",
+          "base_price": "95000.00"
+        },
+        {
+          "kind": "channel_orders",
+          "amount": "150000.00",
+          "name": null,
+          "branch": null,
+          "channel": "online",
+          "at": null,
+          "quantity": null,
+          "base_quantity": null,
+          "unit": null,
+          "count": 31,
+          "base_count": 25,
+          "price": null,
+          "base_price": null
+        }
+      ],
+      "other": "-25000.00"
+    }
+  },
+  "note": "Yesterday of the whole store for a person who may see costs: `mode` `profit`. `reasons` and `other` add up to `difference` to the tiyin, the largest reason first, at most four. Which facts a reason has depends on `kind`; the others are null. A `kind`, `channel` or `unit` the app does not know: its amount is shown with `other`."
+}

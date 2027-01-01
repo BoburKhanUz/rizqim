@@ -15,7 +15,8 @@ bilan farq qilgan joyda o'sha fayl ustun.
   `orders.status.409.stale`: mavjud `POST /api/v1/staff/orders/{uuid}/status` ning ixtiyoriy `expect_status` maydoni;
   `orders.status.409.stale_refund`: ixtiyoriy `refund` va `paid_amount` maydonlari.
 - H2: `pause.start.*`, `pause.end*`: `POST` va `DELETE /api/v1/owner/branches/{id}/pause`; `branches.list`: mavjud
-  `GET /api/v1/owner/branches` ning yangi `pause` maydoni; `stop_list.list`: mavjud `GET /api/v1/owner/stop-list` ning yangi `closes` maydoni. `today*`: `/api/v1/partner/today`. `alert_settings.*`, `sms_phones.*`:
+  `GET /api/v1/owner/branches` ning yangi `pause` maydoni; `stop_list.list`: mavjud `GET /api/v1/owner/stop-list` ning yangi `closes` maydoni. `today*`: `/api/v1/partner/today`. `day_story*`: mavjud
+  `GET /api/v1/owner/reports/day-story` ("Kechagi kun"; `partner_app` bayrog'iga bog'liq emas). `alert_settings.*`, `sms_phones.*`:
   `/api/v1/partner/alert-settings*`.
 - `error.*`: har yo'lga tegishli umumiy radlar (401, bayroq o'chiq, PIN sessiyasi, ruxsat yo'q, 422, 429).
 - `event.*`: Reverb hodisalari. `push.*`: FCM `data`.
@@ -91,6 +92,9 @@ API: `{name, request: {method, path, query, headers, body}, status, response, no
    bo'lmasligi mumkin: ilova uni "sotilmaydi" deb, sababi (`name`) bilan ko'rsatadi, yoqib qo'yadigan tugma bermaydi. Hamma o'lchami bilan yopiq.
    Bir taomni bir necha yozuv yopishi mumkin; yozuv o'z taomini aytmaydi. `closes.variants`: yolg'iz yopilgan o'lchamlar (bugun doim bo'sh).
    `closes` kaliti faqat `partner_app` yoqiq do'konda bor (`POST` javobida ham).
+22. **"Kechagi kun"**: `reasons` yig'indisi + `other` = `difference`, tiyingacha. Notanish `kind`, `channel` yoki `unit` li sabab alohida
+   ko'rsatilmaydi, summasi "Boshqa sabablar" ga qo'shiladi; notanish `state` da faqat `value` ko'rsatiladi. `date` yuborilmaydi: kechagi
+   kunni server tanlaydi (filialning ish kuni boshlanadigan soati bilan). Bu eski yo'l: muvaffaqiyatda `message` bo'sh, radlarda `reason` yo'q.
 
 ## Shaklni solishtirish (testlar)
 

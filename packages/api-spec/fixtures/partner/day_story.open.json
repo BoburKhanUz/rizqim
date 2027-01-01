@@ -1,0 +1,32 @@
+{
+  "name": "day_story.open",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/owner/reports/day-story",
+    "query": {},
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "",
+    "data": {
+      "date": "2027-01-14",
+      "state": "open",
+      "holiday": false,
+      "mode": "revenue",
+      "value": null,
+      "coverage_percent": null,
+      "compared_value": null,
+      "refunded": null,
+      "base_date": null,
+      "base_value": null,
+      "difference": null,
+      "direction": "none",
+      "reasons": [],
+      "other": null
+    }
+  },
+  "note": "A shift of yesterday is still open: no figures."
+}

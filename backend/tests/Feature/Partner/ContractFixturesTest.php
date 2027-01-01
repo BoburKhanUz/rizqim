@@ -10,6 +10,7 @@ use App\Domain\Partner\Enums\OrderAlertMode;
 use App\Domain\Partner\Enums\OrderAlertPriority;
 use App\Domain\Partner\Enums\OrderAlertState;
 use App\Domain\Partner\Http\PartnerAnswer;
+use App\Domain\Pos\Reports\DayStory\StoryState;
 use App\Enums\BranchStatus;
 use App\Enums\CancelReason;
 use App\Enums\OrderStatus;
@@ -18,6 +19,7 @@ use App\Enums\RefundRoute;
 use App\Services\Audit\AuditRedactor;
 use App\Services\Order\OwnerAnalyticsService;
 use App\Support\Money;
+use Illuminate\Support\Carbon;
 use Tests\Support\CourierContract;
 use Tests\Support\PartnerContract;
 use Tests\TestCase;
@@ -71,13 +73,18 @@ class ContractFixturesTest extends TestCase
         // H2
         'branches.list', 'pause.start', 'pause.start.until_close', 'pause.start.replaced', 'pause.end', 'pause.end.not_paused', 'today', 'today.all_branches', 'today.empty',
         'alert_settings.show', 'alert_settings.show.default', 'alert_settings.update', 'sms_phones.send', 'sms_phones.confirm', 'sms_phones.remove', 'stop_list.list',
+        // "Kechagi kun"
+        ...self::STORIES,
     ];
 
     /** An older route's answer, whose `data` is a list */
     private const LISTS = ['branches.list'];
 
+    /** GET /owner/reports/day-story, its states */
+    private const STORIES = ['day_story', 'day_story.revenue', 'day_story.base_open', 'day_story.no_sales', 'day_story.open'];
+
     /** Older routes, which say no "OK" */
-    private const OLDER = [...self::LISTS, 'stop_list.list'];
+    private const OLDER = [...self::LISTS, 'stop_list.list', ...self::STORIES];
 
     public function test_there_is_a_fixture_for_every_answer_refusal_event_and_push_and_nothing_else(): void
     {
@@ -124,7 +131,7 @@ class ContractFixturesTest extends TestCase
         PartnerContract::assertMatches('subscriptions.show', PartnerContract::response('subscriptions.show.default'));
         PartnerContract::assertMatches('app.bootstrap', PartnerContract::response('app.bootstrap.not_ready'));
         foreach (['pause.start' => ['pause.start.until_close', 'pause.start.replaced'], 'pause.end' => ['pause.end.not_paused'],
-            'today' => ['today.all_branches'], 'alert_settings.show' => ['alert_settings.update', 'sms_phones.confirm', 'sms_phones.remove']] as $shape => $names) {
+            'today' => ['today.all_branches'], 'day_story' => self::STORIES, 'alert_settings.show' => ['alert_settings.update', 'sms_phones.confirm', 'sms_phones.remove']] as $shape => $names) {
             foreach ($names as $name) {
                 PartnerContract::assertMatches($shape, PartnerContract::response($name));
             }
@@ -146,7 +153,8 @@ class ContractFixturesTest extends TestCase
         // `kind` is also the part of a refund (H1), a list of its own
         $refunds = array_merge(...array_map(fn (string $name) => array_column(PartnerContract::response($name)['data']['refunds'] ?? [], 'kind'), PartnerContract::names('orders.cancel_preview')));
         $this->assertEqualsCanonicalizing(['balance', 'provider_auto', 'manual', 'store_own'], array_values(array_unique($refunds)));
-        $api = array_filter(PartnerContract::names(), fn (string $name) => !str_starts_with($name, 'push.'));
+        // The day story's `kind`, `state` and `mode` are lists of its own (ContractSpecTest holds them to the document)
+        $api = array_filter(PartnerContract::names(), fn (string $name) => !str_starts_with($name, 'push.') && !in_array($name, self::STORIES, true));
         foreach ($lists as $key => $cases) {
             $found = [];
             foreach ($api as $name) {
@@ -270,6 +278,27 @@ class ContractFixturesTest extends TestCase
                 $this->assertSame(OrderStatus::from($row['status'])->label(), $row['label'], $name);
             }
             $this->assertSame($data['alarm']['answered_count'] === 0, $data['alarm']['median_seconds'] === null, $name);
+        }
+    }
+
+    public function test_a_day_story_adds_up_and_a_revenue_tells_nothing_of_costs(): void
+    {
+        foreach (self::STORIES as $name) {
+            $data = PartnerContract::response($name)['data'];
+            $state = StoryState::from($data['state']);
+            $this->assertSame($state === StoryState::COMPARED, $data['difference'] !== null, $name);
+            $this->assertSame($state === StoryState::OPEN, $data['value'] === null, $name);
+            if ($data['base_date'] !== null) {
+                $this->assertSame(0, (int) Carbon::parse($data['base_date'])->diffInDays($data['date']) % 7, "{$name}: the same weekday");
+            }
+            if ($data['difference'] !== null) {
+                $this->assertSame($data['difference'], Money::of($data['value'])->minus($data['base_value'])->toString(), $name);
+                $this->assertSame($data['difference'], Money::sum($data['other'], ...array_column($data['reasons'], 'amount'))->toString(), $name);
+            }
+            if ($data['mode'] === 'revenue') {
+                $this->assertNull($data['coverage_percent'], $name);
+                $this->assertSame([], array_intersect(['sold_at_loss', 'ingredient_price', 'dish_cost'], array_column($data['reasons'], 'kind')), $name);
+            }
         }
     }
 
