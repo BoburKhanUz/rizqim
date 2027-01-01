@@ -357,7 +357,8 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
   /// Buyurtma yopildi: zal xaritasiga qaytish.
   void _finish({PosMoney change = PosMoney.zero}) {
     if (_online) {
-      final String code = _order?.shortCode ?? '';
+      // The number on the kitchen's paper, by which the order is handed over
+      final Object code = _order?.dailyNumber ?? _order?.shortCode ?? '';
       showChangeMessage(
         context,
         change,
@@ -717,6 +718,7 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
               Text(
                 <String>[
                   ?placeLabel(order),
+                  if (order.dailyNumber case final int n) orderNumberLabel(n),
                   if ((order.guestsCount ?? 0) > 0)
                     '${order.guestsCount} mehmon',
                   if (order.shortCode != null) '#${order.shortCode}',

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
+import 'package:pos_ui/pos_ui.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../../printing/kitchen_ticket_service.dart';
@@ -46,6 +47,7 @@ class _KitchenMissedBannerState extends State<KitchenMissedBanner> {
     final String? code = r.order.shortCode;
     return <String>[
       time,
+      if (r.order.dailyNumber case final int n) orderNumberLabel(n),
       if (code != null) '#$code',
       r.order.table?.name ??
           r.orderLabel ??

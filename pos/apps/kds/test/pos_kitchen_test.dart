@@ -528,8 +528,12 @@ void main() {
       WidgetTester tester,
     ) async {
       final KdsHarness h = await queued(tester);
+      h.state.orders.single['queue_number'] = 21;
+      await tester.pump(const Duration(seconds: 60));
+      await tester.pumpAndSettle();
       await tester.tap(find.textContaining('Oldindan buyurtmalar'));
       await tester.pumpAndSettle();
+      expect(find.text('№21'), findsWidgets);
       final Map<String, Object?> osh =
           (h.state.orders.single['items']! as List<Object?>).first!
               as Map<String, Object?>;

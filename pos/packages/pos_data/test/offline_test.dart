@@ -392,6 +392,20 @@ void main() {
     ]);
   });
 
+  test("an offline takeaway keeps the talon's number on the map and in the open list", () async {
+    await h.warmUp();
+    await h.goOffline();
+    await h.pos.orders.open(
+      channel: PosChannel.takeaway,
+      items: <PosLineInput>[line(1, '1')],
+      queueNumber: 21,
+    );
+    final PosFloor floor = await h.pos.floor.load();
+    expect(floor.untabledOrders.last.queueNumber, 21);
+    final List<PosOpenOrder> open = await h.pos.orders.openOrders();
+    expect(open.last.queueNumber, 21);
+  });
+
   test('forgetting the terminal clears the journal and the copies; the seq goes on', () async {
     await h.warmUp();
     await h.goOffline();

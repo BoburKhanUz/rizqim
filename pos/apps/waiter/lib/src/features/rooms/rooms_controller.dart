@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
+import 'package:pos_ui/pos_ui.dart';
 import 'package:rizqim_api/rizqim_api.dart' show CapturedRead, ReadTracking;
 
 /// "Mening xonalarim" ro'yxati filtri.
@@ -27,8 +28,9 @@ class PlaceEntry {
 
   bool get isFree => order == null;
 
-  /// Kartochka sarlavhasi: "2-xona" yoki "Stolsiz buyurtma".
-  String get title => table?.name ?? 'Stolsiz buyurtma';
+  /// Kartochka sarlavhasi: "2-xona" yoki "Raqam 21 · Stolsiz buyurtma".
+  String get title =>
+      table?.name ?? numberedPlace('Stolsiz buyurtma', order?.queueNumber);
 
   FloorTableKind get kind => table?.kind ?? FloorTableKind.table;
 

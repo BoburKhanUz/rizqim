@@ -62,6 +62,23 @@ void main() {
     expect(find.text('Ochish'), findsNWidgets(5));
   });
 
+  testWidgets('an order without a table is named by its number, as on paper', (
+    WidgetTester tester,
+  ) async {
+    final WaiterHarness h = WaiterHarness();
+    final String uuid = h.state.seedOrder(guests: 2);
+    h.state.orders[uuid]!
+      ..['queue'] = <String, Object?>{'number': 21}
+      ..['waiter'] = <String, Object?>{'id': 4, 'name': 'Botir Aliyev'};
+    await pumpHome(tester, h);
+    expect(find.text('Raqam 21 · Stolsiz buyurtma'), findsOneWidget);
+    await tester.tap(find.text('Raqam 21 · Stolsiz buyurtma'));
+    await tester.pumpAndSettle();
+    expect(find.byType(OrderPage), findsOneWidget);
+    expect(find.text('Raqam 21 · Stolsiz buyurtma'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('no orders yet: the empty state points to free places', (
     WidgetTester tester,
   ) async {

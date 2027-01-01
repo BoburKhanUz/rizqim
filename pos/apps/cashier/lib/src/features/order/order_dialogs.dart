@@ -399,9 +399,14 @@ Future<FloorOrder?> showMergeDialog(
                   child: ListTile(
                     minTileHeight: 64,
                     leading: const Icon(Icons.receipt_long_outlined),
-                    title: Text('$place · ${o.shortCode ?? ''}'),
+                    title: Text(
+                      '$place · ${switch (o.queueNumber) {
+                        final int n => orderNumberLabel(n),
+                        null => o.shortCode ?? '',
+                      }}',
+                    ),
                     subtitle: Text(
-                      '${o.guestsCount ?? 0} mehmon · ${o.itemsCount} taom · '
+                      '${o.queueNumber != null && o.shortCode != null ? '#${o.shortCode} · ' : ''}${o.guestsCount ?? 0} mehmon · ${o.itemsCount} taom · '
                       '${o.openedAt == null ? '' : formatOpenFor(now.difference(o.openedAt!))}',
                     ),
                     trailing: Text(

@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
-import 'package:pos_ui/pos_ui.dart' show MoveItemChoice, confirmMoveLoses;
+import 'package:pos_ui/pos_ui.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../../common/connection_banner.dart';
@@ -125,7 +125,13 @@ class _OrderPageState extends State<OrderPage> {
     super.dispose();
   }
 
-  String get _title => _ctl.order?.table?.name ?? widget.title;
+  String get _title => switch (_ctl.order) {
+    PosOrder(table: null, dailyNumber: final int n) => numberedPlace(
+      'Stolsiz buyurtma',
+      n,
+    ),
+    final PosOrder? o => o?.table?.name ?? widget.title,
+  };
 
   String? get _hall => _ctl.order?.hall?.name ?? widget.hallName;
 

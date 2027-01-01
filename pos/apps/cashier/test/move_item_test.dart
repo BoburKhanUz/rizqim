@@ -25,6 +25,7 @@ void main() {
         lines: const <(int, String)>[(1, '3'), (4, '1')],
       );
       final String to = h.state.seedOrder(tableId: 12);
+      h.state.orders[to]!['queue'] = <String, Object?>{'number': 8};
       await pumpHome(tester, h);
       await openPlace(tester, '1-xona');
       final Object? tea = items(h.state.orders[from]!).first['id'];
@@ -46,6 +47,7 @@ void main() {
             )
             .last,
       );
+      expect(find.text('Tapchan 2 · raqam 8'), findsOneWidget);
       await tester.tap(find.byKey(ValueKey<String>('move-to-order-$to')));
       await tester.pumpAndSettle();
 

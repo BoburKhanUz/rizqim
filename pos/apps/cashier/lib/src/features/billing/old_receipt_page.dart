@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:pos_data/pos_data.dart';
+import 'package:pos_ui/pos_ui.dart';
 import 'package:rizqim_core/rizqim_core.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
@@ -155,11 +156,13 @@ class _OldReceiptPageState extends State<OldReceiptPage> {
                     color: c.fgMuted,
                   ),
                   title: Text(
-                    '#${o.shortCode ?? ''} · ${o.totalPrice.format()}',
+                    '${o.queueNumber == null ? '#${o.shortCode ?? ''}' : orderNumberTitle(o.queueNumber!)} · ${o.totalPrice.format()}',
                     style: RzType.body.copyWith(color: c.fg),
                   ),
                   subtitle: Text(
                     <String>[
+                      if (o.queueNumber != null && o.shortCode != null)
+                        '#${o.shortCode}',
                       if (o.businessDate != null)
                         o.businessDate!.split('-').reversed.join('.'),
                       if (o.closedAt != null) hm(o.closedAt!),

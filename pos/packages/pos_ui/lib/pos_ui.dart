@@ -15,6 +15,7 @@ export 'src/keypad.dart';
 export 'src/modifier_picker.dart';
 export 'src/move_item_picker.dart';
 export 'src/order_line.dart';
+export 'src/order_number.dart';
 export 'src/plan_lock.dart';
 export 'src/quantity.dart';
 export 'src/room_summary_card.dart';

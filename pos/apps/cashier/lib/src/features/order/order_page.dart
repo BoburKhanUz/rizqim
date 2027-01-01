@@ -836,11 +836,16 @@ class _OrderPageState extends State<OrderPage> {
     final String title =
         widget.placeTitle ??
         (o != null
-            ? orderPlaceLabel(o)
+            ? numberedPlace(
+                orderPlaceLabel(o),
+                o.table == null ? o.dailyNumber : null,
+              )
             // An order that did not load is not a new quick sale
             : (ctl.uuid != null ? 'Buyurtma' : 'Tez kassa'));
     final List<String> facts = <String>[
       if (o?.hall != null && o?.table != null) ?o!.hall!.name,
+      if (o?.table != null)
+        if (o!.dailyNumber case final int n) orderNumberLabel(n),
       if (o?.shortCode != null) '#${o!.shortCode}',
       if (o?.waiter?.name != null) o!.waiter!.name!,
       if (o?.openedAt != null) formatOpenFor(now.difference(o!.openedAt!)),
