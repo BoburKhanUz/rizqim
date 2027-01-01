@@ -22,6 +22,7 @@ class StockPhotoRepository {
     required this._may,
     required this._changed,
     required this.forbidden,
+    required this.now,
     this.timers = true,
     Random? random,
   }) : _random = random ?? Random.secure();
@@ -37,6 +38,7 @@ class StockPhotoRepository {
 
   /// The person may not (any more) do this: what they may is read again.
   final void Function() forbidden;
+  final DateTime Function() now;
   final bool timers;
   final Random _random;
 
@@ -72,6 +74,9 @@ class StockPhotoRepository {
   void _switch(bool on) {
     if (on == _on) return;
     _on = on;
+    for (final StockDesk d in _desks.values) {
+      d.arm(anew: true);
+    }
     _changed();
   }
 
@@ -87,7 +92,7 @@ class StockPhotoRepository {
   void setForeground(bool value) {
     _front = value;
     for (final StockDesk d in _desks.values) {
-      d.arm();
+      d.arm(anew: true);
     }
   }
 

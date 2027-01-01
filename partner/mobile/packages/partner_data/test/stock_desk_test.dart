@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart' show RequestOptions;
@@ -270,6 +271,28 @@ void main() {
       expect(disk.values['partner.stock_drafts.v1'], isNull);
     });
 
+    test('survive a second restart when the work is gone on with from the '
+        'question about an open one', () async {
+      await photographed();
+      look();
+      server.faults.add(FakeFault(path: '/apply', kind: FaultKind.noAnswer));
+      desk().edit(line('Sabzi'), const LineEdit(quantity: Typed('19')));
+      await desk().apply();
+      await restart();
+      await desk().openWith((await desk().start(<Uint8List>[page(200)]))!);
+      expect(desk().tally.rows[4].quantity, '19');
+      await restart();
+      await desk().look();
+      expect(desk().tally.rows[4].quantity, '19');
+      // The request that got no answer, with its key
+      await desk().apply();
+      expect(<Object?>{
+        for (final RequestOptions r in server.requestsTo('/apply'))
+          r.headers['Idempotency-Key'],
+      }, hasLength(1));
+      expect(receipts(), 1);
+    });
+
     test('of somebody else found on the disk are deleted', () async {
       await photographed();
       desk().edit(line('Sabzi'), const LineEdit(quantity: Typed('19')));
@@ -456,6 +479,121 @@ void main() {
       expect(receipts(), 1);
     });
 
+    /// It went in with what the paper says, the answer was lost, and then a line was corrected.
+    Future<void> correctedTooLate() async {
+      await photographed();
+      final void Function() over = desk().watch(page: true);
+      server.faults.add(FakeFault(path: '/apply', kind: FaultKind.lostAnswer));
+      server.override = (RequestOptions o) =>
+          server.requestsTo('/apply').isNotEmpty && o.method == 'GET'
+          ? const FakeResponse(503, null)
+          : null;
+      await desk().apply();
+      desk().edit(line('Sabzi'), const LineEdit(quantity: Typed('19')));
+      over();
+      server.override = null;
+    }
+
+    for (final bool closed in const <bool>[true, false]) {
+      test('other numbers than ours are in the stock, and nobody was told: '
+          'kept until somebody was (the app closed: $closed)', () async {
+        await correctedTooLate();
+        if (closed) await restart();
+        await desk().look();
+        expect(desk().news, StockNews.differs);
+        expect(desk().step, StockStep.none);
+        // Android closes the app before anybody has looked; another paper does not wipe it out either
+        await restart();
+        await desk().look();
+        expect(desk().news, StockNews.differs);
+        await photographed();
+        await restart();
+        await desk().look();
+        expect(desk().news, StockNews.differs);
+        expect(await desk().discard(), isTrue);
+        desk().newsRead();
+        await restart();
+        await desk().look();
+        expect(desk().news, isNull);
+        expect(disk.values['partner.stock_drafts.v1'], isNull);
+      });
+    }
+
+    test('other numbers, said on the page of the import: not said '
+        'again', () async {
+      await correctedTooLate();
+      final void Function() over = desk().watch(page: true);
+      await desk().read();
+      expect((desk().step, desk().differs), (StockStep.closed, true));
+      over();
+      expect(desk().news, isNull);
+      expect(desk().step, StockStep.none);
+    });
+
+    test('the page is left while it is being found out', () async {
+      await correctedTooLate();
+      final void Function() over = desk().watch(page: true);
+      final Completer<void> gate = Completer<void>();
+      server.faults.add(
+        FakeFault(path: '/receipts/', kind: FaultKind.stale, gate: gate),
+      );
+      final Future<void> read = desk().read();
+      await settled(server);
+      expect(desk().settling, isTrue);
+      over();
+      gate.complete();
+      await read;
+      expect(desk().news, StockNews.differs);
+      expect(desk().step, StockStep.none);
+      expect(desk().differs, isFalse);
+    });
+
+    test('the answer is lost and the receipt cannot be read: it is in the '
+        'stock, and that is said', () async {
+      await photographed();
+      look();
+      server.faults
+        ..add(FakeFault(path: '/apply', kind: FaultKind.lostAnswer))
+        ..add(FakeFault(path: '/receipts/', kind: FaultKind.noAnswer));
+      await desk().apply();
+      expect((desk().step, desk().done), (StockStep.none, null));
+      expect(desk().news, StockNews.unread);
+      expect(receipts(), 1);
+    });
+
+    test('what was kept of the request is damaged: as if there were '
+        'none', () async {
+      await photographed();
+      server.faults.add(FakeFault(path: '/apply', kind: FaultKind.noAnswer));
+      await desk().apply();
+      await settled(server);
+      final Map<String, Object?> kept = jsonDecode(
+        disk.values['partner.stock_drafts.v1']!,
+      ) as Map<String, Object?>;
+      (((kept['branches']! as Map<String, Object?>)['12']!
+                  as Map<String, Object?>)['sent']!
+              as Map<String, Object?>)['body'] =
+          '{"lines": [';
+      await data.dispose();
+      disk.values['partner.stock_drafts.v1'] = jsonEncode(kept);
+      final int id = photos().openOf(31, 12)!;
+      final PartnerData other = server.data();
+      addTearDown(other.dispose);
+      await server.signIn(other, staffId: 32);
+      final StockImport theirs = await other.api.stockImport(id);
+      await other.api.applyStockImport(
+        id,
+        applyBody(theirs, StockTally(theirs.lines, StockEdits.none)),
+        'k',
+      );
+      data = server.data(store: disk);
+      await data.start();
+      await data.refresh();
+      await desk().look();
+      expect(desk().step, StockStep.none);
+      expect(desk().news, isNull);
+    });
+
     test('a paper that is in the stock already: told from the start, or by the '
         'refusal, and the next press goes through', () async {
       await photographed();
@@ -553,6 +691,172 @@ void main() {
       await desk().apply();
       expect(desk().trouble!.kind, StockTroubleKind.otherQuantity);
       expect(desk().trouble!.name, 'Sabzi');
+    });
+  });
+
+  group('the ingredients of the store', () {
+    Future<Iterable<String>> names() async =>
+        (await desk().ingredients()).map((StockTarget i) => i.name);
+
+    test('are read once for a list, and again for the next one and after a '
+        'while', () async {
+      await photographed();
+      look();
+      expect(await names(), isNot(contains('Tomat pastasi')));
+      final int before = server.requestsTo('/balances').length;
+      await names();
+      expect(server.requestsTo('/balances'), hasLength(before));
+      await desk().apply();
+      await photographed();
+      expect(await names(), contains('Tomat pastasi'));
+      // Made in the panel
+      photos().addIngredient('Shakar', 'kg');
+      expect(await names(), isNot(contains('Shakar')));
+      server.advance(const Duration(minutes: 5));
+      expect(await names(), contains('Shakar'));
+      // No answer is no empty store room
+      server.advance(const Duration(minutes: 5));
+      server.faults.add(FakeFault(path: '/balances', kind: FaultKind.noAnswer));
+      expect(await names(), contains('Shakar'));
+    });
+
+    test('one is kept in another unit now: the row has the new number, and the '
+        'next press goes through', () async {
+      final FakeIngredient eggs = photos().addIngredient('Tuxum', 'piece');
+      await photographed();
+      look();
+      final StockLine carrots = line('Sabzi');
+      desk().edit(
+        carrots,
+        LineEdit(
+          target: (await desk().ingredients()).firstWhere(
+            (StockTarget i) => i.id == eggs.id,
+          ),
+          unit: StockUnit.kg,
+          quantity: const Typed('20'),
+          each: const Typed('500'),
+        ),
+      );
+      expect(desk().tally.rows[4].stock, '40');
+      eggs.unit = 'kg';
+      await desk().apply();
+      expect(desk().trouble!.kind, StockTroubleKind.otherQuantity);
+      expect(desk().tally.rows[4].stock, '20');
+      await desk().apply();
+      expect(desk().done, isNotNull);
+    });
+  });
+
+  test('of two answers on their way the newer one counts', () async {
+    photos().readsAtOnce = false;
+    await photographed();
+    look();
+    final Completer<void> gate = Completer<void>();
+    server.faults.add(
+      FakeFault(path: '/imports/', kind: FaultKind.stale, gate: gate),
+    );
+    final Future<void> older = desk().read();
+    await settled(server);
+    photos().finish();
+    await desk().read();
+    expect(desk().step, StockStep.check);
+    gate.complete();
+    await older;
+    expect(desk().step, StockStep.check);
+  });
+
+  group('asked again and again without success', () {
+    int asked() => server.requestsTo('/imports', method: 'GET').length;
+
+    /// Photos are being read and somebody looks at them, on a phone whose timers go.
+    void reading(
+      void Function(PartnerData timed, FakeAsync time, int before) then,
+    ) => FakeAsync().run((FakeAsync time) {
+      final PartnerData timed = server.data(timers: true);
+      unawaited(server.signIn(timed));
+      time.elapse(const Duration(seconds: 1));
+      final StockDesk one = timed.stockPhotos.desk(12);
+      photos().readsAtOnce = false;
+      unawaited(one.start(<Uint8List>[page(1)], anyway: true));
+      time.elapse(const Duration(seconds: 1));
+      final void Function() over = one.watch(page: true);
+      then(timed, time, asked());
+      over();
+      unawaited(timed.dispose());
+      time.elapse(const Duration(seconds: 1));
+    });
+
+    for (final (String name, FakeFault fault) in <(String, FakeFault)>[
+      (
+        'no connection',
+        FakeFault(path: '/imports', kind: FaultKind.noAnswer, times: -1),
+      ),
+      (
+        '503',
+        FakeFault(
+          path: '/imports',
+          kind: FaultKind.status,
+          status: 503,
+          times: -1,
+        ),
+      ),
+    ]) {
+      test('$name: less and less often, and as before after an answer', () {
+        reading((PartnerData timed, FakeAsync time, int before) {
+          server.faults.add(fault);
+          // After 2.5, 5, 10, 20 and then every 30 seconds
+          time.elapse(const Duration(minutes: 1));
+          expect(asked() - before, 4);
+          time.elapse(const Duration(minutes: 2));
+          expect(asked() - before, 8);
+          server.faults.clear();
+          time.elapse(const Duration(seconds: 30));
+          final int now = asked();
+          time.elapse(const Duration(seconds: 10));
+          expect(asked() - now, 4);
+        });
+      });
+    }
+
+    test('a limit: when the server says', () {
+      reading((PartnerData timed, FakeAsync time, int before) {
+        server.faults.add(
+          FakeFault(
+            path: '/imports',
+            kind: FaultKind.status,
+            status: 429,
+            times: -1,
+            headers: const <String, String>{'Retry-After': '45'},
+          ),
+        );
+        time.elapse(const Duration(minutes: 1));
+        expect(asked() - before, 2);
+      });
+    });
+
+    test('switched off: no more until it is on again', () {
+      reading((PartnerData timed, FakeAsync time, int before) {
+        server.stores[7]!.stockPhoto = false;
+        time.elapse(const Duration(minutes: 1));
+        expect(asked() - before, 1);
+        server.stores[7]!.stockPhoto = true;
+        unawaited(timed.refresh());
+        time.elapse(const Duration(seconds: 6));
+        expect(asked() - before, 3);
+      });
+    });
+
+    test('the right is taken away: no more, and what the person may is read '
+        'again once', () {
+      int bootstraps() => server.requestsTo('/bootstrap').length;
+      reading((PartnerData timed, FakeAsync time, int before) {
+        final int known = bootstraps();
+        server.staff[31]!.permissions.remove('stock.manage');
+        time.elapse(const Duration(seconds: 30));
+        expect(asked() - before, 1);
+        expect(bootstraps() - known, 1);
+        expect(timed.stockPhotos.on, isFalse);
+      });
     });
   });
 

@@ -225,6 +225,22 @@ class _BranchState extends State<_Branch> {
             _Done(result: done),
             const SizedBox(height: 12),
           ],
+          if (_desk.news case final StockNews news?) ...<Widget>[
+            Notice(
+              key: const Key('stock-news'),
+              tone: NoticeTone.warning,
+              text:
+                  '${tr.t('stock.appliedTitle')}. '
+                  '${tr.t(switch (news) {
+                    StockNews.differs => 'stock.appliedOther',
+                    StockNews.unread => 'stock.appliedText',
+                  })}',
+              actionKey: const Key('stock-news-close'),
+              actionLabel: tr.t('common.close'),
+              onAction: _desk.newsRead,
+            ),
+            const SizedBox(height: 12),
+          ],
           if (_desk.current case final StockImport open?
               when !open.isClosed) ...<Widget>[
             _OpenLine(

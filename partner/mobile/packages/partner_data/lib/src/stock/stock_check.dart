@@ -170,6 +170,25 @@ class StockEdits {
         },
       );
 
+  /// The chosen ingredients as the store room has them now: one may be kept in another unit.
+  StockEdits withTargets(List<StockTarget> all) => StockEdits(
+    lines: <String, ({String of, LineEdit edit})>{
+      for (final MapEntry<String, ({String of, LineEdit edit})> e
+          in _lines.entries)
+        e.key: (
+          of: e.value.of,
+          edit: e.value.edit.withChange(
+            LineEdit(
+              target: all
+                  .where((StockTarget t) => t.id == e.value.edit.target?.id)
+                  .firstOrNull,
+            ),
+          ),
+        ),
+    },
+    jumps: _jumps,
+  );
+
   PriceJump? jumpOf(StockRow row) {
     final ({String as, PriceJump jump})? found = _jumps[row.line.key];
     return found?.as == row.state ? found!.jump : null;

@@ -104,6 +104,7 @@ class PartnerData {
       may: () => session.can(PartnerPermission.stockManage),
       changed: () => session.touch(),
       forbidden: _bootstrapChanged,
+      now: clock.now,
       timers: timers,
       random: random,
     );

@@ -14,7 +14,7 @@ class FakeIngredient {
   final int id;
   final int storeId;
   final String name;
-  final String unit;
+  String unit;
   String? price;
   bool archived = false;
 }

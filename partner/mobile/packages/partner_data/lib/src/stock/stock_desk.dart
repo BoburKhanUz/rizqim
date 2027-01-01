@@ -53,6 +53,15 @@ enum StockTroubleKind {
   refused,
 }
 
+/// What became of a press that got no answer, while nobody has been told.
+enum StockNews {
+  /// It is in the stock with other numbers than those of the phone.
+  differs,
+
+  /// It is in the stock; with which numbers was not to be read.
+  unread,
+}
+
 /// Why the last press took nothing into the stock.
 class StockTrouble {
   const StockTrouble(
@@ -88,6 +97,12 @@ class StockDesk {
 
   static const Duration pollEvery = Duration(milliseconds: 2500);
 
+  /// The longest wait after failures, unless the server asks for a longer one.
+  static const Duration pollAtMost = Duration(seconds: 30);
+
+  /// Ingredients are made and changed in the panel meanwhile.
+  static const Duration ingredientsKept = Duration(minutes: 3);
+
   /// How many photos one import may have.
   static const int photosMax = 4;
 
@@ -111,6 +126,9 @@ class StockDesk {
 
   /// What our import made, until somebody was told ([told]).
   StockResult? done;
+
+  /// Kept on the phone until somebody has read it ([newsRead]).
+  StockNews? news;
 
   /// Goes up whenever the stock may have changed.
   int stockVersion = 0;
@@ -138,8 +156,9 @@ class StockDesk {
   ({int n, PartnerException error})? photoTrouble;
   bool _leaving = false;
 
-  /// An answer to a question asked before the last action is old news.
-  int _mark = 0;
+  /// The questions so far, and the one whose answer or the action that came last: what was asked before it is old news.
+  int _asks = 0;
+  int _last = 0;
 
   /// The request whose answer never came, `null`: every one was answered. Kept on the phone before it is sent: Android
   /// may close the app before the answer.
@@ -156,6 +175,8 @@ class StockDesk {
   bool _replaced = false;
   ({String key, bool sent})? _attempt;
   Future<List<StockTarget>>? _ingredients;
+  DateTime? _ingredientsAt;
+  List<StockTarget> _known = const <StockTarget>[];
 
   StockStep get step {
     final StockImport? c = _current;
@@ -172,6 +193,8 @@ class StockDesk {
   // --- looking at it ------------------------------------------------------------------------------------------------
 
   Timer? _timer;
+  Duration _wait = pollEvery;
+  bool _refusedToSay = false;
   int _watchers = 0;
   int _pages = 0;
 
@@ -185,25 +208,36 @@ class StockDesk {
       if (over) return;
       over = true;
       _watchers--;
-      if (page) _pages--;
+      if (page) {
+        _pages--;
+        // The page has said it
+        if (differs && !_isBusy) newsRead();
+      }
       if (_pages == 0) _leave();
       arm();
     };
   }
 
-  /// Asked again every few seconds while photos are read, somebody looks and the app is on the screen.
-  void arm() {
+  /// Asked again every few seconds while photos are read, somebody looks and the app is on the screen; after failures
+  /// less and less often, after a refusal not before somebody comes back or may again ([anew]).
+  void arm({bool anew = false}) {
+    if (anew) {
+      _wait = pollEvery;
+      _refusedToSay = false;
+    }
     _timer?.cancel();
     _timer = null;
     if (_disposed ||
         !_repo.timers ||
         !_repo.isForeground ||
+        !_repo.on ||
+        _refusedToSay ||
         _watchers == 0 ||
         _isBusy ||
         _current?.status != StockImportStatus.reading) {
       return;
     }
-    _timer = Timer(pollEvery, () => unawaited(read()));
+    _timer = Timer(_wait, () => unawaited(read()));
   }
 
   bool get _isBusy => sending || busy || _leaving || settling;
@@ -218,42 +252,53 @@ class StockDesk {
   /// The import on the screen, asked again. Never throws: [problem].
   Future<void> read() => _current == null ? look() : _ask(_read);
 
-  Future<void> _ask(Future<void> Function(int mark) question) async {
+  Future<void> _ask(Future<void> Function(int ask) question) async {
     if (_isBusy || _disposed) return;
-    final int mark = _mark;
+    final int ask = ++_asks;
     try {
-      await question(mark);
-      if (_old(mark)) return;
+      await question(ask);
+      if (_old(ask)) return;
       problem = null;
       _asked = true;
+      _wait = pollEvery;
+      _refusedToSay = false;
       if (_pages == 0) _leave();
     } on PartnerException catch (e) {
-      if (_old(mark)) return;
+      if (_old(ask)) return;
+      _wait = e.retryAfter ?? (_wait * 2 > pollAtMost ? pollAtMost : _wait * 2);
+      if (_wait < pollEvery) _wait = pollEvery;
+      _refusedToSay = e.isForbidden;
       _repo.heard(e);
       problem = e;
     }
     _tell();
   }
 
-  bool _old(int mark) => _disposed || mark != _mark;
+  bool _old(int ask) => _disposed || ask < _last;
 
-  Future<void> _look(int mark) async {
+  /// Whatever was asked before this is old.
+  void _act() => _last = ++_asks;
+
+  Future<void> _look(int ask) async {
     // Waits to be told
     if (_current?.isClosed ?? false) return;
     final Json? draft = _current == null ? await _repo.draft(branchId) : null;
-    if (_old(mark)) return;
+    if (_old(ask)) return;
+    _restoreNews(draft);
     final StockImport? open = await _api.openStockImport(branchId);
-    if (_old(mark)) return;
+    if (_old(ask)) return;
     final int? mine = _current?.id ?? intOf(draft?['import']);
     if (mine != null && open?.id != mine) {
       final StockImport? was = await _one(mine);
-      if (_old(mark)) return;
+      if (_old(ask)) return;
+      _last = ask;
       if (was?.status == StockImportStatus.applied) {
         if (_current == null) _restore(draft);
         return _take(was!);
       }
       _forget();
     }
+    _last = ask;
     _gone = false;
     if (open == null) {
       _current = null;
@@ -263,9 +308,10 @@ class StockDesk {
     }
   }
 
-  Future<void> _read(int mark) async {
+  Future<void> _read(int ask) async {
     final StockImport? now = await _one(_current!.id);
-    if (_old(mark)) return;
+    if (_old(ask)) return;
+    _last = ask;
     if (now == null || now.status == StockImportStatus.discarded) {
       // Nobody is told of it who only sees the line that leads there
       _forget(gone: _pages > 0);
@@ -312,10 +358,9 @@ class StockDesk {
   Future<void> _settle(StockImport applied) async {
     stockVersion++;
     final StockResult? result = applied.result;
-    final Json? list =
-        _list ??
-        (_sent == null || _touched ? null : jsonOf(jsonDecode(_sent!.body)));
     if (_sent == null) return;
+    final Json? list =
+        _list ?? (_touched ? null : jsonOf(jsonDecode(_sent!.body)));
     settling = true;
     _tell();
     try {
@@ -324,11 +369,16 @@ class StockDesk {
           list != null &&
           isKept(list, (await _api.stockReceipt(result.receiptUuid)).lines);
       if (_disposed) return;
-      ours ? _finish(result) : differs = true;
+      if (ours) return _finish(result);
       _sent = null;
+      differs = true;
+      news = StockNews.differs;
+      unawaited(_keep());
     } on PartnerException {
       // Not to be found out: nothing is called done, the receipts show what there is
-      if (!_disposed) _finish(null);
+      if (_disposed) return;
+      news = StockNews.unread;
+      _finish(null);
     } finally {
       settling = false;
     }
@@ -337,6 +387,7 @@ class StockDesk {
   void _finish(StockResult? result) {
     done = result;
     stockVersion++;
+    _ingredients = null;
     _forget();
   }
 
@@ -347,10 +398,19 @@ class StockDesk {
     _tell();
   }
 
-  /// What is over is said on the page of the import only.
+  void newsRead() {
+    if (news == null) return;
+    news = null;
+    unawaited(_keep());
+    _tell();
+  }
+
+  /// What is over is said on the page of the import only, [news] in the section.
   void _leave() {
-    if (!_gone && !(_current?.isClosed ?? false) || _disposed) return;
-    _mark++;
+    if (!_gone && !(_current?.isClosed ?? false) || _isBusy || _disposed) {
+      return;
+    }
+    _act();
     _forget();
     _tell();
   }
@@ -371,7 +431,7 @@ class StockDesk {
     byLine = const <String, Map<String, String>>{};
     _first = null;
     _pictures.clear();
-    unawaited(_repo.keepDraft(branchId, null));
+    unawaited(_keep());
   }
 
   // --- what the phone keeps -----------------------------------------------------------------------------------------
@@ -382,20 +442,36 @@ class StockDesk {
     final Json? sent = jsonOf(draft['sent']);
     final String? body = stringOf(sent?['body']);
     final String? key = stringOf(sent?['key']);
-    _sent = body == null || key == null ? null : (body: body, key: key);
     _touched = boolOf(sent?['touched']);
+    if (body == null || key == null) return;
+    try {
+      jsonDecode(body);
+      _sent = (body: body, key: key);
+    } on FormatException {
+      // Damaged: nobody knows what was sent
+    }
   }
 
-  Future<void> _keep() => _repo.keepDraft(branchId, <String, Object?>{
-    'import': _current!.id,
-    'edits': _edits.toJson(),
-    if (_sent != null)
-      'sent': <String, Object?>{
-        'body': _sent!.body,
-        'key': _sent!.key,
-        'touched': _touched,
+  void _restoreNews(Json? draft) =>
+      news ??= StockNews.values.asNameMap()[draft?['news']];
+
+  Future<void> _keep() {
+    final StockImport? c = _current;
+    final Json draft = <String, Object?>{
+      'news': ?news?.name,
+      if (c != null && (!c.isClosed || _sent != null)) ...<String, Object?>{
+        'import': c.id,
+        'edits': _edits.toJson(),
+        if (_sent != null)
+          'sent': <String, Object?>{
+            'body': _sent!.body,
+            'key': _sent!.key,
+            'touched': _touched,
+          },
       },
-  });
+    };
+    return _repo.keepDraft(branchId, draft.isEmpty ? null : draft);
+  }
 
   // --- the photos ---------------------------------------------------------------------------------------------------
 
@@ -443,16 +519,20 @@ class StockDesk {
 
   /// Goes on with this one.
   Future<void> openWith(StockImport open) async {
-    _mark++;
+    _act();
     _attempt = null;
     if (_current?.id != open.id) {
       final Json? draft = await _repo.draft(branchId);
+      _restoreNews(draft);
+      _ingredients = null;
       _forget();
       _restore(draft, of: open.id);
     }
     done = null;
     _asked = true;
     await _take(open);
+    // What was kept of it is kept on
+    unawaited(_keep());
     _tell();
   }
 
@@ -493,7 +573,7 @@ class StockDesk {
   ) async {
     final int? id = _current?.id;
     if (_isBusy || id == null) return;
-    _mark++;
+    _act();
     busy = true;
     photoTrouble = null;
     _tell();
@@ -515,7 +595,7 @@ class StockDesk {
   Future<bool> discard() async {
     final int? id = _current?.id;
     if (id == null || _isBusy) return false;
-    _mark++;
+    _act();
     _leaving = true;
     try {
       await _api.discardStockImport(id);
@@ -560,12 +640,26 @@ class StockDesk {
     return first;
   }
 
-  /// The store's ingredients; none when they cannot be read: then a name is a new one.
-  Future<List<StockTarget>> ingredients() =>
-      _ingredients ??= _api.stockIngredients(branchId).catchError((Object _) {
-        _ingredients = null;
-        return const <StockTarget>[];
-      }, test: (Object e) => e is PartnerException);
+  /// The store's ingredients, as they were last when they cannot be read; none before the first time: then a name is a
+  /// new one.
+  Future<List<StockTarget>> ingredients() {
+    final DateTime now = _repo.now();
+    final DateTime? at = _ingredientsAt;
+    if (at == null || now.difference(at).abs() > ingredientsKept) {
+      _ingredients = null;
+    }
+    if (_ingredients == null) _ingredientsAt = now;
+    return _ingredients ??= _readIngredients();
+  }
+
+  Future<List<StockTarget>> _readIngredients() async {
+    try {
+      _known = await _api.stockIngredients(branchId);
+    } on PartnerException {
+      _ingredientsAt = null;
+    }
+    return _known;
+  }
 
   // --- into the stock -----------------------------------------------------------------------------------------------
 
@@ -582,13 +676,13 @@ class StockDesk {
       _refuse(const StockTrouble(StockTroubleKind.tooMany));
       return _tell();
     }
-    _mark++;
+    _act();
     sending = true;
     _tell();
     await _apply(list);
     sending = false;
     if (_disposed) return;
-    arm();
+    if (_pages == 0) _leave();
     _tell();
   }
 
@@ -716,6 +810,11 @@ class StockDesk {
           .firstWhere((StockRow r) => r.line.key == f.key)
           .target
           .name;
+      _ingredients = null;
+      final List<StockTarget> now = await ingredients();
+      if (_disposed) return;
+      _edits = _edits.withTargets(now);
+      _tally = null;
       if (await _again(list)) {
         _refuse(
           StockTrouble(StockTroubleKind.otherQuantity, name: name),
@@ -748,7 +847,7 @@ class StockDesk {
 
   void dispose() {
     _disposed = true;
-    _mark++;
+    _act();
     _timer?.cancel();
     _pictures.clear();
     unawaited(_changes.close());

@@ -662,6 +662,62 @@ void main() {
       await closeApp(t, w);
     });
 
+    testWidgets('other numbers are in the stock, and the app was closed: the '
+        'section says it until it is put away', (t) async {
+      final ShellWorld w = await ready(t);
+      w.server
+        ..fault('/apply', kind: FaultKind.lostAnswer)
+        ..override = (RequestOptions o) =>
+            _applied(w).isNotEmpty && o.method == 'GET'
+            ? const FakeResponse(503, null)
+            : null;
+      await tapKey(t, 'check-main');
+      await openLine(t, rowOf(w, 'Sabzi'));
+      await typeIn(t, 'sheet-quantity', '19');
+      await tapKey(t, 'sheet-save');
+      await closeApp(t, w);
+      w.server.override = null;
+
+      ShellWorld next = w.again();
+      await openApp(t, next);
+      await tapKey(t, 'nav-/stock');
+      expect(
+        find.descendant(
+          of: _key('stock-news'),
+          matching: find.textContaining('farq qiladi'),
+        ),
+        findsOneWidget,
+      );
+      expect(_key('stock-done'), findsNothing);
+      await tapKey(t, 'stock-news-close');
+      expect(_key('stock-news'), findsNothing);
+      await closeApp(t, next);
+      next = next.again();
+      await openApp(t, next);
+      await tapKey(t, 'nav-/stock');
+      expect(_key('stock-news'), findsNothing);
+      await closeApp(t, next);
+    });
+
+    testWidgets('no answer, and the receipt cannot be read: it is in the '
+        'stock, and the section says so', (t) async {
+      final ShellWorld w = await ready(t);
+      w.server
+        ..fault('/apply', kind: FaultKind.lostAnswer)
+        ..fault('/receipts/');
+      await tapKey(t, 'check-main');
+      expect(_key('stock-take'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: _key('stock-news'),
+          matching: find.textContaining('allaqachon omborga yozilgan'),
+        ),
+        findsOneWidget,
+      );
+      expect(_receipts(w), 1);
+      await closeApp(t, w);
+    });
+
     testWidgets('a colleague was quicker: said, no second receipt', (t) async {
       final ShellWorld w = await ready(t);
       final PartnerData other = w.server.data(
