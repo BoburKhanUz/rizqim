@@ -125,9 +125,10 @@ class LanPrinterTransport implements PrinterTransport {
       _answerOnce.remove(target);
     } else {
       if (reader.closed) throw _interrupted('printer bilan aloqa uzildi');
-      // Many printers take one client at a time
-      await reader.cancel();
+      // Many printers take one client at a time: the new connection waits until the printer lets go of this one
       await _close(socket);
+      await reader.ended.timeout(statusTimeout, onTimeout: () {});
+      await reader.cancel();
       // The full limit has passed already, unless the printer was known
       s = await _askAnew(once ? limit : connectTimeout);
       switch (s) {
@@ -283,6 +284,7 @@ class _Reader {
       onError: (Object _) => _wake(),
       onDone: () {
         _done = true;
+        _ended.complete();
         _wake();
       },
       cancelOnError: false,
@@ -292,6 +294,7 @@ class _Reader {
   late final StreamSubscription<Uint8List> _sub;
   final List<int> _buffer = <int>[];
   bool _done = false;
+  final Completer<void> _ended = Completer<void>();
   Completer<void>? _waiter;
 
   void _wake() {
@@ -302,6 +305,7 @@ class _Reader {
 
   /// Ulanish yopilgan yoki uzilgan.
   bool get closed => _done;
+  Future<void> get ended => _ended.future;
 
   void clear() => _buffer.clear();
 
