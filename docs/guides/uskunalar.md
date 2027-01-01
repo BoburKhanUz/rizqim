@@ -11,7 +11,7 @@ ro'yxat bo'yicha tekshirish — [HARDWARE_TEST.md](../HARDWARE_TEST.md).
 ## Mundarija
 
 1. [Qaysi uskuna nima bilan ishlaydi](#1-qaysi-uskuna-nima-bilan-ishlaydi)
-2. [Printer qo'shish (ega)](#2-printer-qoshish-ega)
+2. [Printer qo'shish (biznes egasi)](#2-printer-qoshish-biznes-egasi)
 3. [Printerni topish va sinash (kassa)](#3-printerni-topish-va-sinash-kassa)
 4. [Printer turlari bo'yicha](#4-printer-turlari-boyicha)
 5. [Kassa qutisi](#5-kassa-qutisi)
@@ -37,7 +37,7 @@ ro'yxat bo'yicha tekshirish — [HARDWARE_TEST.md](../HARDWARE_TEST.md).
 Chop etishni **kassaning o'zi** bajaradi (LAN yoki USB orqali), internet shart emas. Shuning uchun internet uzilsa ham sex oshxona cheki va
 schyot chiqaveradi, faqat qurilma va printer bir tarmoqda bo'lsin.
 
-## 2. Printer qo'shish (ega)
+## 2. Printer qo'shish (biznes egasi)
 
 **Hamkor paneli** → **Kassa sozlamalari** → **Printerlar** → **Printer qo'shish**. Batafsil maydonlar:
 [ega-pos-sozlash.md](ega-pos-sozlash.md#7-sexlar-va-printerlar).
@@ -136,7 +136,7 @@ Ofitsiant mehmon hisob so'raganda **Schyot so'rash** ni bosadi. Filialda **Schyo
 Rizqim schyotni o'zi tuzadi va kassa uni **o'zi chop etadi** — kassir hech narsani bosmaydi. Schyot **fiskal chek emas** ("Bu fiskal chek emas"):
 bu faqat mehmonga ko'rsatiladigan hisob. To'lovni kassir oladi, fiskal chekni to'lovdan keyin kassa chiqaradi.
 
-### Ega: sozlash
+### Biznes egasi: sozlash
 
 **Hamkor paneli** → **Kassa sozlamalari** → **Kassa sozlamalari** yorlig'i:
 
@@ -175,7 +175,7 @@ Endi:
   Ofitsiant yuborgan taomlarning sex oshxona chekini ham asosiy kassa chiqaradi.
 - **To'lov, chegirma, qaytarish va hisobni yopish faqat kassaning o'zida** (masofadan to'lov yo'q).
 - Internet qaytgach hammasi **tartib bilan Rizqimga o'zi yuboriladi**; takror buyurtma bo'lmaydi.
-- Xavfsizlik: ichki Wi-Fi'dagi xabarlar filial kaliti bilan himoyalangan; begona qurilma ulana olmaydi. Kalitni ega panelda yangilaydi (jurnalga yoziladi).
+- Xavfsizlik: ichki Wi-Fi'dagi xabarlar filial kaliti bilan himoyalangan; begona qurilma ulana olmaydi. Kalitni biznes egasi panelda yangilaydi (jurnalga yoziladi).
 
 ### Belgilar
 
@@ -189,7 +189,7 @@ Endi:
 
 ### Sozlash
 
-1. Ega hamkor panelida asosiy kassani tanlaydi: **Kassa sozlamalari** → **Ichki Wi-Fi** → **Asosiy kassa**. Tanlanmasa — chop etuvchi
+1. Biznes egasi hamkor panelida asosiy kassani tanlaydi: **Kassa sozlamalari** → **Ichki Wi-Fi** → **Asosiy kassa**. Tanlanmasa — chop etuvchi
    kassa, u ham bo'lmasa birinchi ulangan kassa (ofitsiant telefoni hech qachon asosiy kassa bo'lmaydi). Filialda bitta asosiy kassa bo'ladi. Kassaning
    o'zida **Sozlamalar** → **Ichki Wi-Fi** bo'limi holatni, IP, portni, ulangan qurilmalarni va qo'lda ulanish uchun QR'ni ko'rsatadi.
 2. Hamma qurilma bitta Wi-Fi'da bo'lsin (routerda "klientlar bir-birini ko'rmasin" / AP isolation **o'chiq**).

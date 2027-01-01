@@ -1,4 +1,4 @@
-# Hamkor paneli: ega va menejer uchun qo'llanma
+# Hamkor paneli: biznes egasi va menejer uchun qo'llanma
 
 Hamkor paneli (**Rizqim Hamkor**) — restoran egasi va menejeri uchun veb-sahifa. Kompyuterda yoki planshetda ishlaydi.
 Buyurtmalarni qabul qilasiz, menyuni yuritasiz, xodimlarni qo'shasiz, hisobotlarni ko'rasiz.
@@ -29,9 +29,9 @@ To'yxona va banket (**Tadbirlar**, paket va narxlar, to'lov qoidalari, hisobot) 
 ## 1. Kim nimani ko'radi
 
 Chap tomondagi menyuda faqat sizga ruxsat berilgan bo'limlar ko'rinadi. Bo'lim ko'rinmasa — sizda unga ruxsat yo'q.
-Ruxsatni ega beradi.
+Ruxsatni biznes egasi beradi.
 
-| Bo'lim | Ega | Menejer |
+| Bo'lim | Biznes egasi | Menejer |
 |---|:-:|:-:|
 | Bosh sahifa | ha | ha |
 | Buyurtmalar | ha | ha |
@@ -52,8 +52,8 @@ Ruxsatni ega beradi.
 Muhim:
 
 - Menejer filialga biriktirilgan bo'lsa, u faqat o'z filialidagi buyurtmalar, xodimlar va qurilmalarni ko'radi.
-- Panel ega va menejer uchun mo'ljallangan. Kassir, ofitsiant, oshpaz va kuryer uchun alohida ilovalar bor.
-- Ruxsatlar lavozimga qarab beriladi. Ega ularni **Ruxsatlar** bo'limida o'zgartirishi mumkin (masalan, menejerga Moliyani ko'rishni berish).
+- Panel biznes egasi va menejer uchun mo'ljallangan. Kassir, ofitsiant, oshpaz va kuryer uchun alohida ilovalar bor.
+- Ruxsatlar lavozimga qarab beriladi. Biznes egasi ularni **Ruxsatlar** bo'limida o'zgartirishi mumkin (masalan, menejerga Moliyani ko'rishni berish).
   Shunda menyuda yangi bo'lim paydo bo'ladi. [Ruxsatlar](#ruxsatlar-xodim-nimani-ozi-qiladi) haqida pastda.
 - Menyuni menejer hozircha faqat ko'radi (keyinchalik o'zgarishi mumkin).
 
@@ -70,9 +70,9 @@ Parol yo'q. Telefon raqamingizga SMS kod keladi.
 Kod kelmasa, 60 soniya kuting va **Kodni qayta yuborish** tugmasini bosing. Raqam xato yozilgan bo'lsa, **Raqamni o'zgartirish** ni bosing.
 Juda ko'p urinsangiz, "Juda ko'p urinish" xabari chiqadi. Biroz kutib, qayta urining.
 
-**Qaysi raqam bilan kirasiz?** Faqat "kirish raqami" sifatida yozilgan raqam bilan. Ega uchun bu — restoran ochilganda yozilgan raqam.
-Boshqa xodimlar uchun — [Xodimlar](#7-xodimlar) bo'limida egasi yozgan raqam. Raqamingiz xodim sifatida topilmasa,
-panel sababini yozadi. Ega bilan bog'laning.
+**Qaysi raqam bilan kirasiz?** Faqat "kirish raqami" sifatida yozilgan raqam bilan. Biznes egasi uchun bu — restoran ochilganda yozilgan raqam.
+Boshqa xodimlar uchun — [Xodimlar](#7-xodimlar) bo'limida biznes egasi yozgan raqam. Raqamingiz xodim sifatida topilmasa,
+panel sababini yozadi. Biznes egasi bilan bog'laning.
 
 **Ikki restoranda ishlasangiz.** Bitta raqam bir nechta restoranda bo'lsa, kodni kiritgandan keyin **Qaysi hisobga kirasiz?**
 ro'yxati chiqadi. Restoran nomi, lavozim va filialga qarab kerakli qatorni bosing. Notanish restoranni tanlamang.
@@ -87,7 +87,7 @@ turib qolgan varaqdan chiqsangiz ham).
 
 Sahifaning yuqorisida:
 
-- **Filial** — qaysi filial bilan ishlayotganingiz. Ega va filialsiz menejer **Barcha filiallar** yoki bitta filialni tanlaydi.
+- **Filial** — qaysi filial bilan ishlayotganingiz. Biznes egasi va filialsiz menejer **Barcha filiallar** yoki bitta filialni tanlaydi.
   Tanlov shu brauzerda eslab qolinadi. Filialga biriktirilgan menejerda **Filialingiz: ...** deb yoziladi, tanlab bo'lmaydi.
   Buyurtmalar, hisobotlar, stop-list, qozon va taomning **Filiallar** bo'limi tanlangan filialga qarab ishlaydi. **Barcha filiallar**
   tanlangan bo'lsa, stop-list, qozon va **Filiallar** bo'limi sahifaning o'zida filialni so'raydi.
@@ -236,7 +236,7 @@ Buyurtma tafsilotida kuryer ismi ko'rinadi.
 - **RIZQIM yetkazadi** (hududingizda RIZQIM kuryerlari ishlayotgan bo'lsa **Kim yetkazadi** da chiqadi): oldindan to'langan buyurtmani qabul qilganingizda
   RIZQIM kuryeri o'zi qidiriladi, siz hech narsa bosmaysiz. Kartochkada bir qator turadi: "RIZQIM kuryeri qidirilmoqda", topilsa "RIZQIM kuryeri: Jasur, +998…".
   Ovqat pishgach odatdagidek **Tayyor** ni bosing. 3 daqiqada kuryer topilmasa yoki u kech qolsa "Kuryer topilmadi, o'zingiz yetkazing" deb chiqadi va
-  menejer bilan egaga xabar boradi: buyurtmani o'zingiz olib borasiz, yetkazish haqi sizda qoladi. Naqd buyurtmani doim o'zingiz yetkazasiz.
+  menejer bilan biznes egasiga xabar boradi: buyurtmani o'zingiz olib borasiz, yetkazish haqi sizda qoladi. Naqd buyurtmani doim o'zingiz yetkazasiz.
   Ba'zan kuryer ovqatni olgan, lekin telefonida internet bo'lmagan bo'ladi: unda "RIZQIM kuryeri ovqatni oldi, o'zingiz yetkazmang" degan xabar keladi.
   Kutgingiz kelmasa, buyurtma tayyor bo'lgach **Yo'lga chiqdi** ni bosib o'zingiz olib ketavering. Mijoz to'laydigan narx o'zgarmaydi.
 - Umuman yetkazmasangiz: **Sozlamalar → Restoran → Kim yetkazadi → Faqat olib ketish**. Mijoz o'zi olib ketadi yoki taksi yuboradi;
@@ -261,14 +261,14 @@ buyurtmani o'zgartirgan. Ro'yxat o'zi yangilanadi, qayta urining.
 
 ### Shikoyatlar
 
-Mijoz buyurtma ustidan shikoyat yuborsa, restoranning buyurtmalar chatiga va menejerlarga xabar keladi (menejer bo'lmasa — egaga),
+Mijoz buyurtma ustidan shikoyat yuborsa, restoranning buyurtmalar chatiga va menejerlarga xabar keladi (menejer bo'lmasa — biznes egasiga),
 panel menyusida esa **Shikoyatlar** yonida javob kutayotganlar soni ko'rinadi. Bo'limni oching: javobsizlari tepada turadi. Javobni
 yozib **Javob yuborish**ni bosing — u mijozga darhol boradi. Mijoz javobdan qoniqmasa, shikoyatni RIZQIM'ga yuborishi mumkin; shundan
 keyin javob yozib bo'lmaydi, RIZQIM qarori shu yerda ko'rinadi. Javob yozish uchun buyurtmalarni boshqarish ruxsati kerak.
 
 ## 5. Menyu
 
-**Menyu** bo'limida ikkita ro'yxat bor: **Taomlar** va **Qo'shimchalar**. Menyuni faqat ega o'zgartiradi.
+**Menyu** bo'limida ikkita ro'yxat bor: **Taomlar** va **Qo'shimchalar**. Menyuni faqat biznes egasi o'zgartiradi.
 O'zgartirish ruxsati bo'lmasa, tepada "Sizda menyuni o'zgartirish ruxsati yo'q: faqat ko'rish mumkin." yozuvi chiqadi.
 
 ### Taom qo'shish
@@ -409,14 +409,14 @@ Qidiruv: ism, telefon yoki xodim kodi. **Barcha lavozimlar** ro'yxati lavozim bo
 
 | Lavozim | Nima qiladi |
 |---|---|
-| **Ega** | Hamma narsa. Egani o'zgartirib bo'lmaydi |
+| **Biznes egasi** | Hamma narsa. Biznes egasini o'zgartirib bo'lmaydi |
 | **Menejer** | Buyurtmalar, stop-list, qozon, xodimlar PIN'i, qurilmalar, hisobotlar |
 | **Kassir** | Kassa: buyurtma va to'lov qabul qilish |
 | **Ofitsiant** | Zal buyurtmalari |
 | **Oshpaz** | Oshxona ekrani, qozon |
 | **Kuryer** | Yetkazish |
 
-Lavozimni faqat o'zingizdan past darajada bera olasiz. Ega menejer qo'sha oladi, menejer esa kassir, ofitsiant, oshpaz va kuryer qo'shadi.
+Lavozimni faqat o'zingizdan past darajada bera olasiz. Biznes egasi menejer qo'sha oladi, menejer esa kassir, ofitsiant, oshpaz va kuryer qo'shadi.
 Boshqacha qilib bo'lmaydi.
 
 ### Xodim qo'shish
@@ -435,7 +435,7 @@ Ro'yxatdagi belgilar: **SMS bilan kiradi** yoki **Kirish raqami yo'q**; **PIN bo
 
 ### Lavozimni o'zgartirish
 
-Faqat ega qila oladi: qator ichidagi lavozim tugmasini (qalqon belgisi) bosing, yangi lavozim va filialni tanlang. Ega o'z lavozimini o'zgartira olmaydi.
+Faqat biznes egasi qila oladi: qator ichidagi lavozim tugmasini (qalqon belgisi) bosing, yangi lavozim va filialni tanlang. Biznes egasi o'z lavozimini o'zgartira olmaydi.
 
 Ish haqi har kun o'sha kungi lavozim bo'yicha hisoblanadi, lavozim davr o'rtasida o'zgarsa ham:
 [Choy puli va ish haqi](choy-puli-va-ish-haqi.md#davr-ortasida-lavozimi-ozgargan-xodim).
@@ -457,7 +457,7 @@ PIN — 4 dan 6 gacha raqam. Xodim kassa yoki oshxona planshetiga shu PIN bilan 
 PIN'ni olib tashlash: **PINni o'chirish** → **Ha, o'chirish**. Xodim yangi PIN qo'yilguncha qurilmaga kira olmaydi.
 PIN almashsa yoki o'chirilsa, xodim kassadan darhol chiqariladi.
 
-PIN faqat ega, menejer, kassir, ofitsiant va oshpaz uchun. Menejer PIN'ni o'z filialidagi o'zidan past xodimlarga va o'ziga qo'ya oladi.
+PIN faqat biznes egasi, menejer, kassir, ofitsiant va oshpaz uchun. Menejer PIN'ni o'z filialidagi o'zidan past xodimlarga va o'ziga qo'ya oladi.
 
 ### Kirish telefoni va nega uni o'zgartirib bo'lmaydi
 
@@ -483,7 +483,7 @@ Har bir o'zgarish harakatlar jurnaliga yoziladi.
 
 ### Xodimni o'chirish
 
-Qatordagi chiqindi savat belgisi → **O'chirish**. Xodim restorandan olib tashlanadi va ilovalarga kira olmaydi. Buni faqat ega qiladi.
+Qatordagi chiqindi savat belgisi → **O'chirish**. Xodim restorandan olib tashlanadi va ilovalarga kira olmaydi. Buni faqat biznes egasi qiladi.
 
 Xodimga to'lanmagan ish haqi bo'lsa, oyna buni aytadi: yopilgan hisob-kitobdagi to'lanmagan summa va hali yopilgan hisob-kitobga
 kirmagan ishlagan kunlari, kuryerning to'lanmagan yetkazish haqi. O'chirishga bu xalaqit bermaydi: ishlagan kunlari hisob-kitobda va umumiy choy pulini bo'lishda o'sha paytdagi
@@ -491,7 +491,7 @@ ismi va lavozimi bilan qoladi, pulini keyin ham to'laysiz (qarang: [Choy puli va
 
 ### Ruxsatlar: xodim nimani o'zi qiladi
 
-Faqat ega ko'radi. **Ruxsatlar** bo'limida har bir lavozim (Menejer, Kassir, Ofitsiant, Oshpaz, Kuryer) uchun oddiy tilda yozilgan ro'yxat turadi, masalan
+Faqat biznes egasi ko'radi. **Ruxsatlar** bo'limida har bir lavozim (Menejer, Kassir, Ofitsiant, Oshpaz, Kuryer) uchun oddiy tilda yozilgan ro'yxat turadi, masalan
 "Pulni qaytarish — mijozga pulni qaytaradi". Tugmani yoqsangiz, xodim bu ishni o'zi qiladi; o'chirsangiz, kassa menejer PIN'ini so'raydi.
 O'zgarish darhol saqlanadi. Pul bilan bog'liq ishlar (pulni qaytarish, bekor qilish, chegirma, kassadan pul chiqarish) alohida belgilangan va ruxsat berishdan
 oldin tizim so'raydi. O'zgargan qator **O'zgartirilgan** deb belgilanadi, **Standartga qaytarish** tugmasi uni Rizqim'ning standart holatiga qaytaradi.
@@ -552,7 +552,7 @@ qo'shimcha to'lanadi; to'lanmagan hisob-faktura sababli sozlamalar yopilganda es
 
 ### Fast food: qadoq, oldindan buyurtma, stiker va 24/7
 
-Fast food va qahvaxona turidagi filialda **Kassa sozlamalari** da qo'shimcha yorliqlar bor (imkoniyat yoqilgan bo'lsa; faqat ega):
+Fast food va qahvaxona turidagi filialda **Kassa sozlamalari** da qo'shimcha yorliqlar bor (imkoniyat yoqilgan bo'lsa; faqat biznes egasi):
 
 - **Qadoq qoidalari** — olib ketish va yetkazishda paket yoki idish qatorini o'zi qo'shish (nomi, narxi, MXIK);
 - **Oldindan buyurtma** — mijoz olib ketish vaqtini tanlashi: eng kam muddat, vaqt qadami, necha kun oldin, tayyorlash vaqti;
@@ -565,9 +565,9 @@ Hammasi qadamma-qadam: [fast-food.md](fast-food.md). Imkoniyatlarni **Filial tur
 
 ### Nasiya eslatmasi
 
-Ega **Kassa sozlamalari** da filialni tanlab, **Nasiya eslatmasi (Telegram)** ni yoqadi (standart: o'chiq) va
+Biznes egasi **Kassa sozlamalari** da filialni tanlab, **Nasiya eslatmasi (Telegram)** ni yoqadi (standart: o'chiq) va
 **Eslatmalar oralig'i (kun)** ni belgilaydi (1 dan 30 gacha, standart 3). Keyin **Nasiya** sahifasida qarzdor qatorida
-**Eslatma yuborish** ni bosing (ega va menejer; kassirga **Ruxsatlar** sahifasida ruxsat beriladi): matn ko'rinadi,
+**Eslatma yuborish** ni bosing (biznes egasi va menejer; kassirga **Ruxsatlar** sahifasida ruxsat beriladi): matn ko'rinadi,
 **Telegramga yuborish** yuboradi. Telegrami yo'q yoki faqat telefoni bor qarzdorga **Matndan nusxa olish** bilan matnni
 o'zingiz yuborasiz; pullik SMS yuborilmaydi. Eslatma faqat qo'lda, 09:00-21:00 da yuboriladi, restoranga kuniga 50 tagacha.
 Filialda o'chirilgan bo'lsa, yuborish tugmasi chiqmaydi, nusxa olish qoladi. Mijoz xabardagi tugma bilan eslatmalarni
@@ -613,7 +613,7 @@ Vaqtni tanlaysiz: 15 daqiqa, 30 daqiqa, 1 soat, 2 soat yoki **Filial yopilguncha
 
 ### Javobsiz buyurtma uchun SMS (hamkor ilovasi)
 
-Yangi buyurtmaga 3 daqiqa hech kim javob bermasa, SMS boradi: avval **egaga**, keyin **qo'shimcha raqamlarga** (ko'pi 2 ta), keyin
+Yangi buyurtmaga 3 daqiqa hech kim javob bermasa, SMS boradi: avval **biznes egasiga**, keyin **qo'shimcha raqamlarga** (ko'pi 2 ta), keyin
 **menejerlarga**, jami ko'pi bilan 3 ta raqamga. Har filialning sozlamasi alohida, telefondagi ilovada: **Javobsiz buyurtma uchun SMS**.
 
 - Qo'shimcha raqam qo'shishda shu raqamga SMS kod boradi: raqam egasi kodni sizga aytishi kerak. Raqamlar qisqartirib
@@ -621,12 +621,12 @@ Yangi buyurtmaga 3 daqiqa hech kim javob bermasa, SMS boradi: avval **egaga**, k
 - SMS ni o'chirsangiz, **hech kimga** bormaydi, sizga ham. Ilovadagi signal ishlayveradi, lekin telefonda internet bo'lmasa
   buyurtmadan xabar yetmasligi mumkin.
 
-### Boshqa maydonlar (ega)
+### Boshqa maydonlar (biznes egasi)
 
 **Telefon**, **Manzil**, **Viloyat**, **Tuman**, **Kenglik** / **Uzunlik** (xaritadagi nuqta; Yandex yoki Google xaritasida nuqtani bosib olinadi),
 **Yetkazish radiusi**.
 
-### Filial qo'shish va o'chirish (faqat ega)
+### Filial qo'shish va o'chirish (faqat biznes egasi)
 
 - **Filial qo'shish** — yangi filial formasi.
 - Chiqindi savat belgisi — filialni o'chiradi. Buyurtmalari bor filial yoki restoranning yagona filialini o'chirib bo'lmaydi.
@@ -638,7 +638,7 @@ Menejer faqat o'z filialining ma'lumotlarini va ish vaqtini o'zgartiradi.
 
 ## 10. Yetkazish hududlari
 
-Faqat ega uchun. Hudud — xaritada chizib belgilangan joy, uning o'z yetkazish narxi va shartlari bor.
+Faqat biznes egasi uchun. Hudud — xaritada chizib belgilangan joy, uning o'z yetkazish narxi va shartlari bor.
 Hudud chizilmaguncha yetkazish filial radiusi va restoran narxi bilan ishlaydi. Birinchi hududni chizgan zahoti narx hududlar bo'yicha hisoblana boshlaydi.
 
 ### Yetkazish narxi usuli
@@ -707,7 +707,7 @@ sex ortda qolayotganini shu yerdan ko'rasiz: [fast-food.md](fast-food.md#11-tayy
 - **Hafta kuni va soat bo'yicha band vaqt**: kunlar × 24 soat jadvali; katakda shu soatda joylashtirilgan buyurtmalar soni, rang to'qroq bo'lsa band. Katak ustiga olib borsangiz ("Juma, 19:00: 9 ta buyurtma") yoziladi.
 - **Filiallar**: faqat bir nechta filial bo'lsa chiqadi. Har filial uchun buyurtmalar, tushum, o'rtacha chek, bekor qilish ulushi, **Tayyorlashni boshlash** (qabul qilingandan tayyorlash boshlangunga qadar) va yetkazish vaqti; solishtirish yoqilgan bo'lsa tushum farqi ham.
 - **Bekor qilishlar**: bekor qilingan buyurtmalar soni, yo'qotilgan tushum, sabablar (sodir bo'lganlari), kim bekor qilgani, to'lanmay o'zi bekor bo'lgan onlayn buyurtmalar va qisman qaytarishlar.
-- **Xizmat sifati** (faqat Telegram va mobil buyurtmalar): qabul qilish ulushi va vaqti, **Tayyor bo'lguncha** (qabul qilingandan tayyor bo'lgunga qadar), baho. "Restoran yopiq turgan vaqt" qatori daqiqalarni ikkiga bo'lib ko'rsatadi: shundan **egasi tomonidan** (ochiq/yopiq tugmasi, filial pauzasi) va **platforma tomonidan** (to'xtatish, qarz bloki). Hisob jurnal boshlanishidan keyin boshlangan bo'lsa, tagida "Hisob shu kundan boshlab: ..." yoziladi. Davr jurnaldan oldin tugagan bo'lsa, qatorda **Ma'lumot yo'q** turadi.
+- **Xizmat sifati** (faqat Telegram va mobil buyurtmalar): qabul qilish ulushi va vaqti, **Tayyor bo'lguncha** (qabul qilingandan tayyor bo'lgunga qadar), baho. "Restoran yopiq turgan vaqt" qatori daqiqalarni ikkiga bo'lib ko'rsatadi: shundan **restoran egasi tomonidan** (ochiq/yopiq tugmasi, filial pauzasi) va **platforma tomonidan** (to'xtatish, qarz bloki). Hisob jurnal boshlanishidan keyin boshlangan bo'lsa, tagida "Hisob shu kundan boshlab: ..." yoziladi. Davr jurnaldan oldin tugagan bo'lsa, qatorda **Ma'lumot yo'q** turadi.
 
 Har blok tagida **Asos** yozilgan: raqamlar qaysi sanaga qarab hisoblangani. Buyurtma bloklari buyurtma joylashtirilgan sana va soat (restoran vaqti) bo'yicha; qisman qaytarishlar — qaror qilingan sana bo'yicha va tushumdan ayirilmaydi; **Soatlik** va **Kunlik** bo'limlari — to'lov/kassa smenasi bo'yicha. Shu sababli bu bo'limlardagi tushum raqami bir-biriga aynan teng bo'lmasligi mumkin: ularni bir narsa deb solishtirmang.
 
@@ -723,7 +723,7 @@ Har blokda **CSV** va **XLSX** tugmalari: fayl shu davr va filial bo'yicha yukla
 - **Yangi mijozlar keyingi oylarda qaytadimi** (jadval): qator — restoranda birinchi buyurtma oyi, ustun — shundan keyingi oy, katak — o'sha oyda yana buyurtma bergan mijozlar foizi (rang to'qroq bo'lsa, ko'proq qaytgan). Oylar sonini 6 dan 24 gacha tanlash mumkin. Mijozi kam qatorda foiz keskin o'zgaradi: bitta mijoz ham katta farq qiladi.
 - **Doimiy mijozlar**: butun vaqt bo'yicha eng ko'p buyurtma bergan 20 tagacha mijoz (kamida 2 ta buyurtma): qisqartirilgan ism ("Aziz R."), yashirilgan telefon, buyurtmalar, tushum, oxirgi buyurtma. Yuqori paneldan bitta filial tanlansa, bu jadval chiqmaydi (u butun restoranniki). Yuklab olinadigan faylda telefon umuman yo'q.
 
-**—** (chiziqcha) degani "bu son hisoblanmagan yoki ko'rsatib bo'lmaydi": 0 emas. Chiziqcha ikki holatda chiqadi: (1) tungi hisob hali bir marta ham bajarilmagan (yangi va qaytgan mijozlar ertasiga chiqadi), (2) siz bitta filialga biriktirilgan menejersiz: yangi va qaytgan mijoz butun restoranning birinchi buyurtmasiga qarab aniqlanadi, shuning uchun bu sonlar sizga ko'rsatilmaydi. Ega yuqori paneldan filial tanlasa, chiziqcha chiqmaydi: raqamlar shu filial bo'yicha, yangi va qaytgan mijoz esa baribir butun restoran bo'yicha aniqlanadi, doimiy mijozlar ro'yxati yashirin turadi. "30 kunda qaytgan" ustunidagi chiziqcha — 30 kun hali o'tmagan yoki yangi mijoz yo'q. Qaytish jadvali va **Buyurtmagacha yo'l** butun restoran uchun: filialga biriktirilgan menejer "Bu hisobot butun restoran uchun: uni faqat egasi yoki butun restoran menejeri ko'ra oladi." izohini ko'radi (**Buyurtmagacha yo'l**ga filial tanlovi ta'sir qilmaydi). Kassaga PIN bilan kirilganda bu hisobotlar ko'rinmaydi: panelga o'z hisobingiz bilan kiring.
+**—** (chiziqcha) degani "bu son hisoblanmagan yoki ko'rsatib bo'lmaydi": 0 emas. Chiziqcha ikki holatda chiqadi: (1) tungi hisob hali bir marta ham bajarilmagan (yangi va qaytgan mijozlar ertasiga chiqadi), (2) siz bitta filialga biriktirilgan menejersiz: yangi va qaytgan mijoz butun restoranning birinchi buyurtmasiga qarab aniqlanadi, shuning uchun bu sonlar sizga ko'rsatilmaydi. Biznes egasi yuqori paneldan filial tanlasa, chiziqcha chiqmaydi: raqamlar shu filial bo'yicha, yangi va qaytgan mijoz esa baribir butun restoran bo'yicha aniqlanadi, doimiy mijozlar ro'yxati yashirin turadi. "30 kunda qaytgan" ustunidagi chiziqcha — 30 kun hali o'tmagan yoki yangi mijoz yo'q. Qaytish jadvali va **Buyurtmagacha yo'l** butun restoran uchun: filialga biriktirilgan menejer "Bu hisobot butun restoran uchun: uni faqat biznes egasi yoki butun restoran menejeri ko'ra oladi." izohini ko'radi (**Buyurtmagacha yo'l**ga filial tanlovi ta'sir qilmaydi). Kassaga PIN bilan kirilganda bu hisobotlar ko'rinmaydi: panelga o'z hisobingiz bilan kiring.
 
 Mijoz hisobi har tunda yangilanadi, shuning uchun bugungi buyurtmalar ertasiga qo'shiladi. Bu ma'lumot **statistika yoqilgandan keyingina** paydo bo'ladi: undan oldin **"Statistika hali yig'ilmayapti"** yozuvi turadi, bu xato emas. **CSV** va **XLSX** tugmalari hisobotni (davr bo'yicha) va qaytish jadvalini yuklaydi.
 
@@ -749,7 +749,7 @@ Juda tez-tez yuklasangiz (daqiqada 6 ta, kuniga 100 ta), biroz kutish kerak.
 
 ## 12. Moliya
 
-Moliya bo'limi egaga ochiq (menejerga ega ruxsat bersa). Balans, pul yechish va to'ldirish tugmalari faqat egaga ko'rinadi.
+Moliya bo'limi biznes egasiga ochiq (menejerga biznes egasi ruxsat bersa). Balans, pul yechish va to'ldirish tugmalari faqat biznes egasiga ko'rinadi.
 
 - **Hamyon** — Rizqim sizga to'laydigan mablag'. Hamyonda doim **minimal qoldiq** qolishi kerak (sahifada yozilgan).
 - **Qarz hisobi** — Rizqim oldidagi qarz (komissiya, obuna). Manfiy bo'lsa, oldindan to'langan. **Kredit limiti** va **Komissiya** foizi ham shu yerda.
@@ -789,7 +789,7 @@ ko'rsatadi.
 bilan CSV — 200 000, XLSX — 100 000 yozuvni sig'diradi, ko'p bo'lsa davrni qisqartiring). **Chop etish sahifasi** — aktning
 toza ko'rinishi, **Chop etish** tugmasi bilan. Agar yozuvlar o'zini isbotlamasa, akt raqamsiz "Bu davr uchun akt
 tayyorlanmadi" xabarini beradi — RIZQIM jamoasi o'zi xabardor bo'ladi. Akt ma'lumot uchun, rasmiy solishtirma dalolatnoma
-emas. Uni ega va ega Moliya ruxsatini bergan, filialga biriktirilmagan menejer ko'radi; filialga biriktirilgan xodimga
+emas. Uni biznes egasi va biznes egasi Moliya ruxsatini bergan, filialga biriktirilmagan menejer ko'radi; filialga biriktirilgan xodimga
 "Davr akti faqat butun restoran uchun" deb yoziladi (panelda tab ko'rinmaydi).
 
 ### Tarif va hisob-fakturalar
@@ -877,10 +877,10 @@ kampaniyalaringizni ko'rsatadi. Ko'rish uchun hisobotlarni ko'rish ruxsati kerak
 | **Ma'lumot yuklanmadi** | Internetni tekshiring, **Qayta urinish** ni bosing |
 | **Xatolik yuz berdi. Qayta urinib ko'ring.** (butun sahifa o'rnida) | Sahifa ochilmay qoldi. **Qayta urinish** ni bosing. Panel shu xatoni (ism, telefon va tokensiz) platforma jamoasiga o'zi yuboradi, siz hech narsa yozishingiz shart emas |
 | **Serverga ulanib bo'lmadi** | Internetni tekshiring. Biroz kutib qayta urining |
-| **Bu amal uchun ruxsatingiz yo'q** | Bu ishni sizning lavozimingiz qila olmaydi. Ega bilan gaplashing |
-| **Bu hisob uchun panelga kirish yo'q** | Panel faqat ega va menejer uchun. Boshqa raqam bilan kiring |
+| **Bu amal uchun ruxsatingiz yo'q** | Bu ishni sizning lavozimingiz qila olmaydi. Biznes egasi bilan gaplashing |
+| **Bu hisob uchun panelga kirish yo'q** | Panel faqat biznes egasi va menejer uchun. Boshqa raqam bilan kiring |
 | **Juda ko'p urinish** | 1–2 daqiqa kuting |
-| SMS kelmayapti | 60 soniya kuting, **Kodni qayta yuborish**. Raqam kirish raqami sifatida yozilganini egadan so'rang |
+| SMS kelmayapti | 60 soniya kuting, **Kodni qayta yuborish**. Raqam kirish raqami sifatida yozilganini biznes egasidan so'rang |
 | Yangi buyurtma ovozi yo'q | Sahifani bir marta bosing. Karnay belgisi yoqilganini tekshiring. Brauzer ovozni bloklamaganini ko'ring |
 | Buyurtma o'zi chiqmayapti | **Jonli** o'rniga "Har 15 soniyada yangilanadi" yozilgan bo'lsa, kuting — ro'yxat baribir yangilanadi |
 | Menyu bo'limi yo'q | Sizda menyuni ko'rish ruxsati yo'q |

@@ -1,6 +1,6 @@
 # To'yxona va banket: zalni band qilish, zaklad, ishlab chiqarish varag'i, yakuniy hisob
 
-Bu qo'llanma to'yxona, banket zali va katta tadbirlar (to'y, osh, tug'ilgan kun, korporativ) bilan ishlaydiganlar uchun. Ega, menejer va kassir uchun.
+Bu qo'llanma to'yxona, banket zali va katta tadbirlar (to'y, osh, tug'ilgan kun, korporativ) bilan ishlaydiganlar uchun. Biznes egasi, menejer va kassir uchun.
 
 Tadbir shunday yuradi: **zalni band qilish → shartnoma va narxlarni muzlatish → zaklad → oraliq to'lovlar → ishlab chiqarish varag'i → tadbir kuni → yakuniy hisob → qoldiqni to'lash.** Pul qismi (zaklad, oraliq to'lov, yakuniy chek, bekor qilish) kassada, sozlash va hisobotlar hamkor panelida.
 
@@ -33,9 +33,9 @@ Boshqa qo'llanmalar:
 
 ## 1. Qaysi imkoniyat nimani yoqadi
 
-Egasi filial turini **Kassa sozlamalari** → **Filial turi** da tanlaydi. **To'yxona, banket** turida **Banket va tadbirlar** imkoniyati o'zi yoqiladi; boshqa filial turida uni alohida yoqish mumkin. Imkoniyat Pro tarifda; tarifda yo'q bo'lsa yonida "Asosiy tarifda bor" kabi yozuv turadi ([hamkor-panel.md](hamkor-panel.md#tarif-va-tolov-sahifasi)).
+Biznes egasi filial turini **Kassa sozlamalari** → **Filial turi** da tanlaydi. **To'yxona, banket** turida **Banket va tadbirlar** imkoniyati o'zi yoqiladi; boshqa filial turida uni alohida yoqish mumkin. Imkoniyat Pro tarifda; tarifda yo'q bo'lsa yonida "Asosiy tarifda bor" kabi yozuv turadi ([hamkor-panel.md](hamkor-panel.md#tarif-va-tolov-sahifasi)).
 
-Kim nima qiladi (ruxsat `banquets.manage`: menejer va ega):
+Kim nima qiladi (ruxsat `banquets.manage`: menejer va biznes egasi):
 
 | Ish | Qayerda | Ruxsat |
 |---|---|---|
@@ -47,7 +47,7 @@ Kim nima qiladi (ruxsat `banquets.manage`: menejer va ega):
 | Ishlab chiqarish varag'ini ko'rish | panel va kassa | menejer, kassir, oshxona (`kitchen.manage`) |
 | Shartnoma (ism va telefon bor) | panel va kassa | faqat `banquets.manage` |
 
-Butun restoranga tegishli tadbir sozlamalarini (paketlar, qo'shimchalar, to'lov va bekor qilish qoidalari, shartnoma shabloni) faqat ega yoki filialga biriktirilmagan menejer o'zgartiradi. Filial menejeri ularni ko'radi, lekin o'zgartira olmaydi; zal ijarasi narxlari bundan mustasno, ularni filial menejeri o'z zallari uchun o'zgartiradi.
+Butun restoranga tegishli tadbir sozlamalarini (paketlar, qo'shimchalar, to'lov va bekor qilish qoidalari, shartnoma shabloni) faqat biznes egasi yoki filialga biriktirilmagan menejer o'zgartiradi. Filial menejeri ularni ko'radi, lekin o'zgartira olmaydi; zal ijarasi narxlari bundan mustasno, ularni filial menejeri o'z zallari uchun o'zgartiradi.
 
 ## 2. Sozlash: zallar, vaqtlar, paketlar, qo'shimchalar, ijara
 
@@ -184,7 +184,7 @@ Mijoz bank orqali o'tkazgan pul:
 
 Bu to'lov **smenaga tushmaydi va chek chiqmaydi** (hisob-faktura Rizqimdan tashqarida). U to'langan summaga kiradi va yakuniy chekda zaklad kabi oldindan to'lov sifatida ayiriladi.
 
-Har bir o'tkazma haqida egasiga Telegram xabari boradi (summa va to'lov topshirig'i). Bir to'lov topshirig'ini bitta tadbirga ikki marta yozib bo'lmaydi. Xato yozilgan o'tkazmani **Pul harakatlari** jadvalida **Bekor qilish** (sabab bilan) orqali bekor qiling: qator yana to'lanmagan bo'ladi, egasiga xabar boradi; boshqa hech narsa to'lanmagan bo'lsa, tadbir yana bron holatiga qaytadi. Kassada PIN bilan kirilganda o'tkazma yozilmaydi.
+Har bir o'tkazma haqida restoran egasiga Telegram xabari boradi (summa va to'lov topshirig'i). Bir to'lov topshirig'ini bitta tadbirga ikki marta yozib bo'lmaydi. Xato yozilgan o'tkazmani **Pul harakatlari** jadvalida **Bekor qilish** (sabab bilan) orqali bekor qiling: qator yana to'lanmagan bo'ladi, restoran egasiga xabar boradi; boshqa hech narsa to'lanmagan bo'lsa, tadbir yana bron holatiga qaytadi. Kassada PIN bilan kirilganda o'tkazma yozilmaydi.
 
 **Yakuniy hisobdan keyin.** Yakuniy hisob (schyot) chiqqandan keyin to'lov jadvali yopiladi: qatorlarni o'zgartirish, qator to'lovi va bank o'tkazmasini yozish yoki bekor qilish mumkin emas. Qoldiq faqat yakuniy schyotda kassada naqd, karta yoki QR bilan to'lanadi. Mijoz qoldiqni bank orqali o'tkazmoqchi bo'lsa, o'tkazmani **yakuniy hisobdan oldin** yozing — keyin qoldiqni bank o'tkazmasi bilan to'lab bo'lmaydi.
 
@@ -317,7 +317,7 @@ Ushlab qolingan qism uchun **"Bekor qilish haqi"** sotuv cheki chiqadi (to'lovi 
 
 ### Menejer summani o'zgartirsa
 
-Menejer ushlab qolinadigan summani qoidadan **farqli** qo'yishi mumkin (**Ushlab qolinadigan summani o'zgartirish**): bunda **sabab** yozish shart, menejer tasdig'i kerak bo'lishi mumkin. Egasiga Telegramga alohida qator bilan xabar boradi ("qoida bo'yicha ... edi, menejer o'zgartirdi").
+Menejer ushlab qolinadigan summani qoidadan **farqli** qo'yishi mumkin (**Ushlab qolinadigan summani o'zgartirish**): bunda **sabab** yozish shart, menejer tasdig'i kerak bo'lishi mumkin. Restoran egasiga Telegramga alohida qator bilan xabar boradi ("qoida bo'yicha ... edi, menejer o'zgartirdi").
 
 **Bekor qilish sababi** har doim yoziladi (kamida 3 harf).
 

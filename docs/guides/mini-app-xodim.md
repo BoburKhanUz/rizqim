@@ -1,4 +1,4 @@
-# Telegram Mini App: ega, menejer va kuryer uchun qo'llanma
+# Telegram Mini App: biznes egasi, menejer va kuryer uchun qo'llanma
 
 Mini App — Telegram ichida ochiladigan ilova. Telefondan ishlash uchun qulay: buyurtmani qabul qilish, taom tugaganini
 belgilash, kuryer sifatida yetkazish. Katta ishlar (menyu, hisobotlar, yetkazish hududlari) uchun kompyuterdagi
@@ -9,15 +9,15 @@ belgilash, kuryer sifatida yetkazish. Katta ishlar (menyu, hisobotlar, yetkazish
 Parol yoki SMS kod kerak emas: ilova sizni Telegram hisobingiz orqali o'zi taniydi.
 
 1. Telegramda restoran botini oching va ilovani ishga tushiring.
-2. Siz egasi taklif qilgan xodim bo'lsangiz, ilova ish ekraningizni o'zi ochadi:
-   ega uchun **Hisobot**, menejer uchun **Buyurtmalar**, kuryer uchun **Yetkazishlar**.
+2. Siz biznes egasi taklif qilgan xodim bo'lsangiz, ilova ish ekraningizni o'zi ochadi:
+   biznes egasi uchun **Hisobot**, menejer uchun **Buyurtmalar**, kuryer uchun **Yetkazishlar**.
 
-Xodim sifatida qo'shilish uchun egadan **taklif havolasi** oling va uni Telegramda bosing. Bir martalik havola sizni xodim qilib ulaydi.
+Xodim sifatida qo'shilish uchun biznes egasidan **taklif havolasi** oling va uni Telegramda bosing. Bir martalik havola sizni xodim qilib ulaydi.
 
 Muammo bo'lsa:
 
 - **Kirib bo'lmadi** — "Ilovani Telegram ichida qaytadan oching." Ilovani yopib, botdan qayta oching.
-- Mijoz ekrani (katalog) ochilsa — siz hali xodim sifatida ulanmagansiz. Egadan taklif havolasini so'rang.
+- Mijoz ekrani (katalog) ochilsa — siz hali xodim sifatida ulanmagansiz. Biznes egasidan taklif havolasini so'rang.
 - **Internet yo'q** — internetni tekshiring.
 
 Tilni o'zgartirish: **Profil** → **Ilova tili** (O'zbekcha, Русский, English).
@@ -28,14 +28,14 @@ Tilni o'zgartirish: **Profil** → **Ilova tili** (O'zbekcha, Русский, En
 |---|:-:|:-:|
 | Buyurtmalarni qabul qilish, rad etish, kuryer biriktirish | ha | ha |
 | Stop-list va qozon | ha | ha |
-| Xodim qo'shish, PIN o'rnatish | ha (ega) | ha |
+| Xodim qo'shish, PIN o'rnatish | ha (biznes egasi) | ha |
 | Filial ish vaqti | ha | ha |
-| Taom qo'shish va narxini o'zgartirish | ha, oddiy shaklda (ega) | ha, to'liq |
+| Taom qo'shish va narxini o'zgartirish | ha, oddiy shaklda (biznes egasi) | ha, to'liq |
 | Kg bo'yicha sotiladigan taom, qo'shimchalar, savdo yo'li narxlari | yo'q | ha |
 | Yetkazish hududlarini xaritada chizish | yo'q | ha |
 | Filial manzili, hududi va radiusi | yo'q (panelda o'zgartiriladi) | ha |
-| Hisobotlar, CSV | faqat qisqa **Hisobot** (egada) | to'liq hisobot, CSV |
-| Moliya: balans, pul yechish | ha (ega) | ha |
+| Hisobotlar, CSV | faqat qisqa **Hisobot** (biznes egasida) | to'liq hisobot, CSV |
+| Moliya: balans, pul yechish | ha (biznes egasi) | ha |
 | Oshxona planshetini ulash | yo'q | ha |
 | Lavozimni o'zgartirish | yo'q | ha |
 | Yangi buyurtma ovozi | ha (**Buyurtmalar** ekrani) | ha |
@@ -50,18 +50,18 @@ turadigan joyda (kassada, oshxonada) hamkor panelini ochiq qoldiring.
 
 Ekran pastida tugmalar bor. Lavozimga qarab:
 
-- **Ega**: **Hisobot**, **Menyu**, **Buyurtmalar**, **Xodimlar**, **Profil**.
+- **Biznes egasi**: **Hisobot**, **Menyu**, **Buyurtmalar**, **Xodimlar**, **Profil**.
 - **Menejer**: **Buyurtmalar**, **Stop-list**, **Profil**.
 - **Kuryer**: **Yetkazishlar**, **Profil**.
 
 Qolgan bo'limlar (**Stop-list va qozon**, **Filiallar va ish vaqti**, **Balans va to'lovlar**, **Restoran ma'lumotlari va ish vaqti**,
-**Shikoyatlar**) **Profil** ekranida ro'yxat bo'lib turadi (ega uchun **Restoran sozlamalari**, menejer uchun **Filial**).
+**Shikoyatlar**) **Profil** ekranida ro'yxat bo'lib turadi (biznes egasi uchun **Restoran sozlamalari**, menejer uchun **Filial**).
 
-## 4. Buyurtmalar (ega va menejer)
+## 4. Buyurtmalar (biznes egasi va menejer)
 
 **Buyurtmalar** ekrani. Tepada sizning ismingiz va "Menejer boshqaruvi" yozuvi.
 
-- Egada bir nechta filial bo'lsa, **Filial bo'yicha** ro'yxati chiqadi: **Barcha filiallar** yoki bitta filial. Menejer faqat o'z filialini ko'radi.
+- Biznes egasida bir nechta filial bo'lsa, **Filial bo'yicha** ro'yxati chiqadi: **Barcha filiallar** yoki bitta filial. Menejer faqat o'z filialini ko'radi.
 - Ikkita yorliq: **Faol (N)** va **Yakunlangan** (barcha yakunlangan buyurtmalar; paneldagi Buyurtmalar sahifasidagi ustun esa faqat bugungisi —
   **Bugun yakunlangan**).
 - Faol buyurtmalar tepasida to'rtta hisoblagich: **Yangi**, **Tayyorlash**, **Tayyor**, **Kuryer**. Birini bossangiz, faqat shu buyurtmalar
@@ -152,11 +152,11 @@ Yangi buyurtma restoran chatiga va menejerlarga bot xabari bo'lib ham keladi. Un
 Buyurtmaga kassada, panelda yoki boshqa telefonda javob berilgan bo'lsa, eski kartadagi tugma hech narsani buzmaydi: bosganingizda
 karta yangilanadi va hozirgi holatga mos tugmalar chiqadi. Bir nechta filialingiz bo'lsa, kartada filial nomi ham bor.
 
-## 5. Stop-list va qozon (ega va menejer)
+## 5. Stop-list va qozon (biznes egasi va menejer)
 
-Menejer: pastki menyuda **Stop-list**. Ega: **Profil** → **Stop-list va qozon** (yoki **Menyu** ichidagi **Stop-list va qozon** tugmasi).
+Menejer: pastki menyuda **Stop-list**. Biznes egasi: **Profil** → **Stop-list va qozon** (yoki **Menyu** ichidagi **Stop-list va qozon** tugmasi).
 
-Ega yoki filialga bog'lanmagan (butun restoran) menejerda bir nechta filial bo'lsa, tepada **Filial** ni tanlaysiz; filialga
+Biznes egasi yoki filialga bog'lanmagan (butun restoran) menejerda bir nechta filial bo'lsa, tepada **Filial** ni tanlaysiz; filialga
 bog'langan menejer doim o'z filialida ishlaydi. Ikkita yorliq: **Stop-list** va **Qozon**.
 
 ### Taom tugadi
@@ -181,7 +181,7 @@ yozing) va **Tugadi** (qozon bo'shadi, taom sotuvdan olinadi; boshqa qozoni ochi
 - **100 yozildi, 90 chiqdi:** qozon bo'shaganda **Tugadi** ni bosing.
 - **100 yozildi, 104 chiqdi: hech narsa qilinmaydi.** Qoldiq 0 bo'lsa ham kassa va ofitsiant sotaveradi. Qozon bo'shaganda **Tugadi** ni bosing.
 
-## 6. Xodimlar va PIN (ega)
+## 6. Xodimlar va PIN (biznes egasi)
 
 Pastki menyuda **Xodimlar**. Yuqorida "Jami N ta xodim".
 
@@ -212,7 +212,7 @@ Pastga qaragan strelkani (**Boshqarish**) bossangiz, qilsa bo'ladigan ishlar och
 PIN nima uchun kerak: kassa yoki oshxona planshetiga kirish ([oshxona ekrani qo'llanmasi](oshxona-ekrani.md)).
 Lavozimni o'zgartirish yoki planshetni ulash — kompyuterdagi [panelda](hamkor-panel.md).
 
-## 7. Menyu (ega)
+## 7. Menyu (biznes egasi)
 
 **Menyu** ekrani — menyudagi taomlar ro'yxati (paneldagi kabi "taom" deyiladi). Mini Appda taomni qo'shish va tahrirlash
 soddalashtirilgan.
@@ -225,9 +225,9 @@ soddalashtirilgan.
 Ro'yxatda har bir taomda **Sotuvda** tumbleri bor: o'chirsangiz taom mijozlarga ko'rinmaydi (**Faol emas** yorlig'i chiqadi). Qalam — tahrirlash; chiqindi savat — o'chirish.
 Kg bo'yicha sotiladigan taom (**Kilolab sotiladi** yorlig'i bor), qo'shimchalar va savdo yo'li narxlari faqat panelda tahrirlanadi.
 
-## 8. Filial ish vaqti (ega va menejer)
+## 8. Filial ish vaqti (biznes egasi va menejer)
 
-**Profil** → **Filial ish vaqti** (menejer) yoki **Filiallar va ish vaqti** (ega).
+**Profil** → **Filial ish vaqti** (menejer) yoki **Filiallar va ish vaqti** (biznes egasi).
 
 1. Filial kartochkasida **Tahrirlash** ni bosing.
 2. **Ochilish vaqti** va **Yopilish vaqti** ni yozing. Kechasi ishlasa, yopilish vaqti ochilishdan oldin bo'ladi (**Tungi smena**).
@@ -243,9 +243,9 @@ narsani o'zgartirib saqlash pauzaga tegmaydi. Batafsil: [hamkor-panel.md, 9-bo'l
 
 Kartochkada **Hozir ochiq** yoki **Hozir yopiq** ko'rinadi. Manzil, hudud va radiusni o'zgartirish uchun hamkor panelidan foydalaning.
 
-## 9. Hisobot, balans va sozlamalar (ega)
+## 9. Hisobot, balans va sozlamalar (biznes egasi)
 
-- **Hisobot** (ega ochiladigan birinchi ekran): **Bugun**, **Hafta**, **Oy**, **Yil**. Umumiy savdo, to'lov turlari bo'yicha taqsimot,
+- **Hisobot** (biznes egasiga ochiladigan birinchi ekran): **Bugun**, **Hafta**, **Oy**, **Yil**. Umumiy savdo, to'lov turlari bo'yicha taqsimot,
   **Eng ko'p sotilganlar**, **Kuryerlar reytingi**. Tepadagi **Tushum va Excel hisobot** tugmasi (yoki **Profil** → **Tushum va
   Excel hisobot**) istalgan davr hisobotini va CSV faylini ochadi.
   **Batafsil tahlil** (ochilganda yuklanadi): oldingi davrga nisbatan tushum, buyurtmalar va o'rtacha chek farqi ("+150 000 so'm · +12%",

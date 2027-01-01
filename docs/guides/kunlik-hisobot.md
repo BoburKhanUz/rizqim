@@ -1,4 +1,4 @@
-# Kunlik hisobot: ega uchun qo'llanma
+# Kunlik hisobot: biznes egasi uchun qo'llanma
 
 Har kuni belgilangan vaqtda Telegram'ga oldingi savdo kunining qisqa hisoboti keladi: tushum, cheklar soni, to'lov turlari,
 eng ko'p sotilgan taomlar, filiallar. Buxgalter uchun esa shu raqamlardan Excel fayl yuklab olinadi. Hisobot kassaga ta'sir
@@ -13,7 +13,7 @@ Hisobot **Hamkor panelidagi** «Hisobotlar» bo'limida ([hamkor-panel.md](hamkor
 - Qayta yoqish — belgini qo'yib, **Saqlash**.
 - Obunasi qulflangan yoki faol bo'lmagan restoranga hisobot **kelmaydi** (karta "Yuborish to'xtatilgan" deb yozadi); kassa ishlayveradi.
 
-Kartani faqat ega yoki butun restoran menejeri ko'radi va o'zgartiradi (`Sozlamalar` ruxsati). Bitta filialga biriktirilgan menejer
+Kartani faqat biznes egasi yoki butun restoran menejeri ko'radi va o'zgartiradi (`Sozlamalar` ruxsati). Bitta filialga biriktirilgan menejer
 ko'rmaydi. Har o'zgarish jurnalga yoziladi.
 
 ## 2. Vaqt
@@ -27,9 +27,9 @@ Karta "Keyingi yuborish" vaqtini ko'rsatadi. Bir kunga faqat bitta hisobot ketad
 ## 3. Qayerga boradi
 
 «Qayerga yuboriladi»:
-- **Egalarning shaxsiy chati** (standart) — Telegram'da botga kirgan har bir egaga shaxsan. Xodimlar ko'rmaydi.
+- **Biznes egalarining shaxsiy chati** (standart) — Telegram'da botga kirgan har bir biznes egasiga shaxsan. Xodimlar ko'rmaydi.
 - **Restoran guruhi** — buyurtmalar keladigan guruh; unda xodimlar ham bor, ular ham raqamlarni ko'radi. Guruh ulanmagan bo'lsa hisobot
-  egalarga shaxsiy boradi.
+  biznes egalariga shaxsiy boradi.
 
 Restoranda bir nechta filial bo'lsa, **Filiallar** ro'yxatidan hisobotga kiradiganlarni tanlang (hech biri tanlanmasa — hamma). Ko'p
 filialda standart — bitta umumiy xabar (jami va har filial bir qatorda); «Filial bo'yicha alohida» yoqilsa — har filialga alohida xabar.
@@ -38,7 +38,7 @@ Hisobotda mijoz ismi va telefoni **bo'lmaydi**.
 
 **Foyda xabarini ham yuborish.** Bu belgi standart holatda **o'chiq**; uni faqat tannarx va foydani ko'rish ruxsati bor
 foydalanuvchi yoqa oladi. Yoqilsa, hisobotdan keyin kunning foydasi (taomlar tannarxi va chegirma ayirilgan), nega ko'paygani yoki kamaygani, tannarx ulushi alohida xabar bo'lib
-**faqat shaxsiy chatga** boradi: egalarga va «Lavozimlar va ruxsatlar» da tannarxni ko'rish ruxsati berilgan menejerlarga (filialga
+**faqat shaxsiy chatga** boradi: biznes egalariga va «Lavozimlar va ruxsatlar» da tannarxni ko'rish ruxsati berilgan menejerlarga (filialga
 biriktirilgan menejer faqat o'z filialining foydasini oladi). Hisobot guruhga yuborilsa ham, foyda xabari guruhga **hech qachon**
 yuborilmaydi; kassir, ofitsiant va boshqa xodimlarga ham bormaydi. Menejerdan ruxsat olib qo'yilsa, xabar unga kelmay qoladi.
 Ba'zi taomlarning tannarxi kiritilmagan bo'lsa, "Taxminiy foyda" deb yoziladi va u sotuvning necha foizi bo'yicha ekani aytiladi. 50 % dan kam bo'lsa foyda
@@ -73,7 +73,7 @@ bo'lgan bo'lsa, undan oldingi shu hafta kuni olinadi (ko'pi bilan to'rt hafta or
   almashtirmaydi va ikkinchi marta "yuborilgan" deb yozilmaydi.
 - **Qayta yuborish (sana)** — oxirgi 7 kundan istalgan kunni qayta yuboradi. Hisobot kelmay qolgan bo'lsa (karta "Oxirgi yuborish: ... — noma'lum"
   yoki "xato" desa) shuni ishlating. "Noma'lum" — hisobot yetib borgan bo'lishi mumkin, shuning uchun Rizqim uni o'zi qayta yubormaydi.
-- Karta "Yuboradigan chat yo'q" desa: botga egalardan kamida bittasi kirishi yoki restoran guruhi ulanishi kerak.
+- Karta "Yuboradigan chat yo'q" desa: botga biznes egalaridan kamida bittasi kirishi yoki restoran guruhi ulanishi kerak.
 - "Telegram guruhi uzilgan" — bot guruhdan chiqarilgan yoki guruh o'chirilgan: guruhni qayta ulang.
 - Restoran faol emas yoki obuna qulflangan bo'lsa sinov ham yuborilmaydi.
 
@@ -95,11 +95,11 @@ bo'lgan bo'lsa, undan oldingi shu hafta kuni olinadi (ko'pi bilan to'rt hafta or
     **Sanoqda kam / ortiqcha chiqdi** — yopishda sanalgan naqd kutilganidan farq qilgan. Kunning oxirgi smenasidagi sanoq farqi bu
     yerda yo'q, u o'sha smenaning Z xabarida.
   - **Kassadan chiqim** — haqiqiy xarajat: bozorlik, ish haqi, kommunal va boshqalar.
-  - **Egasiga berildi, xarajat emas** va **Inkassatsiya, xarajat emas** — kassadan olingan, lekin sarflanmagan pul. Kuryerlarga
+  - **Restoran egasiga berildi, xarajat emas** va **Inkassatsiya, xarajat emas** — kassadan olingan, lekin sarflanmagan pul. Kuryerlarga
     qaytarilgan pul ham xarajat emas.
   - **Smena boshidagi farq** — smena oldingi yopishda sanalganidan boshqa summa bilan ochilgan: qancha va kassir aytgan sababi. Farq
     bo'lmasa, bu qator yo'q.
-  - Smena yopilganda egaga boradigan Z xabarida ham xuddi shu hisob bor, oxirida sanalgan naqd va farq.
+  - Smena yopilganda biznes egasiga boradigan Z xabarida ham xuddi shu hisob bor, oxirida sanalgan naqd va farq.
 - **Onlayn (RIZQIM)** — kassadan o'tmagan yetkazilgan buyurtmalar; «Jami (kassa + onlayn)» ikkalasining yig'indisi. Puli **kassada olingan**
   onlayn olib ketish buyurtmasi **Tushum** da turadi, bu yerda ikkinchi marta sanalmaydi. Smena xabarida u "Onlayn buyurtma puli" qatorida.
   Naqd olib ketish buyurtmasi **mijozga berilgan kun**ga yoziladi (kecha bugunga buyurtma qilingan bo'lsa, bugunga); boshqalari buyurtma berilgan kunga.
@@ -116,7 +116,7 @@ chiqadi: bir necha soniya kuting. Fayl nomi: `rizqim_buxgalteriya_<dan>_<gacha>.
 Varaqlar:
 - **Kunlar** — har kun va filial bo'yicha: tushum, qaytarish, chegirma, onlayn. Filialsiz onlayn buyurtmalar "Filialsiz" qatorida.
 - **Sotuv** — taomlar (MXIK kodi bilan), soni va summasi; pastida jami bloki: chek jami, chegirma va boshqalar.
-- **Chiqimlar** — kassadan naqd chiqqan hamma pul (xarid, boshqa chiqim, ish haqi); egaga berilgani va inkassatsiya ham shu yerda, o'z nomi bilan (ular xarajat emas).
+- **Chiqimlar** — kassadan naqd chiqqan hamma pul (xarid, boshqa chiqim, ish haqi); restoran egasiga berilgani va inkassatsiya ham shu yerda, o'z nomi bilan (ular xarajat emas).
 - **Qozondan qancha chiqqani**, **Hisobdan chiqarish** — faqat qozon bo'yicha sotadigan filiallar uchun.
 - **Ma'lumot** — restoran, davr va cheklovlar ro'yxati.
 

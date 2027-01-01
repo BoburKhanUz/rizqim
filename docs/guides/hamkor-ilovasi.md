@@ -25,7 +25,7 @@ Sozlamalar ekranning yuqorisidagi tishli g'ildirak (⚙) belgisida.
 |---|---|
 | Darhol | Telefon chaladi. Kassa ishlab tursa, naqd buyurtma avval kassaga 15 soniya beriladi |
 | Har 30 soniyada | Hech kim javob bermasa, yana chaladi |
-| 1,5 daqiqa | Hali chalmagan telefonlar (odatda egasiniki) ham chaladi, Telegram guruhiga xabar boradi |
+| 1,5 daqiqa | Hali chalmagan telefonlar (odatda biznes egasiniki) ham chaladi, Telegram guruhiga xabar boradi |
 | 3 daqiqa | SMS boradi (4-bo'lim) |
 | 10 daqiqa | Signal tugaydi. Buyurtma ro'yxatda qoladi |
 
@@ -40,9 +40,9 @@ turadi va qabul qilinmaydi. Mijoz keyinroq olib ketsa, "Keyinroq olib ketadi: 17
 | Tanlov | Kimga mos |
 |---|---|
 | **Darhol chaladi** | Buyurtmani o'zi qabul qiladigan odam |
-| **Hech kim javob bermasa chaladi** | Menejeri bor ega: 1,5 daqiqadan keyin chaladi |
+| **Hech kim javob bermasa chaladi** | Menejeri bor biznes egasi: 1,5 daqiqadan keyin chaladi |
 | **Chalmaydi** | Bu filialga aloqasi yo'q odam |
-| **Odatdagidek** | Menejerniki darhol; egasiniki menejer javob bermasa (menejer bo'lmasa, darhol) |
+| **Odatdagidek** | Menejerniki darhol; biznes egasiniki menejer javob bermasa (menejer bo'lmasa, darhol) |
 
 Signalni eshitadigan oxirgi odam bo'lsangiz, ilova o'chirishga ruxsat bermaydi: avval boshqa xodim ilovaga kirib, signalni yoqsin.
 
@@ -81,10 +81,10 @@ Bitta restoranning ikki **filiali** boshqa gap: ular bitta hisobda, ro'yxat tepa
 
 ## 4. Javobsiz buyurtma uchun SMS
 
-Buyurtmaga 3 daqiqa javob bo'lmasa, SMS boradi: avval egaga, keyin qo'shimcha raqamlarga, keyin menejerlarga. Jami ko'pi 3 ta raqam. Bu
+Buyurtmaga 3 daqiqa javob bo'lmasa, SMS boradi: avval biznes egasiga, keyin qo'shimcha raqamlarga, keyin menejerlarga. Jami ko'pi 3 ta raqam. Bu
 telefonda internet yo'q paytdagi yagona xabar, shuning uchun **o'chirmang**.
 
-⚙ → **Javobsiz buyurtma uchun SMS**. Faqat ega o'zgartiradi, har filial alohida.
+⚙ → **Javobsiz buyurtma uchun SMS**. Faqat biznes egasi o'zgartiradi, har filial alohida.
 
 - **Raqam qo'shish** (ko'pi 2 ta, masalan oshpaz): raqamni yozing → **Kod yuborish** → raqam egasi kodni aytadi → **Tasdiqlash**.
 - **Olib tashlash**: raqamga endi SMS bormaydi.

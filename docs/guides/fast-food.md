@@ -9,7 +9,7 @@ Kassa, tez kassa va oshxona ekranining umumiy ishi alohida qo'llanmalarda:
 - kassir: [kassa.md](kassa.md) va [tez-kassa.md](tez-kassa.md);
 - oshpaz: [oshxona-ekrani.md](oshxona-ekrani.md);
 - devordagi tayyor raqamlar ekrani: [mijoz-ekrani.md](mijoz-ekrani.md);
-- eganing birinchi sozlashi (filial turi, fiskal sozlamalar, printerlar): [ega-pos-sozlash.md](ega-pos-sozlash.md).
+- biznes egasining birinchi sozlashi (filial turi, fiskal sozlamalar, printerlar): [ega-pos-sozlash.md](ega-pos-sozlash.md).
 
 > **Muhim.** Bu imkoniyatlar faqat yangi narsalarni sozlashni va yangi buyurtma turlarini ochadi. **To'lov olish, schyot,
 > chek, smena, Z va qaytarish hech qachon to'xtamaydi**: imkoniyat o'chirilsa ham, sotilgan kombo va chek ishlayveradi.
@@ -31,7 +31,7 @@ Kassa, tez kassa va oshxona ekranining umumiy ishi alohida qo'llanmalarda:
 
 ## 1. Qaysi filial turi nimani yoqadi
 
-Egasi filial turini **Kassa sozlamalari** → **Filial turi** da tanlaydi ([ega-pos-sozlash.md](ega-pos-sozlash.md#filial-turi-birinchi-qadam)).
+Biznes egasi filial turini **Kassa sozlamalari** → **Filial turi** da tanlaydi ([ega-pos-sozlash.md](ega-pos-sozlash.md#filial-turi-birinchi-qadam)).
 Filial turi kerakli imkoniyatlarni o'zi yoqadi; xohlasangiz har birini kalit bilan o'chirasiz yoki yoqasiz.
 
 | Imkoniyat (panelda nomi) | Nima qiladi | Fast food | Qahvaxona | Dark kitchen |
@@ -116,7 +116,7 @@ Lavash kombo
 **Fiskal chekda** ham komboning **bitta qatori** — komboning o'z MXIK kodi bilan. Bu standart rejim (**Bitta qator**).
 
 Buxgalter tarkib bo'yicha qator so'rasa, **Menyu** → **Kombo** sahifasining tepasidagi **Kombo fiskal chekda** ro'yxatidan
-**Tarkib bo'yicha** ni tanlang (faqat ega; o'zgarishi jurnalga yoziladi). Shunda fiskal chekda har tarkib o'z MXIK kodi bilan
+**Tarkib bo'yicha** ni tanlang (faqat biznes egasi; o'zgarishi jurnalga yoziladi). Shunda fiskal chekda har tarkib o'z MXIK kodi bilan
 alohida qator bo'ladi, narxlar esa tarkibning menyu narxlari nisbatida bo'linadi. Yig'indi **har doim komboning narxiga tiyingacha
 teng**; bo'linmay qolgan tiyinlar eng katta ulushli qatorlarga bittadan beriladi. Mijoz cheki esa avvalgidek bitta qator bo'lib qoladi.
 
@@ -141,14 +141,14 @@ oyna matnlariga qarab yozilgan; tugmalar nomi va bosishlar soni ilova tayyor bo'
 **Kombo bir xil bo'lsa ham birlashmaydi:** ikki marta bir xil kombo — ikki qator.
 
 **Internetsiz.** Kassa komboni o'zi hisoblaydi (server bilan bir xil qoida) va buyurtmani o'zida saqlab turadi; internet qaytgach serverga yuboradi, server
-narxni qayta tekshiradi. Farq chiqsa, buyurtma belgilanadi va ega ko'radi ([kassa.md](kassa.md#20-internet-uzilsa)).
+narxni qayta tekshiradi. Farq chiqsa, buyurtma belgilanadi va biznes egasi ko'radi ([kassa.md](kassa.md#20-internet-uzilsa)).
 
 ## 5. Tez qo'shimchalar: hajm bir bosishda
 
 Qahvaxona va fast foodda "Hajm" (0,3 / 0,5 / 0,7 l), "Sut", "Sous" kabi tanlovni har safar oyna ochib tanlash vaqt oladi.
 **Tez qo'shimchalar** bu tanlovni menyu tugmasi yonida ko'rsatadi.
 
-### Egasi: sozlash
+### Biznes egasi: sozlash
 
 **Menyu** → **Qo'shimchalar** → guruhni oching → **Kassada tez tanlash** bo'limi (imkoniyat yoqilgan filiallarda ishlaydi):
 
@@ -218,7 +218,7 @@ banneri matnlari) hozir tayyorlanmoqda (stage B, M1). -->
 Olib ketish va yetkazishda qadoq (paket, idish, stakan qopqog'i) alohida qator bo'lib **o'zi qo'shiladi**: schyot va chekda o'z
 nomi, narxi va MXIK kodi bilan. Zal buyurtmasiga hech qachon qo'shilmaydi.
 
-### Egasi: qoida qo'shish
+### Biznes egasi: qoida qo'shish
 
 **Kassa sozlamalari** → **Qadoq qoidalari** → **Qoida qo'shish** (har filial uchun alohida):
 
@@ -259,7 +259,7 @@ Telegram buyurtmasida qadoq buyurtma kartasida va onlayn to'lov chekida alohida 
 Mijoz olib ketish buyurtmasiga **vaqt** aytishi mumkin: "18:30 da olaman". Buyurtma shu vaqtdan **tayyorlash vaqti oldin**
 oshxonaga o'zi chiqadi, shuning uchun taom issiq tayyor bo'ladi.
 
-### Egasi: sozlash
+### Biznes egasi: sozlash
 
 **Kassa sozlamalari** → **Oldindan buyurtma**:
 
@@ -306,7 +306,7 @@ Avval to'langan (yopilgan) vaqtli buyurtma ham o'z vaqtida oshxonaga chiqadi.
 
 ## 9. 24/7 ishlaydigan filial
 
-**Kechayu kunduz ishlash** ni ega **Filial turi** sahifasida o'zi yoqadi (hech bir filial turida o'zi yoqilmaydi). Shunda:
+**Kechayu kunduz ishlash** ni biznes egasi **Filial turi** sahifasida o'zi yoqadi (hech bir filial turida o'zi yoqilmaydi). Shunda:
 
 - **Savdo kuni** filialning kun boshlanishidan (standart 05:00) keyingisigacha. 23:59, 00:00 va 04:59 dagi savdo **oldingi kunniki**,
   05:00 dan yangi kun. Kun boshini **Kassa sozlamalari** → **Kassa sozlamalari** dagi **Savdo kuni boshlanishi** da o'zgartirasiz.
@@ -346,7 +346,7 @@ va yig'ish ekrani.
 ekranida** kutadi. Yig'uvchi sumkaga hammasini solgach **Yig'ildi** ni bosadi — shundan keyingina raqam tayyor bo'ladi (raqamlar
 ekranida va mijoz ekranida chiqadi, onlayn mijozga xabar boradi). Ekran buyurtmaning qaysi sexlari tayyorligini ko'rsatadi.
 
-Egasi buni filial bo'yicha o'zgartiradi: **Kassa sozlamalari** → **Sexlar** → **Yig'ish ekrani** → **Yig'ishdan o'tadigan
+Biznes egasi buni filial bo'yicha o'zgartiradi: **Kassa sozlamalari** → **Sexlar** → **Yig'ish ekrani** → **Yig'ishdan o'tadigan
 buyurtmalar**: **Har bir buyurtma (bitta sexli ham)** (standart) yoki **Faqat 2 va undan ko'p sexli buyurtma** — unda bitta sexda
 pishadigan buyurtma (masalan, faqat kofe) oshpaz "tayyor" bosishi bilan tayyor bo'ladi. Sozlama tanlanishi bilan saqlanadi.
 
