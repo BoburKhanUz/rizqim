@@ -259,7 +259,6 @@ void main() {
       tableLabel: order.table?.name,
       waiter: order.waiter?.name,
       guests: order.guestsCount,
-      openedAt: order.openedAt?.toLocal(),
       orderCode: order.shortCode == null ? null : '#${order.shortCode}',
       items: <PreCheckItem>[
         for (final PosBillItem i in open.items)

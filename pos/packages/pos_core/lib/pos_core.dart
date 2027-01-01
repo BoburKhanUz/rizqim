@@ -26,6 +26,7 @@ export 'src/layout/receipt_layout.dart';
 export 'src/layout/report_layout.dart';
 export 'src/money.dart';
 export 'src/print/label_plain_text.dart';
+export 'src/print/paper_block.dart';
 export 'src/print/plain_text.dart';
 export 'src/print/print_line.dart';
 export 'src/print/print_writer.dart';

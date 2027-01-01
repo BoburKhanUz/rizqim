@@ -38,7 +38,7 @@ void main() {
         expect(l.lines.whereType<PrintQr>().single.data, issued.qrUrl);
         expect(texts(l), contains('Fiskal belgi: 581923004417'));
         expect(texts(l), contains('Shu jumladan QQS 12%:'));
-        expect(texts(l), contains("To'lov shakli: Aralash"));
+        expect(texts(l), contains('MXIK: 10202001001000000'));
         expect(l.lines.last, isA<PrintCut>());
       });
 
@@ -69,11 +69,14 @@ void main() {
         },
       );
 
-      test('pre-check: not fiscal, separate charge lines, per person', () {
+      test('pre-check: separate charge lines, per person, no fiscal words', () {
         final PrintLayout l = layoutPreCheck(preCheck(), paper);
         golden('pre_check', l);
         final String t = texts(l);
-        expect(t, contains('*** Bu fiskal chek emas ***'));
+        expect(t, contains('Hisob #E101'));
+        expect(t, contains('Tashrifingiz uchun rahmat!'));
+        expect(t.toLowerCase(), isNot(contains('fiskal')));
+        expect(t, isNot(contains('SCHYOT')));
         expect(t, contains('Xona puli:'));
         expect(t, contains('Xizmat haqi 10%:'));
         expect(t, contains("Minimal summaga qo'shimcha:"));
@@ -95,6 +98,107 @@ void main() {
         );
         expect(mark.inverted, isTrue);
         expect(texts(l), contains('Kishi boshiga (5):'));
+      });
+
+      test('fiscal mode off: two looks, not a word about fiscal', () {
+        final FiscalReceipt sale = saleReceipt(fiscalMode: false);
+        final PrintLayout simple = layoutFiscalReceipt(
+          sale,
+          paper,
+          look: PaperLook.simple,
+        );
+        final PrintLayout full = layoutFiscalReceipt(sale, paper);
+        golden('sale_receipt_simple', simple);
+        golden('sale_receipt_full', full);
+        for (final PrintLayout l in <PrintLayout>[simple, full]) {
+          final String t = texts(l);
+          expect(t.toLowerCase(), isNot(contains('fiskal')));
+          expect(l.lines.whereType<PrintQr>(), isEmpty);
+          expect(t, contains('Tranzaksiya: 612345678901'));
+          expect(t, contains('4 480 000'));
+        }
+        expect(texts(simple), isNot(contains('SOTUV CHEKI')));
+        expect(texts(simple), isNot(contains('MXIK')));
+        expect(texts(simple), isNot(contains('QQS')));
+        expect(texts(full), contains('SOTUV CHEKI'));
+        expect(texts(full), contains('STIR 301234567'));
+      });
+
+      test('fiscal mode on: always the full look', () {
+        final PrintLayout l = layoutFiscalReceipt(
+          saleReceipt(fiscal: issued),
+          paper,
+          look: PaperLook.simple,
+        );
+        expect(
+          renderPlainText(l),
+          renderPlainText(
+            layoutFiscalReceipt(saleReceipt(fiscal: issued), paper),
+          ),
+        );
+      });
+
+      test('the simple look keeps the title of the other receipts', () {
+        for (final FiscalReceiptType type in FiscalReceiptType.values) {
+          final String t = texts(
+            layoutFiscalReceipt(
+              FiscalReceipt(
+                type: type,
+                header: header,
+                number: 'E101-2',
+                orderCode: '#E101',
+                issuedAt: closed,
+                lines: <ReceiptLine>[dish('Osh', pcs(1), 50000)],
+                payments: const <ReceiptPayment>[
+                  ReceiptPayment(PosTender.cash, PosMoney.som(50000)),
+                ],
+                fiscalMode: false,
+              ),
+              paper,
+              look: PaperLook.simple,
+            ),
+          );
+          expect(
+            t.contains(type.title),
+            type != FiscalReceiptType.sale,
+            reason: type.title,
+          );
+          expect(t, contains('Chek #E101-2'));
+          expect(t, isNot(contains('Buyurtma:')));
+          expect(t.toLowerCase(), isNot(contains('fiskal')));
+        }
+      });
+
+      test('kitchen ticket, simple look: a later sending and the station', () {
+        final StationTicket t = kitchenTicket();
+        final PrintLayout second = layoutStationTicket(
+          t,
+          paper,
+          look: PaperLook.simple,
+        );
+        golden('kitchen_ticket_simple', second);
+        expect(texts(second), contains('2-yuborish'));
+        expect(texts(second), isNot(contains('Osh sexi')));
+        expect(
+          texts(
+            layoutStationTicket(
+              t,
+              paper,
+              look: PaperLook.simple,
+              tellStation: true,
+            ),
+          ),
+          contains('Osh sexi'),
+        );
+        final StationTicket first = kitchenTicket(round: 1);
+        expect(
+          texts(layoutStationTicket(first, paper, look: PaperLook.simple)),
+          isNot(contains('yuborish')),
+        );
+        expect(
+          texts(layoutStationTicket(first, paper)),
+          contains('1-yuborish'),
+        );
       });
 
       test('kitchen ticket per station, held with due time, void ticket', () {
@@ -288,6 +392,28 @@ void main() {
     expect(r.received, const PosMoney.som(3480000));
   });
 
+  test('both kinds of letters carry the same facts', () {
+    String squeeze(String s) =>
+        s.toLowerCase().replaceAll(RegExp(r'[\s:,·×x!-]'), '');
+    final List<PrintLayout> all = <PrintLayout>[
+      for (final PaperWidth paper in PaperWidth.values) ...<PrintLayout>[
+        layoutPreCheck(preCheck(copy: true), paper),
+        layoutFiscalReceipt(saleReceipt(fiscal: issued), paper),
+        layoutFiscalReceipt(advanceReceipt, paper),
+        layoutStationTicket(kitchenTicket(held: true), paper),
+        layoutStationTicket(kitchenTicket(isVoid: true), paper),
+        layoutShiftReport(shiftReport(ShiftReportKind.z), paper),
+        layoutQueueSlip(queueSlip, paper),
+      ],
+    ];
+    for (final PrintLayout l in all) {
+      final String letters = squeeze(l.texts.join());
+      for (final String fact in _facts(l.blocks)) {
+        expect(letters, contains(squeeze(fact)), reason: '${l.title}: $fact');
+      }
+    }
+  });
+
   test('writer pairs a long name with its amount on the last line', () {
     final PrintWriter w = PrintWriter(PaperWidth.mm58)
       ..pair("Osh (devzira, sergo'sht, birga-bir) maxsus", '1 240 000');
@@ -298,4 +424,41 @@ void main() {
     expect(lines.last, endsWith('1 240 000'));
     expect(lines.every((String l) => textWidth(l) <= 32), isTrue);
   });
+}
+
+/// Every string a picture of the document shows.
+Iterable<String> _facts(List<PaperBlock> blocks) sync* {
+  for (final PaperBlock b in blocks) {
+    switch (b) {
+      case PaperText():
+        yield b.text;
+      case PaperPair():
+        yield b.left;
+        yield b.right;
+      case PaperTotal():
+        yield b.label;
+        yield b.amount;
+      case PaperTable():
+        for (final PaperRow r in b.rows) {
+          yield r.name;
+          yield r.quantity;
+          yield r.price;
+          yield r.amount;
+          yield* r.notes;
+          yield* r.fine;
+        }
+      case PaperDishes():
+        for (final PaperDish d in b.dishes) {
+          yield d.quantity;
+          yield d.name;
+          yield* d.notes;
+          if (d.warning != null) yield d.warning!;
+        }
+      case PaperQr():
+        yield* b.beside;
+      case PaperRule():
+      case PaperSpace():
+      case PaperCut():
+    }
+  }
 }

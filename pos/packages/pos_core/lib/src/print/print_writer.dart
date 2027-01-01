@@ -1,3 +1,4 @@
+import 'paper_block.dart';
 import 'print_line.dart';
 
 /// Matn uzunligi belgilarda (Unicode kod nuqtalari: "oʻ" ham, "o'" ham ikki belgi).
@@ -61,20 +62,54 @@ String padLeft(String text, int width) {
   return pad > 0 ? ' ' * pad + text : text;
 }
 
-/// Hujjat qatorlarini yig'adi: so'zlarni bo'lish, ikki ustunli "nom ....... summa" qatorlar, chiziqlar. Har
-/// [PrintText] qog'oz kengligiga ([PaperWidth.chars] / shrift kengligi) sig'adi.
+/// Hujjatni yig'adi: har chaqiruv ham matn qatorlarini ([lines]: so'zlarni bo'lish, "nom ....... summa" ustunlari,
+/// chiziqlar), ham rasm bo'lagini ([blocks]) qo'shadi — ikki xil harfda bir xil ma'lumot chiqadi. Har [PrintText] qog'oz
+/// kengligiga ([PaperWidth.chars] / shrift kengligi) sig'adi.
 class PrintWriter {
   PrintWriter(this.paper);
 
   final PaperWidth paper;
   final List<PrintLine> lines = <PrintLine>[];
+  final List<PaperBlock> blocks = <PaperBlock>[];
 
   /// [size] shriftda qatorga sig'adigan belgilar.
   int widthFor([PrintTextSize size = PrintTextSize.normal]) =>
       paper.chars ~/ size.width;
 
-  /// Matn (kerak bo'lsa bir necha qatorga bo'linadi).
+  /// Matn (kerak bo'lsa bir necha qatorga bo'linadi). [font] — rasmda boshqa o'lcham kerak bo'lsa.
   void text(
+    String text, {
+    PrintAlign align = PrintAlign.left,
+    bool bold = false,
+    PrintTextSize size = PrintTextSize.normal,
+    bool inverted = false,
+    int indent = 0,
+    PaperFont? font,
+  }) {
+    blocks.add(
+      PaperText(
+        text.trim(),
+        font: font ?? (inverted ? _bannerFont(size) : paperFontOf(size)),
+        align: align,
+        bold: bold,
+        inverted: inverted,
+        indent: indent,
+      ),
+    );
+    _text(
+      text,
+      align: align,
+      bold: bold,
+      size: size,
+      inverted: inverted,
+      indent: indent,
+    );
+  }
+
+  static PaperFont _bannerFont(PrintTextSize size) =>
+      size.isNormal ? PaperFont.strong : paperFontOf(size);
+
+  void _text(
     String text, {
     PrintAlign align = PrintAlign.left,
     bool bold = false,
@@ -105,17 +140,67 @@ class PrintWriter {
     bool bold = false,
     PrintTextSize size = PrintTextSize.normal,
     bool inverted = false,
+    PaperFont? font,
   }) => this.text(
     text,
     align: PrintAlign.center,
     bold: bold,
     size: size,
     inverted: inverted,
+    font: font,
   );
+
+  /// Bir-biriga yaqin qisqa ma'lumotlar o'rtada, mayda: "Namuna MChJ · STIR 300000000". Printer harflarida vergul bilan,
+  /// bir qatorga sig'masa har biri alohida.
+  void facts(List<String> parts) {
+    if (parts.isEmpty) return;
+    blocks.add(
+      PaperText(
+        parts.join(' · '),
+        font: PaperFont.note,
+        align: PrintAlign.center,
+      ),
+    );
+    final String joined = parts.join(', ');
+    for (final String line
+        in textWidth(joined) <= widthFor() ? <String>[joined] : parts) {
+      _text(line, align: PrintAlign.center);
+    }
+  }
 
   /// Chapda [left], o'ngda [right] ("Jami: ........ 450 000"). Chap matn uzun bo'lsa bo'linadi va [right] oxirgi
   /// qatorga qo'yiladi; joy yetmasa — alohida qatorda o'ngga tekislanadi. [indent] — chap matnning chekinishi.
+  ///
+  /// Rasmda nomdan keyingi ikki nuqta tushib qoladi; u yerda faqat bir tomoni qalin bo'lishi mumkin ([leftBold],
+  /// [rightBold]), printer harflarida esa qator butunicha ([bold]).
   void pair(
+    String left,
+    String right, {
+    bool bold = false,
+    PrintTextSize size = PrintTextSize.normal,
+    int indent = 0,
+    PaperFont? font,
+    PaperFont? rightFont,
+    bool? leftBold,
+    bool? rightBold,
+  }) {
+    final String label = left.trim();
+    if (label.isEmpty && right.trim().isEmpty) return;
+    blocks.add(
+      PaperPair(
+        label.endsWith(':') ? label.substring(0, label.length - 1) : label,
+        right.trim(),
+        font: font ?? paperFontOf(size),
+        rightFont: rightFont,
+        leftBold: leftBold ?? bold,
+        rightBold: rightBold ?? bold,
+        indent: indent,
+      ),
+    );
+    _pair(left, right, bold: bold, size: size, indent: indent);
+  }
+
+  void _pair(
     String left,
     String right, {
     bool bold = false,
@@ -143,31 +228,95 @@ class PrintWriter {
         ),
       );
     } else {
-      lines.add(PrintText(last, bold: bold, size: size));
-      lines.add(PrintText(padLeft(right, width), bold: bold, size: size));
+      if (last.trim().isNotEmpty) {
+        lines.add(PrintText(last, bold: bold, size: size));
+      }
+      for (final String part in wrapText(right, width)) {
+        lines.add(PrintText(padLeft(part, width), bold: bold, size: size));
+      }
     }
   }
 
-  /// Ikki qisqa qiymat bir qatorda chap va o'ng chetda ("Chek: 000123     21.10.2026 20:15"). Sig'masa ikki qator.
-  void spread(String left, String right) {
-    final int width = widthFor();
-    if (textWidth(left) + 1 + textWidth(right) <= width) {
-      lines.add(PrintText(padRight(left, width - textWidth(right)) + right));
-    } else {
-      text(left);
-      text(right, align: PrintAlign.right);
+  /// Yakuniy summa (katta): "JAMI:            417 000", rasmda yoniga "so'm" ham yoziladi.
+  void total(String label, String amount) {
+    blocks.add(PaperTotal(label, amount));
+    _pair('$label:', amount, bold: true, size: PrintTextSize.tall);
+  }
+
+  /// Taomlar jadvali. Printer harflarida har taom: nom, tarkibi, "2 x 25 000 ....... 50 000", chegirmasi, kodlari.
+  void table(List<PaperRow> rows) {
+    if (rows.isEmpty) return;
+    blocks.add(PaperTable(rows));
+    for (final PaperRow row in rows) {
+      _text(row.name);
+      for (final String note in row.notes) {
+        _text(paperPart(note), indent: 2);
+      }
+      _pair('${row.quantity} x ${row.price}', row.amount, indent: 2);
+      if (row.discount != null) _pair('Chegirma', row.discount!, indent: 2);
+      for (final String line in row.fine) {
+        _text(line, indent: 2);
+      }
     }
   }
 
-  void divider([String char = '-']) => lines.add(PrintDivider(char));
+  /// Oshxona chekidagi taomlar: uzoqdan o'qiladigan katta harfda, modifikator va izohlar ostida.
+  void dishes(List<PaperDish> dishes) {
+    if (dishes.isEmpty) return;
+    blocks.add(PaperDishes(dishes));
+    for (final PaperDish dish in dishes) {
+      _text(
+        '${dish.off ? '- ' : ''}'
+        '${dish.brand == null ? '' : '[${dish.brand}] '}'
+        '${dish.quantity}${dish.counted ? ' x' : ''} ${dish.name}',
+        bold: true,
+        size: PrintTextSize.tall,
+      );
+      for (final String note in dish.notes) {
+        _text(paperPart(note), indent: 4);
+      }
+      if (dish.warning != null) {
+        _text('! ${dish.warning}', indent: 4, bold: true);
+      }
+    }
+  }
 
-  void feed([int count = 1]) => lines.add(PrintFeed(count));
+  void divider([String char = '-']) {
+    blocks.add(PaperRule(solid: char == '='));
+    lines.add(PrintDivider(char));
+  }
 
-  void qr(String data, {int moduleSize = 6}) =>
-      lines.add(PrintQr(data, moduleSize: moduleSize));
+  void feed([int count = 1]) {
+    blocks.add(PaperSpace(count));
+    lines.add(PrintFeed(count));
+  }
 
-  void cut() => lines.add(const PrintCut());
+  /// QR kod; [beside] — rasmda yonida, printer harflarida undan oldin chiqadigan qatorlar.
+  void qr(
+    String data, {
+    int moduleSize = 6,
+    List<String> beside = const <String>[],
+  }) {
+    blocks.add(PaperQr(data, moduleSize: moduleSize, beside: beside));
+    for (final String line in beside) {
+      _text(line);
+    }
+    lines.add(PrintQr(data, moduleSize: moduleSize));
+  }
 
-  PrintLayout build({String title = ''}) =>
-      PrintLayout(paper, List<PrintLine>.unmodifiable(lines), title: title);
+  void cut() {
+    blocks.add(const PaperCut());
+    lines.add(const PrintCut());
+  }
+
+  PrintLayout build({String title = ''}) => PrintLayout(
+    paper,
+    List<PrintLine>.unmodifiable(lines),
+    title: title,
+    blocks: List<PaperBlock>.unmodifiable(blocks),
+  );
 }
+
+/// P6-31: kombo tarkibi printer harflarida: tire (—, –) oddiy "-" bilan — jadvalda yo'q bitta belgi uchun butun chek
+/// rasm rejimiga o'tmasin.
+String paperPart(String text) => text.replaceAll('—', '-').replaceAll('–', '-');

@@ -1,12 +1,6 @@
 B2x2 |    Choyxona Bog'bon    |
-     |              "Bog'bon Savdo" MChJ              |
-     |                STIR: 301234567                 |
-     |   Toshkent, Yunusobod tumani, 4-mavze, 12-uy   |
-     |             Tel: +998 90 123 45 67             |
      |================================================|
-B1x2 |                     SCHYOT                     |
-     |Olib ketish                                     |
-     |Buyurtma: #T057                                 |
+     |Olib ketish                          Hisob #T057|
      |                                20.11.2026 12:14|
      |------------------------------------------------|
      |Lavash kombo                                    |
@@ -18,7 +12,7 @@ B1x2 |                     SCHYOT                     |
      |Paket:                                     1 000|
      |================================================|
 B1x2 |JAMI:                                     53 000|
-     |------------------------------------------------|
-B    |          *** Bu fiskal chek emas ***           |
-     |      Fiskal chek to'lovdan keyin beriladi      |
+     |================================================|
+B    |           Tashrifingiz uchun rahmat!           |
+     |               +998 90 123 45 67                |
      - - - - - - - - - - - - - - - - - - - - kesish -

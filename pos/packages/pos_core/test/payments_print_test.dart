@@ -86,7 +86,7 @@ void main() {
         expect(l.lines.whereType<PrintQr>().single.data, contains('pos_qr_1'));
         final List<String> t = l.texts.map((String s) => s.trim()).toList();
         expect(t, contains("QR orqali to'lash"));
-        expect(t, contains('*** Bu fiskal chek emas ***'));
+        expect(t, contains('Tashrifingiz uchun rahmat!'));
         // Without a QR the pre-check is as before
         expect(layoutPreCheck(base, paper).lines.whereType<PrintQr>(), isEmpty);
       });

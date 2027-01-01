@@ -1,106 +1,117 @@
 import '../documents/station_ticket.dart';
 import '../format.dart';
+import '../print/paper_block.dart';
 import '../print/print_line.dart';
 import '../print/print_writer.dart';
-import 'receipt_layout.dart';
 
-/// Sex markasi → qatorlar. Oshxonada uzoqdan o'qilishi uchun xona va taomlar katta shriftda; narx yo'q.
-PrintLayout layoutStationTicket(StationTicket t, PaperWidth paper) {
+/// Oshxona cheki → qatorlar. Uzoqdan o'qilishi uchun joy va taomlar katta harfda; narx yo'q.
+///
+/// "To'liq" ko'rinishda sex nomi va "1-yuborish" bor. "Sodda" da ikkalasi yo'q, lekin ikkinchi va keyingi yuborish har
+/// doim aytiladi (oshpaz uni birinchisining nusxasi deb o'ylamasin), sex nomi esa [tellStation] bo'lsa — buyurtma bir
+/// necha sexga ketsa yoki bitta printer bir necha sexniki bo'lsa — qoladi.
+PrintLayout layoutStationTicket(
+  StationTicket t,
+  PaperWidth paper, {
+  PaperLook look = PaperLook.full,
+  bool tellStation = false,
+}) {
   final PrintWriter w = PrintWriter(paper);
-  w.center(t.stationName.toUpperCase(), bold: true, size: PrintTextSize.large);
-  if (t.isVoid) {
-    w.center(
-      " O'CHIRILDI ",
-      bold: true,
-      size: PrintTextSize.large,
-      inverted: true,
-    );
-    w.center('Bu taomlarni tayyorlamang!', bold: true);
-  }
+  void banner(String text) => w.center(
+    ' $text ',
+    bold: true,
+    size: PrintTextSize.large,
+    inverted: true,
+  );
+
   final String? movedFrom = t.movedFrom;
   final String movedTitle = t.dishMoved ? "KO'CHIRILDI" : "STOL O'ZGARDI";
+  if (t.isVoid) {
+    banner("O'CHIRILDI");
+    w.center('Bu taomlarni tayyorlamang!', bold: true, font: PaperFont.strong);
+  }
   if (movedFrom != null) {
-    w.center(
-      ' $movedTitle ',
-      bold: true,
-      size: PrintTextSize.large,
-      inverted: true,
-    );
-    w.center('Qaytadan tayyorlamang!', bold: true);
+    banner(movedTitle);
+    w.center('Qaytadan tayyorlamang!', bold: true, font: PaperFont.strong);
   }
-  if (t.isCopy) writeCopyMark(w);
-  w.divider('=');
-  if (movedFrom != null) w.text('Oldin: $movedFrom');
+  if (t.isCopy) banner('NUSXA');
+  if (movedFrom != null) {
+    w.text('Oldin: $movedFrom', font: PaperFont.strong);
+  }
   final String place = t.tableLabel ?? t.orderLabel ?? '';
-  if (place.isNotEmpty) {
-    w.text(
-      movedFrom == null ? place : 'Endi: $place',
-      bold: true,
-      size: PrintTextSize.large,
-    );
-  }
-  if (t.tableLabel != null && t.orderLabel != null) w.text(t.orderLabel!);
-  w.spread(t.round == null ? '' : '${t.round}-yuborish', t.orderCode ?? '');
-  w.spread(
-    t.waiter == null ? '' : 'Ofitsiant: ${t.waiter}',
-    formatReceiptTime(t.sentAt),
+  w.pair(
+    movedFrom == null || place.isEmpty ? place : 'Endi: $place',
+    t.orderCode ?? '',
+    bold: true,
+    size: PrintTextSize.large,
+    rightFont: PaperFont.code,
   );
+  if (t.tableLabel != null && t.orderLabel != null) w.text(t.orderLabel!);
+
+  final bool full = look == PaperLook.full;
+  final String station = full || tellStation ? t.stationName : '';
+  final int? round = t.round;
+  final bool later = round != null && round > 1;
+  final String sending = round != null && (full || later)
+      ? '$round-yuborish'
+      : '';
+  final String waiter = t.waiter == null ? '' : 'Ofitsiant: ${t.waiter}';
+  final String time = formatReceiptTime(t.sentAt);
+  if (station.isEmpty) {
+    w.pair(waiter, time);
+    if (sending.isNotEmpty) w.pair('', sending, bold: later);
+  } else {
+    w.pair(station, time);
+    if (waiter.isNotEmpty || sending.isNotEmpty) {
+      w.pair(waiter, sending, rightBold: later);
+    }
+  }
   if (t.guests != null) w.text('Mehmonlar: ${t.guests}');
   // P6-55: a branded ticket names its brands under the header
-  final List<String> brands = <String>[];
-  for (final StationTicketItem item in t.items) {
-    final String? code = item.brandCode?.trim().toUpperCase();
-    if (code != null && code.isNotEmpty && !brands.contains(code)) {
-      brands.add(code);
-    }
-  }
+  final Set<String> brands = <String>{
+    for (final StationTicketItem item in t.items) ?_brandOf(item),
+  };
   if (brands.isNotEmpty) w.text('Brend: ${brands.join(', ')}', bold: true);
-  w.divider();
+  w.divider('=');
 
-  const PrintTextSize itemSize = PrintTextSize.tall;
-  for (final StationTicketItem item in t.items) {
-    final String qty = item.quantity.unit.isMeasured
-        ? item.quantity.label
-        : '${item.quantity.label} x';
-    final String seat = item.seat == null ? '' : ' (${item.seat}-o\'rin)';
-    final String brand = item.brandCode?.trim().isNotEmpty ?? false
-        ? '[${item.brandCode!.trim().toUpperCase()}] '
-        : '';
-    w.text(
-      '${t.isVoid || movedFrom != null ? '- ' : ''}$brand$qty ${item.name}$seat',
-      bold: true,
-      size: itemSize,
-    );
-    for (final String part in item.parts) {
-      w.text('- ${paperPart(part)}', indent: 4);
-    }
-    for (final String m in item.modifiers) {
-      w.text('+ $m', indent: 4);
-    }
-    if (item.note != null && item.note!.trim().isNotEmpty) {
-      w.text('! ${item.note}', indent: 4, bold: true);
-    }
-  }
-  w.divider();
+  w.dishes(<PaperDish>[
+    for (final StationTicketItem item in t.items)
+      PaperDish(
+        quantity: item.quantity.label,
+        counted: !item.quantity.unit.isMeasured,
+        off: t.isVoid || movedFrom != null,
+        brand: _brandOf(item),
+        name: item.seat == null
+            ? item.name
+            : "${item.name} (${item.seat}-o'rin)",
+        notes: <String>[
+          for (final String part in item.parts) '- $part',
+          for (final String m in item.modifiers) '+ $m',
+        ],
+        warning: item.note == null || item.note!.trim().isEmpty
+            ? null
+            : item.note!.trim(),
+      ),
+  ]);
+  w.divider('=');
   if (t.held) {
     w.center(
       ' USHLAB TURING ',
       bold: true,
       size: PrintTextSize.tall,
       inverted: true,
+      font: PaperFont.code,
     );
-    if (t.dueAt != null) {
-      w.center(
-        "Tayyor bo'lsin: ${formatReceiptTime(t.dueAt!)}",
-        bold: true,
-        size: PrintTextSize.tall,
-      );
-    }
-  } else if (t.dueAt != null) {
-    w.center("Tayyor bo'lsin: ${formatReceiptTime(t.dueAt!)}", bold: true);
+  }
+  if (t.dueAt != null) {
+    w.center(
+      "Tayyor bo'lsin: ${formatReceiptTime(t.dueAt!)}",
+      bold: true,
+      size: t.held ? PrintTextSize.tall : PrintTextSize.normal,
+      font: t.held ? PaperFont.code : PaperFont.strong,
+    );
   }
   if (t.orderNote != null && t.orderNote!.trim().isNotEmpty) {
-    w.text('Izoh: ${t.orderNote}', bold: true);
+    w.text('Izoh: ${t.orderNote!.trim()}', bold: true, font: PaperFont.strong);
   }
   if (t.isVoid) {
     if (t.voidReason != null) w.text('Sabab: ${t.voidReason}');
@@ -116,4 +127,9 @@ PrintLayout layoutStationTicket(StationTicket t, PaperWidth paper) {
             : 'Oshxona cheki'}: ${t.stationName}'
         '${t.tableLabel == null ? '' : ', ${t.tableLabel}'}',
   );
+}
+
+String? _brandOf(StationTicketItem item) {
+  final String code = (item.brandCode ?? '').trim().toUpperCase();
+  return code.isEmpty ? null : code;
 }

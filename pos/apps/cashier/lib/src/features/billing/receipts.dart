@@ -128,7 +128,6 @@ PreCheck preCheckOf({
   tableLabel: placeLabel(order),
   waiter: order?.waiter?.name,
   guests: order?.guestsCount,
-  openedAt: order?.openedAt?.toStoreTime(),
   orderCode: order?.shortCode == null ? null : '#${order!.shortCode}',
   billLabel: billsCount > 1 ? 'Schyot ${bill.number}/$billsCount' : null,
   items: <PreCheckItem>[
