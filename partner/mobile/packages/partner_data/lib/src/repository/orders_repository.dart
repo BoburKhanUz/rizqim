@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:rizqim_core/rizqim_core.dart' show OrderStatus;
 
+import '../api/idempotency_key.dart';
 import '../api/partner_api.dart';
 import '../api/partner_exception.dart';
 import '../models/enums.dart';
@@ -509,18 +510,7 @@ class OrdersRepository {
   }
 
   /// A UUID v4, made on the phone.
-  String _key() {
-    final List<int> b = <int>[
-      for (int i = 0; i < 16; i++) _random.nextInt(256),
-    ];
-    b[6] = b[6] & 0x0f | 0x40;
-    b[8] = b[8] & 0x3f | 0x80;
-    final String hex = <String>[
-      for (final int x in b) x.toRadixString(16).padLeft(2, '0'),
-    ].join();
-    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
-        '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
-  }
+  String _key() => newIdempotencyKey(_random);
 
   /// The person is gone: no order, no customer stays, no answer that is still under way is let in.
   void clear() {

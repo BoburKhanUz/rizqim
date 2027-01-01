@@ -28,6 +28,7 @@ import 'repository/branches_repository.dart';
 import 'repository/orders_repository.dart';
 import 'repository/session_repository.dart';
 import 'repository/settings_repositories.dart';
+import 'repository/stock_photo_repository.dart';
 import 'repository/stop_list_repository.dart';
 import 'repository/sms_settings_repository.dart';
 import 'repository/today_repository.dart';
@@ -93,6 +94,19 @@ class PartnerData {
       timers: timers,
     );
     stopList = StopListRepository(api, clock, timers: timers);
+    stockPhotos = StockPhotoRepository(
+      api,
+      store,
+      owner: () => switch (session.bootstrap) {
+        final Bootstrap b => (user: b.userId, store: b.storeId),
+        null => null,
+      },
+      may: () => session.can(PartnerPermission.stockManage),
+      changed: () => session.touch(),
+      forbidden: _bootstrapChanged,
+      timers: timers,
+      random: random,
+    );
     clock.onJump = () {
       _alarmStore.look();
       branches.lane.schedule();
@@ -162,6 +176,7 @@ class PartnerData {
   late final DevicesRepository devices;
   late final BranchesRepository branches;
   late final StopListRepository stopList;
+  late final StockPhotoRepository stockPhotos;
   late final TodayRepository today = TodayRepository(api);
   late final SmsSettingsRepository smsSettings = SmsSettingsRepository(api);
 
@@ -202,7 +217,10 @@ class PartnerData {
     } on Object {
       // An unreadable store is a signed-out app, never a white screen
     }
-    if (client.auth.user == null) unawaited(session.signOuts.deliver());
+    if (client.auth.user == null) {
+      unawaited(session.signOuts.deliver());
+      stockPhotos.clear();
+    }
     if (client.auth.user == null || _session != null) return;
     if (await session.wasSigningOut) {
       unawaited(session.finishSignOut());
@@ -227,6 +245,7 @@ class PartnerData {
     }
     branches.lane.setForeground(value);
     stopList.lane.setForeground(value);
+    stockPhotos.setForeground(value);
     _refresher.setForeground(value);
     session.signOuts.setForeground(value);
   }
@@ -302,6 +321,7 @@ class PartnerData {
     alertSettings.clear();
     branches.clear();
     stopList.clear();
+    stockPhotos.clear();
   }
 
   // --- reading ----------------------------------------------------------------------------------------------------
@@ -484,6 +504,7 @@ class PartnerData {
       _bootstrapAt = clock.elapsed;
       _alarmStore.belongTo(b.storeId);
       session.ready(b);
+      unawaited(stockPhotos.readFeatures());
       _openLive(b);
       return null;
     } on PartnerException catch (e) {
@@ -561,6 +582,7 @@ class PartnerData {
     await alarmsDisposed;
     await branches.lane.dispose();
     await stopList.lane.dispose();
+    await stockPhotos.dispose();
     await session.dispose();
   }
 }

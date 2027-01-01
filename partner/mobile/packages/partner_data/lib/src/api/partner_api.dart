@@ -1,4 +1,5 @@
 import 'dart:io' show HttpDate;
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:rizqim_api/rizqim_api.dart'
@@ -11,6 +12,7 @@ import '../models/branch.dart';
 import '../models/json.dart';
 import '../models/order.dart';
 import '../models/phone.dart';
+import '../models/stock_import.dart';
 import '../models/stop_list.dart';
 import '../models/sms_settings.dart';
 import '../models/today.dart';
@@ -403,6 +405,148 @@ class PartnerApi {
       SmsSettings.tryParse(data) ??
       (throw const PartnerException(failure: ApiFailure.unexpected));
 
+  // --- the store room: a stock-in from photos of its paper (docs/STOCK_PHOTO.md) ---------------------------------
+
+  /// What is switched on for the store.
+  Future<Set<String>> features() async => <String>{
+    for (final MapEntry<String, Object?> f
+        in (jsonOf((await _get('/v1/features'))['features']) ??
+                const <String, Object?>{})
+            .entries)
+      if (f.value == true) f.key,
+  };
+
+  static const String _imports = '/v1/owner/stock/imports';
+
+  /// The person's own import that is not over; `null`: none.
+  Future<StockImport?> openStockImport(int branchId) async {
+    final Object? data = await _raw(
+      '$_imports/open',
+      query: <String, Object?>{'branch_id': branchId},
+    );
+    return data == null ? null : _import(data);
+  }
+
+  Future<StockImport> stockImport(int id) async =>
+      _import(await _raw('$_imports/$id'));
+
+  Future<StockImport> startStockImport(
+    int branchId,
+    List<Uint8List> photos,
+    String key,
+  ) async => _import(
+    await _upload(
+      _imports,
+      () => FormData()
+        ..fields.add(MapEntry<String, String>('branch_id', '$branchId'))
+        ..files.addAll(<MapEntry<String, MultipartFile>>[
+          for (final (int i, Uint8List photo) in photos.indexed)
+            MapEntry<String, MultipartFile>('photos[]', _jpeg(photo, i + 1)),
+        ]),
+      key: key,
+    ),
+  );
+
+  Future<void> replaceStockPhoto(int id, int n, Uint8List photo) => _upload(
+    '$_imports/$id/photos/$n',
+    () => FormData()
+      ..files.add(MapEntry<String, MultipartFile>('photo', _jpeg(photo, n))),
+  );
+
+  Future<void> removeStockPhoto(int id, int n) =>
+      _delete('$_imports/$id/photos/$n');
+
+  Future<void> discardStockImport(int id) => _delete('$_imports/$id');
+
+  /// The photo itself.
+  Future<Uint8List> stockPhoto(int id, int n) async {
+    final Response<Object?> r = await _send(
+      () => dio.get<Object?>(
+        '$_imports/$id/photos/$n',
+        options: _options().copyWith(responseType: ResponseType.bytes),
+      ),
+      isPicture: true,
+    );
+    return Uint8List.fromList(r.data! as List<int>);
+  }
+
+  /// `already`: it was applied before this request.
+  Future<({StockResult result, bool already})> applyStockImport(
+    int id,
+    Json body,
+    String key,
+  ) async {
+    final Json data = await _postWith('$_imports/$id/apply', body, key);
+    final StockResult? result = StockResult.tryParse(data);
+    if (result == null) {
+      throw const PartnerException(failure: ApiFailure.unexpected);
+    }
+    return (result: result, already: boolOf(data['already']));
+  }
+
+  Future<ReceiptPage> stockReceipts(int branchId, {String? cursor}) async {
+    final Json data = await _get(
+      '/v1/owner/stock/receipts',
+      query: <String, Object?>{'branch_id': branchId, 'cursor': ?cursor},
+    );
+    if (data['receipts'] is! List) {
+      throw const PartnerException(failure: ApiFailure.unexpected);
+    }
+    return ReceiptPage(<StockReceipt>[
+      for (final Json r in jsonListOf(data['receipts']))
+        ?StockReceipt.tryParse(r),
+    ], nextCursor: stringOf(data['next_cursor']));
+  }
+
+  Future<StockReceipt> stockReceipt(String uuid) async =>
+      StockReceipt.tryParse(await _get('/v1/owner/stock/receipts/$uuid')) ??
+      (throw const PartnerException(failure: ApiFailure.unexpected));
+
+  /// What a line may be: the store's ingredients that have a unit.
+  Future<List<StockTarget>> stockIngredients(int branchId) async =>
+      <StockTarget>[
+        for (final Json i in jsonListOf(
+          (await _get(
+            '/v1/owner/stock/balances',
+            query: <String, Object?>{'branch_id': branchId},
+          ))['balances'],
+        ))
+          if (!boolOf(i['archived']))
+            ?StockTarget.tryParse(<String, Object?>{
+              'id': i['ingredient_id'] ?? 0,
+              'name': i['name'],
+              'base': i['base_unit'],
+            }),
+      ];
+
+  static StockImport _import(Object? data) =>
+      StockImport.tryParse(data) ??
+      (throw const PartnerException(failure: ApiFailure.unexpected));
+
+  static MultipartFile _jpeg(Uint8List photo, int n) => MultipartFile.fromBytes(
+    photo,
+    filename: '$n.jpg',
+    contentType: DioMediaType('image', 'jpeg'),
+  );
+
+  /// A few megabytes over a phone's connection take their time.
+  static const Duration _uploadTime = Duration(minutes: 3);
+
+  Future<Object?> _upload(
+    String path,
+    FormData Function() form, {
+    String? key,
+  }) async => jsonOf(
+    (await _send(
+      () => dio.post<Object?>(
+        path,
+        data: form(),
+        options: _options(key: key)
+            .copyWith(sendTimeout: _uploadTime, receiveTimeout: _uploadTime),
+      ),
+    )).data,
+  )?['data'];
+
   // --- phones --------------------------------------------------------------------------------------------------
 
   Future<List<PartnerPhone>> devices() async {
@@ -453,6 +597,16 @@ class PartnerApi {
     ),
   );
 
+  /// `data` as it is, `null` too.
+  Future<Object?> _raw(String path, {Json? query}) async => jsonOf(
+    (await _send(
+      () => dio.get<Object?>(path, queryParameters: query, options: _options()),
+    )).data,
+  )!['data'];
+
+  Future<void> _delete(String path) =>
+      _send(() => dio.delete<Object?>(path, options: _options()));
+
   /// The answer of a route whose `data` is a list.
   Future<List<Object?>> _list(String path, {Json? query}) async {
     final Object? rows = jsonOf(
@@ -487,8 +641,9 @@ class PartnerApi {
   );
 
   Future<Response<Object?>> _send(
-    Future<Response<Object?>> Function() request,
-  ) async {
+    Future<Response<Object?>> Function() request, {
+    bool isPicture = false,
+  }) async {
     final int session = client.auth.userSessionId;
     final Response<Object?> r;
     try {
@@ -496,7 +651,13 @@ class PartnerApi {
     } on Object catch (e) {
       throw _failure(e, session);
     }
-    if (r.statusCode != 304) {
+    if (isPicture) {
+      // A Wi-Fi sign-in page has bytes too
+      final Object? bytes = r.data;
+      if (bytes is! List<int> || bytes.length < 2 || bytes.first != 0xFF) {
+        throw const PartnerException(failure: ApiFailure.unexpected);
+      }
+    } else if (r.statusCode != 304) {
       final Json? body = jsonOf(r.data);
       if (body == null || body['success'] != true) {
         throw PartnerException(
