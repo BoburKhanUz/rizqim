@@ -39,6 +39,10 @@ class _YesterdayPageState extends State<YesterdayPage>
   DateTime? _askedAt;
   int _asks = 0;
 
+  /// The request whose answer is shown; those up to it have nothing more to say.
+  int _applied = 0;
+  int _lost = 0;
+
   /// What is shown, and when it was asked for.
   (DayStory, DateTime)? _shown;
 
@@ -60,7 +64,7 @@ class _YesterdayPageState extends State<YesterdayPage>
   }
 
   @override
-  void second() => _look(yesterdayAgain);
+  void second() => _look(yesterdayAgain(_lost));
 
   /// Asks again when the last time was [old].
   void _look(Duration old) {
@@ -80,6 +84,7 @@ class _YesterdayPageState extends State<YesterdayPage>
   void _fresh() {
     _refused = null;
     _shown = null;
+    _applied = _asks;
     _view = GlobalKey<LoadViewState<DayStory>>();
   }
 
@@ -91,9 +96,15 @@ class _YesterdayPageState extends State<YesterdayPage>
     final int ask = ++_asks;
     try {
       final DayStory s = await data.today.yesterday(branchId: scope.$3);
-      if (ask == _asks) _shown = (s, now);
+      // As LoadView does it
+      if (ask > _applied) {
+        _applied = ask;
+        _shown = (s, now);
+      }
+      if (ask == _asks) _lost = 0;
       return s;
     } on PartnerException catch (e) {
+      if (ask == _asks) _lost++;
       final bool noBranch = e.statusCode == 404;
       if (mounted && ask == _asks && (e.isForbidden || noBranch)) {
         setState(() => _refused = noBranch ? 'noBranch' : 'noRight');
