@@ -1,4 +1,4 @@
-# Kassa tizimini sozlash: ega uchun qo'llanma
+# Kassa tizimini sozlash: biznes egasi uchun qo'llanma
 
 Bu qo'llanma restoran yoki choyxona egasi uchun: Rizqim kassa tizimini birinchi marta qanday sozlash. Zal xaritasi, xona narxi,
 choy-non qoidasi, xizmat haqi, sexlar va printerlar, fiskal sozlamalar, qurilmalar va xodimlar — hammasi shu yerda.
@@ -84,7 +84,7 @@ boshqalar (14 xil filial turi). Filial turi kassa qaysi ekrandan boshlanishini (
    kiriting, keyin yoqing.
 
 Osh markazi, somsaxona va stolovayani qadamma-qadam sozlash, kassirning tez kassadagi ishi —
-[tez-kassa.md](tez-kassa.md#ega-uchun-filial-turini-tanlash-va-sozlash). Devordagi tayyor raqamlar ekrani va kassaning ikkinchi
+[tez-kassa.md](tez-kassa.md#biznes-egasi-uchun-filial-turini-tanlash-va-sozlash). Devordagi tayyor raqamlar ekrani va kassaning ikkinchi
 ekrani — [mijoz-ekrani.md](mijoz-ekrani.md).
 
 Yangi restoran ariza formasida tanlangan filial turidan boshlaydi (masalan, "Qahvaxona" — qahvaxona turi). Avvaldan
@@ -96,19 +96,19 @@ Quyidagi tartibda sozlang. Har bandda qaysi bo'limga o'tish va kim bajarishi yoz
 
 | # | Nima | Qayerda | Kim |
 |---|---|---|---|
-| 0 | Filial turi (choyxona, osh markazi, stolovaya...), imkoniyatlar, namunaviy sexlar va menyu | **Kassa sozlamalari** → **Filial turi** ([Filial turi](#filial-turi-birinchi-qadam)) | ega |
-| 1 | Restoran va filial ma'lumotlari, ish vaqti | **Sozlamalar** → **Restoran**; **Filiallar** ([panel qo'llanmasi](hamkor-panel.md#9-filiallar-va-ish-vaqti)) | ega |
-| 2 | Menyu: kg bilan sotiladigan osh, qo'shimchalar, narxlar | **Menyu** ([panel qo'llanmasi](hamkor-panel.md#5-menyu)) | ega |
-| 3 | Menyuga **MXIK** kodlari | **Fiskal** → **Fiskal tayyorlik** ([3-bo'lim](#3-fiskal-sozlamalar)) | ega, buxgalter bilan |
-| 4 | Zallar, xonalar, stollar va xarita | **Zal va xonalar** ([2-bo'lim](#2-zal-xaritasi)) | ega yoki menejer |
-| 5 | Xona narxi va bayramlar | **Zal va xonalar** → **Xona narxi** ([4-bo'lim](#4-xona-tariflari-va-bayramlar)) | ega |
-| 6 | Choy-non qoidasi | **Zal va xonalar** → **Choy-non** ([5-bo'lim](#5-choy-non-qoidasi)) | ega |
-| 7 | Xizmat haqi | **Sozlamalar** → **Xizmat haqi** ([6-bo'lim](#6-xizmat-haqi-va-oldindan-elon-qilish)) | ega |
-| 8 | Sexlar, taomlarni sexlarga biriktirish, printerlar | **Kassa sozlamalari** ([7-bo'lim](#7-sexlar-va-printerlar)) | ega |
-| 9 | Filialning kassa sozlamalari | **Kassa sozlamalari** → **Kassa sozlamalari** ([8-bo'lim](#8-filialning-kassa-sozlamalari)) | ega |
-| 10 | Xodimlar va PIN | **Xodimlar** ([10-bo'lim](#10-xodimlar-va-pin)) | ega yoki menejer |
-| 11 | Qurilmalarni ulash (kassa, ofitsiant telefoni, oshxona plansheti) | **Sozlamalar** → **Qurilmalar** ([9-bo'lim](#9-qurilmalarni-ulash)) | ega yoki menejer |
-| 12 | Fiskal sozlamalar (STIR, soliq rejimi) | **Fiskal** → **Soliq sozlamalari** ([3-bo'lim](#3-fiskal-sozlamalar)) | ega, buxgalter bilan |
+| 0 | Filial turi (choyxona, osh markazi, stolovaya...), imkoniyatlar, namunaviy sexlar va menyu | **Kassa sozlamalari** → **Filial turi** ([Filial turi](#filial-turi-birinchi-qadam)) | biznes egasi |
+| 1 | Restoran va filial ma'lumotlari, ish vaqti | **Sozlamalar** → **Restoran**; **Filiallar** ([panel qo'llanmasi](hamkor-panel.md#9-filiallar-va-ish-vaqti)) | biznes egasi |
+| 2 | Menyu: kg bilan sotiladigan osh, qo'shimchalar, narxlar | **Menyu** ([panel qo'llanmasi](hamkor-panel.md#5-menyu)) | biznes egasi |
+| 3 | Menyuga **MXIK** kodlari | **Fiskal** → **Fiskal tayyorlik** ([3-bo'lim](#3-fiskal-sozlamalar)) | biznes egasi, buxgalter bilan |
+| 4 | Zallar, xonalar, stollar va xarita | **Zal va xonalar** ([2-bo'lim](#2-zal-xaritasi)) | biznes egasi yoki menejer |
+| 5 | Xona narxi va bayramlar | **Zal va xonalar** → **Xona narxi** ([4-bo'lim](#4-xona-tariflari-va-bayramlar)) | biznes egasi |
+| 6 | Choy-non qoidasi | **Zal va xonalar** → **Choy-non** ([5-bo'lim](#5-choy-non-qoidasi)) | biznes egasi |
+| 7 | Xizmat haqi | **Sozlamalar** → **Xizmat haqi** ([6-bo'lim](#6-xizmat-haqi-va-oldindan-elon-qilish)) | biznes egasi |
+| 8 | Sexlar, taomlarni sexlarga biriktirish, printerlar | **Kassa sozlamalari** ([7-bo'lim](#7-sexlar-va-printerlar)) | biznes egasi |
+| 9 | Filialning kassa sozlamalari | **Kassa sozlamalari** → **Kassa sozlamalari** ([8-bo'lim](#8-filialning-kassa-sozlamalari)) | biznes egasi |
+| 10 | Xodimlar va PIN | **Xodimlar** ([10-bo'lim](#10-xodimlar-va-pin)) | biznes egasi yoki menejer |
+| 11 | Qurilmalarni ulash (kassa, ofitsiant telefoni, oshxona plansheti) | **Sozlamalar** → **Qurilmalar** ([9-bo'lim](#9-qurilmalarni-ulash)) | biznes egasi yoki menejer |
+| 12 | Fiskal sozlamalar (STIR, soliq rejimi) | **Fiskal** → **Soliq sozlamalari** ([3-bo'lim](#3-fiskal-sozlamalar)) | biznes egasi, buxgalter bilan |
 | 13 | Sinov kuni: smena oching, xona oching, taom yuboring, schyot chiqaring, to'lang, Z oling | Kassa | kassir va menejer |
 
 Sinov kunida haqiqiy mehmonlarsiz bir butun kechqurunni o'tkazib ko'ring: bron → zaklad → keldi → bir necha marta taom yuborish → bo'lingan schyot →
@@ -116,7 +116,7 @@ to'lov → nasiya → Z. Xato sozlamalar (masalan, noto'g'ri sexga ketgan taom) 
 
 ## 2. Zal xaritasi
 
-**Zal va xonalar** bo'limi. (Ega va menejer o'zgartiradi; boshqa lavozimlar faqat ko'radi: "Faqat ko'rish".) Ichida to'rtta yorliq:
+**Zal va xonalar** bo'limi. (Biznes egasi va menejer o'zgartiradi; boshqa lavozimlar faqat ko'radi: "Faqat ko'rish".) Ichida to'rtta yorliq:
 **Zallar va joylar**, **Zal xaritasi**, **Xona narxi**, **Choy-non**.
 
 ### Zallar va joylar
@@ -232,14 +232,14 @@ Taom turi:
 **Fiskal cheklar** yorlig'i: har bir sotuv, qaytarish, zaklad va qarz to'lovi cheki. Filtr: **Holati** (**Kutilmoqda**, **Chiqarildi**,
 **Xato**), **Turi** (**Sotuv**, **Qaytarish**, **Zaklad**, **Qarz to'lovi**). Chekni ochsangiz: qatorlar (MXIK, miqdor, narx, QQS),
 to'lovlar ("Oldindan to'langan (zaklad)", "Nasiyaga" belgilari), chek raqami, xato sababi. Chek chiqmagan bo'lsa **Qayta yuborish**
-(faqat ega).
+(faqat biznes egasi).
 
 Xato sabablari tushunarli yoziladi: "Taomda MXIK kodi yo'q. Menyuda kodni kiriting", "Restoran STIRi kiritilmagan", "Xizmat haqi yoki
 joy puli uchun MXIK yo'q", "Fiskal xizmat hozir ishlamayapti. Birozdan so'ng qayta tekshiriladi" va boshqalar.
 
 **Chek rad etilsa yoki javob kelmasa** *(bu imkoniyatlar yoqilgan bo'lsa)*. Chek kartasida sababi yozilgan.
 
-*Tuzatib qayta yuborish (ega):*
+*Tuzatib qayta yuborish (biznes egasi):*
 
 1. Chekni oching → **Qayta yuborish**. Eski va yangi ma'lumot yonma-yon chiqadi.
 2. Kod xato bo'lsa **MXIKni tuzatish** ni bosing, saqlang, qaytib kelib **Ma'lumotni yangilash**.
@@ -247,7 +247,7 @@ joy puli uchun MXIK yo'q", "Fiskal xizmat hozir ishlamayapti. Birozdan so'ng qay
 4. Sotuvdan keyin soliq rejimi o'zgargan bo'lsa, chek **Sotuv kunidagi rejim bilan** ketadi. **Bugungi rejim bilan**ni
    faqat buxgalter aytsa tanlang.
 
-*Chek boshqa kassada chiqarilgan bo'lsa (ega yoki menejer):*
+*Chek boshqa kassada chiqarilgan bo'lsa (biznes egasi yoki menejer):*
 
 1. Chekni oching → **Chek boshqa kassada chiqarilgan**.
 2. Kassa raqami, chek raqami, vaqti, summa va sababni yozing. Chek rasmi — bo'lsa qo'shing.
@@ -355,7 +355,7 @@ Qo'llanishi:
 - Faqat **zal** buyurtmalariga. **Telegram va ilova buyurtmalariga hech qachon qo'llanmaydi.**
 - Xizmat haqi chegirmadan keyingi taom summasidan hisoblanadi.
 - Schyotda va chekda xizmat haqi, xona puli, joy puli va minimal summa farqi **alohida qatorlarda** chiqadi. Schyot pastida "Xizmat haqi 10%".
-- Mehmon e'tiroz bildirsa, kassir xizmat haqini yoki xona pulini sabab bilan olib tashlaydi (menejer tasdig'i bilan). Egaga Telegram'ga
+- Mehmon e'tiroz bildirsa, kassir xizmat haqini yoki xona pulini sabab bilan olib tashlaydi (menejer tasdig'i bilan). Biznes egasiga Telegram'ga
   xabar boradi.
 
 > **Oldindan e'lon qilish majburiyati.**
@@ -374,7 +374,7 @@ Qo'llanishi:
 
 ## 7. Sexlar va printerlar
 
-**Kassa sozlamalari** bo'limi (faqat ega o'zgartiradi). Yorliqlar: **Sexlar**, **Yo'naltirish**, **Printerlar**, **Kassa sozlamalari**.
+**Kassa sozlamalari** bo'limi (faqat biznes egasi o'zgartiradi). Yorliqlar: **Sexlar**, **Yo'naltirish**, **Printerlar**, **Kassa sozlamalari**.
 Filial bir nechta bo'lsa, tepada filialni tanlang. Sozlamalar filial bo'yicha.
 
 ### Sexlar
@@ -459,12 +459,12 @@ LAN printerga oshxona cheki chiqadi.
 | **Navbat raqamlari** | Har savdo kunida buyurtmalarga 1 dan boshlab raqam beriladi |
 | **Kassir menejersiz beradigan eng katta chegirma, %** | Kassir shu foizgacha chegirmani **o'zi** beradi (standart 10). Undan katta chegirma uchun menejer o'z PIN'ini kiritadi. Maydonni **bo'sh** qoldirsangiz (yoki 0 yozsangiz), kassir **har safar** menejerdan so'raydi. Ko'proq: [Chegirma](#chegirma-kim-qancha-beradi) |
 | **Bron tasdig'i** | Bron tasdiqlanganda mehmonga qanday xabar boradi: avtomatik yuborish, SMS va bekor qilish qoidasi. Pastda: [Bron tasdig'i](#bron-tasdigi-mehmon-nima-oladi) |
-| **Egaga xabar chegaralari** | Pastda |
+| **Biznes egasiga xabar chegaralari** | Pastda |
 | **Bayram kunlari** | Xona narxi kalendaridagi ro'yxat bilan bitta |
 
 **QR to'lov** (Click, Payme, UzQR) uchun alohida **QR to'lov** yorlig'i bor: to'lov tizimlari, birinchi taklif qilinadigani va QR amal qilish vaqti. O'z Click yoki Payme hisobingizni ulash va webhook manzillari: [tolov-va-chek.md](tolov-va-chek.md#2-qr-tolov-panelda-sozlash).
 
-**Egaga xabar chegaralari** — chegara oshsa, sizga Telegram'da xabar keladi (belgini olib tashlasangiz, shu xabar o'chadi):
+**Biznes egasiga xabar chegaralari** — chegara oshsa, sizga Telegram'da xabar keladi (belgini olib tashlasangiz, shu xabar o'chadi):
 
 - **Xona uzoq ochiq** — soat (standart 6): xona shuncha soatdan ortiq ochiq tursa.
 - **O'chirilgan taom summasi** — oshxonaga yuborilgandan keyin o'chirilgan taom shu summadan qimmat bo'lsa.
@@ -511,7 +511,7 @@ qilinmaydi.
 
 Lavozimlar va nimalar qila oladi:
 
-| Ish | Ega | Menejer | Kassir | Ofitsiant | Oshpaz |
+| Ish | Biznes egasi | Menejer | Kassir | Ofitsiant | Oshpaz |
 |---|:-:|:-:|:-:|:-:|:-:|
 | Buyurtma ochish, taom qo'shish, oshxonaga yuborish | ha | ha | ha | ha (o'z buyurtmasi) | |
 | Stol tanlash, ko'chirish, birlashtirish | ha | ha | ha | ha | |
@@ -533,7 +533,7 @@ Lavozimlar va nimalar qila oladi:
 | Qozon ochish, sanash, "Tugadi" | ha | ha | | | ha |
 | Smena hisobotlari, nasiya qarzdorlari | ha | ha | | | |
 
-**Menejer tasdig'i** degani: menejer yoki ega kassada o'z PIN'ini kiritadi. Shuning uchun **har bir filialda kamida bitta menejerning
+**Menejer tasdig'i** degani: menejer yoki biznes egasi kassada o'z PIN'ini kiritadi. Shuning uchun **har bir filialda kamida bitta menejerning
 PIN'i o'rnatilgan bo'lishi kerak**, aks holda kassir kerakli ishni qila olmaydi ("PIN qo'yilgan menejer yo'q"). Jurnalga
 kim so'ragan va kim tasdiqlagan yoziladi.
 
@@ -559,8 +559,8 @@ mumkin bo'lgan ishlarda esa ikkinchi odam — menejer — o'z PIN'i bilan javob 
 
 1. **Kassir**: **Kassir menejersiz beradigan eng katta chegirma** sozlamasidagi foizgacha (standart 10%) o'zi beradi. Foizni yoki so'mni kiritish mumkin;
    so'mda kiritilsa, u buyurtma summasining necha foizi ekani hisoblanadi.
-2. **Foizdan katta chegirma**: kassa menejer PIN'ini so'raydi. Menejer yoki ega o'z PIN'ini kiritadi, chegirma beriladi.
-3. **Menejer va ega**: istalgan chegirmani cheklovsiz beradi.
+2. **Foizdan katta chegirma**: kassa menejer PIN'ini so'raydi. Menejer yoki biznes egasi o'z PIN'ini kiritadi, chegirma beriladi.
+3. **Menejer va biznes egasi**: istalgan chegirmani cheklovsiz beradi.
 4. Sozlama **bo'sh** (yoki 0) bo'lsa, kassir hech qanday chegirmani o'zi bera olmaydi: har safar menejerdan so'raydi.
 
 Chegirma sababi yoziladi va jurnalga tushadi. Chegirma foizi **Chegirma foizi** xabar chegarasidan oshsa, sizga xabar keladi.
@@ -569,9 +569,9 @@ Internet uzilganda (cheklangan rejimda) chegirma berib bo'lmaydi: u keyin, inter
 
 ### Ruxsatlar sahifasi: xodim nimani o'zi qiladi
 
-Faqat **ega** ko'radi va o'zgartiradi. Chap menyuda **Ruxsatlar** bo'limini oching.
+Faqat **biznes egasi** ko'radi va o'zgartiradi. Chap menyuda **Ruxsatlar** bo'limini oching.
 
-1. Yuqoridagi yorliqlardan lavozimni tanlang: **Menejer**, **Kassir**, **Ofitsiant**, **Oshpaz** yoki **Kuryer**. Ega yorlig'i yo'q: eganing ruxsatlari
+1. Yuqoridagi yorliqlardan lavozimni tanlang: **Menejer**, **Kassir**, **Ofitsiant**, **Oshpaz** yoki **Kuryer**. Biznes egasi yorlig'i yo'q: biznes egasining ruxsatlari
    o'zgarmaydi.
 2. Pastda shu lavozim **o'zi qila oladigan** ishlar ro'yxati turadi. Har birining yonida qisqa nom va bir qator tushuntirish bor (masalan,
    **Pulni qaytarish** — mijozga pulni qaytaradi). Ishlar guruhlangan: Buyurtmalar, Kassa va pul, Oshxona va zal, Menyu, Xodimlar va qurilmalar
@@ -585,7 +585,7 @@ Faqat **ega** ko'radi va o'zgartiradi. Chap menyuda **Ruxsatlar** bo'limini ochi
    Tugmani bossangiz, qator Rizqim'ning standart holatiga qaytadi. Tugmani qo'lda standart holatga qaytarsangiz ham xuddi shunday bo'ladi.
 
 Ba'zi ruxsatlarni boshqa lavozimga berib bo'lmaydi: restoran hisobidan pul yechish, restoran sozlamalari, yetkazish hududlari, xodimlar va lavozimlarni
-boshqarish, harakatlar jurnali va shu Ruxsatlar sahifasi. Ular faqat egada qoladi. Sahifada shunday ruxsat ko'rinsa, "Buni faqat ega bajaradi" deb yoziladi.
+boshqarish, harakatlar jurnali va shu Ruxsatlar sahifasi. Ular faqat biznes egasida qoladi. Sahifada shunday ruxsat ko'rinsa, "Buni faqat biznes egasi bajaradi" deb yoziladi.
 
 Ruxsati bo'lmagan xodim sahifani (va menyudagi bo'limni) umuman ko'rmaydi. Har bir o'zgarish harakatlar jurnaliga yoziladi: kim, qaysi lavozimga, qaysi
 ruxsatni o'zgartirgani. O'zgarish serverda darhol kuchga kiradi. Kassada allaqachon kirib o'tirgan xodimning ekranidagi tugmalar esa u PIN bilan qaytadan kirgandan keyin yangilanishi mumkin.
@@ -594,7 +594,7 @@ ruxsatni o'zgartirgani. O'zgarish serverda darhol kuchga kiradi. Kassada allaqac
 
 ### Veb-panelda
 
-**Smenalar** bo'limi (ega va menejer):
+**Smenalar** bo'limi (biznes egasi va menejer):
 
 - Ro'yxat: **Z №**, **Filial**, **Kassa**, **Savdo kuni**, **Ochilgan**. Filtr: **Holati** — **Hammasi**, **Ochiq**, **Yopilgan**, **Majburan
   yopilgan**; sanalar bo'yicha.
@@ -624,13 +624,13 @@ Kunlik xulosa (Z) sizga Telegram'ga ham keladi.
 
 ### Mini App'da (telefonda)
 
-Telegram Mini App → **Profil** → (ega: **Restoran sozlamalari**, menejer: **Filial**) → **Smena xulosasi**: filialning ochiq smenasi va oxirgi Z hisobot
+Telegram Mini App → **Profil** → (biznes egasi: **Restoran sozlamalari**, menejer: **Filial**) → **Smena xulosasi**: filialning ochiq smenasi va oxirgi Z hisobot
 (sof tushum, schyotlar, naqd, karta, zaklad hisobidan, nasiyaga, chegirma, o'chirilgan taomlar, qaytarishlar, sanalgan naqd va farq). Telefonda Z'ni ko'rish
 uchun kompyuter kerak emas ([Mini App qo'llanmasi](mini-app-xodim.md)).
 
 ## 12. Bron va zaklad
 
-**Bronlar** bo'limi (ega, menejer, kassir): xonalar bo'yicha taqvim, **Kun** yoki **Hafta** ko'rinishi, bekor qilinganlarni ham ko'rsatish.
+**Bronlar** bo'limi (biznes egasi, menejer, kassir): xonalar bo'yicha taqvim, **Kun** yoki **Hafta** ko'rinishi, bekor qilinganlarni ham ko'rsatish.
 Bron qo'shish, tahrirlash, tasdiqlash, "Kelmadi", bekor qilish shu yerda ham, kassada ham mumkin. Bir xona bir vaqtda ikki marta band qilinmaydi.
 
 **Tarif:** yangi bron va yangi zaklad **Asosiy** tarifdan boshlab bor. Start tarifda **Bron qo'shish** (panelda) va **Yangi bron**,
@@ -700,7 +700,7 @@ Kerak bo'lsa, qayta yuborish mumkin.
 
 ## 13. Nasiya va qarzdorlar
 
-**Nasiya** bo'limi (ega, menejer): kim qancha qarz, qanday limit bilan.
+**Nasiya** bo'limi (biznes egasi, menejer): kim qancha qarz, qanday limit bilan.
 
 **Tarif:** yangi nasiya hisobi **Asosiy** tarifdan boshlab ochiladi. Start tarifda **Hisob ochish** o'chiq turadi (**Asosiy tarifda
 bor**), lekin mavjud hisoblar, ko'chirma, qarz to'lovi va schyotni mavjud hisobga nasiyaga yozish ishlayveradi.

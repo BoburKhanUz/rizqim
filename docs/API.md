@@ -3814,7 +3814,7 @@ hisobotida `discounts` — chegirmali schyotlar soni va chegirma summasi, `sales
 
 ```json
 {
-  "roles": [{"role": "owner", "label": "Ega", "editable": false}, {"role": "cashier", "label": "Kassir", "editable": true}],
+  "roles": [{"role": "owner", "label": "Biznes egasi", "editable": false}, {"role": "cashier", "label": "Kassir", "editable": true}],
   "permissions": [{"key": "orders.discount", "label": "Chegirma berish", "grantable": true}],
   "matrix":   {"cashier": {"orders.discount": false, "pos.reprint_bill": true}},
   "defaults": {"cashier": {"orders.discount": false, "pos.reprint_bill": true}}

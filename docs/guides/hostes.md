@@ -8,7 +8,7 @@ stolni **tozalanmoqda** deb belgilaydi va **bronlarni** yozadi. Hostesning o'z i
 joylashtiradi va ro'yxatni yuritadi.
 
 Boshqa qo'llanmalar: ofitsiant ilovasi — [ofitsiant.md](ofitsiant.md), restoranda ish tartibi — [restoran.md](restoran.md), kassadagi
-bronlar va zaklad — [kassa.md](kassa.md#15-bron-zaklad-va-keldi), ega sozlamalari — [oxirgi bo'lim](#ega-uchun-sozlash).
+bronlar va zaklad — [kassa.md](kassa.md#15-bron-zaklad-va-keldi), biznes egasi sozlamalari — [oxirgi bo'lim](#biznes-egasi-uchun-sozlash).
 
 ## Mundarija
 
@@ -18,21 +18,21 @@ bronlar va zaklad — [kassa.md](kassa.md#15-bron-zaklad-va-keldi), ega sozlamal
 4. [Stol holatlari: tozalanmoqda va tayyor](#4-stol-holatlari-tozalanmoqda-va-tayyor)
 5. [Bronlar va zaklad](#5-bronlar-va-zaklad)
 6. [Muammolar va yechimlar](#6-muammolar-va-yechimlar)
-7. [Ega uchun: sozlash](#ega-uchun-sozlash)
+7. [Biznes egasi uchun: sozlash](#biznes-egasi-uchun-sozlash)
 
 ## 1. Kirish
 
 1. Telefon yoki planshetda ofitsiant ilovasini oching (ulash va PIN — [ofitsiant.md](ofitsiant.md#1-telefonni-ulash-va-kirish)).
-2. Ismingizni bosib **hostes PIN'ingizni** tering. Ro'yxatda ismingiz bo'lmasa, ega **Xodimlar** da sizga **Hostes** lavozimini va PIN
+2. Ismingizni bosib **hostes PIN'ingizni** tering. Ro'yxatda ismingiz bo'lmasa, biznes egasi **Xodimlar** da sizga **Hostes** lavozimini va PIN
    berishi kerak.
 3. Hostes stoli ochiladi. Sizda buyurtmalarni ko'rish ruxsati ham bo'lsa (hostesning standart ruxsatlarida bor), ekranning pastida
    **Xonalar** va **Hostes** yorliqlari chiqadi; hostes lavozimi bilan kirsangiz ilova o'zi **Hostes** yorlig'ida ochiladi, **Xonalar** esa
-   buyurtmalarni ko'rish uchun. Buyurtmalarni ko'rish ruxsati olib qo'yilgan bo'lsa, yorliqlar yo'q: faqat hostes stoli. Menejer yoki ega
+   buyurtmalarni ko'rish uchun. Buyurtmalarni ko'rish ruxsati olib qo'yilgan bo'lsa, yorliqlar yo'q: faqat hostes stoli. Menejer yoki biznes egasi
    kirsa, ilova **Xonalar** da ochiladi va **Hostes** yorlig'ini o'zi bosadi. Hostes yorlig'i faqat filialda **Hostes** imkoniyati yoqilgan
    bo'lsa va hostes ruxsati bor bo'lsa chiqadi.
 
 Hostesning standart ruxsatlari: buyurtmalarni ko'rish, stollarni boshqarish, menyuni ko'rish, bronlar, kutish ro'yxati. To'lov,
-chegirma, buyurtma ochish va **zaklad olish** yo'q. Ega kerak bo'lsa **Ruxsatlar** sahifasida o'zgartiradi.
+chegirma, buyurtma ochish va **zaklad olish** yo'q. Biznes egasi kerak bo'lsa **Ruxsatlar** sahifasida o'zgartiradi.
 
 ## 2. Ekran
 
@@ -98,13 +98,13 @@ Qator yonidagi menyudan (uch nuqta):
 - **Kelmadi** — chaqirdingiz, lekin mehmon kelmadi.
 
 Ilova bir marta tasdiq so'raydi ("… : ketdi" / "… : kelmadi" → **Bekor qilish** / **Kelmadi**). Ikkalasi ham yozuvni **Bugun** qismiga
-o'tkazadi; o'chirilmaydi. Egaga hisobotda kim qancha kutgani va nima bilan tugagani
-ko'rinadi ([ega uchun](#ega-uchun-sozlash)).
+o'tkazadi; o'chirilmaydi. Biznes egasiga hisobotda kim qancha kutgani va nima bilan tugagani
+ko'rinadi ([biznes egasi uchun](#biznes-egasi-uchun-sozlash)).
 
 Joylashgan, ketgan yoki kelmagan yozuv yopiq: uni qayta ochib bo'lmaydi. Xato yozgan bo'lsangiz, mehmonni qaytadan yozing: ilovada yozuvning ismi yoki necha kishiligini o'zgartirish tugmasi yo'q.
 
 
-**Mehmonning telefon raqami** hostesga ko'rinadi (qo'ng'iroq qilish uchun). Egaga va harakatlar jurnalida u yashirin: `+99890*****67`.
+**Mehmonning telefon raqami** hostesga ko'rinadi (qo'ng'iroq qilish uchun). Biznes egasiga va harakatlar jurnalida u yashirin: `+99890*****67`.
 
 ## 4. Stol holatlari: tozalanmoqda va tayyor
 
@@ -138,22 +138,22 @@ xodimda) — telefon orqali stol band qilish.
 Boshqa kunga bron kassada yoki menejerda yoziladi ([kassa.md](kassa.md#yangi-bron)): hostes ekrani bugungi bronlar uchun.
 
 Bron stolni filialning qoidasiga ko'ra **ma'lum muddatga** ushlaydi: tugash vaqtini yozmasangiz, stol uchun odatda **2 soat**
-(ega o'zgartirishi mumkin: 1,5–2 soat). Kassa bilan bir xil bron daftari: kassirda ham, ofitsiantda ham shu bron ko'rinadi
+(biznes egasi o'zgartirishi mumkin: 1,5–2 soat). Kassa bilan bir xil bron daftari: kassirda ham, ofitsiantda ham shu bron ko'rinadi
 ([kassa.md](kassa.md#15-bron-zaklad-va-keldi)).
 
 ### "Oldindan bron qilish kerak" qoidasi
 
-Ega bron boshlanishigacha **eng kamida** necha daqiqa qolishini belgilashi mumkin (masalan, choyxonada xona uchun 3 soat). Kerakli vaqtdan
-yaqinroqqa yozsangiz, ilova bron mumkin emasligini va **eng erta mumkin vaqtni** aytadi. Shuningdek, ega "eng ko'pi bilan necha kun oldin"
+Biznes egasi bron boshlanishigacha **eng kamida** necha daqiqa qolishini belgilashi mumkin (masalan, choyxonada xona uchun 3 soat). Kerakli vaqtdan
+yaqinroqqa yozsangiz, ilova bron mumkin emasligini va **eng erta mumkin vaqtni** aytadi. Shuningdek, biznes egasi "eng ko'pi bilan necha kun oldin"
 cheklovini qo'yishi mumkin.
 
-**"Yo'lda kelayotgan mehmon"** — mehmon hozir yo'lda va stol kerak: bu qoidadan **faqat ega yoki menejer** o'tkazishi mumkin. Bron
+**"Yo'lda kelayotgan mehmon"** — mehmon hozir yo'lda va stol kerak: bu qoidadan **faqat biznes egasi yoki menejer** o'tkazishi mumkin. Bron
 oynasida **Yo'lda kelayotgan mehmon** belgisi shu uchun. Hostesda bu ruxsat bo'lmasa, tugma ko'rinmaydi yoki ilova menejer kerakligini aytadi.
 
 ### Zaklad
 
-Ega stol broniga **zaklad** belgilashi mumkin: bron uchun bir xil summa yoki har mehmon uchun summa, ma'lum mehmonlar sonidan boshlab.
-Agar ega "**Zaklad olinmaguncha tasdiqlanmasin**" ni yoqqan bo'lsa:
+Biznes egasi stol broniga **zaklad** belgilashi mumkin: bron uchun bir xil summa yoki har mehmon uchun summa, ma'lum mehmonlar sonidan boshlab.
+Agar biznes egasi "**Zaklad olinmaguncha tasdiqlanmasin**" ni yoqqan bo'lsa:
 
 - Bron **so'rov** holatida qoladi.
 - Zaklad **kassada** olinadi (bo'nak cheki chiqadi: [kassa.md](kassa.md#zaklad)). **Hostes zaklad olmaydi**: hostes
@@ -173,18 +173,18 @@ to'laysiz" deb ayting.
 
 | Muammo | Nima qilish kerak |
 |---|---|
-| **Hostes** yorlig'i yo'q | Filialda **Hostes** imkoniyati o'chiq, yoki sizda hostes ruxsati yo'q. Egaga ayting |
-| Ismim PIN ekranida yo'q | Sizga PIN qo'yilmagan yoki lavozim boshqa. Ega yoki menejer **Xodimlar** da tuzatadi |
+| **Hostes** yorlig'i yo'q | Filialda **Hostes** imkoniyati o'chiq, yoki sizda hostes ruxsati yo'q. Biznes egasiga ayting |
+| Ismim PIN ekranida yo'q | Sizga PIN qo'yilmagan yoki lavozim boshqa. Biznes egasi yoki menejer **Xodimlar** da tuzatadi |
 | **Mehmon yozish** ishlamayapti, "telefon noto'g'ri" | Telefon `+998` bilan, 9 raqam (`+998 90 123 45 67`). Bo'sh qoldirsangiz ham bo'ladi |
 | **Joylashtirish** da "Bo'sh stol yo'q" | Hamma stol band. Stol bo'shaganda ro'yxat yangilanadi; yoki stolni **Stollar** da tekshiring |
 | Buyurtmani ochib bo'lmayapti | Hostesda buyurtma ochish ruxsati yo'q. Mehmonni joylashtiring, ofitsiant buyurtma ochadi |
-| Bron: "juda yaqin vaqt" va eng erta vaqt ko'rsatildi | Ega bron uchun eng kam oldindan vaqt qo'ygan. Keyingi vaqtni tanlang yoki menejerdan **Yo'lda kelayotgan mehmon** sifatida yozishni so'rang |
+| Bron: "juda yaqin vaqt" va eng erta vaqt ko'rsatildi | Biznes egasi bron uchun eng kam oldindan vaqt qo'ygan. Keyingi vaqtni tanlang yoki menejerdan **Yo'lda kelayotgan mehmon** sifatida yozishni so'rang |
 | Bron so'rovda qolib ketdi, tasdiqlanmayapti | Zaklad yetmaydi. Mehmon kassada zakladni to'lashi kerak; keyin bron o'zi tasdiqlanadi |
 | Mehmon zakladni sizga bermoqchi | Hostes zaklad olmaydi: mehmonni kassaga yo'naltiring ("Zakladni kassada to'lang"). Naqd zaklad uchun kassada smena ochiq bo'lishi kerak; kassir to'lov olish ruxsati bilan oladi |
 | Stolda "tozalanmoqda" turib qoldi | **Tayyor** ni bosing. Stolga yangi buyurtma ochilsa, belgi o'zi o'chadi |
 | Ro'yxat eskirib qoldi | Pastga tortib yangilang yoki aloqani tekshiring. Boshqa hostes ham yozayotgan bo'lsa, o'zgarish o'zi keladi |
 
-## Ega uchun: sozlash
+## Biznes egasi uchun: sozlash
 
 1. **Kassa sozlamalari → Filial turi** da **Hostes** va **Stol broni** imkoniyatlarini yoqing (**Restoran** profilida ikkalasi o'zi yoqiladi;
    **Asosiy** tarifda, bron imkoniyati bilan). Choyxonada ular o'chiq: choyxonada ish tartibi o'zgarmaydi.

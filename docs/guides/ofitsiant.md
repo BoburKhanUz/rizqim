@@ -28,7 +28,7 @@ bo'yicha schyot, stolni boshqa ofitsiantga berish, choy puli) — [restoran.md](
 
 ### Ulash (bir marta)
 
-Buni ega yoki menejer qiladi.
+Buni biznes egasi yoki menejer qiladi.
 
 **Panelda:** [Hamkor paneli](hamkor-panel.md) → **Sozlamalar** → **Qurilmalar** → **Ulash kodini yaratish** → **Turi**:
 **Kassa (POS)** (ofitsiant telefoni ham shu turdagi kod bilan ulanadi) → **Filial**ni tanlang → **Nomi**: masalan, "Ofitsiant 1" →
@@ -40,7 +40,7 @@ Telefon ulangach, qayta ulash shart emas. Ilovani yopib ochsangiz ham ulangan qo
 
 ### PIN bilan kirish
 
-PIN'ni ega yoki menejer panelda o'rnatadi (**Xodimlar** → kalit belgisi). PIN — 4 dan 6 gacha raqam.
+PIN'ni biznes egasi yoki menejer panelda o'rnatadi (**Xodimlar** → kalit belgisi). PIN — 4 dan 6 gacha raqam.
 
 1. **Kim ishlaydi?** ekranida ismingizni bosing (ofitsiantlar birinchi turadi).
 2. PIN'ni tering.
@@ -53,14 +53,14 @@ Muammolar:
 - Ismingiz ro'yxatda yo'q — sizga PIN qo'yilmagan yoki siz boshqa filial xodimisiz.
 
 **Ekran qulfi.** Telefonga bir necha daqiqa (filial sozlamasi, standart 5 daqiqa) tegilmasa, ilova PIN so'raydi. Tepada
-qulf tugmasi bor — ishdan ketayotganda uni bosing. Tepada menyu (⋮) ham bo'lishi mumkin: unda **Telefonni uzish** (faqat menejer yoki ega kirsa; ofitsiantda bu tugma yo'q), **Mening choy pulim** (choy puli
+qulf tugmasi bor — ishdan ketayotganda uni bosing. Tepada menyu (⋮) ham bo'lishi mumkin: unda **Telefonni uzish** (faqat menejer yoki biznes egasi kirsa; ofitsiantda bu tugma yo'q), **Mening choy pulim** (choy puli
 imkoniyati yoqilgan bo'lsa) va **Ishga keldim / Ishdan ketdim** (ish vaqti belgilash yoqilgan bo'lsa) turadi. Menyuda hech narsa bo'lmasa, uning o'zi ko'rinmaydi.
 
 ### Tarif va to'lov lentasi
 
 "Mening xonalarim" tepasida rangli lenta chiqishi mumkin: **To'lov muddati o'tdi — X kundan keyin sozlamalar yopiladi** (sariq) yoki
 **Sozlamalar yopiq — to'lov qiling** (qizil). Bu restoran hisob-fakturasi to'lanmaganini bildiradi. **Ofitsiant uchun hech narsa
-o'zgarmaydi**: xonani ochish, taom qo'shish, oshxonaga yuborish, "Berildi" va schyot so'rash ishlayveradi. To'lovni ega qiladi,
+o'zgarmaydi**: xonani ochish, taom qo'shish, oshxonaga yuborish, "Berildi" va schyot so'rash ishlayveradi. To'lovni biznes egasi qiladi,
 to'lov tushgach lenta o'zi yo'qoladi. Ofitsiant telefonlari soni cheklanmagan va bepul.
 
 ## 2. Mening xonalarim
@@ -242,11 +242,11 @@ Siz faqat **o'z** buyurtmangizni o'zgartira olasiz. **Hammasi** yorlig'idan bosh
 O'zgartirish zarur bo'lsa (masalan, hamkasbingiz smenasi tugagan):
 
 1. **Tahrirlash (menejer tasdig'i)** ni bosing.
-2. "Tahrirlash yoqildi. Har bir amal uchun menejer yoki ega o'z PIN'ini kiritadi." — yozuvi chiqadi.
-3. Har bir amaldan oldin menejer yoki ega **o'z PIN'ini** kiritadi (**Kim tasdiqlaydi? Ismni tanlang.**).
+2. "Tahrirlash yoqildi. Har bir amal uchun menejer yoki biznes egasi o'z PIN'ini kiritadi." — yozuvi chiqadi.
+3. Har bir amaldan oldin menejer yoki biznes egasi **o'z PIN'ini** kiritadi (**Kim tasdiqlaydi? Ismni tanlang.**).
 
-Tasdiq faqat **menejer yoki ega** tomonidan bo'ladi: boshqa ofitsiant yoki kassir tasdiqlay olmaydi ("Bu xodim tasdiqlay olmaydi.
-Menejer yoki ega o'z PIN'ini kiritsin"). Tasdiq 1 daqiqa amal qiladi va bir marta ishlaydi; muddati o'tsa, menejer PIN'ini qayta kiriting.
+Tasdiq faqat **menejer yoki biznes egasi** tomonidan bo'ladi: boshqa ofitsiant yoki kassir tasdiqlay olmaydi ("Bu xodim tasdiqlay olmaydi.
+Menejer yoki biznes egasi o'z PIN'ini kiritsin"). Tasdiq 1 daqiqa amal qiladi va bir marta ishlaydi; muddati o'tsa, menejer PIN'ini qayta kiriting.
 
 Ofitsianti yo'q buyurtmani (masalan, kassir ochgan) birinchi o'zgartirganingizda u sizga o'tadi.
 
@@ -278,7 +278,7 @@ Muhim:
 
 ## 11. Restoran va kafe: kurslar, mehmon, choy puli
 
-Quyidagi imkoniyatlar faqat ega filialda tegishli imkoniyatni yoqqan bo'lsa ko'rinadi (**Kassa sozlamalari → Filial turi**). Imkoniyat o'chiq
+Quyidagi imkoniyatlar faqat biznes egasi filialda tegishli imkoniyatni yoqqan bo'lsa ko'rinadi (**Kassa sozlamalari → Filial turi**). Imkoniyat o'chiq
 bo'lsa, tugma yo'q va ish yuqoridagidek ketadi. Batafsil — [restoran.md](restoran.md).
 
 - **Kurslar.** Taom qo'shish oynasida qidiruv maydoni tagida **Kurs** qatori bor (**Kurssiz**, **1-kurs**, **2-kurs**, **3-kurs**, **Yana** — 4–9): tanlangan kurs
@@ -298,7 +298,7 @@ bo'lsa, tugma yo'q va ish yuqoridagidek ketadi. Batafsil — [restoran.md](resto
   tepada jami. Faqat o'zingiznikini ko'rasiz (boshqa xodimning nomi va summasi ko'rinmaydi). Choy pulini kassir to'lovda yozadi,
   naqdini kassadan kassir yoki menejer beradi ([5-bo'lim](restoran.md#5-choy-puli-kassada)). Buyurtma sizniki bo'lsa, choy puli odatda
   sizga yoziladi; kassir uni boshqa xodimga yozishi uchun menejer PIN'i kerak.
-- **Ishga keldim / Ishdan ketdim.** Ega ish haqi qoidalarini va ish vaqti belgilashni yoqqan bo'lsa, ishga kirgach tepada "Ish vaqtingiz
+- **Ishga keldim / Ishdan ketdim.** Biznes egasi ish haqi qoidalarini va ish vaqti belgilashni yoqqan bo'lsa, ishga kirgach tepada "Ish vaqtingiz
   belgilanmagan — Ishga keldim" lentasi chiqadi; menyuda (⋮) ham shu tugma bor. Ketishda menyuda **Ishdan ketdim** (ilova "Ishdan ketdingizmi?"
   deb so'raydi va ochiq stollaringizni boshqa ofitsiantga berishni eslatadi; ishda bo'lsangiz menyuda "… dan ishdasiz" yoziladi). Ish haqi va
   umumiy choy pulini bo'lish shu vaqtdan hisoblanadi. Internet kerak: aloqa bo'lmasa "Ish vaqtini belgilash uchun internet kerak" deydi, aloqa
@@ -312,7 +312,7 @@ bo'lsa, tugma yo'q va ish yuqoridagidek ketadi. Batafsil — [restoran.md](resto
 | Telefon o'zi **Telefonni ulash** ekraniga qaytdi | Panelda bu qurilma o'chirilgan. Yangi kod bilan qayta ulang |
 | **PIN noto'g'ri** | Qayta tering; ko'p xato bo'lsa kuting. Unutgan bo'lsangiz, menejer yangi PIN o'rnatadi |
 | Ismim ro'yxatda yo'q | Sizga PIN qo'yilmagan. Menejerdan so'rang, keyin **Yangilash** |
-| Xona yoki stol ro'yxatda yo'q | Ega panelda **Zal va xonalar** bo'limida joy qo'shishi kerak. Joy faolligi o'chiq bo'lsa ham ko'rinmaydi |
+| Xona yoki stol ro'yxatda yo'q | Biznes egasi panelda **Zal va xonalar** bo'limida joy qo'shishi kerak. Joy faolligi o'chiq bo'lsa ham ko'rinmaydi |
 | **Sizda ochiq buyurtma yo'q** | Normal: **Bo'sh** yorlig'idan joy oching |
 | Taomni tanlab bo'lmayapti (**Tugadi**) | Taom stop-listda yoki uning ochiq qozoni yo'q. Menejerga ayting; mehmonga boshqa taom taklif qiling |
 | **Qo'shish** tugmasi ishlamayapti | Taomning majburiy qo'shimchasini tanlamagansiz. Oynadagi izohga qarang |
@@ -325,8 +325,8 @@ bo'lsa, tugma yo'q va ish yuqoridagidek ketadi. Batafsil — [restoran.md](resto
 | "Buyurtmani boshqa qurilma o'zgartirdi" | Ro'yxat yangilandi; amalni qayta bajaring |
 | "Bu buyurtmaning schyoti to'lana boshlagan" | Schyotning bir qismi to'langan, o'zgarish unga tegadi. Kassirga ayting: u avval to'lovni qaytaradi ([8-bo'lim](#8-mehmonlar-soni-va-kochirish)) |
 | Ekran qulflanib qoldi | PIN bilan oching. Yuborilmagan savat yo'qolgan bo'lishi mumkin: qayta qo'shing |
-| Tepada sariq yoki qizil lenta (**To'lov muddati o'tdi**, **Sozlamalar yopiq**) | Restoran hisob-fakturasi to'lanmagan. Ishlashda davom eting, egaga ayting ([lenta haqida](#tarif-va-tolov-lentasi)) |
-| **Kurs**, **Mehmon** yoki **Mening choy pulim** yo'q | Filialda tegishli imkoniyat o'chiq (kurslar, mehmon bo'yicha bo'lish, choy puli). Egaga ayting ([restoran.md](restoran.md#1-qaysi-tugma-qaysi-imkoniyatga-bogliq)) |
+| Tepada sariq yoki qizil lenta (**To'lov muddati o'tdi**, **Sozlamalar yopiq**) | Restoran hisob-fakturasi to'lanmagan. Ishlashda davom eting, biznes egasiga ayting ([lenta haqida](#tarif-va-tolov-lentasi)) |
+| **Kurs**, **Mehmon** yoki **Mening choy pulim** yo'q | Filialda tegishli imkoniyat o'chiq (kurslar, mehmon bo'yicha bo'lish, choy puli). Biznes egasiga ayting ([restoran.md](restoran.md#1-qaysi-tugma-qaysi-imkoniyatga-bogliq)) |
 | "2-kurs tayyor" xabari kelmadi | Buyurtma sizniki emas yoki aloqa uzilgan; **Kurslar** blokida holat yangilanadi ([restoran.md](restoran.md#10-muammolar-va-yechimlar)) |
 
 ## 13. Brauzerda ishlash (ilovasiz)

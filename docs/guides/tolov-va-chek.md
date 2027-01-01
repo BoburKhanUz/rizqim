@@ -2,14 +2,14 @@
 
 Bu qo'llanma kassadagi yangi to'lov usullari haqida: **QR to'lov** (Click, Payme, UzQR — mijoz skanerlaydi, to'lov o'zi tasdiqlanadi),
 **sovg'a sertifikati**, **promo-kod** va **korxona hisobi** (stolovaya: xodimlar talon bilan ovqatlanadi, oy oxirida korxonaga hisob).
-Ega, menejer va kassir uchun.
+Biznes egasi, menejer va kassir uchun.
 
 Kassaning umumiy ishi alohida qo'llanmalarda:
 
 - kassir: [kassa.md](kassa.md) (to'lov turlari — [12-bo'lim](kassa.md#12-tolov-turlari)) va [tez-kassa.md](tez-kassa.md);
 - ofitsiant: [ofitsiant.md](ofitsiant.md);
 - mijoz ekrani: [mijoz-ekrani.md](mijoz-ekrani.md);
-- panel: [hamkor-panel.md](hamkor-panel.md); eganing birinchi sozlashi: [ega-pos-sozlash.md](ega-pos-sozlash.md).
+- panel: [hamkor-panel.md](hamkor-panel.md); biznes egasining birinchi sozlashi: [ega-pos-sozlash.md](ega-pos-sozlash.md).
 
 > **Muhim.** Bu imkoniyatlar faqat yangi to'lov usullarini ochadi. **Naqd va karta bilan to'lash, schyot, chek, smena, Z va
 > qaytarish hech qachon to'xtamaydi.** Imkoniyat o'chirilsa yoki internet uzilsa ham kassa oddiy ishlayveradi.
@@ -35,7 +35,7 @@ Kassaning umumiy ishi alohida qo'llanmalarda:
 
 ## 1. Qaysi imkoniyat nimani yoqadi
 
-Egasi filial turini **Kassa sozlamalari** → **Filial turi** da tanlaydi ([ega-pos-sozlash.md](ega-pos-sozlash.md#filial-turi-birinchi-qadam)).
+Biznes egasi filial turini **Kassa sozlamalari** → **Filial turi** da tanlaydi ([ega-pos-sozlash.md](ega-pos-sozlash.md#filial-turi-birinchi-qadam)).
 Imkoniyatlarni keyin ham alohida yoqish yoki o'chirish mumkin.
 
 | Imkoniyat (panelda nomi) | Nima qiladi | Qaysi filial turida o'zi yoqiladi | Tarif |
@@ -176,19 +176,19 @@ Panelda **Sertifikatlar** sahifasi:
 - Ro'yxat: kod, holat (**Faol**, **Ishlatilgan**, **Bloklangan**, **Muddati o'tgan**), qiymat, qoldiq, kim sotgan; kod, mijoz
   yoki telefon bo'yicha qidirish. Mijoz telefoni yulduzchalar bilan ko'rinadi.
 - Kod — pulning o'zi: faqat hisobot ko'rish ruxsati bor xodim (sertifikatlarni boshqarmaydigan) kodni yashirilgan ko'radi
-  (`K7QM-****-9HTR`, Excelda ham) va sertifikatni faqat to'liq kod bilan qidira oladi. To'liq kodni ega va menejer ko'radi.
+  (`K7QM-****-9HTR`, Excelda ham) va sertifikatni faqat to'liq kod bilan qidira oladi. To'liq kodni biznes egasi va menejer ko'radi.
 - **Qolgan majburiyat** savdo kuni bo'yicha: tungi 00:00–05:00 hali kechagi kun (shu soatda kechagacha amal qiladigan
   sertifikat hali to'laydi va majburiyatda turadi).
 - **Tarix** — sertifikatning har bir harakati (sotildi, to'landi, qaytarildi, bloklandi).
 - **Bloklash** — yo'qolgan yoki o'g'irlangan sertifikatni to'xtatadi (sabab yoziladi; qoldiq saqlanadi). **Blokdan chiqarish** uni
-  qaytaradi. Faqat sertifikatlarni boshqarish ruxsati bor xodim (menejer, ega) qila oladi.
+  qaytaradi. Faqat sertifikatlarni boshqarish ruxsati bor xodim (menejer, biznes egasi) qila oladi.
 - **Excel yuklab olish** — sertifikatlar va davr hisoboti.
 
 ## 6. Promo-kod
 
 Promo-kod — restoranning o'z chegirma kodi (Mini App buyurtmalarida ishlaydigan shu kod). Kassada u buyurtma chegirmasi bo'ladi.
 Kodni hozircha RIZQIM jamoasi (marketing) restoran uchun yaratadi: panelda kod yaratish sahifasi yo'q.
-<!-- TEKSHIRILMAGAN: egasi promo-kodni o'zi yarata oladimi — panelda hozircha yo'q, faqat boshqaruv markazida -->
+<!-- TEKSHIRILMAGAN: biznes egasi promo-kodni o'zi yarata oladimi — panelda hozircha yo'q, faqat boshqaruv markazida -->
 
 - **Kassada:** buyurtma ekranida **Promo-kod** tugmasi → kodni yozing yoki skanerlang. Chegirma qatori kod bilan ko'rinadi
   ("Promo-kod BAHOR10"). Kod qo'llangach shu qatordan uni olib tashlash mumkin ("Promo-kod olib tashlansinmi?").
@@ -197,10 +197,10 @@ Kodni hozircha RIZQIM jamoasi (marketing) restoran uchun yaratadi: panelda kod y
 - Chegirma buyurtma o'zgarganda **qayta hisoblanadi**: taom olib tashlansa yoki qo'shilsa, kod chegirmasi yangi summadan
   chiqadi (foiz — yangi summaning foizi, kod chegarasidan va taomlar summasidan ko'p emas). Taomlar kodning **minimal
   summasi**dan tushib ketsa, kod **olib tashlanadi**: chegirma 0, buyurtmada "Promo-kod ... olib tashlandi: taomlar summasi
-  kamida ... bo'lishi kerak." izohi turadi: kassada u buyurtma panelida ko'rinadi (ega audit jurnalida ham ko'radi). Taom qo'shilgach kodni qayta qo'llash mumkin.
+  kamida ... bo'lishi kerak." izohi turadi: kassada u buyurtma panelida ko'rinadi (biznes egasi audit jurnalida ham ko'radi). Taom qo'shilgach kodni qayta qo'llash mumkin.
 - Kodni ketma-ket ko'p kiritib bo'lmaydi: bitta xodim yoki bitta kassa daqiqasiga **10 marta**; ko'pi "Promo-kod juda ko'p
   marta kiritildi. Bir daqiqadan so'ng qayta urinib ko'ring." xabarini oladi.
-- Kassirning chegirma limiti promo-kodga tegmaydi (kodni ega o'zi belgilagan). Ofitsiantga ofitsiant qoidasi ishlaydi.
+- Kassirning chegirma limiti promo-kodga tegmaydi (kodni biznes egasi o'zi belgilagan). Ofitsiantga ofitsiant qoidasi ishlaydi.
 - Rad etilganda sababi aytiladi: kod topilmadi, faol emas, minimal buyurtma summasiga yetmadi, limit tugadi, chegirma bermaydi.
 - Faqat **onlayn**: internetsiz "Internet yo'q: sertifikat va promo-kod faqat server bilan ishlaydi. Naqd yoki karta bilan oling."
   xabari chiqadi.
@@ -271,13 +271,13 @@ Rad etish sabablari oddiy so'z bilan aytiladi va naqd yoki kartaga o'tishni takl
 Xodim limitdan oshib ketsa, ortig'ini **naqd yoki karta** bilan to'laydi (aralash to'lov).
 
 Chek: sotuv cheki schyotning **to'liq summasiga**, korxonaga yozilgan qismi **kredit** deb belgilanadi (nasiyadek); korxona qarzini
-to'lagach kredit cheki chiqadi. Tushlikni qaytarsangiz, xodimning o'sha kuni limiti **tiklanadi**. Korxona tushligi uchun egaga
+to'lagach kredit cheki chiqadi. Tushlikni qaytarsangiz, xodimning o'sha kuni limiti **tiklanadi**. Korxona tushligi uchun biznes egasiga
 alohida xabar yuborilmaydi: hamma narsa oylik hisobotda.
 
 Abonementda **bitta buyurtma — bitta ovqat**: tushlik ikki schyotga bo'linsa ham bitta ovqat sanaladi; ovqat buyurtmaning hamma
 schyotlari qaytarilgandagina qaytadi. Korxona hisob-fakturani to'lab bo'lgandan keyin ham tushlikni qaytarish mumkin: hisobda
 **Ortiqcha to'lov** paydo bo'ladi va keyingi tushliklar undan ayiriladi (nasiyada ham xuddi shunday). Xodimni telefon bilan
-topsangiz, kassa talon kodini to'liq ko'rsatmaydi (yulduzchalar bilan) — yozish baribir ishlaydi. Ega korxona hisobi imkoniyatini
+topsangiz, kassa talon kodini to'liq ko'rsatmaydi (yulduzchalar bilan) — yozish baribir ishlaydi. Biznes egasi korxona hisobi imkoniyatini
 o'chirsa ham, mavjud korxona hisoblariga kassada yozish to'xtamaydi (yangi xodim qo'shish — imkoniyat bilan).
 
 ## 9. Oylik hisobot va Excel
@@ -290,7 +290,7 @@ Panelda korxona hisobi → **Oylik hisobot** (ruxsat: **Hisobotlar**). **Oy**ni 
 - qaytarilgan tushliklar ayirilgan;
 - korxona ortiqcha to'lagan bo'lsa (masalan, to'langan tushlik keyin qaytarilgan) — **Hozirgi qarz** o'rniga **Ortiqcha to'lov**.
 
-Kim nimani ko'radi: **Nasiya hisoblari** ruxsati bor xodim (ega, menejer) talon kodlarini, STIR va telefonni to'liq ko'radi;
+Kim nimani ko'radi: **Nasiya hisoblari** ruxsati bor xodim (biznes egasi, menejer) talon kodlarini, STIR va telefonni to'liq ko'radi;
 faqat **Hisobotlar** ruxsati bor xodimga ular yulduzchalar bilan ko'rsatiladi (hisobotda ham, Excel'da ham) — talon kodi bilan
 korxona hisobiga ovqat yozish mumkin. Bitta filialga bog'langan menejer restoran bo'yicha (filialsiz) korxona hisobining hisobotini
 faqat **o'z filiali** tushliklari va to'lovlari bilan ko'radi.
@@ -347,7 +347,7 @@ mumkin. Internetsiz **Yangi QR** va **Bekor qilish** tugmalari yo'q (**Schyotga 
 | Sertifikat "topilmadi" | Kodni qayta o'qing (bo'shliq, chiziqcha, katta-kichik harf farq qilmaydi). Boshqa restoranning sertifikati topilmaydi |
 | Sertifikat to'lamayapti | Holatini ko'ring: bloklangan, muddati o'tgan yoki ishlatilib bo'lgan |
 | Promo-kod rad etildi | Kassa sababini aytadi: faol emas, minimal summa, limit |
-| Xodim "limit tugadi" | Ortig'ini naqd yoki karta bilan oling; egasi limitni panelda o'zgartira oladi |
+| Xodim "limit tugadi" | Ortig'ini naqd yoki karta bilan oling; biznes egasi limitni panelda o'zgartira oladi |
 | Talon yo'qoldi | Panelda xodim → **Yangi talon kodi berish**; eskisi ishlamaydi |
 | Korxona hisobini oddiy nasiyaga o'zgartirib bo'lmaydi | Xodimi bor hisobning turi o'zgarmaydi: oddiy nasiya uchun yangi hisob oching |
 | Xodimlar ro'yxati qabul qilinmadi | Xato qatorlar sababi bilan ko'rsatiladi (ism yo'q, telefon noto'g'ri, takror, kod band); to'g'rilab qayta yuboring |

@@ -48,7 +48,7 @@ yoki menyuni buzmaydimi; (c) kichik ekranda 1–2 bosishda bitadimi.
 | Menejer tasdig'i (masofadan) | **v1 da yo'q** (H4) | bugun faqat terminalda PIN **[T]**; sababi 5.6 |
 | Moliya (`finance`), balans | **vebda** (v1 da ilovada yo'q) | tekshiruv: qisqartirildi; pul yechish va to'ldirish ham vebda |
 | Signal hisoboti (panelda sahifa) | **v1 da yo'q**; pilotda tayyor SQL so'rovlari (4.7) | 5 do'konli pilotga sahifa shart emas |
-| Hisobotlar (`reports`, eksport, kogorta, voronka, kanal tushumi) | **vebda** | jadval va eksport; ilovada faqat "Bugun" |
+| Hisobotlar (`reports`, eksport, kogorta, voronka, kanal tushumi) | **vebda** | jadval va eksport; ilovada faqat "Bugun" va "Kechagi kun" |
 | Menyu, narx, rasm, modifikator, kombo, kunlik menyu, brendlar | **vebda** | forma va rasm; xato narx hamma kanalga tarqaladi |
 | Xodimlar, rollar, huquqlar, PIN, qurilma ulash | **vebda** | xavfsizlik amali; ilovada faqat o'z qurilmalari |
 | Zonalar, sozlamalar, to'lov kalitlari, kassa sozlamasi, fiskal | **vebda** | xarita chizish, sirlar, soliq |

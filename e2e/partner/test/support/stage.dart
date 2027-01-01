@@ -243,6 +243,10 @@ class Stack {
   /// A phone number that is nobody's in RIZQIM.
   Future<String> number() async => (await _do('number'))['phone']! as String;
 
+  /// The order, as it is, was placed so many days before.
+  Future<void> daysAgo(String order, int days) =>
+      _do('days_ago', <String, Object?>{'order': order, 'days': days});
+
   /// The branch's pause as if [d] had gone by. The branch stays closed until the [scheduler] has run.
   Future<void> pausePasses(int branch, Duration d) => _do(
     'pause_passes',

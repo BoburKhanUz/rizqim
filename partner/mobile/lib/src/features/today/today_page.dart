@@ -9,9 +9,11 @@ import '../../services.dart';
 import '../../shell/load_view.dart';
 import '../../shell/session_builder.dart';
 import '../../shell/store_time.dart';
+import '../orders/order_widgets.dart' show EverySecond;
 import '../orders/order_words.dart' show statusWord;
 import 'routes.dart';
 import 'today_words.dart';
+import 'yesterday_card.dart';
 
 /// "Bugun": the day's orders by status, the money of the delivered ones, and how the alarms were answered, for the
 /// branch chosen in the shell or for all. A section of the shell, for whoever has `reports.view`.
@@ -26,18 +28,23 @@ class TodayPage extends StatefulWidget {
   State<TodayPage> createState() => _TodayPageState();
 }
 
-class _TodayPageState extends State<TodayPage> {
+class _TodayPageState extends State<TodayPage> with EverySecond<TodayPage> {
   late final AppLifecycleListener _lifecycle;
   PartnerServices? _services;
 
-  /// The person, the store and the branch the figures are of.
-  (int, int, int?)? _scope;
+  /// The person, the store and the branch the figures are of, and whether costs may be seen.
+  (int, int, int?, bool)? _scope;
 
   /// Another one with every scope: an answer for the branch before has nowhere to go then.
   GlobalKey<LoadViewState<TodaySummary>> _view =
       GlobalKey<LoadViewState<TodaySummary>>();
+  YesterdayTeller? _yesterday;
+
+  /// Those that had no card when they were left: no place is kept for it the next time.
+  final Set<(int, int, int?, bool)> _cardless = <(int, int, int?, bool)>{};
   bool _opened = false;
   DateTime? _askedAt;
+  int _asks = 0;
 
   /// The server says that these figures are not (any more) the person's to see; the key of the text.
   String? _refused;
@@ -65,10 +72,17 @@ class _TodayPageState extends State<TodayPage> {
   void dispose() {
     _lifecycle.dispose();
     _services?.tab.removeListener(_look);
+    _yesterday?.dispose();
     super.dispose();
   }
 
   bool get _onScreen => _services!.tab.value == todayRoute;
+
+  @override
+  void second() {
+    final bool covered = !(ModalRoute.isCurrentOf(context) ?? true);
+    if (_refused == null && !covered) _yesterday?.loadAgain();
+  }
 
   void _look() {
     if (!mounted || !_onScreen) return;
@@ -83,11 +97,14 @@ class _TodayPageState extends State<TodayPage> {
   Future<TodaySummary> _load(int? branch) async {
     final PartnerData data = _services!.data;
     _askedAt = data.clock.now();
+    final int ask = ++_asks;
+    unawaited(_yesterday?.load());
     try {
       return await data.today.load(branchId: branch);
     } on PartnerException catch (e) {
       final bool noBranch = e.reason == PartnerRefusal.notFound;
-      if (mounted && _scope?.$3 == branch && (e.isForbidden || noBranch)) {
+      final bool last = ask == _asks && _scope?.$3 == branch;
+      if (mounted && last && (e.isForbidden || noBranch)) {
         setState(() => _refused = noBranch ? 'noBranch' : 'noRight');
         // The section goes, or the branch does, with the next bootstrap
         unawaited(data.refresh());
@@ -106,26 +123,31 @@ class _TodayPageState extends State<TodayPage> {
     builder: (BuildContext context, SessionRepository session) {
       final Bootstrap? me = session.bootstrap;
       if (me == null) return const SizedBox.shrink();
-      final (int, int, int?) scope = (me.userId, me.storeId, session.branchId);
+      final (int, int, int?, bool) scope = (
+        me.userId,
+        me.storeId,
+        session.branchId,
+        seesCosts(me),
+      );
       if (scope != _scope) {
+        if (_yesterday?.hadCard case final bool had) {
+          had ? _cardless.remove(_scope) : _cardless.add(_scope!);
+        }
         _scope = scope;
+        _yesterday?.dispose();
+        _yesterday = YesterdayTeller(
+          _services!.data,
+          branchId: scope.$3,
+          timezone: me.timezone,
+          keepsPlace: !_cardless.contains(scope),
+        );
         _view = GlobalKey<LoadViewState<TodaySummary>>();
         _refused = null;
         _opened = _onScreen;
       }
       if (!_opened) return const SizedBox.shrink();
       if (_refused case final String key) {
-        final AppL10n tr = context.tr;
-        return SingleChildScrollView(
-          child: EmptyState(
-            key: const Key('today-refused'),
-            icon: Icons.lock_outline,
-            title: tr.t('today.$key'),
-            message: tr.t('today.$key.text'),
-            actionLabel: tr.t('common.retry'),
-            onAction: _again,
-          ),
-        );
+        return TodayRefused(key, onAgain: _again);
       }
       return LoadView<TodaySummary>(
         key: _view,
@@ -145,6 +167,11 @@ class _TodayPageState extends State<TodayPage> {
     final TextStyle muted = RzType.body.copyWith(color: c.fgMuted);
     final bool alarms = t.answeredAlarms > 0 || t.missedAlarms > 0;
     return <Widget>[
+      YesterdayCard(
+        _yesterday!,
+        key: const Key('today-yesterday'),
+        onTap: () => Navigator.of(context).pushNamed<Object?>(yesterdayRoute),
+      ),
       Text(
         tr.t('today.scope', <String, Object?>{
           'day': todayDayWord(t.day),
@@ -286,6 +313,27 @@ class _TodayPageState extends State<TodayPage> {
     }
     return me.storeName;
   }
+}
+
+/// The server says that these figures are not (any more) the person's to see.
+class TodayRefused extends StatelessWidget {
+  const TodayRefused(this.text, {super.key, required this.onAgain});
+
+  /// `noRight` or `noBranch`.
+  final String text;
+  final VoidCallback onAgain;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    child: EmptyState(
+      key: const Key('today-refused'),
+      icon: Icons.lock_outline,
+      title: context.tr.t('today.$text'),
+      message: context.tr.t('today.$text.text'),
+      actionLabel: context.tr.t('common.retry'),
+      onAction: onAgain,
+    ),
+  );
 }
 
 class _Panel extends StatelessWidget {

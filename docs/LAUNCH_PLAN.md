@@ -169,7 +169,7 @@ ikkinchi yil oxirida taxminan 1 TB ga yetadi, shuning uchun eski buyurtmalarni a
 | Paketlarning xavfsizlik yangilanishlari | Bajarildi (PR #111, 31.12.2026): server va veb paketlari yangilandi, haftalik tekshiruv qo'shildi, PHP'ning JIT tezlatkichi o'chirildi (server jarayonini yiqitardi) |
 | Menyuni rasmdan kiritish | Kod tayyor (PR #112), **o'chiq** (`MENU_PHOTO_ENABLED=0`): qog'oz menyu rasmidan taom, hajm va narxlar ro'yxat bo'lib chiqadi, shubhali qator sariq, bitta tugma bilan menyuga qo'shiladi. Yoqishdan oldin: AI xizmati kaliti va haqiqiy rasmlar bilan `menu-photo:check` ([MENU_PHOTO.md](MENU_PHOTO.md)) |
 | Ombor kirimi rasmdan | Kod tayyor (PR #112), **o'chiq** (`STOCK_PHOTO_ENABLED=0`): nakladnoy yoki bozor ro'yxati rasmidan kirim; qop, bog'lam, kilo, narx sakrashi va ikki marta kiritilgan qog'oz so'raladi; ekrandagi miqdor bilan omborga yoziladigani bir xil ([STOCK_PHOTO.md](STOCK_PHOTO.md)) |
-| Kechagi kun | Bajarildi (PR #112): foyda yoki tushum o'tgan haftaning shu kunidan nega farq qilgani, sabablar yig'indisi farqqa teng; sahifa va kechki Telegram xabari |
+| Kechagi kun | Bajarildi (PR #112): foyda yoki tushum o'tgan haftaning shu kunidan nega farq qilgani, sabablar yig'indisi farqqa teng; sahifa va kechki Telegram xabari; Hamkor mobil ilovasida ham bor (PR #113), ilova hali telefonlarga chiqarilmagan |
 | L | Navbatda |
 
 ## P rejasi (egasi bilan kelishildi, 21.11.2026)

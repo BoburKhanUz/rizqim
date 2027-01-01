@@ -19,6 +19,7 @@ export 'src/clock/server_clock.dart';
 export 'src/live/partner_live.dart';
 export 'src/models/bootstrap.dart';
 export 'src/models/branch.dart';
+export 'src/models/day_story.dart';
 export 'src/models/enums.dart';
 export 'src/models/order.dart';
 export 'src/models/phone.dart';

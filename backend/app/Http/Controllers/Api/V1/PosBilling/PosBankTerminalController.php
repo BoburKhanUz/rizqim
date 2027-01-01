@@ -69,7 +69,7 @@ class PosBankTerminalController extends PosBillingController
 
         return $this->success(
             BankTerminalPresenter::present($report, $shift, hideUntilFinal: !$this->permissions->allows($user, Permission::FINANCE_MANAGE, $shift)),
-            $report->over_threshold ? "Saqlandi. Bank terminali va Z mos emas: restoran egasiga xabar yuborildi." : 'Saqlandi.',
+            $report->over_threshold ? "Saqlandi. Bank terminali va Z mos emas: biznes egasiga xabar yuborildi." : 'Saqlandi.',
         );
     }
 

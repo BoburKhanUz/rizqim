@@ -9,6 +9,7 @@ import '../alerts/alert_models.dart';
 import '../clock/server_clock.dart';
 import '../models/bootstrap.dart';
 import '../models/branch.dart';
+import '../models/day_story.dart';
 import '../models/json.dart';
 import '../models/order.dart';
 import '../models/phone.dart';
@@ -351,6 +352,16 @@ class PartnerApi {
       TodaySummary.tryParse(
         await _get(
           '/v1/partner/today',
+          query: <String, Object?>{'branch_id': ?branchId},
+        ),
+      ) ??
+      (throw const PartnerException(failure: ApiFailure.unexpected));
+
+  /// The store's yesterday: the server chooses the day, by the hour its business day begins.
+  Future<DayStory> dayStory({int? branchId}) async =>
+      DayStory.tryParse(
+        await _get(
+          '/v1/owner/reports/day-story',
           query: <String, Object?>{'branch_id': ?branchId},
         ),
       ) ??
