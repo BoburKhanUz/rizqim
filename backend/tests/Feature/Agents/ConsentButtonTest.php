@@ -6,6 +6,7 @@ use App\Domain\Agents\Consent\ConsentButton;
 use App\Domain\Agents\Consent\ConsentText;
 use App\Domain\Agents\Models\AgentPlace;
 use App\Domain\Agents\Models\AgentPlaceEvent;
+use App\Domain\Agents\People\AgentOffice;
 use App\Enums\StoreApplicationStage;
 use App\Models\AuditLog;
 use App\Models\StoreApplication;
@@ -118,6 +119,24 @@ class ConsentButtonTest extends TestCase
             $this->travel(40)->days();
         }
         $this->assertSame(count($ways), StoreTask::query()->count());
+    }
+
+    /** The one to talk to is who wrote to a stranger, not who has got the place since */
+    public function test_the_task_names_the_agent_who_wrote(): void
+    {
+        $this->ask()->assertOk();
+        $button = ConsentButton::under($this->place, self::OWNER)[0][0]['callback_data'];
+        $this->assertLessThanOrEqual(64, strlen($button));
+        foreach (['Ikkinchi Agent', 'Uchinchi Agent'] as $name) {
+            app(AgentOffice::class)->movePlaces($this->place->refresh()->agent_id, $this->makeAgent(name: $name)->id, null, $this->office);
+        }
+        $this->pressNotMe($this->place, self::CHAT, $button);
+        $this->assertSame(ConsentText::DENIED, $this->answered());
+        $title = StoreTask::query()->sole()->title;
+        $this->assertStringContainsString('agent Sardor Agent', $title);
+        $this->assertStringNotContainsString('Uchinchi', $title);
+        $this->assertSame($this->agent->id, $this->place->events()->where('kind', 'denied')->sole()->agent_id);
+        $this->assertSame('released', $this->place->refresh()->step()->value);
     }
 
     public function test_the_phone_put_back_is_the_phone_that_said_no(): void

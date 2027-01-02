@@ -6,6 +6,7 @@ use App\Domain\Agents\Agents;
 use App\Domain\Agents\Enums\AgentPlaceEventKind;
 use App\Domain\Agents\Enums\AgentPlaceRelease;
 use App\Domain\Agents\Enums\AgentPlaceStep;
+use App\Domain\Agents\Models\Agent;
 use App\Domain\Agents\Models\AgentPlace;
 use App\Domain\Agents\Places\PlaceSteps;
 use App\Domain\CustomerApp\Identity\BotCode;
@@ -38,13 +39,13 @@ class ConsentButton
      */
     public static function under(AgentPlace $place, string $phone): array
     {
-        return [[['text' => ConsentText::NOT_ME, 'callback_data' => self::PREFIX . $place->uuid . ':' . self::proof($place->uuid, $phone)]]];
+        return [[['text' => ConsentText::NOT_ME, 'callback_data' => self::PREFIX . $place->uuid . ':' . self::proof($place->uuid, $phone, $place->agent_id)]]];
     }
 
-    /** That this message went to this phone: kept in the button itself, for the place may have another phone by the time of the press. */
-    private static function proof(string $uuid, string $phone): string
+    /** That this agent's message went to this phone: kept in the button itself, for the place may have another of each by the time of the press. */
+    private static function proof(string $uuid, string $phone, int $agentId): string
     {
-        return substr(PhoneOtpService::phoneKey("{$uuid}:{$phone}"), 0, 20);
+        return substr(PhoneOtpService::phoneKey("{$uuid}:{$phone}:{$agentId}"), 0, 20);
     }
 
     /**
@@ -78,10 +79,11 @@ class ConsentButton
     {
         return Agents::rows(fn () => DB::transaction(function () use ($uuid, $proof, $from) {
             $place = AgentPlace::query()->where('uuid', $uuid)->first();
-            $phone = $place !== null ? $this->phoneOf($from, $uuid, $proof) : null;
-            if ($phone === null) {
+            $sent = $place !== null ? $this->messageOf($place, $from, $proof) : null;
+            if ($sent === null) {
                 return false;
             }
+            [$phone, $sender] = $sent;
             $place = PlaceSteps::lock($place);
             $has = ApplicationPipeline::normalizePhone((string) $place->owner_phone) === $phone;
             $step = $place->step();
@@ -89,8 +91,8 @@ class ConsentButton
                 return false;
             }
 
-            $place->record(AgentPlaceEventKind::DENIED, null, ['phone' => PhoneOtpService::phoneKey($phone)]);
-            $by = $place->agent->user;
+            $place->record(AgentPlaceEventKind::DENIED, null, ['phone' => PhoneOtpService::phoneKey($phone)], $sender);
+            $by = $sender->user;
             $words = 'Telefon egasi «Bu men emasman» dedi.';
             $this->steps->officeTask($place->application ?? $this->steps->closedApplication($place, $phone, $by, $words), $place, $by, "Restoran egasi «Bu men emasman» dedi: «{$place->name}», agent {$by->name}. Agent bilan gaplashing");
             if ($has && $step !== AgentPlaceStep::RELEASED) {
@@ -101,12 +103,20 @@ class ConsentButton
         }));
     }
 
-    /** The phone of whoever presses, if this message went there. */
-    private function phoneOf(string $from, string $uuid, string $proof): ?string
+    /**
+     * The phone of whoever presses and the agent who wrote there, if a message of this place did.
+     *
+     * @return array{string, Agent}|null
+     */
+    private function messageOf(AgentPlace $place, string $from, string $proof): ?array
     {
+        // Everybody who has held the place has a line in its history, at the latest the move that took it from them
+        $holders = $place->events()->pluck('agent_id')->push($place->agent_id)->unique();
         foreach (User::query()->where('telegram_id', $from)->whereNotNull('phone')->pluck('phone') as $phone) {
-            if (hash_equals(self::proof($uuid, $phone), $proof) && (string) $this->accounts->addressee($phone)?->telegram_id === $from) {
-                return $phone;
+            foreach ($holders as $id) {
+                if (hash_equals(self::proof($place->uuid, $phone, (int) $id), $proof) && (string) $this->accounts->addressee($phone)?->telegram_id === $from) {
+                    return [$phone, Agent::query()->with('user')->findOrFail($id)];
+                }
             }
         }
 

@@ -197,11 +197,11 @@ class AgentPlace extends Model
         $query->leftJoin('store_applications AS step_application', 'step_application.id', '=', 'agent_places.application_id');
     }
 
-    /** One more line of "Tarix": with the agent who holds the place at this moment. No phone and no name in $data. */
-    public function record(AgentPlaceEventKind $kind, ?User $by = null, array $data = []): AgentPlaceEvent
+    /** One more line of "Tarix": with the agent who holds the place at this moment, or whose doing it is. No phone and no name in $data. */
+    public function record(AgentPlaceEventKind $kind, ?User $by = null, array $data = [], ?Agent $of = null): AgentPlaceEvent
     {
         return AgentPlaceEvent::query()->create([
-            'place_id' => $this->id, 'agent_id' => $this->agent_id, 'user_id' => $by?->id, 'kind' => $kind, 'data' => $data ?: null,
+            'place_id' => $this->id, 'agent_id' => $of !== null ? $of->id : $this->agent_id, 'user_id' => $by?->id, 'kind' => $kind, 'data' => $data ?: null,
         ]);
     }
 
