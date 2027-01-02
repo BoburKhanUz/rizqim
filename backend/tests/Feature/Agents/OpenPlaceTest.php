@@ -39,7 +39,7 @@ class OpenPlaceTest extends TestCase
     {
         parent::setUp();
         $this->freezeSecond();
-        $this->setUpSentPlaces();
+        $this->prepareSentPlaces();
     }
 
     public function test_from_approved_to_open(): void

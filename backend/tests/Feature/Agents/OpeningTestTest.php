@@ -57,7 +57,7 @@ class OpeningTestTest extends TestCase
     {
         parent::setUp();
         $this->freezeSecond();
-        $this->setUpSentPlaces();
+        $this->prepareSentPlaces();
         config(['agents.test_order_minutes' => 7]);
     }
 

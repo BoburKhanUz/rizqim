@@ -34,7 +34,7 @@ use App\Services\Order\OrderStatusService;
 use App\Support\Money;
 use App\Support\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -238,7 +238,7 @@ class OpeningTest
         return !$order->status->isCancellation() && self::expiresAt($order)->isFuture();
     }
 
-    private static function expiresAt(Order $order): Carbon
+    private static function expiresAt(Order $order): CarbonInterface
     {
         return $order->created_at->copy()->addMinutes((int) config('agents.test_order_minutes'));
     }

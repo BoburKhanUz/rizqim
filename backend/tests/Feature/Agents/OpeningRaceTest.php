@@ -38,9 +38,9 @@ class OpeningRaceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Queue::fake([FinishTestOrder::class]);
         $this->setUpRaces(function () {
-            $this->setUpSentPlaces();
+            Queue::fake([FinishTestOrder::class]);
+            $this->prepareSentPlaces();
             $this->place = $this->approvedPlace($this->makeAgent());
             $this->storeId = $this->storeOf($this->place)->id;
         });

@@ -37,7 +37,7 @@ class ApproveTest extends TestCase
     {
         parent::setUp();
         Queue::fake([SendTelegramRequest::class]);
-        $this->setUpSentPlaces();
+        $this->prepareSentPlaces();
     }
 
     public function test_the_restaurant_is_made_whole_cash_only_and_hidden(): void

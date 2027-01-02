@@ -29,7 +29,7 @@ class ReviewFactsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->setUpSentPlaces();
+        $this->prepareSentPlaces();
     }
 
     private function facts(string $uuid, string $token): array

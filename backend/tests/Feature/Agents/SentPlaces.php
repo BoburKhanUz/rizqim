@@ -21,7 +21,7 @@ trait SentPlaces
 
     protected bool $smsWorks = true;
 
-    protected function setUpSentPlaces(): void
+    protected function prepareSentPlaces(): void
     {
         $this->setUpAgents();
         config(['services.telegram.bot_username' => 'rizqim_test_bot']);
