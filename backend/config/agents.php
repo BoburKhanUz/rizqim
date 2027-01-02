@@ -6,7 +6,7 @@
 | (App\Services\Admin\System\SystemSettings, group `agents`).
 */
 return [
-    // Off: no route of theirs exists (404), nobody is asked, nothing is swept
+    // Off: no route of theirs exists (404), nobody is asked, nothing is swept but a test order still out
     'enabled' => (bool) env('AGENTS_ENABLED', false),
 
     // The text of the agreement an agent accepted: agents.consent_version

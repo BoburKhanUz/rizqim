@@ -2,11 +2,10 @@
 
 namespace App\Domain\Agents\Opening;
 
-use App\Domain\Agents\Agents;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
-/** Takes a test order back: soon after it is accepted or refused, and when its time is up. Lost with the queue, TestOrderSweep does it. */
+/** Takes a test order back: soon after it is accepted or refused, and when its time is up. Lost with the queue, TestOrderSweep does it. Both also once the agents are switched off. */
 class FinishTestOrder implements ShouldQueue
 {
     use Queueable;
@@ -19,8 +18,6 @@ class FinishTestOrder implements ShouldQueue
 
     public function handle(OpeningTest $test): void
     {
-        if (Agents::enabled()) {
-            $test->settle($this->placeId);
-        }
+        $test->settle($this->placeId);
     }
 }

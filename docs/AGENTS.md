@@ -102,8 +102,8 @@ Environment: `AGENTS_ENABLED`, `AGENTS_CONSENT_VERSION` (the agent's own data ag
 
 ## Switch
 
-Off: every agents' route (agent, office, webhook) is 404 `not_found`, the menu item and settings group are hidden, nothing is swept, no
-message is sent, and agents' applications follow the ordinary checklists again. Data stays. Hidden stores stay hidden.
+Off: every agents' route (agent, office, webhook) is 404 `not_found`, the menu item and settings group are hidden, nothing is swept (but a
+test order that was still out), no message is sent, and agents' applications follow the ordinary checklists again. Data stays. Hidden stores stay hidden.
 
 ## The second bot
 

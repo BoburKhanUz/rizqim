@@ -133,9 +133,6 @@ class OpeningTestTest extends TestCase
 
         $this->travel(1)->minutes();
         $this->assertSame(['state' => 'not_accepted', 'expires_at' => null, 'passed_at' => null], $this->seen($place));
-        config(['agents.enabled' => false]);
-        $this->assertSame(0, $sweep->run());
-        config(['agents.enabled' => true]);
         $this->artisan('agents:sweep')->expectsOutput('test orders: 1')->assertSuccessful();
         $this->assertSame(OrderStatus::CANCELED, $order->refresh()->status);
         $this->assertSame(OrderAlertState::VOID, OrderAlert::query()->where('order_id', $order->id)->sole()->state);
@@ -144,6 +141,33 @@ class OpeningTestTest extends TestCase
         $this->assertSoftDeleted($order);
         $this->assertSame(0, $sweep->run());
         $this->send($place)->assertOk()->assertJsonPath('data.state', 'waiting');
+    }
+
+    /** Nobody else would: it rings in the restaurant, is among its orders and can be given to nobody. */
+    public function test_one_that_waits_when_the_agents_are_switched_off_is_taken_back(): void
+    {
+        $place = $this->approvedPlace($this->makeAgent());
+        $this->send($place)->assertOk();
+        $order = $this->orderOf($place);
+        $other = $this->approvedPlace($this->makeAgent());
+        $this->send($other)->assertOk();
+        config(['agents.enabled' => false]);
+
+        // The job in the queue, and the sweep where it was lost
+        $this->travel(8)->minutes();
+        (new FinishTestOrder((int) $other->id))->handle(app(OpeningTest::class));
+        $this->assertSame([OrderStatus::CANCELED, OrderStatus::NEW], [$this->orderOf($other)->status, $order->refresh()->status]);
+        $this->artisan('agents:sweep')->expectsOutput('test orders: 2')->assertSuccessful();
+        $this->assertSame(OrderStatus::CANCELED, $order->refresh()->status);
+        $this->travel(2)->minutes();
+        $this->artisan('agents:sweep')->assertSuccessful();
+        $this->assertSoftDeleted($order);
+
+        // Nothing is out: one question, and no more
+        DB::enableQueryLog();
+        $this->artisan('agents:sweep')->doesntExpectOutputToContain('test orders')->assertSuccessful();
+        $this->assertCount(1, DB::getQueryLog());
+        DB::disableQueryLog();
     }
 
     public function test_it_can_never_be_delivered(): void

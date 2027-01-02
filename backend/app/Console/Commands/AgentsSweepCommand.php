@@ -10,7 +10,7 @@ use Illuminate\Console\Command;
 /**
  * What time does to the field agents' places. Every minute: reservations that are over and test orders nobody took. With --daily,
  * in the morning, for an agent is written to: what ends tomorrow, and the phones and names that are no longer needed. Switched off
- * it does nothing.
+ * it does one thing: takes back a test order that was still out.
  */
 class AgentsSweepCommand extends Command
 {
@@ -20,12 +20,11 @@ class AgentsSweepCommand extends Command
 
     public function handle(PlaceSweep $places, TestOrderSweep $tests): int
     {
-        if (!Agents::enabled()) {
-            return self::SUCCESS;
-        }
-        $done = $this->option('daily')
-            ? ['reminded' => $places->remind(), 'forgotten' => $places->forget()]
-            : ['expired' => $places->expire(), 'rejected' => $places->rejected(), 'test orders' => $tests->run()];
+        $done = match (true) {
+            !Agents::enabled() => $this->option('daily') ? [] : ['test orders' => $tests->run()],
+            $this->option('daily') => ['reminded' => $places->remind(), 'forgotten' => $places->forget()],
+            default => ['expired' => $places->expire(), 'rejected' => $places->rejected(), 'test orders' => $tests->run()],
+        };
         foreach (array_filter($done) as $what => $count) {
             $this->info("{$what}: {$count}");
         }

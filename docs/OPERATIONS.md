@@ -4374,11 +4374,12 @@ Agentlarning alohida boti kerak (mijozlar boti emas). Ilova manzili server sozla
 ### 59.3. O'chirish
 
 1. Ildizdagi `.env` da `AGENTS_ENABLED=0`, keyin `docker compose up -d --force-recreate backend queue queue-reports queue-sweep queue-photos scheduler`.
-2. Ilova, webhook va boshqaruv markazidagi bo'lim 404 bo'ladi, xabar ketmaydi, hech narsa tozalanmaydi. Ma'lumotlar saqlanadi.
+2. Ilova, webhook va boshqaruv markazidagi bo'lim 404 bo'ladi, xabar ketmaydi, bandlar va shaxsiy ma'lumotlar tozalanmaydi.
+   Ma'lumotlar saqlanadi.
 3. Tasdiqlangan, lekin ochilmagan restoranlar yashirin qoladi. Ochish kerak bo'lsa arizasini **Restoranlar → Ulash jarayoni** da
    odatdagidek oxirigacha olib boring (odatdagi ro'yxat qaytadi: bank hisob raqami va boshqalar). Ochilganlari ishlayveradi.
-4. O'chirishdan oldin kutayotgan sinov buyurtma qolmaganini tekshiring (`SINOV BUYURTMA` izohli buyurtma restoranda): o'chiq paytda
-   uni server o'zi yig'ishtirmaydi.
+4. O'chirish paytida kutib turgan sinov buyurtmani (`SINOV BUYURTMA` izohli) server vaqti tugagach o'zi bekor qiladi: `agents:sweep`
+   o'chiq paytda ham faqat shu ishni qiladi. `scheduler` ishlab turgani yetarli.
 
 ### 59.4. Agentning telefoni yo'qolsa
 
