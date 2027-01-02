@@ -27,7 +27,7 @@ export function statusTone(status: string): PillTone {
   return 'danger';
 }
 
-export const SOURCE_LABEL: Record<string, MessageKey> = { website: 'stores_source_website', telegram: 'stores_source_telegram', admin: 'stores_source_admin' };
+export const SOURCE_LABEL: Record<string, MessageKey> = { website: 'stores_source_website', telegram: 'stores_source_telegram', admin: 'stores_source_admin', agent: 'stores_source_agent' };
 
 // "2026-11-10" → "10.11.2026"
 export function day(value: string | null | undefined): string {

@@ -15,7 +15,7 @@ export function HomeRedirect() {
   const router = useRouter();
   useEffect(() => {
     if (state.status === 'anonymous') router.replace('/login');
-    if (state.status === 'ready') router.replace(homePath(state.me.permissions, state.me.delivery));
+    if (state.status === 'ready') router.replace(homePath(state.me.permissions, state.me));
   }, [state, router]);
   if (state.status === 'error') {
     return (

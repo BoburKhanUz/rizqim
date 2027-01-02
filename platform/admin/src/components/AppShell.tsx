@@ -68,12 +68,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const section = sectionOf(pathname);
   const permissions = state.status === 'ready' ? state.me.permissions : NO_PERMISSIONS;
-  const delivery = state.status === 'ready' ? state.me.delivery : undefined;
-  const blocked = state.status === 'ready' && section !== undefined && !canOpen(section, permissions, delivery);
+  const me = state.status === 'ready' ? state.me : undefined;
+  const blocked = state.status === 'ready' && section !== undefined && !canOpen(section, permissions, me);
   useEffect(() => {
     // A section the backend would refuse: go to the first one the member may open
-    if (blocked) router.replace(homePath(permissions, delivery));
-  }, [blocked, permissions, delivery, router]);
+    if (blocked) router.replace(homePath(permissions, me));
+  }, [blocked, permissions, me, router]);
 
   if (state.status === 'loading' || state.status === 'anonymous') return <FullPageStatus />;
 
@@ -85,7 +85,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   }
 
-  const nav = visibleNav(state.me.permissions, delivery);
+  const nav = visibleNav(state.me.permissions, state.me);
   return (
     <>
       <ShellFrame

@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fail, ok, validation, type FakeRequest, type RecordedCall, type Reply } from './types'
+import { FakeAgents } from './agents'
 import { FakeCustomers } from './customers'
 import { FakeDelivery } from './delivery'
 import { FakeFinance } from './finance'
@@ -58,6 +59,9 @@ export const PERMISSIONS: Array<{ key: string; label: string; group: string }> =
   // PHASE8 2D: shown only while RIZQIM's couriers are switched on (delivery.enabled)
   { key: 'admin.delivery.view', label: "Yetkazishni ko'rish", group: 'Yetkazish' },
   { key: 'admin.couriers.manage', label: 'Kuryerlar, hududlar va tariflarni boshqarish', group: 'Yetkazish' },
+  // Used only while RIZQIM's field agents are switched on (agents.enabled)
+  { key: 'admin.agents.view', label: "Agentlarni ko'rish", group: 'Agentlar' },
+  { key: 'admin.agents.manage', label: 'Agentlar va ular olib kelgan joylarni boshqarish', group: 'Agentlar' },
   { key: 'admin.users.view', label: "Foydalanuvchilarni ko'rish", group: 'Mijozlar' },
   { key: 'admin.support.view', label: "Shikoyatlarni ko'rish", group: 'Mijozlar' },
   { key: 'admin.support.manage', label: 'Shikoyatlarni hal qilish', group: 'Mijozlar' },
@@ -76,10 +80,10 @@ const ALL = PERMISSIONS.map((p) => p.key)
 const VIEWS = ALL.filter((key) => key.endsWith('.view'))
 const DEFAULT_GRANTS: Record<PlatformRole, string[]> = {
   superadmin: ALL,
-  operator: ['admin.today.view', 'admin.orders.view', 'admin.orders.intervene', 'admin.orders.refund_request', 'admin.stores.view', 'admin.monitoring.view', 'admin.monitoring.manage', 'admin.devices.view', 'admin.delivery.view'],
+  operator: ['admin.today.view', 'admin.orders.view', 'admin.orders.intervene', 'admin.orders.refund_request', 'admin.stores.view', 'admin.monitoring.view', 'admin.monitoring.manage', 'admin.devices.view', 'admin.delivery.view', 'admin.agents.view'],
   support: ['admin.orders.view', 'admin.orders.refund_request', 'admin.users.view', 'admin.stores.view', 'admin.support.view', 'admin.support.manage'],
   finance: ['admin.finance.view', 'admin.payouts.approve', 'admin.delivery.view', 'admin.orders.view', 'admin.orders.refund_approve', 'admin.stores.view', 'admin.finance.manage', 'admin.subscriptions.manage', 'admin.export'],
-  sales: ['admin.stores.view', 'admin.stores.manage', 'admin.subscriptions.manage', 'admin.devices.view'],
+  sales: ['admin.stores.view', 'admin.stores.manage', 'admin.subscriptions.manage', 'admin.devices.view', 'admin.agents.view', 'admin.agents.manage'],
   viewer: VIEWS,
 }
 
@@ -164,13 +168,15 @@ export class FakeBackend {
   /** Buyurtmalar (P4-14): e2e/fake/orders.ts */
   orders = new FakeOrders()
   /** Ovqatxonalar (P4-22): e2e/fake/stores.ts */
-  stores = new FakeStores()
+  stores = new FakeStores((uuid) => this.agents.ofApplication(uuid))
   /** POS va obunalar (P4-24): e2e/fake/pos.ts */
   pos = new FakePos()
   /** Moliya (P4-23): e2e/fake/finance.ts */
   finance = new FakeFinance()
   /** Yetkazish (PHASE8 2D): e2e/fake/delivery.ts */
   delivery = new FakeDelivery()
+  /** Agentlar: e2e/fake/agents.ts */
+  agents = new FakeAgents()
   /** Marketing (P4-31): e2e/fake/marketing.ts */
   marketing = new FakeMarketing()
   /** Ko'rsatkichlar and the Excel exports (P4-31): e2e/fake/metrics.ts */
@@ -405,6 +411,7 @@ export class FakeBackend {
         last_login_at: member.lastLoginAt,
         // Left out (JSON has no undefined) while there is nothing of it
         delivery: this.delivery.access,
+        agents: this.agents.enabled || undefined,
       })
     }
     if (req.method === 'POST' && path === '/auth/logout') {
@@ -457,6 +464,10 @@ export class FakeBackend {
     // --- Buyurtmalar (orders.*; every action needs the step-up and a reason)
     const orders = this.orders.route(req, path, body, can, needsRecent, { id: member.id, name: member.name })
     if (orders) return orders
+
+    // --- Agentlar (agents.view, agents.manage; before the stores: an application is given to an agent under their path)
+    const agents = this.agents.route(req, path, body, can, needsRecent)
+    if (agents) return agents
 
     // --- Ovqatxonalar (stores.*; actions on a store, convert, reject, activation and broadcasts need the step-up and a reason)
     const stores = this.stores.route(req, path, body, can, needsRecent, { id: member.id, name: member.name })

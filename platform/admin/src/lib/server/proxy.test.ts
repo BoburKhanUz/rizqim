@@ -363,6 +363,20 @@ describe('admin proxy', () => {
       expect(named.headers.get('Content-Disposition')).toBe('attachment; filename=rizqim_akt_12.csv');
     });
 
+    it("passes the two photos of an agent's place on, and no other file of it", async () => {
+      stubBackend(() => new Response(new Uint8Array([255, 216]), { status: 200, headers: { 'Content-Type': 'image/jpeg' } }));
+      const get = (path: string) => forward(request('GET', `v1/admin/agent-places/${path}`, { cookie: 'tok' }), ['v1', 'admin', 'agent-places', ...path.split('/')]);
+      const uuid = '0198c0de-0000-4000-8000-000000000004';
+      for (const kind of ['outside', 'stand']) {
+        const photo = await get(`${uuid}/photo/${kind}`);
+        expect(photo.headers.get('Content-Type')).toBe('image/jpeg');
+        expect(photo.headers.get('Content-Disposition')).toBe('attachment');
+      }
+      for (const other of [uuid, `${uuid}/photo/other`, '7/photo/outside', `${uuid}/photo/outside/extra`]) {
+        expect((await (await get(other)).json()).data.reason).toBe('bad_gateway');
+      }
+    });
+
     it("passes a store's statement export (CSV and Excel) on as a file", async () => {
       stubBackend(() => new Response('a,b\n', { status: 200, headers: { 'Content-Type': 'text/csv; charset=UTF-8', 'Content-Disposition': 'attachment; filename=rizqim_akt_12.csv' } }));
       const csv = await forward(request('GET', 'v1/admin/finance/stores/12/statement/export?from=2026-11-01&to=2026-11-30&format=csv', { cookie: 'tok' }), ['v1', 'admin', 'finance', 'stores', '12', 'statement', 'export']);

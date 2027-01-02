@@ -7,6 +7,7 @@ import {
   HandCoins,
   History,
   LayoutDashboard,
+  MapPinned,
   Megaphone,
   MonitorSmartphone,
   Plug,
@@ -18,7 +19,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { MessageKey } from '@/i18n';
-import type { DeliveryAccess } from './api/types';
+import type { AdminMe } from './api/types';
 
 // The sections of the control center, in the order of the sidebar (docs/PHASE4_PLAN.md, section 4), and the admin
 // permissions (without the "admin." prefix, see `hasPermission`) that open each one: a section shows when the member has ANY
@@ -33,6 +34,7 @@ export type NavKey =
   | 'orders'
   | 'delivery'
   | 'stores'
+  | 'agents'
   | 'pos'
   | 'finance'
   | 'customers'
@@ -68,6 +70,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
   // PHASE8 2D: RIZQIM's own couriers; also by what the server says is open of it (canOpen)
   { key: 'delivery', href: '/delivery', label: 'nav_delivery', anyOf: ['delivery.view', ...SEE_PAY], icon: Bike, built: true },
   { key: 'stores', href: '/stores', label: 'nav_stores', anyOf: ['stores.view'], icon: Store, built: true },
+  // RIZQIM's field agents; also by whether the server has them switched on (canOpen)
+  { key: 'agents', href: '/agents', label: 'nav_agents', anyOf: ['agents.view'], icon: MapPinned, built: true },
   { key: 'pos', href: '/pos', label: 'nav_pos', anyOf: ['subscriptions.manage', 'finance.view', 'devices.view'], icon: MonitorSmartphone, built: true },
   { key: 'finance', href: '/finance', label: 'nav_finance', anyOf: ['finance.view'], icon: HandCoins, built: true },
   { key: 'customers', href: '/customers', label: 'nav_customers', anyOf: ['users.view', 'support.view'], icon: UsersRound, alsoPaths: ['/users'], built: true },
@@ -99,11 +103,15 @@ export function hasPermission(granted: readonly string[], required: string): boo
 
 export const hasAny = (granted: readonly string[], required: readonly string[]): boolean => required.length === 0 || required.some((permission) => hasPermission(granted, permission));
 
-// Yetkazish is there only while the server says so (AdminMe.delivery): off, its routes answer 404, or all but the payouts
-export const canOpen = (item: NavItem, granted: readonly string[], delivery?: DeliveryAccess): boolean =>
-  item.key !== 'delivery' ? hasAny(granted, item.anyOf) : delivery !== undefined && hasAny(granted, delivery === 'all' ? item.anyOf : SEE_PAY);
+// What the server has switched on (GET /auth/me). Yetkazish: off, its routes answer 404, or all but the payouts. Agentlar: off, all 404
+export type SwitchedOn = Pick<AdminMe, 'delivery' | 'agents'>;
 
-export const visibleNav = (granted: readonly string[], delivery?: DeliveryAccess): NavItem[] => NAV_ITEMS.filter((item) => canOpen(item, granted, delivery));
+export function canOpen(item: NavItem, granted: readonly string[], on: SwitchedOn = {}): boolean {
+  if (item.key === 'delivery') return on.delivery !== undefined && hasAny(granted, on.delivery === 'all' ? item.anyOf : SEE_PAY);
+  return (item.key !== 'agents' || on.agents === true) && hasAny(granted, item.anyOf);
+}
+
+export const visibleNav = (granted: readonly string[], on?: SwitchedOn): NavItem[] => NAV_ITEMS.filter((item) => canOpen(item, granted, on));
 
 const inPath = (pathname: string, base: string) => pathname === base || pathname.startsWith(`${base}/`);
 
@@ -111,5 +119,5 @@ const inPath = (pathname: string, base: string) => pathname === base || pathname
 export const sectionOf = (pathname: string): NavItem | undefined => NAV_ITEMS.find((item) => inPath(pathname, item.href) || item.alsoPaths?.some((path) => inPath(pathname, path)));
 
 // Where to land after signing in: the first section the member may open
-export const homePath = (granted: readonly string[], delivery?: DeliveryAccess): string => visibleNav(granted, delivery)[0]?.href ?? FALLBACK_HOME;
+export const homePath = (granted: readonly string[], on?: SwitchedOn): string => visibleNav(granted, on)[0]?.href ?? FALLBACK_HOME;
 

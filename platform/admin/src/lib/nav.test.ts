@@ -3,7 +3,7 @@ import { canOpen, hasPermission, homePath, NAV_ITEMS, sectionOf, SYSTEM_KEYS, vi
 
 describe('nav', () => {
   it('lists the sections in the order of the plan, "Tizim" last', () => {
-    expect(NAV_ITEMS.map((item) => item.key)).toEqual(['today', 'metrics', 'orders', 'delivery', 'stores', 'pos', 'finance', 'customers', 'marketing', 'monitoring', 'integrations', 'system', 'team', 'roles', 'audit', 'sessions']);
+    expect(NAV_ITEMS.map((item) => item.key)).toEqual(['today', 'metrics', 'orders', 'delivery', 'stores', 'agents', 'pos', 'finance', 'customers', 'marketing', 'monitoring', 'integrations', 'system', 'team', 'roles', 'audit', 'sessions']);
     expect(SYSTEM_KEYS).toEqual(['system', 'team', 'roles', 'audit', 'sessions']);
   });
 
@@ -61,14 +61,23 @@ describe('nav', () => {
   it('shows Yetkazish only while the server says it is open, to who may see it or pay for it', () => {
     const delivery = NAV_ITEMS.find((item) => item.key === 'delivery')!;
     expect(canOpen(delivery, ['admin.delivery.view'])).toBe(false);
-    expect(canOpen(delivery, ['admin.delivery.view'], 'all')).toBe(true);
-    expect(canOpen(delivery, ['admin.payouts.approve'], 'payouts')).toBe(true);
-    expect(canOpen(delivery, ['admin.finance.view'], 'all')).toBe(true);
+    expect(canOpen(delivery, ['admin.delivery.view'], { delivery: 'all' })).toBe(true);
+    expect(canOpen(delivery, ['admin.payouts.approve'], { delivery: 'payouts' })).toBe(true);
+    expect(canOpen(delivery, ['admin.finance.view'], { delivery: 'all' })).toBe(true);
     // Only the payouts are left, which this member does not see
-    expect(canOpen(delivery, ['admin.delivery.view'], 'payouts')).toBe(false);
-    expect(canOpen(delivery, ['admin.orders.view'], 'all')).toBe(false);
+    expect(canOpen(delivery, ['admin.delivery.view'], { delivery: 'payouts' })).toBe(false);
+    expect(canOpen(delivery, ['admin.orders.view'], { delivery: 'all' })).toBe(false);
     expect(visibleNav(['admin.delivery.view', 'admin.orders.view']).map((item) => item.key)).toEqual(['orders', 'sessions']);
-    expect(homePath(['admin.delivery.view'], 'all')).toBe('/delivery');
+    expect(homePath(['admin.delivery.view'], { delivery: 'all' })).toBe('/delivery');
+  });
+
+  it('shows Agentlar only while the server has agents switched on, to who may see them', () => {
+    const agents = NAV_ITEMS.find((item) => item.key === 'agents')!;
+    expect(canOpen(agents, ['admin.agents.view'])).toBe(false);
+    expect(canOpen(agents, ['admin.agents.view'], { agents: true })).toBe(true);
+    expect(canOpen(agents, ['admin.stores.view'], { agents: true })).toBe(false);
+    expect(visibleNav(['admin.agents.view', 'admin.stores.view'], { agents: true }).map((item) => item.key)).toEqual(['metrics', 'stores', 'agents', 'sessions']);
+    expect(sectionOf('/agents')?.key).toBe('agents');
   });
 
   it('finds the section of a path, including the search targets', () => {
