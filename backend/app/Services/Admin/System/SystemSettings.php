@@ -195,6 +195,23 @@ final class SystemSettings
     }
 
     /**
+     * What a refused value is called: as the screen calls it.
+     *
+     * @return array<string, string>
+     */
+    public static function valueNames(): array
+    {
+        $names = [];
+        foreach (self::editable() as $key => $definition) {
+            if ($definition['group'] === self::AGENTS) {
+                $names["values.{$key}"] = "«{$definition['label']}»";
+            }
+        }
+
+        return $names;
+    }
+
+    /**
      * Saves the plain settings that changed. An empty value removes the stored one (the .env value or the default
      * applies again). Switching SMS to Eskiz needs its email and password set, to Onlinegroup its API key.
      *

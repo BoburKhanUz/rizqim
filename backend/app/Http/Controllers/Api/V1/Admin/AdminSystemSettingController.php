@@ -64,7 +64,7 @@ class AdminSystemSettingController extends AdminController
             'values' => 'required|array|min:1',
             ...SystemSettings::valueRules(),
             'reason' => AdminRules::reason(),
-        ], UzValidation::messages());
+        ], UzValidation::messages(), SystemSettings::valueNames());
 
         /** @var array<string, mixed> $values */
         $values = $request->input('values', []);

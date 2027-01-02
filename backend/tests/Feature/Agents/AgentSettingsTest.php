@@ -10,6 +10,7 @@ use App\Services\Admin\System\SystemSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Validator;
+use Tests\Feature\AdminFixtures;
 use Tests\TestCase;
 
 /**
@@ -18,6 +19,7 @@ use Tests\TestCase;
  */
 class AgentSettingsTest extends TestCase
 {
+    use AdminFixtures;
     use RefreshDatabase;
 
     private const KEYS = ['agents_reserve_days', 'agents_min_dishes', 'agents_point_radius_m', 'agents_pay_text', 'agents_office_contact'];
@@ -58,6 +60,18 @@ class AgentSettingsTest extends TestCase
         }
         Cache::flush();
         $this->assertSame([77, 66, 5555, 'Sinov matni', '@sinov_ofis'], [AgentSettings::reserveDays(), AgentSettings::minDishes(), AgentSettings::pointRadius(), AgentSettings::payText(), AgentSettings::officeContact()]);
+    }
+
+    public function test_a_wrong_value_is_named_as_the_screen_names_it(): void
+    {
+        config(['agents.enabled' => true]);
+        $answer = $this->adminJson('PATCH', '/system/settings', $this->confirmedSession($this->makeMember()), ['values' => ['agents_min_dishes' => 'uch', 'agents_pay_text' => str_repeat('a', 301), 'agents_office_contact' => 'rizqim'], 'reason' => 'Sinov']);
+        $answer->assertStatus(422);
+        $this->assertSame([
+            'values.agents_min_dishes' => ["«Kamida nechta taom kerak» noto'g'ri formatda."],
+            'values.agents_pay_text' => ["«Haq haqida matn» ko'pi bilan 300 belgi bo'lishi mumkin."],
+            'values.agents_office_contact' => ["«Ofis bilan aloqa» noto'g'ri formatda."],
+        ], $answer->json('errors'));
     }
 
     public function test_switched_off_the_group_is_neither_shown_nor_written(): void
