@@ -376,7 +376,7 @@ class OwnerConsentTest extends TestCase
         $commission = app(CommissionPolicy::class);
         foreach ([
             'Plov 24 №1' => 'Plov 24 №1', 'Osh 1991' => 'Osh 1991',
-            'Osh +998 (90) 123-45-67 qiling' => 'Osh qiling', 'Osh 8600123412341234' => 'Osh', 'Osh 90.123.45.67' => 'Osh',
+            'Osh +998 (90) 123-45-67 qiling' => 'Osh qiling', 'Osh 8600123412341234' => 'Osh', 'Osh 90.123.45.67' => 'Osh', "Osh 90'123'45'67" => 'Osh', 'Osh 90’123`45 [67] bor' => 'Osh bor', 'Osh 90_123/45*67' => 'Osh',
             'Osh https://yomon.uz/yutuq' => 'Osh', 'Osh www.yomon.uz' => 'Osh', 'Osh t.me/yomon' => 'Osh', 'Osh @yomon_bot' => 'Osh', 'Osh yomon.uz' => 'Osh',
         ] as $typed => $said) {
             $text = ConsentText::of($typed, 'Sardor Agent', $commission);

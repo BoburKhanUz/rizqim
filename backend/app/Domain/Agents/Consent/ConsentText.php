@@ -97,7 +97,7 @@ final class ConsentText
     private static function line(string $name, int $length): string
     {
         // A link, a user name, and digits enough for a phone or a card: the message goes out as RIZQIM's
-        $name = (string) preg_replace(['#\S*(?:://|www\.|t\.me/|@)\S*#iu', '#[\p{L}\p{N}.-]+\.[a-z]{2,}\b\S*#u', '#(?:\p{N}[\s().+-]*){7,}#u'], ' ', $name);
+        $name = (string) preg_replace(['#\S*(?:://|www\.|t\.me/|@)\S*#iu', '#[\p{L}\p{N}.-]+\.[a-z]{2,}\b\S*#u', '#(?:\p{N}[^\p{L}\p{N}]*){7,}#u'], ' ', $name);
         $name = (string) preg_replace("/[^\p{L}\p{M}\p{N} '’‘ʻʼ`&№-]+/u", ' ', $name);
 
         return trim(mb_substr(Str::squish($name), 0, $length));
