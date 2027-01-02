@@ -4,6 +4,7 @@ namespace App\Domain\Agents\Review;
 
 use App\Domain\Agents\AgentRefusal;
 use App\Domain\Agents\Agents;
+use App\Domain\Agents\Bot\AgentMessages;
 use App\Domain\Agents\Enums\AgentPlaceEventKind;
 use App\Domain\Agents\Enums\AgentPlaceStep;
 use App\Domain\Agents\Enums\AgentReason;
@@ -41,6 +42,7 @@ class PlaceApproval
         private readonly ProductWriter $products,
         private readonly StaffAccountService $staff,
         private readonly FeatureFlagAdmin $flags,
+        private readonly AgentMessages $messages,
     ) {}
 
     /**
@@ -108,6 +110,7 @@ class PlaceApproval
             ])->save();
             $place->setRelation('application', $this->pipeline->move($place->application, StoreApplicationStage::APPLICATION, $member, trim($reason)));
             $place->record(AgentPlaceEventKind::RETURNED, $member);
+            $this->messages->returned($place);
 
             return $place;
         }));
@@ -165,6 +168,7 @@ class PlaceApproval
         }
         $place->setRelation('application', $this->pipeline->move($application, StoreApplicationStage::TRAINING, $member, 'Agent olib kelgan joy tasdiqlandi'));
         $place->record(AgentPlaceEventKind::APPROVED, $member);
+        $this->messages->approved($place);
 
         return $store;
     }

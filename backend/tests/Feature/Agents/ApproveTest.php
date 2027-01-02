@@ -17,6 +17,7 @@ use App\Models\Store;
 use App\Models\User;
 use App\Services\Admin\Stores\ApplicationPipeline;
 use App\Services\Auth\StaffPhoneLoginService;
+use App\Services\Telegram\TelegramBotApi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -197,5 +198,28 @@ class ApproveTest extends TestCase
         $this->assertStringContainsString('private', (string) $answer->headers->get('Cache-Control'));
         $this->adminJson('GET', "/agent-places/{$place->uuid}/photo/stand", $token)->assertNotFound()->assertJsonPath('code', 'not_found');
         $this->adminJson('GET', "/agent-places/{$place->uuid}/photo/outside")->assertUnauthorized();
+    }
+
+    /** The agent hears of both in their own bot, once it is so: a refusal tells them nothing. */
+    public function test_the_agent_is_told(): void
+    {
+        config(['services.agent_telegram.bot_token' => 'agentlar-boti']);
+        $agent = $this->makeAgent();
+        $token = $this->confirmedSession($this->makeMember());
+        $place = $this->sentPlace($agent);
+        $told = fn () => Queue::pushed(SendTelegramRequest::class, fn (SendTelegramRequest $job) => $job->bot === TelegramBotApi::AGENTS)->map(fn (SendTelegramRequest $job) => [(int) $job->params['chat_id'], $job->params['text']])->all();
+
+        $this->approve($place, $token, ['called' => false])->assertStatus(422);
+        $this->approve($place, $token, ['version' => $place->version + 1])->assertStatus(409);
+        $this->assertSame([], $told());
+
+        $this->approve($place, $token)->assertOk();
+        $returned = $this->sentPlace($agent);
+        $this->adminJson('POST', "/agent-places/{$returned->uuid}/return", $token, ['reason' => "Osh narxi noto'g'ri."])->assertOk();
+        $messages = $told();
+        $this->assertSame([$agent->telegram_id, $agent->telegram_id], array_column($messages, 0));
+        $this->assertStringContainsString("«{$place->name}» tekshiruvdan o'tdi", $messages[0][1]);
+        $this->assertStringContainsString("Osh narxi noto'g'ri.", $messages[1][1]);
+        $this->assertStringNotContainsString($place->owner_phone, json_encode($messages) ?: '');
     }
 }
