@@ -89,4 +89,6 @@ return [
     // Entering a menu from photos (docs/MENU_PHOTO.md): the configured reader, menu-photo:sweep and menu-photo:check
     App\Domain\MenuPhoto\MenuPhotoServiceProvider::class,
     App\Domain\StockPhoto\StockPhotoServiceProvider::class,
+    // RIZQIM's field agents: the rate limits of routes/api_agents.php
+    App\Domain\Agents\AgentsServiceProvider::class,
 ];

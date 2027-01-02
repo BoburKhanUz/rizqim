@@ -120,6 +120,11 @@ class AccessServiceProvider extends ServiceProvider
                 return false;
             }
 
+            // Nor a RIZQIM field agent's, but theirs (docs/AGENTS.md)
+            if ($tokenable instanceof User && !\App\Domain\Agents\AgentWall::lets($tokenable, request())) {
+                return false;
+            }
+
             $deviceId = $accessToken->getAttribute('device_id');
             if ($deviceId === null) {
                 return true;

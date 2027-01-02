@@ -32,6 +32,14 @@ return [
         'ops_chat_id' => env('TELEGRAM_OPS_CHAT_ID'),
     ],
 
+    // The bot of RIZQIM's field agents (config/agents.php): a bot of its own, so that no launch and no update of the customers'
+    // bot is good there, nor the other way round. Its Mini App is at the customers' address + /agents/ (Agents::appUrl())
+    'agent_telegram' => [
+        'bot_token' => env('AGENT_TELEGRAM_BOT_TOKEN'),
+        'webhook_secret' => env('AGENT_TELEGRAM_WEBHOOK_SECRET'),
+        'bot_username' => env('AGENT_TELEGRAM_BOT_USERNAME'),
+    ],
+
     // P4-32: the partner web panel (partner/web), where a store's top-up payment returns to; APP_URL when unset
     'partner_web' => [
         'url' => env('PARTNER_WEB_URL'),

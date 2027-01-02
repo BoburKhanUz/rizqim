@@ -60,6 +60,12 @@ class AssignUserRoleCommand extends Command
             return self::FAILURE;
         }
 
+        // Nor a RIZQIM agent: an account of its own, made by the office's invitation (Boshqaruv markazi → Agentlar)
+        if ($role === UserRole::AGENT) {
+            $this->error("'agent' roli bu yerda berilmaydi: agent Boshqaruv markazidan taklif qilinadi.");
+            return self::FAILURE;
+        }
+
         $needsStore = in_array($role, UserRole::storeRoles(), true);
         $store = null;
         $branch = null;

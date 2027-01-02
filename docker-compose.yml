@@ -48,6 +48,8 @@ x-backend-environment: &backend-environment
   TENANT_RLS_READS: ${TENANT_RLS_READS:-0}
   # RIZQIM kuryerlari (docs/PHASE8_COURIERS_PLAN.md, 2-bosqich). Bo'sh yoki 0 = o'chiq, hammasi avvalgidek; TENANT_RLS=1 bo'lmasa server boshlanmaydi
   FLEET_ENABLED: ${FLEET_ENABLED:-0}
+  # RIZQIM agentlari ilovasi (docs/AGENTS.md). Bo'sh yoki 0 = o'chiq; 1 bo'lsa backend/.env da AGENT_TELEGRAM_* bo'lishi shart
+  AGENTS_ENABLED: ${AGENTS_ENABLED:-0}
   # Rasm o'qiydigan xizmat (Claude API): kalit va model hamma AI imkoniyatlar uchun bitta. Bo'sh bo'lsa ular o'chiq.
   # Backend va navbatlar bir xil qiymatni olishi shart, shuning uchun ildizdagi .env da
   AI_API_KEY: ${AI_API_KEY:-}

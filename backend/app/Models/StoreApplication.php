@@ -23,7 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $phone
  * @property string|null $tin
  * @property string|null $comment
- * @property string $source website | telegram | admin
+ * @property string $source website | telegram | admin | agent
  * @property StoreApplicationStage $stage
  * @property \Illuminate\Support\Carbon|null $stage_changed_at
  * @property int|null $assignee_id
@@ -49,7 +49,10 @@ class StoreApplication extends Model
 {
     use \App\Traits\HasPublicUuid;
 
-    public const SOURCES = ['website', 'telegram', 'admin'];
+    /** A RIZQIM field agent brought it (App\Domain\Agents) */
+    public const SOURCE_AGENT = 'agent';
+
+    public const SOURCES = ['website', 'telegram', 'admin', self::SOURCE_AGENT];
 
     protected $guarded = ['id'];
 

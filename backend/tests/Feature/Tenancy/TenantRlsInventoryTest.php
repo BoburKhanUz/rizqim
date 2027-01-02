@@ -234,6 +234,9 @@ class TenantRlsInventoryTest extends TestCase
                 'app/Domain/Account/Deletion/AccountDeletion.php' => 5, // "has this customer an unfinished order", "an order that owes them money", "an undecided refund request", "which stores were told of a former courier's cash", at any store
                 'app/Domain/Account/Deletion/AccountEraser.php' => 4, // the erasure (two passes) clears the customer's rows at every store; "did this row ever work at a store" (indexed, unindexed)
                 'app/Domain/Account/Deletion/ErasedAccountMarkers.php' => 3, // the customer's no-show pickups and promo uses at every store; clear-marker reads the account's keshbek movements at every store
+                // RIZQIM's field agents: their tables are the platform's own (TenantRls::PLATFORM_ONLY). Every one of their questions
+                // passes this one door, Agents::rows(), which only app/Domain/Agents may use (the next test)
+                'app/Domain/Agents/Agents.php' => 1,
                 'app/Domain/Ai/PhotoLine.php' => 1, // whether the one line of photos moves: the newest start of any store, the moment alone
                 // Phase 7, K2: what is open between a former courier and every store, asked when their account is to be deleted
                 'app/Domain/Courier/Staff/OpenCash.php' => 1,
@@ -314,6 +317,19 @@ class TenantRlsInventoryTest extends TestCase
         }
 
         $this->assertSame($expected, $found);
+    }
+
+    /** Agents::rows() is a door like the ones above: a request of a store or a customer has no business behind it */
+    public function test_the_agents_door_is_used_by_their_own_domain_alone(): void
+    {
+        $users = [];
+        foreach ((new Finder())->files()->in([app_path(), base_path('routes')])->name('*.php') as $file) {
+            $relative = substr($file->getPathname(), strlen(base_path()) + 1);
+            if (!str_starts_with($relative, 'app/Domain/Agents/') && preg_match('/\bAgents::rows\b|\bAgents::class\s*,\s*[\'"]rows\b/', $file->getContents()) === 1) {
+                $users[] = $relative;
+            }
+        }
+        $this->assertSame([], $users);
     }
 
     private function assertPolicies(): void
