@@ -49,7 +49,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $consent_via bot | sms: for the office only
  * @property \Illuminate\Support\Carbon|null $consent_at
  * @property array<string, mixed>|null $consent_terms the exact words, the commission in them and the agent's name
- * @property \Illuminate\Support\Carbon|null $consent_denied_at
  * @property \Illuminate\Support\Carbon|null $reserved_until
  * @property \Illuminate\Support\Carbon|null $submitted_at
  * @property \Illuminate\Support\Carbon|null $returned_at
@@ -106,7 +105,6 @@ class AgentPlace extends Model
             'consent_asked_at' => 'datetime',
             'consent_at' => 'datetime',
             'consent_terms' => 'array',
-            'consent_denied_at' => 'datetime',
             'reserved_until' => 'datetime',
             'submitted_at' => 'datetime',
             'returned_at' => 'datetime',

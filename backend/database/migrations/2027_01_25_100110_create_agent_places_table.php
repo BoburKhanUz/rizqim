@@ -75,7 +75,6 @@ return new class extends Migration
                     $table->timestamp('consent_at')->nullable();
                     // The words that were sent, the commission in them and the agent's name
                     $table->jsonb('consent_terms')->nullable();
-                    $table->timestamp('consent_denied_at')->nullable();
                     $table->timestamp('reserved_until')->nullable();
                     $table->timestamp('submitted_at')->nullable();
                     $table->timestamp('returned_at')->nullable();

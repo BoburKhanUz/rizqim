@@ -3,19 +3,24 @@
 namespace App\Domain\Agents\Consent;
 
 use App\Domain\Agents\Agents;
+use App\Domain\Agents\Enums\AgentPlaceEventKind;
 use App\Domain\Agents\Enums\AgentPlaceRelease;
 use App\Domain\Agents\Enums\AgentPlaceStep;
 use App\Domain\Agents\Models\AgentPlace;
 use App\Domain\Agents\Places\PlaceSteps;
 use App\Domain\CustomerApp\Identity\BotCode;
+use App\Models\User;
+use App\Services\Admin\Stores\ApplicationPipeline;
+use App\Services\Auth\PhoneOtpService;
 use App\Services\Telegram\TelegramMessenger;
 use Illuminate\Support\Facades\DB;
 
 /**
  * "Bu men emasman" under a consent code in the customers' bot (TelegramCallbackHandler). It counts once, from the Telegram of the
- * phone's own account and no other; until the office has approved the place, for then it has spoken to the owner itself. The agent
- * loses the place, its code is dead with it, no agent writes to the phone for a while (OwnerConsent::denied) and the office has a
- * task. Any other press gets the same "stale" answer and changes nothing.
+ * phone's own account and no other, and for the phone the message went to, whatever the agent has made of the place since: no agent
+ * writes there for a while (OwnerConsent::denied) and the office has a task. A place that still has the phone is lost to the agent,
+ * its code dead with it; not once the office has approved it, for then it has spoken to the owner itself. Any other press gets the
+ * same "stale" answer and changes nothing.
  */
 class ConsentButton
 {
@@ -28,11 +33,18 @@ class ConsentButton
     ) {}
 
     /**
+     * @param  string  $phone  where the message goes
      * @return array<int, array<int, array<string, mixed>>> inline keyboard rows
      */
-    public static function under(AgentPlace $place): array
+    public static function under(AgentPlace $place, string $phone): array
     {
-        return [[['text' => ConsentText::NOT_ME, 'callback_data' => self::PREFIX . $place->uuid]]];
+        return [[['text' => ConsentText::NOT_ME, 'callback_data' => self::PREFIX . $place->uuid . ':' . self::proof($place->uuid, $phone)]]];
+    }
+
+    /** That this message went to this phone: kept in the button itself, for the place may have another phone by the time of the press. */
+    private static function proof(string $uuid, string $phone): string
+    {
+        return substr(PhoneOtpService::phoneKey("{$uuid}:{$phone}"), 0, 20);
     }
 
     /**
@@ -45,9 +57,9 @@ class ConsentButton
         if (!Agents::enabled() || !is_string($data) || !str_starts_with($data, self::PREFIX)) {
             return null;
         }
-        $uuid = strtolower(substr($data, strlen(self::PREFIX)));
         $from = $callbackQuery['from']['id'] ?? null;
-        $done = preg_match('/\A[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/', $uuid) === 1 && (is_int($from) || is_string($from)) && $this->deny($uuid, (string) $from);
+        $done = preg_match('/\A([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}):([0-9a-f]{20})\z/', substr($data, strlen(self::PREFIX)), $of) === 1
+            && (is_int($from) || is_string($from)) && $this->deny($of[1], $of[2], (string) $from);
 
         $chatId = $callbackQuery['message']['chat']['id'] ?? null;
         $messageId = $callbackQuery['message']['message_id'] ?? null;
@@ -62,27 +74,42 @@ class ConsentButton
         return ['status' => $done ? 'success' : 'ignored'];
     }
 
-    private function deny(string $uuid, string $from): bool
+    private function deny(string $uuid, string $proof, string $from): bool
     {
-        return Agents::rows(fn () => DB::transaction(function () use ($uuid, $from) {
+        return Agents::rows(fn () => DB::transaction(function () use ($uuid, $proof, $from) {
             $place = AgentPlace::query()->where('uuid', $uuid)->first();
-            $place = $place !== null ? PlaceSteps::lock($place) : null;
-            if ($place === null || $place->owner_phone === null || $place->consent_asked_at === null || in_array($place->step(), [AgentPlaceStep::APPROVED, AgentPlaceStep::OPEN, AgentPlaceStep::RELEASED], true)) {
+            $phone = $place !== null ? $this->phoneOf($from, $uuid, $proof) : null;
+            if ($phone === null) {
                 return false;
             }
-            $holder = $this->accounts->addressee($place->owner_phone);
-            if ($holder === null || !hash_equals((string) $holder->telegram_id, $from)) {
+            $place = PlaceSteps::lock($place);
+            $has = ApplicationPipeline::normalizePhone((string) $place->owner_phone) === $phone;
+            $step = $place->step();
+            if (($has && in_array($step, [AgentPlaceStep::APPROVED, AgentPlaceStep::OPEN], true)) || $place->events()->denied($phone)->exists()) {
                 return false;
             }
 
-            $place->update(['consent_denied_at' => now()]);
+            $place->record(AgentPlaceEventKind::DENIED, null, ['phone' => PhoneOtpService::phoneKey($phone)]);
             $by = $place->agent->user;
-            // The office's task hangs on an application: one is made for it when there was none, and closed with the place
-            $application = $place->application ?? $this->steps->application($place, $by);
-            $this->steps->officeTask($application, $place, $by, "Restoran egasi «Bu men emasman» dedi: «{$place->name}», agent {$by->name}. Agent bilan gaplashing");
-            $this->steps->release($place, AgentPlaceRelease::DENIED, "Telefon egasi «Bu men emasman» dedi.", null);
+            $words = 'Telefon egasi «Bu men emasman» dedi.';
+            $this->steps->officeTask($place->application ?? $this->steps->closedApplication($place, $phone, $by, $words), $place, $by, "Restoran egasi «Bu men emasman» dedi: «{$place->name}», agent {$by->name}. Agent bilan gaplashing");
+            if ($has && $step !== AgentPlaceStep::RELEASED) {
+                $this->steps->release($place, AgentPlaceRelease::DENIED, $words, null);
+            }
 
             return true;
         }));
+    }
+
+    /** The phone of whoever presses, if this message went there. */
+    private function phoneOf(string $from, string $uuid, string $proof): ?string
+    {
+        foreach (User::query()->where('telegram_id', $from)->whereNotNull('phone')->pluck('phone') as $phone) {
+            if (hash_equals(self::proof($uuid, $phone), $proof) && (string) $this->accounts->addressee($phone)?->telegram_id === $from) {
+                return $phone;
+            }
+        }
+
+        return null;
     }
 }

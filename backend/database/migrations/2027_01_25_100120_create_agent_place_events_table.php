@@ -17,7 +17,8 @@ return new class extends Migration
 
     /**
      * What happened to a place an agent brings, append-only: "Tarix" in the app, and who held the place at each moment
-     * (`agent_id`), which a later move of the place must not rewrite. `data` never holds a phone or a name of a person.
+     * (`agent_id`), which a later move of the place must not rewrite. `data` never holds a phone or a name of a person:
+     * of a phone that said no, a keyed hash.
      *
      * A table of the platform: no policy, and no right at all for the tenant role (TenantRls::PLATFORM_ONLY).
      *
@@ -43,6 +44,8 @@ return new class extends Migration
                     $table->index('user_id');
                 });
                 DB::statement("ALTER TABLE agent_place_events ADD CONSTRAINT agent_place_events_kind_check CHECK (kind IN ('created', 'consented', 'denied', 'submitted', 'returned', 'approved', 'test_passed', 'opened', 'moved', 'released', 'rejected', 'contacted', 'pos_wanted'))");
+                // Whether somebody at this phone has said "Bu men emasman" (OwnerConsent::denied)
+                DB::statement("CREATE INDEX agent_place_events_denied_index ON agent_place_events ((data->>'phone')) WHERE kind = 'denied'");
             });
         }
 

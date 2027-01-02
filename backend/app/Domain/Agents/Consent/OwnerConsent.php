@@ -10,6 +10,7 @@ use App\Domain\Agents\Enums\AgentPlaceEventKind;
 use App\Domain\Agents\Enums\AgentReason;
 use App\Domain\Agents\Models\Agent;
 use App\Domain\Agents\Models\AgentPlace;
+use App\Domain\Agents\Models\AgentPlaceEvent;
 use App\Domain\Agents\Places\PlaceSteps;
 use App\Domain\CustomerApp\Identity\BotCode;
 use App\Services\Admin\Stores\ApplicationPipeline;
@@ -146,7 +147,7 @@ class OwnerConsent
 
         $days = AgentSettings::reserveDays();
         $until = $days !== null ? PlatformStats::now()->addDays($days)->endOfDay()->setTimezone((string) config('app.timezone')) : null;
-        $place->update(['owner_phone' => $phone, 'consent_at' => now(), 'consent_denied_at' => null, 'reserved_until' => $until]);
+        $place->update(['owner_phone' => $phone, 'consent_at' => now(), 'reserved_until' => $until]);
         if ($place->application === null) {
             $this->steps->takeFromSite($place, $phone, $agent->user);
         }
@@ -190,7 +191,7 @@ class OwnerConsent
     /** "Bu men emasman" was said at this phone, to whichever agent: nobody writes there for a while. */
     private static function denied(string $phone): bool
     {
-        return AgentPlace::query()->where('owner_phone', $phone)->where('consent_denied_at', '>', now()->subDays((int) config('agents.limits.consent.denied_days')))->exists();
+        return AgentPlaceEvent::query()->denied($phone)->where('created_at', '>', now()->subDays((int) config('agents.limits.consent.denied_days')))->exists();
     }
 
     /**
@@ -282,7 +283,7 @@ class OwnerConsent
                 'chat_id' => (string) $holder->telegram_id,
                 'text' => $words,
                 'entities' => json_encode([$entity]),
-                'reply_markup' => json_encode(['inline_keyboard' => ConsentButton::under($place)]),
+                'reply_markup' => json_encode(['inline_keyboard' => ConsentButton::under($place, $phone)]),
             ], null, max(1.0, (float) config('customer_app.bot_code.timeout', 2.5)));
         } catch (\Throwable $e) {
             // No chat, text or token in the log (a transport error quotes the URL with the token)

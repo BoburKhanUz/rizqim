@@ -125,7 +125,9 @@ class ConsentLimitsTest extends TestCase
     /** Plan 6, no. 5: who said no is left alone, by every agent */
     public function test_consent_denied(): void
     {
-        $this->makePlace($this->makeAgent(), ['owner_phone' => self::OWNER, 'consent_denied_at' => now()->subDays(7), 'released_at' => now()->subDays(7), 'release_reason' => 'denied']);
+        $this->customer(self::OWNER, self::CHAT);
+        $this->pressNotMe($this->draft($this->makeAgent()), self::CHAT)->assertOk();
+        $this->travel(7)->days();
         // As where the codes of a day are used up
         $this->assertSame(86400, $this->ask()->assertStatus(429)->assertJsonPath('data.reason', 'too_many_codes')->json('data.retry_in'));
         $this->assertSame([], $this->texts->sent);

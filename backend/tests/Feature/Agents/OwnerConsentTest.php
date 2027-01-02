@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Agents;
 
+use App\Domain\Agents\Consent\ConsentButton;
 use App\Domain\Agents\Consent\ConsentText;
 use App\Enums\CommissionChannel;
 use App\Enums\StoreApplicationStage;
@@ -57,7 +58,9 @@ class OwnerConsentTest extends TestCase
         $bot = $this->ask()->assertOk();
         $this->assertSame([], $this->texts->sent);
         $message = $this->botMessages(self::CHAT)[0];
-        $this->assertSame([[['text' => 'Bu men emasman', 'callback_data' => "agd:{$this->place->uuid}"]]], $message['reply_markup']['inline_keyboard']);
+        $this->assertSame([[['text' => 'Bu men emasman', 'callback_data' => ConsentButton::under($this->place, self::OWNER)[0][0]['callback_data']]]], $message['reply_markup']['inline_keyboard']);
+        // Telegram takes 64 bytes
+        $this->assertLessThanOrEqual(64, strlen($message['reply_markup']['inline_keyboard'][0][0]['callback_data']));
         $this->assertArrayNotHasKey('parse_mode', $message);
         foreach (['RIZQIM — odamlar telefondan', 'RIZQIM agenti Sardor Agent «Baraka oshxonasi»', '10% komissiya', 'naqd pul bermang', 'rozilik bergan'] as $words) {
             $this->assertStringContainsString($words, $message['text']);

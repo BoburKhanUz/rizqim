@@ -231,6 +231,16 @@ class PlaceSteps
         return $application;
     }
 
+    /** For a task about a place that has no application (a task hangs on one): made with the phone it is about, and closed at once. */
+    public function closedApplication(AgentPlace $place, string $phone, User $by, string $words): StoreApplication
+    {
+        $application = $this->pipeline->create([
+            'name' => $place->name, 'format' => $place->kind->value, 'region_id' => $place->district->region_id ?? $place->agent->region_id, 'owner_name' => self::NAMELESS, 'phone' => $phone,
+        ], StoreApplication::SOURCE_AGENT, $by);
+
+        return $this->pipeline->reject($application, $by, $words);
+    }
+
     /**
      * The place is no agent's any more and the owner's phone is free. An application the agent brought is closed with it; one of the
      * site goes back to the office as it is. $place is locked (lock()).
@@ -241,9 +251,8 @@ class PlaceSteps
     public function release(AgentPlace $place, AgentPlaceRelease $why, string $words, ?User $by, ?string $reason = null): AgentPlace
     {
         $place->update(['released_at' => now(), 'release_reason' => $why, 'reserved_until' => null]);
-        if ($why === AgentPlaceRelease::DENIED) {
-            $place->record(AgentPlaceEventKind::DENIED);
-        } else {
+        // (A denial has its own line: ConsentButton)
+        if ($why !== AgentPlaceRelease::DENIED) {
             $place->record(AgentPlaceEventKind::RELEASED, $by, ['reason' => $why->value]);
         }
         $application = $place->application;
