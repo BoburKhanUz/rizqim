@@ -3,13 +3,16 @@
 namespace Tests\Feature\Agents;
 
 use App\Domain\Agents\Enums\AgentPlaceEventKind;
+use App\Domain\Agents\Models\AgentPlace;
 use App\Enums\StoreApplicationStage;
 use App\Models\Category;
 use App\Models\District;
 use App\Models\Region;
 use App\Models\Store;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Support\AgentContract;
 use Tests\TestCase;
@@ -125,33 +128,45 @@ class AgentPagesTest extends TestCase
         $this->assertSame([null, null, '+998712000033'], [$answer->json('data.owner_name'), $answer->json('data.owner_phone'), $answer->json('data.call_phone')]);
     }
 
-    /** Whatever the route does, another agent's place is as one that does not exist. */
+    /** Plan 6, no. 10. Whatever the route does, another agent's place is as one that does not exist. */
     public function test_no_route_opens_another_agents_place(): void
     {
-        $foreign = $this->makePlace($this->makeAgent(), ['name' => 'Begona joy']);
+        Storage::fake(AgentPlace::PHOTO_DISK);
+        $foreign = $this->makePlace($this->makeAgent(), ['name' => 'Begona joy', 'owner_phone' => '+998935550077', 'photo_path' => 'agent-places/begona.jpg', 'photo_at' => now()]);
+        Storage::disk(AgentPlace::PHOTO_DISK)->put('agent-places/begona.jpg', 'rasm');
+        $row = fn () => AgentPlace::query()->toBase()->find($foreign->id);
+        $before = $row();
         $agent = $this->makeAgent();
-        $walked = 0;
+        $own = $this->makePlace($agent);
+        $bodies = [
+            'PUT ' => ['version' => 1, 'name' => 'Yangi nom'], 'POST /consent/send' => ['channel' => 'auto'], 'POST /consent' => ['code' => '123456'],
+            'POST /give-up' => ['reason' => 'Ulgurmayman'], 'POST /checks' => ['staff_trained' => true],
+        ];
+        $walked = [];
         foreach (Route::getRoutes()->getRoutes() as $route) {
-            // (Those of the draft, the consent and the opening: each of their own tests, once they are written)
+            // (Those of the opening: once they are written)
             if (!str_starts_with($route->uri(), 'api/v1/agents/places/{uuid}') || str_contains(file_get_contents((new \ReflectionClass($route->getControllerClass()))->getFileName()), 'AgentStub::answer(')) {
                 continue;
             }
-            $walked++;
-            $answers = array_map(function (string $uuid) use ($agent, $route) {
-                $path = substr(strtr($route->uri(), ['{uuid}' => $uuid, '{kind}' => 'outside']), strlen('api/v1/agents/'));
-                $answer = $this->agentJson($agent, $route->methods()[0], $path, [
-                    'name' => 'X joy', 'version' => 1, 'code' => '123456', 'channel' => 'auto', 'reason' => 'sinov', 'staff_trained' => true, 'kind' => 'outside',
-                ], ['Idempotency-Key' => (string) Str::uuid()]);
+            $walked[] = $name = $route->methods()[0] . ' ' . substr($route->uri(), strlen('api/v1/agents/places/{uuid}'));
+            $ask = function (string $uuid) use ($agent, $route, $name, $bodies) {
+                $body = $name === 'POST /photo' ? ['kind' => 'outside', 'photo' => UploadedFile::fake()->image('joy.jpg', 40, 40)] : $bodies[$name] ?? [];
+                // (Not agentJson(): a file goes in a form)
+                $this->app['auth']->forgetGuards();
+                $this->flushHeaders();
 
-                return [$answer->getStatusCode(), $answer->json('data.reason'), $answer->json('message')];
-            }, [$foreign->uuid, (string) Str::uuid()]);
-            // (A draft is begun by putting a uuid of one's own; the foreign one is refused all the same)
-            $this->assertContains($answers[0][0], [404, 422], $route->uri());
-            if ($route->methods()[0] !== 'PUT') {
-                $this->assertSame($answers[1], $answers[0], $route->uri());
-            }
+                return $this->call($route->methods()[0], strtr($route->uri(), ['{uuid}' => $uuid, '{kind}' => 'outside']), $body, files: array_filter($body, fn ($value) => $value instanceof UploadedFile),
+                    server: ['HTTP_ACCEPT' => 'application/json', 'HTTP_AUTHORIZATION' => 'Bearer ' . $this->agentToken($agent), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()]);
+            };
+            $answer = $ask($foreign->uuid);
+            $this->assertSame([404, 'not_found'], [$answer->getStatusCode(), $answer->json('data.reason')], $name);
+            $this->assertSame($ask((string) Str::uuid())->json(), $answer->json(), $name);
+            // The same words about a place of one's own are understood: it was the place that was refused, not they
+            $mine = $ask($own->uuid);
+            $this->assertTrue($mine->isSuccessful() || !in_array($mine->json('data.reason'), [null, 'not_found'], true), "{$name}: {$mine->getStatusCode()} {$mine->getContent()}");
         }
-        $this->assertSame(1, $foreign->refresh()->version);
-        $this->assertGreaterThan(0, $walked);
+        $this->assertEqualsCanonicalizing(['GET ', 'PUT ', 'POST /photo', 'GET /photo/{kind}', 'POST /submit', 'POST /give-up', 'POST /contacted', 'POST /pos-wanted', 'POST /consent/send', 'POST /consent'],
+            array_values(array_filter($walked, fn (string $name) => !in_array($name, ['POST /checks', 'POST /test-order', 'POST /open'], true))));
+        $this->assertEquals([$before, 0], [$row(), $foreign->events()->count()]);
     }
 }
