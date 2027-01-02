@@ -96,7 +96,7 @@ enum AgentReason: string
             self::PICTURE_UNREADABLE => "Rasmni o'qib bo'lmadi. Qayta suratga oling.",
 
             self::PHONE_CONNECTED => 'Bu raqamda RIZQIMga ulangan restoran bor. Ofisga yozing.',
-            self::PHONE_RESERVED => 'Bu restoran egasi boshqa agentga rozilik bergan.',
+            self::PHONE_RESERVED => 'Bu restoran boshqa agentda.',
             self::ALREADY_AGREED => 'Restoran egasi allaqachon rozilik bergan.',
             self::PHONE_INVALID => "Telefon raqami noto'g'ri. Masalan: +998 90 123 45 67.",
             self::OWN_PHONE => 'Bu RIZQIM agentining raqami. Restoran egasining raqamini yozing.',

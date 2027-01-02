@@ -12,7 +12,7 @@
     "status": 409,
     "response": {
         "success": false,
-        "message": "Bu restoran egasi boshqa agentga rozilik bergan.",
+        "message": "Bu restoran boshqa agentda.",
         "data": {
             "reason": "phone_reserved"
         }
