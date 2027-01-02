@@ -60,7 +60,7 @@ The step is never stored: `AgentPlace::step()` computes it from the application'
   SMS. The agent may ask for SMS; they are never told which way it went; that the SMS is down is
   said to who asked for the SMS alone.
 - The agent types the code (`consent`). The first verified consent for a phone wins (a unique index). The exact words, the commission and
-  the agent's name are kept in `consent_terms`.
+  the agent's and the place's names are kept in `consent_terms`; the office is shown a place renamed since.
 - An application of the site keeps the phone, name and TIN of whoever wrote it, whatever phone the agent got the consent on. When the two
   differ, the office's page shows both with a warning, and a released place leaves the application as it was written.
 - "Bu men emasman" under the code in the customers' bot makes an office task and stops codes to that phone for a while, and releases the
@@ -89,9 +89,9 @@ that rings; where nobody has the app, that the test order was accepted in Telegr
 `agents:sweep` every minute: ends reservations that are over (`agreed`, `returned`), lets go of places whose application was refused
 while the agents were switched off, and takes back test orders. `--daily` (morning,
 Tashkent): reminds of reservations that end tomorrow, and clears the owner's phone and name, the staff's, the agent's position and the
-photos of places nobody agreed to (not while the site's application behind one is open) or that were released (`agents.retention`).
-Account erasure clears the owner's and the staff's even when switched off. The staff's name and phone leave the place with the approval:
-the manager's account has them.
+photos of places nobody agreed to (not while the site's application behind one is open) or that were released (`agents.retention`),
+the last even when switched off. Account erasure clears the owner's and the staff's, switched off too. The staff's name and phone leave
+the place with the approval: the manager's account has them.
 
 ## Settings (control centre → Tizim sozlamalari → Agentlar)
 
@@ -111,8 +111,9 @@ Environment: `AGENTS_ENABLED`, `AGENTS_CONSENT_VERSION` (the agent's own data ag
 
 ## Switch
 
-Off: every agents' route (agent, office, webhook) is 404 `not_found`, the menu item and settings group are hidden, nothing is swept (but a
-test order that was still out), no message is sent, and agents' applications follow the ordinary checklists again. Data stays. Hidden stores stay hidden.
+Off: every agents' route (agent, office, webhook) is 404 `not_found`, the menu item and settings group are hidden, nothing is swept (but
+a test order that was still out, and the personal data above), no message is sent, and agents' applications follow the ordinary
+checklists again. Other data stays. Hidden stores stay hidden.
 
 ## The second bot
 

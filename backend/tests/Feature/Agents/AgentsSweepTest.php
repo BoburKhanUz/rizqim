@@ -155,6 +155,18 @@ class AgentsSweepTest extends TestCase
         $this->assertNull($lead->refresh()->owner_phone);
     }
 
+    /** What was written down does not stay for good because nobody uses it any more */
+    public function test_personal_data_goes_in_its_time_switched_off_too(): void
+    {
+        $place = $this->agreed(['consent_at' => null, 'owner_name' => 'Karim aka']);
+        $this->travel(60)->days();
+        config(['agents.enabled' => false]);
+        $this->artisan('agents:sweep')->assertSuccessful();
+        $this->assertNotNull($place->refresh()->owner_phone);
+        $this->artisan('agents:sweep --daily')->assertSuccessful();
+        $this->assertSame([null, null], [$place->refresh()->owner_phone, $place->owner_name]);
+    }
+
     public function test_it_is_on_the_schedule_and_does_nothing_switched_off(): void
     {
         $commands = collect(app(Schedule::class)->events())->filter(fn ($event) => str_contains((string) $event->command, 'agents:sweep'))->map(fn ($event) => $event->expression)->values()->all();

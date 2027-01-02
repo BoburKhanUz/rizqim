@@ -237,7 +237,7 @@ function Details({ application, manage, onNotice }: { application: ApplicationCa
   const { can } = useCan();
   const [giving, setGiving] = useState(false);
   const { agent } = application;
-  const canGive = agent === null && application.actions.convert && can('agents.view') && can('agents.manage');
+  const canGive = agent === null && application.actions.convert && can('agents.manage');
   return (
     <Section title={t('stores_details')}>
       <Card className="flex flex-col gap-3">
@@ -264,12 +264,10 @@ function Details({ application, manage, onNotice }: { application: ApplicationCa
               <dd className="flex flex-wrap items-center gap-x-3 gap-y-1 text-fg">
                 {agent === null ? (
                   t('stores_noAgent')
-                ) : can('agents.view') ? (
+                ) : (
                   <Link href={`/agents?tab=places&place=${agent.place_uuid}`} className="inline-flex min-h-11 items-center font-bold text-brand hover:underline">
                     {agent.name}
                   </Link>
-                ) : (
-                  agent.name
                 )}
                 {agent && <span className="text-fg-muted">{agent.step_label}</span>}
                 {canGive && (

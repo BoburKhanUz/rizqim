@@ -47,7 +47,7 @@ export function ConsentStep({ draft }: StepProps) {
   const say = (error: unknown, of: 'phone' | 'code') => {
     platform.haptic('error');
     const minutes = isReason(error, 'too_many_codes') ? Math.ceil(Number((error as Refusal).data.retry_in ?? 0) / 60) : 0;
-    setWrong({ words: minutes > 0 ? `${(error as Refusal).message.split('. ')[0]}. ${minutes} daqiqadan keyin qayta urinib ko'ring.` : sayRefusal(error), of });
+    setWrong({ words: minutes > 0 && minutes <= 60 ? `${(error as Refusal).message.split('. ')[0]}. ${minutes} daqiqadan keyin qayta urinib ko'ring.` : sayRefusal(error), of });
     if (isReason(error, 'already_agreed', 'not_editable')) void queries.invalidateQueries({ queryKey: ['place', uuid] });
   };
 

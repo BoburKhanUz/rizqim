@@ -88,7 +88,8 @@
                     "via": "sms",
                     "words": "Namuna matn: restoran egasiga yuborilgan gap shu yerda turadi.",
                     "phone_had_consent_before": false,
-                    "applicant": null
+                    "applicant": null,
+                    "asked_name": null
                 },
                 "point": {
                     "ok": true,

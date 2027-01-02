@@ -15,6 +15,7 @@ use App\Domain\Agents\Models\AgentPlaceEvent;
 use App\Domain\Agents\Opening\OpeningChecks;
 use App\Domain\Agents\Places\PlacePresenter;
 use App\Domain\Delivery\Geometry;
+use App\Domain\PhotoImport\NameKey;
 use App\Enums\StoreApplicationStage;
 use App\Models\Category;
 use App\Models\User;
@@ -199,12 +200,14 @@ class PlaceReview
 
     /**
      * @param  array<string, mixed>  $known  known()
-     * @return array{consent: array{ok: bool, at: string|null, via: string|null, words: string|null, phone_had_consent_before: bool, applicant: array{name: string, phone: string}|null}, point: array{ok: bool, metres: int|null, accuracy_m: int|null, seen_at: string|null}, menu: array{ok: bool, dishes: int, with_price: int, min: int|null}, duplicates: array{ok: bool, rows: list<array{kind: string, name: string, address: string|null, metres: int|null, same: list<string>}>}, staff: array{ok: bool, self: bool, name: string|null, phone: string|null, employee_elsewhere: bool, is_agent: bool}}
+     * @return array{consent: array{ok: bool, at: string|null, via: string|null, words: string|null, phone_had_consent_before: bool, applicant: array{name: string, phone: string}|null, asked_name: string|null}, point: array{ok: bool, metres: int|null, accuracy_m: int|null, seen_at: string|null}, menu: array{ok: bool, dishes: int, with_price: int, min: int|null}, duplicates: array{ok: bool, rows: list<array{kind: string, name: string, address: string|null, metres: int|null, same: list<string>}>}, staff: array{ok: bool, self: bool, name: string|null, phone: string|null, employee_elsewhere: bool, is_agent: bool}}
      */
     private function facts(AgentPlace $place, array $known): array
     {
         $before = $place->owner_phone !== null && array_diff($known['consents'][$place->owner_phone] ?? [], [$place->id]) !== [];
         $applicant = $place->fromSite() && $place->application?->phone !== $place->owner_phone ? ['name' => $place->application->owner_name, 'phone' => $place->application->phone] : null;
+        $asked = $place->consent_terms['place'] ?? null;
+        $asked = $asked !== null && NameKey::of($asked) !== NameKey::of($place->name) ? $asked : null;
         $metres = $place->lat !== null && $place->seen_lat !== null ? (int) round(Geometry::haversineKm($place->lat, (float) $place->lng, $place->seen_lat, (float) $place->seen_lng) * 1000) : null;
         $menu = $place->menu ?? [];
         $priced = count(array_filter($menu, fn (array $dish) => $dish['price'] !== null));
@@ -217,7 +220,7 @@ class PlaceReview
         $isAgent = $staff !== null && !$self && in_array($staff['phone'], $known['agents'], true);
 
         return [
-            'consent' => ['ok' => $place->consent_at !== null && !$before && $applicant === null, 'at' => self::iso($place->consent_at), 'via' => $place->consent_via, 'words' => $place->consent_terms['words'] ?? null, 'phone_had_consent_before' => $before, 'applicant' => $applicant],
+            'consent' => ['ok' => $place->consent_at !== null && !$before && $applicant === null && $asked === null, 'at' => self::iso($place->consent_at), 'via' => $place->consent_via, 'words' => $place->consent_terms['words'] ?? null, 'phone_had_consent_before' => $before, 'applicant' => $applicant, 'asked_name' => $asked],
             'point' => ['ok' => $metres !== null && $metres <= ($known['radius'] ?? PHP_INT_MAX), 'metres' => $metres, 'accuracy_m' => $place->seen_accuracy_m, 'seen_at' => self::iso($place->seen_at)],
             'menu' => ['ok' => $priced === count($menu) && $priced >= ($min ?? 1), 'dishes' => count($menu), 'with_price' => $priced, 'min' => $min],
             'duplicates' => ['ok' => $duplicates === [], 'rows' => $duplicates],
