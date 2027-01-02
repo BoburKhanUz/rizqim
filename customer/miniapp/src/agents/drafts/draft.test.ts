@@ -68,7 +68,7 @@ describe('the draft of a place', () => {
 
   it("keeps the server's word on a staff phone that is an agent's until another is typed", () => {
     const work = { ...returned.work!, staff: { self: false, name: 'Dilnoza', phone: '+998935550022' } };
-    const draft = draftOf({ ...returned, work, missing: [{ key: 'staff_phone', label: '' }] });
+    const draft = { ...draftOf({ ...returned, work }), notStaff: '+998935550022' };
     expect(missingIn(draft, rule)).toEqual(['staff_phone']);
     expect(nextStep(draft, rule)).toBe(4);
     expect(missingIn(change(draft, { work: { ...work, staff: { ...work.staff, phone: '+998935550023' } } }), rule)).toEqual([]);

@@ -49,6 +49,8 @@ export interface Draft {
   asked?: { phone: string; at: number; again: number; code: string };
   /** "Tekshirishga yuborish" was pressed: the Idempotency-Key of it. */
   submit?: string;
+  /** The staff's number it said is an agent's: only the sending tells. */
+  notStaff?: string;
   /** What the server said no with, in words. */
   refused?: string;
   made: number;
@@ -229,8 +231,7 @@ export function missingIn(draft: Draft, { minDishes, photo }: { minDishes: numbe
     delivery: work?.delivery === true && work.delivery_fee === null,
     hours: !work?.open || !work.close,
     staff: !staff || (!staff.self && (!staff.name?.trim() || !isPhone(staff.phone ?? ''))),
-    // Only the server knows whose number it is
-    staff_phone: staff?.self === false && staff.phone === place?.work?.staff?.phone && place?.missing.some(({ key }) => key === 'staff_phone'),
+    staff_phone: staff?.self === false && staff.phone !== null && staff.phone === draft.notStaff,
     tin: !isTin(fields.tin),
   };
   return (Object.keys(without) as MissingKey[]).filter((key) => without[key]);

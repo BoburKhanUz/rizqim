@@ -106,10 +106,25 @@ class PlaceStepsTest extends TestCase
             $answer = $this->act($place, 'submit');
             AgentContract::assertAnswers('agents.submit.422.incomplete', $answer);
             $this->assertSame([['key' => 'staff_phone', 'label' => 'Xodimning raqami RIZQIM agentiniki']], $answer->json('data.missing'));
-            $this->assertSame($answer->json('data.missing'), $this->agentJson($this->agent, 'GET', "places/{$place->uuid}")->json('data.missing'));
-            $place->update($with('+998937000001'));
+            // The draft does not say whose number it is, or a list of numbers could be tried on it; nor does a place that is not ready
+            $this->assertSame([], $this->agentJson($this->agent, 'GET', "places/{$place->uuid}")->assertOk()->json('data.missing'));
+            $this->assertSame([], $this->agentJson($this->agent, 'PUT', "places/{$place->uuid}", ['version' => $place->refresh()->version, 'work' => $place->work])->assertOk()->json('data.missing'));
+            $place->update(['address' => null]);
+            $this->assertSame(['address'], array_column($this->act($place, 'submit')->assertStatus(422)->json('data.missing'), 'key'));
+            $place->update(['address' => "Navoiy ko'chasi 1"] + $with('+998937000001'));
             $this->act($place, 'submit')->assertOk();
         }
+    }
+
+    public function test_the_sendings_of_an_agent_are_counted(): void
+    {
+        config(['agents.limits.submits_per_day' => 2]);
+        $place = $this->ready(['address' => null]);
+        $this->act($place, 'submit')->assertStatus(422);
+        $this->act($this->ready(['address' => null, 'owner_phone' => '+998935551999']), 'submit')->assertStatus(422);
+        $this->act($place, 'submit')->assertStatus(429);
+        $theirs = $this->makePlace($other = $this->makeAgent());
+        $this->agentJson($other, 'POST', "places/{$theirs->uuid}/submit")->assertStatus(422);
     }
 
     public function test_a_returned_place_is_sent_again(): void

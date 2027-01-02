@@ -26,6 +26,8 @@ return [
         'similar_per_day' => 300,
         'photos_per_hour' => 30,
         'places_per_day' => 20,
+        // Each may say whether a staff's number is an agent's
+        'submits_per_day' => 40,
         'test_orders_per_day' => 10,
         // The owner's code: for one phone all agents together, for one agent, for one place
         'consent' => [

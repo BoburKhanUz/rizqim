@@ -237,8 +237,10 @@ async function submit(uuid: string): Promise<void> {
     tell(uuid, place);
   } catch (error) {
     if (error instanceof Refusal && error.status < 500 && error.status !== 429 && error.status !== 401) {
-      const missing = (error.data.missing as { label: string }[] | undefined)?.map(({ label }) => label).join(', ');
-      alter(uuid, (now) => ({ ...now, submit: undefined, refused: missing ? `${error.message} ${missing}.` : sayRefusal(error) }));
+      const told = error.data.missing as { key: string; label: string }[] | undefined;
+      const missing = told?.map(({ label }) => label).join(', ');
+      const notStaff = told?.some(({ key }) => key === 'staff_phone') ? (draft.fields.work?.staff?.phone ?? undefined) : draft.notStaff;
+      alter(uuid, (now) => ({ ...now, submit: undefined, notStaff, refused: missing ? `${error.message} ${missing}.` : sayRefusal(error) }));
     }
     throw error;
   }

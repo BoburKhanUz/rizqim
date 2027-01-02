@@ -37,7 +37,7 @@ Route::prefix('agents')->middleware(['agents.enter', 'courier.envelope'])->group
             Route::put('/', [AgentDraftController::class, 'update']);
             Route::post('/photo', [AgentDraftController::class, 'photo'])->middleware('throttle:agents-photo');
             Route::get('/photo/{kind}', [AgentDraftController::class, 'showPhoto'])->whereIn('kind', ['outside', 'stand']);
-            Route::post('/submit', [AgentDraftController::class, 'submit'])->middleware(EnsureIdempotency::class . ':agents.submit');
+            Route::post('/submit', [AgentDraftController::class, 'submit'])->middleware(['throttle:agents-submit', EnsureIdempotency::class . ':agents.submit']);
             Route::post('/give-up', [AgentDraftController::class, 'giveUp']);
             Route::post('/contacted', [AgentDraftController::class, 'contacted']);
             Route::post('/pos-wanted', [AgentDraftController::class, 'posWanted']);

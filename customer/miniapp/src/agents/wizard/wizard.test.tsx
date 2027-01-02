@@ -206,13 +206,20 @@ describe('4: how it works', () => {
 
   it("says that the staff's number is an agent's", async () => {
     const returned = answer<Place>('agents.place.returned');
-    serve({ ...returned, missing: [{ key: 'staff_phone', label: 'Xodimning raqami RIZQIM agentiniki' }] });
+    serve({ ...returned, work: { ...returned.work!, staff: { self: false, name: 'Dilnoza', phone: '+998935550022' } } });
+    const refusal = "Joy to'liq emas.";
+    server.answers['POST /places/:uuid/submit'] = { status: 422, response: { success: false, message: refusal, data: { reason: 'incomplete', missing: [{ key: 'staff_phone', label: 'Xodimning raqami RIZQIM agentiniki' }] } } };
     openApp(`/joylar/${uuid}/4`);
     await screen.findByText('Ish tartibi');
     press('Tekshirishga yuborish');
+    await waitFor(() => expect(server.to('POST', '/submit')).toHaveLength(1));
+    await screen.findByText(new RegExp(refusal));
     press(/Buyurtma kimga keladi/);
     expect(await screen.findByText('Bu RIZQIM agentining raqami. Xodimning raqamini yozing.')).toBeInTheDocument();
-    expect(server.to('POST', '/submit')).toHaveLength(0);
+    // Not tried again with the same number
+    press('Tayyor');
+    press('Tekshirishga yuborish');
+    expect(server.to('POST', '/submit')).toHaveLength(1);
   });
 
   it('sends a whole place, and says it is sent', async () => {

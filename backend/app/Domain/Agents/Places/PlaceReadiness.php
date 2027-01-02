@@ -20,7 +20,7 @@ final class PlaceReadiness
         $work = $place->work;
         $staff = $work['staff'] ?? null;
         // The office makes an account of this phone: one that is no phone is as good as none
-        $staffPhone = $staff !== null && !$staff['self'] ? ApplicationPipeline::normalizePhone((string) ($staff['phone'] ?? '')) : null;
+        $staffPhone = self::staffPhone($place);
         $without = [
             AgentPlaceMissing::POINT->value => $place->lat === null,
             AgentPlaceMissing::ADDRESS->value => blank($place->address),
@@ -36,9 +36,21 @@ final class PlaceReadiness
             AgentPlaceMissing::HOURS->value => blank($work['open'] ?? null) || blank($work['close'] ?? null),
             AgentPlaceMissing::WAY->value => !($work['delivery'] ?? false) && !($work['pickup'] ?? false),
             AgentPlaceMissing::STAFF->value => $staff === null || (!$staff['self'] && (blank($staff['name'] ?? null) || $staffPhone === null)),
-            AgentPlaceMissing::STAFF_PHONE->value => Agent::hasPhone($staffPhone),
         ];
 
         return array_map(AgentPlaceMissing::from(...), array_keys(array_filter($without)));
+    }
+
+    /** Told to one who sends a place that is otherwise whole, and not by the draft: an agent could try a list of numbers on it. */
+    public static function staffIsAgent(AgentPlace $place): bool
+    {
+        return Agent::hasPhone(self::staffPhone($place));
+    }
+
+    private static function staffPhone(AgentPlace $place): ?string
+    {
+        $staff = $place->work['staff'] ?? null;
+
+        return $staff !== null && !$staff['self'] ? ApplicationPipeline::normalizePhone((string) ($staff['phone'] ?? '')) : null;
     }
 }

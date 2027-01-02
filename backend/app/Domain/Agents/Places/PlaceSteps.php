@@ -65,7 +65,7 @@ class PlaceSteps
             if (self::reservationOver($place)) {
                 throw new AgentRefusal(AgentReason::RESERVATION_OVER);
             }
-            $missing = PlaceReadiness::missing($place);
+            $missing = PlaceReadiness::missing($place) ?: (PlaceReadiness::staffIsAgent($place) ? [AgentPlaceMissing::STAFF_PHONE] : []);
             if ($missing !== []) {
                 throw new AgentRefusal(AgentReason::INCOMPLETE, ['missing' => array_map(fn (AgentPlaceMissing $one) => ['key' => $one->value, 'label' => $one->label()], $missing)]);
             }
