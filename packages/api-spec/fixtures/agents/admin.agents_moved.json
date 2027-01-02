@@ -1,0 +1,26 @@
+{
+    "name": "admin.agents_moved",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/admin/agents/9/move-places",
+        "query": null,
+        "headers": {
+            "Idempotency-Key": "0198c0de-0000-7000-8000-00000000b001"
+        },
+        "body": {
+            "to_agent_id": 7,
+            "place_uuids": [
+                "0198c0de-0000-4000-8000-000000000005"
+            ]
+        }
+    },
+    "status": 200,
+    "response": {
+        "success": true,
+        "message": "Joylar boshqa agentga o'tkazildi.",
+        "data": {
+            "moved": 1
+        }
+    },
+    "note": "`all: true` instead of `place_uuids`: every place that is not open or released."
+}

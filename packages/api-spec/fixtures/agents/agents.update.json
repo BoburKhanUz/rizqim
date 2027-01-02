@@ -1,0 +1,127 @@
+{
+    "name": "agents.update",
+    "request": {
+        "method": "PUT",
+        "path": "/api/v1/agents/places/0198c0de-0000-4000-8000-000000000003",
+        "query": null,
+        "headers": null,
+        "body": {
+            "version": 3,
+            "name": "Namuna somsaxonasi",
+            "kind": "bakery",
+            "point": {
+                "lat": 41.2756,
+                "lng": 69.2034,
+                "seen_lat": 41.2757,
+                "seen_lng": 69.2033,
+                "seen_accuracy_m": 12
+            },
+            "address": "Namuna ko'chasi, 3",
+            "district_id": 11
+        }
+    },
+    "status": 200,
+    "response": {
+        "success": true,
+        "message": "",
+        "data": {
+            "uuid": "0198c0de-0000-4000-8000-000000000003",
+            "name": "Namuna somsaxonasi",
+            "kind": "bakery",
+            "kind_label": "Somsaxona, novvoyxona",
+            "address": "Namuna ko'chasi, 3",
+            "district": {
+                "id": 11,
+                "name": "Chilonzor tumani"
+            },
+            "lat": 41.2756,
+            "lng": 69.2034,
+            "step": "agreed",
+            "step_label": "Rozilik olingan",
+            "reserved_until": "2027-12-31T18:59:59+00:00",
+            "submitted_at": null,
+            "returned_at": null,
+            "return_reason": null,
+            "updated_at": "2027-02-03T09:30:00+00:00",
+            "version": 4,
+            "editable": true,
+            "owner_name": "Karim aka",
+            "owner_phone": "+998935550011",
+            "tin": null,
+            "menu": [
+                {
+                    "key": "d1",
+                    "name": "Osh",
+                    "price": "35000.00",
+                    "category_id": 3
+                },
+                {
+                    "key": "d2",
+                    "name": "Somsa",
+                    "price": null,
+                    "category_id": null
+                }
+            ],
+            "work": {
+                "delivery": false,
+                "pickup": false,
+                "delivery_fee": null,
+                "open": "09:00",
+                "close": null,
+                "staff": null
+            },
+            "photo_at": "2027-02-02T10:05:00+00:00",
+            "stand_photo_at": null,
+            "consent": {
+                "asked_at": "2027-02-02T10:10:00+00:00",
+                "given_at": "2027-02-02T10:12:00+00:00"
+            },
+            "missing": [
+                {
+                    "key": "dishes",
+                    "label": "Menyuda taomlar yetarli emas"
+                },
+                {
+                    "key": "dish_price",
+                    "label": "Narxi yo'q taom bor"
+                },
+                {
+                    "key": "dish_category",
+                    "label": "Turi tanlanmagan taom bor"
+                },
+                {
+                    "key": "hours",
+                    "label": "Ish vaqti"
+                },
+                {
+                    "key": "way",
+                    "label": "Yetkazib berish yoki olib ketish"
+                },
+                {
+                    "key": "staff",
+                    "label": "Buyurtma kimga kelishi"
+                }
+            ],
+            "checks": null,
+            "call_phone": "+998935550011",
+            "pos_wanted": false,
+            "from_site": false,
+            "contacted": false,
+            "due_on": "2027-12-31",
+            "events": [
+                {
+                    "kind": "created",
+                    "label": "Joy qo'shildi",
+                    "at": "2027-02-02T10:00:00+00:00"
+                },
+                {
+                    "kind": "consented",
+                    "label": "Restoran egasi rozi bo'ldi",
+                    "at": "2027-02-02T10:12:00+00:00"
+                }
+            ],
+            "created_at": "2027-02-02T10:00:00+00:00"
+        }
+    },
+    "note": "Any part of the draft; what is not sent stays. `version` null: a new place (then `name` and `kind` are required)."
+}

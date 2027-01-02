@@ -1,0 +1,27 @@
+{
+    "name": "agents.session.needs_consent",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/agents/session",
+        "query": null,
+        "headers": null,
+        "body": {
+            "init_data": "<Telegram.WebApp.initData>"
+        }
+    },
+    "status": 200,
+    "response": {
+        "success": true,
+        "message": "",
+        "data": {
+            "token": null,
+            "expires_at": null,
+            "agent": null,
+            "needs_consent": {
+                "version": "namuna",
+                "text": "Namuna matn: ismingiz, telefon raqamingiz, suratlar va joylashuvingiz qanday ishlatilishi shu yerda yoziladi."
+            }
+        }
+    },
+    "note": "Nobody is let in yet: the same request once more with `accept` = this version."
+}

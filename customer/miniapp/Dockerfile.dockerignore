@@ -7,6 +7,7 @@
 !packages/ts/api-client/
 !packages/api-spec/fixtures/customer/
 !packages/api-spec/fixtures/customer-requests.json
+!packages/api-spec/fixtures/agents/
 
 # ...minus what must not be baked into the image (patterns without a leading path match at any depth)
 **/node_modules
@@ -14,6 +15,7 @@
 customer/miniapp/dist
 customer/miniapp/dist-app
 customer/miniapp/dist-app-e2e
+customer/miniapp/dist-agents
 packages/ts/api-client/dist
 customer/miniapp/playwright-report
 customer/miniapp/test-results

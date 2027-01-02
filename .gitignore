@@ -37,6 +37,7 @@ customer/miniapp/dist/
 customer/miniapp/dist-ssr/
 customer/miniapp/dist-app/
 customer/miniapp/dist-app-e2e/
+customer/miniapp/dist-agents/
 customer/miniapp/*.local
 
 # Logs

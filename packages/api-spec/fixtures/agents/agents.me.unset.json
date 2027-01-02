@@ -1,0 +1,98 @@
+{
+    "name": "agents.me.unset",
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/agents/me",
+        "query": null,
+        "headers": null,
+        "body": null
+    },
+    "status": 200,
+    "response": {
+        "success": true,
+        "message": "",
+        "data": {
+            "id": 7,
+            "name": "Sardor Namunayev",
+            "area": "Toshkent shahri",
+            "region": {
+                "id": 1,
+                "name": "Toshkent shahri"
+            },
+            "district": null,
+            "districts": [
+                {
+                    "id": 11,
+                    "name": "Chilonzor tumani"
+                },
+                {
+                    "id": 12,
+                    "name": "Yunusobod tumani"
+                }
+            ],
+            "categories": [
+                {
+                    "id": 3,
+                    "name": "Issiq taomlar"
+                },
+                {
+                    "id": 4,
+                    "name": "Ichimliklar"
+                },
+                {
+                    "id": 5,
+                    "name": "Salatlar"
+                }
+            ],
+            "kinds": [
+                {
+                    "key": "canteen",
+                    "label": "Oshxona"
+                },
+                {
+                    "key": "bakery",
+                    "label": "Somsaxona, novvoyxona"
+                },
+                {
+                    "key": "cafe",
+                    "label": "Kafe"
+                },
+                {
+                    "key": "fast_food",
+                    "label": "Fast food"
+                },
+                {
+                    "key": "restaurant",
+                    "label": "Restoran"
+                },
+                {
+                    "key": "coffee_shop",
+                    "label": "Qahvaxona"
+                },
+                {
+                    "key": "teahouse",
+                    "label": "Choyxona"
+                },
+                {
+                    "key": "catering",
+                    "label": "To'yxona va banket"
+                },
+                {
+                    "key": "other",
+                    "label": "Boshqa"
+                }
+            ],
+            "texts": {
+                "min_dishes": null,
+                "pay_text": null,
+                "office_contact": null
+            },
+            "commission": {
+                "rizqim_courier": "12.34",
+                "own_delivery": "5.67",
+                "pickup": "0.00"
+            }
+        }
+    },
+    "note": "The office has typed nothing yet: what is null is not said at all. An agent of the whole region."
+}

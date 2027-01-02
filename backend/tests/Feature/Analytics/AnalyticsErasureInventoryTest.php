@@ -116,6 +116,9 @@ class AnalyticsErasureInventoryTest extends TestCase
         'courier_cash_handovers' => "cash a courier handed over or was paid back, and who took it: the store's books with its staff",
         'courier_earnings' => 'what a courier earned with a delivery: staff pay records (as staff_pay_statements)',
         // Phase 8, stage 2: RIZQIM's own couriers, as the restaurants' couriers above
+        'agents' => "who RIZQIM's field agents are: staff work records",
+        'agent_places' => "the restaurants a field agent works on, with the owner's phone and consent: onboarding (as store_applications)",
+        'agent_place_events' => "the steps of an agent's place and who did each: staff work records",
         'fleet_couriers' => 'who is a RIZQIM courier, their zone and state: staff work records',
         'fleet_shifts' => "a RIZQIM courier's work shifts: staff work records",
         'fleet_assignments' => 'which RIZQIM courier was offered or carries a delivery: delivery operations',

@@ -52,7 +52,8 @@ class AdminStoreActionController extends AdminController
      *
      * Back to `active` and visible, from suspended, pending, under review or rejected. 422 `finance_status` for
      * payment_required / finance_hold (the debt rules decide), 422 `use_pipeline` while its application is still in the
-     * pipeline (move it to `faol`), 409 `already_active`. Answers the card.
+     * pipeline (move it to `faol`), 409 `already_active`. A store suspended before its agent opened it goes back to
+     * `pending` and stays hidden. Answers the card.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array<string, mixed>}')]
     #[ApiDocResponse(422, 'Not from this status (finance_status, use_pipeline)', type: self::ERROR)]
@@ -236,7 +237,7 @@ class AdminStoreActionController extends AdminController
     }
 
     /**
-     * @param  callable(Store): array{before: array<string, mixed>, after: array<string, mixed>}  $action
+     * @param  callable(Store): array{before: array<string, mixed>, after: array<string, mixed>, message?: string}  $action
      */
     private function act(Request $request, int $id, callable $action, string $message): JsonResponse
     {
@@ -256,6 +257,6 @@ class AdminStoreActionController extends AdminController
             $audit->skip();
         }
 
-        return $this->success($this->presenter->card($store->refresh(), $this->member($request)), $message);
+        return $this->success($this->presenter->card($store->refresh(), $this->member($request)), $change['message'] ?? $message);
     }
 }

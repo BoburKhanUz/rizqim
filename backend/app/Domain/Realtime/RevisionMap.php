@@ -310,6 +310,10 @@ final class RevisionMap
         'fleet_payout_lists' => [[self::NONE, "what RIZQIM's couriers are paid: the control centre's (admin screens are not revision-scoped)"]],
         'fleet_payouts' => [[self::NONE, "what RIZQIM's couriers are paid: the control centre's"]],
         'fleet_payout_entries' => [[self::NONE, "which earning is in which payout: the control centre's"]],
+        // RIZQIM's field agents (config/agents.php, off by default): their Mini App and the control centre read live
+        'agents' => [[self::NONE, "who RIZQIM's field agents are: no screen of a store or a customer"]],
+        'agent_places' => [[self::NONE, 'the places an agent works on, until and after the store opens: no screen of a store or a customer']],
+        'agent_place_events' => [[self::NONE, 'the history of an agent\'s place: no screen of a store or a customer']],
 
         // Not shown on any polled or live screen of a store, branch or customer
         'admin_login_challenges' => [[self::NONE, 'RIZQIM team sign-in challenges']],

@@ -10,17 +10,18 @@ use Symfony\Component\HttpFoundation\Response;
 class VerifyTelegramSecretToken
 {
     /**
-     * Handle an incoming request.
+     * Handle an incoming request. Without a parameter the customers' bot; `VerifyTelegramSecretToken::class . ':agent_telegram'`:
+     * the bot of that block of config/services.php.
      *
      * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
      */
-    public function handle(Request $request, Closure $next): Response
+    public function handle(Request $request, Closure $next, string $bot = 'telegram'): Response
     {
-        $secretToken = (string) config('services.telegram.webhook_secret');
+        $secretToken = (string) config("services.{$bot}.webhook_secret");
 
         // Fail closed: without a configured secret anyone could post forged updates
         if ($secretToken === '') {
-            Log::error('Telegram webhook rejected: TELEGRAM_WEBHOOK_SECRET is not configured.', [
+            Log::error('Telegram webhook rejected: ' . ($bot === 'telegram' ? 'TELEGRAM_WEBHOOK_SECRET' : strtoupper($bot) . '_WEBHOOK_SECRET') . ' is not configured.', [
                 'ip' => $request->ip(),
             ]);
             abort(403, 'Unauthorized');

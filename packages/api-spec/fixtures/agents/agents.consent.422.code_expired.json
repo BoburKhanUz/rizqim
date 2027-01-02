@@ -1,0 +1,23 @@
+{
+    "name": "agents.consent.422.code_expired",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/agents/places/0198c0de-0000-4000-8000-000000000003/consent",
+        "query": null,
+        "headers": {
+            "Idempotency-Key": "0198c0de-0000-7000-8000-00000000b001"
+        },
+        "body": {
+            "code": "000000"
+        }
+    },
+    "status": 422,
+    "response": {
+        "success": false,
+        "message": "Kodning muddati tugagan. Yangi kod yuboring.",
+        "data": {
+            "reason": "code_expired"
+        }
+    },
+    "note": null
+}

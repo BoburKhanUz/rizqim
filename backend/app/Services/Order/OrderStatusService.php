@@ -174,6 +174,11 @@ class OrderStatusService
                 throw OrderTransitionException::illegal($from, $to, $order->order_type);
             }
 
+            // The test order before a restaurant's opening is taken back by the server: delivered, it would be a sale
+            if ($to === OrderStatus::DELIVERED && \App\Domain\Agents\Opening\TestOrder::is($order)) {
+                throw OrderTransitionException::illegal($from, $to, $order->order_type);
+            }
+
             // Not paid yet: not the store's work, whoever asks and from whatever app. The payment itself passes: it marked
             // the order paid before it asks (MarkOrderAsPaid)
             if ($to === OrderStatus::ACCEPTED && \App\Services\Admin\Orders\OrderSla::awaitsPayment($order)) {

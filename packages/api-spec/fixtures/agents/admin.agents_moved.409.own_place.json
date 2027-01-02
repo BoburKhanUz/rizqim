@@ -1,0 +1,25 @@
+{
+    "name": "admin.agents_moved.409.own_place",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/admin/agents/9/move-places",
+        "query": null,
+        "headers": {
+            "Idempotency-Key": "0198c0de-0000-7000-8000-00000000b001"
+        },
+        "body": {
+            "to_agent_id": 7,
+            "all": true
+        }
+    },
+    "status": 409,
+    "response": {
+        "success": false,
+        "message": "Tanlangan agentning o'zi shu restoran egasi yoki xodimi. Boshqa agentni tanlang.",
+        "code": "own_place",
+        "data": {
+            "reason": "own_place"
+        }
+    },
+    "note": null
+}

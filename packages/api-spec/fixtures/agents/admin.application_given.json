@@ -1,0 +1,25 @@
+{
+    "name": "admin.application_given",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/admin/store-applications/0198c0de-0000-4000-8000-0000000000a2/agent",
+        "query": null,
+        "headers": null,
+        "body": {
+            "agent_id": 7
+        }
+    },
+    "status": 200,
+    "response": {
+        "success": true,
+        "message": "Ariza agentga berildi.",
+        "data": {
+            "id": 7,
+            "name": "Sardor Namunayev",
+            "place_uuid": "0198c0de-0000-4000-8000-000000000002",
+            "step": "lead",
+            "step_label": "Saytdan ariza"
+        }
+    },
+    "note": "The same object is `agent` of GET /admin/store-applications/{uuid}, null there while nobody has it."
+}

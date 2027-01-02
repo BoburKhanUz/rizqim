@@ -112,6 +112,9 @@ if [ "$RUN_MIGRATIONS" = "true" ]; then
     # The webhook route requires secret_token, so (re)register it on every deploy
     as_app php artisan telegram:set-webhook --if-configured \
         || echo "OGOHLANTIRISH: Telegram webhook o'rnatilmadi — 'php artisan telegram:set-webhook' ni qo'lda ishga tushiring." >&2
+    # The bot of RIZQIM's field agents (docs/AGENTS.md); nothing while they are switched off
+    as_app php artisan telegram:set-webhook --bot=agents --if-configured \
+        || echo "OGOHLANTIRISH: agentlar botining webhook'i o'rnatilmadi — 'php artisan telegram:set-webhook --bot=agents' ni qo'lda ishga tushiring." >&2
     # Last, because the restart signal is stored in the cache (Redis): the queue workers (queue, queue-reports, queue-sweep and queue-photos) that
     # still run old code finish their current job and exit, and Docker starts them again with the new code
     as_app php artisan queue:restart \

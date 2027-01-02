@@ -9,6 +9,7 @@ import { copyText } from '@/lib/clipboard';
 import { PIPELINE_STAGES, useApplication, useConvert, useDistricts, useMoveApplication, useReject, useTick, useUpdateApplication, type ApplicationCard } from '@/lib/api/stores';
 import { errorText, fieldError } from '@/lib/errors';
 import { when } from '@/lib/format';
+import { GiveApplicationDialog } from '../agents/AgentDialogs';
 import { useCan, useMe } from '../AuthProvider';
 import { useT } from '../I18nProvider';
 import { CrmPanel } from './CrmPanel';
@@ -233,6 +234,10 @@ function Details({ application, manage, onNotice }: { application: ApplicationCa
   const update = useUpdateApplication(application.uuid);
   const [due, setDue] = useState(application.due_on ?? '');
   const myId = me?.member.id ?? null;
+  const { can } = useCan();
+  const [giving, setGiving] = useState(false);
+  const { agent } = application;
+  const canGive = agent === null && application.actions.convert && can('agents.manage');
   return (
     <Section title={t('stores_details')}>
       <Card className="flex flex-col gap-3">
@@ -253,7 +258,37 @@ function Details({ application, manage, onNotice }: { application: ApplicationCa
               <dd className="whitespace-pre-wrap break-words text-fg">{value}</dd>
             </div>
           ))}
+          {agent !== undefined && (
+            <div className="sm:contents">
+              <dt className="self-center text-fg-muted">{t('stores_agent')}</dt>
+              <dd className="flex flex-wrap items-center gap-x-3 gap-y-1 text-fg">
+                {agent === null ? (
+                  t('stores_noAgent')
+                ) : (
+                  <Link href={`/agents?tab=places&place=${agent.place_uuid}`} className="inline-flex min-h-11 items-center font-bold text-brand hover:underline">
+                    {agent.name}
+                  </Link>
+                )}
+                {agent && <span className="text-fg-muted">{agent.step_label}</span>}
+                {canGive && (
+                  <Button variant="secondary" onClick={() => setGiving(true)}>
+                    {t('agents_give')}
+                  </Button>
+                )}
+              </dd>
+            </div>
+          )}
         </dl>
+        {giving && (
+          <GiveApplicationDialog
+            uuid={application.uuid}
+            onClose={() => setGiving(false)}
+            onDone={() => {
+              setGiving(false);
+              onNotice(t('agents_given'));
+            }}
+          />
+        )}
         {manage && (
           <div className="flex flex-wrap items-end gap-2 border-t border-line pt-3">
             {myId !== null && application.assignee?.id !== myId && (

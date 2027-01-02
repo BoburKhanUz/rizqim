@@ -17,13 +17,15 @@ final class ThrottleWithoutRedis extends ThrottleRequests
         'order-preview', 'order-payment-link', 'order-cancel', 'store-ratings', 'pickup-slots', 'delivery-zones', 'delivery-quote', 'geocode',
         'checkout-attempts', 'customer-app-config', 'courier', 'order-tracking', 'broadcast-auth',
         'analytics-events', 'landing-visits', 'client-errors', 'pos-client-errors',
-        'statement-view', 'audit-logs', 'admin-api', 'admin-search',
+        'statement-view', 'audit-logs', 'admin-api', 'admin-search', 'agents', 'agents-photo',
     ];
 
     public const COUNTED = [
         // Sign-in, codes, PINs
         'telegram-auth', 'otp-send', 'otp-verify', 'auth-refresh', 'auth-logout', 'admin-auth', 'device-pair', 'pairing-code', 'staff-session',
         'pos-approvals', 'staff-admin', 'account-deletion-code', 'customer-phone-change',
+        // A field agent's launch, what they may learn of other places and phones a day, and orders that ring at a restaurant
+        'agents-session', 'agents-similar', 'agents-submit', 'agents-test-order',
         // Codes and phone numbers that can be guessed; POST /orders takes a promo code
         'promo', 'pos-promo', 'orders', 'pos-banquet-search',
         // Messages to people, forms open to anybody, exports

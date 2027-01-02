@@ -1,0 +1,21 @@
+{
+    "name": "agents.checks.409.not_approved",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/agents/places/0198c0de-0000-4000-8000-000000000003/checks",
+        "query": null,
+        "headers": null,
+        "body": {
+            "staff_trained": true
+        }
+    },
+    "status": 409,
+    "response": {
+        "success": false,
+        "message": "Ofis bu joyni hali tasdiqlamagan.",
+        "data": {
+            "reason": "not_approved"
+        }
+    },
+    "note": null
+}

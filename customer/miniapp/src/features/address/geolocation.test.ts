@@ -18,7 +18,7 @@ interface LocationManagerMock {
 // - init() calls back only the first time. Once initialised it returns at once and never calls back again.
 // - isLocationAvailable is only true after init, and getLocation() throws before it or without location services.
 // - getLocation() calls back with `location` (null when the customer refused).
-function locationManager(location: { latitude: number; longitude: number } | null, available = true): LocationManagerMock {
+function locationManager(location: { latitude: number; longitude: number; horizontal_accuracy?: number } | null, available = true): LocationManagerMock {
   let inited = false;
   return {
     get isInited() {
@@ -48,12 +48,12 @@ function useTelegram(version: string, manager?: LocationManagerMock) {
 }
 
 // navigator.geolocation: jsdom has none
-function browserLocation(outcome: { latitude: number; longitude: number } | { code: number }) {
+function browserLocation(outcome: { latitude: number; longitude: number; accuracy?: number } | { code: number }) {
   const getCurrentPositionMock = vi.fn((success: (position: unknown) => void, failure: (error: unknown) => void) => {
     if ('code' in outcome) {
       failure({ code: outcome.code, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 });
     } else {
-      success({ coords: { latitude: outcome.latitude, longitude: outcome.longitude } });
+      success({ coords: { latitude: outcome.latitude, longitude: outcome.longitude, accuracy: outcome.accuracy } });
     }
   });
   Object.defineProperty(navigator, 'geolocation', { value: { getCurrentPosition: getCurrentPositionMock }, configurable: true });
@@ -77,6 +77,16 @@ beforeEach(() => {
 afterEach(() => {
   Reflect.deleteProperty(navigator, 'geolocation');
   vi.useRealTimers();
+});
+
+describe('how exact it is', () => {
+  it('is told where the phone tells it', async () => {
+    useTelegram('8.0', locationManager({ latitude: 41.3, longitude: 69.2, horizontal_accuracy: 12.4 }));
+    await expect(getCurrentPosition()).resolves.toEqual({ lat: 41.3, lng: 69.2, accuracy: 12.4 });
+    telegram.tg = {};
+    browserLocation({ latitude: 41.2, longitude: 69.1, accuracy: 35 });
+    await expect(getCurrentPosition()).resolves.toEqual({ lat: 41.2, lng: 69.1, accuracy: 35 });
+  });
 });
 
 describe('inside Telegram (Bot API 8.0+)', () => {

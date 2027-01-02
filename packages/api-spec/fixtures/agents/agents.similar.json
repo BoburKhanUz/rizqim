@@ -1,0 +1,36 @@
+{
+    "name": "agents.similar",
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/agents/similar",
+        "query": {
+            "name": "Namuna osh",
+            "lat": 41.2756,
+            "lng": 69.2034
+        },
+        "headers": null,
+        "body": null
+    },
+    "status": 200,
+    "response": {
+        "success": true,
+        "message": "",
+        "data": {
+            "places": [
+                {
+                    "name": "Namuna oshxonasi",
+                    "address": "Namuna ko'chasi, 21",
+                    "badge": "band",
+                    "until": "2027-12-31"
+                },
+                {
+                    "name": "Namuna osh markazi",
+                    "address": "Namuna ko'chasi, 30",
+                    "badge": "ulangan",
+                    "until": null
+                }
+            ]
+        }
+    },
+    "note": "Five rows at most. `until` only for a reservation that has an end."
+}

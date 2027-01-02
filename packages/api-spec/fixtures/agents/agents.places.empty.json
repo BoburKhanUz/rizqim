@@ -1,0 +1,32 @@
+{
+    "name": "agents.places.empty",
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/agents/places",
+        "query": null,
+        "headers": null,
+        "body": null
+    },
+    "status": 200,
+    "response": {
+        "success": true,
+        "message": "",
+        "data": {
+            "places": [],
+            "counts": {
+                "draft": 0,
+                "lead": 0,
+                "agreed": 0,
+                "in_review": 0,
+                "returned": 0,
+                "approved": 0,
+                "open": 0,
+                "released": 0
+            },
+            "total": 0,
+            "page": 1,
+            "has_more": false
+        }
+    },
+    "note": null
+}

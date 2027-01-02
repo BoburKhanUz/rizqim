@@ -1,0 +1,62 @@
+{
+    "name": "admin.agent_places.check",
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/admin/agent-places",
+        "query": {
+            "queue": "check"
+        },
+        "headers": null,
+        "body": null
+    },
+    "status": 200,
+    "response": {
+        "success": true,
+        "message": "",
+        "data": {
+            "places": [
+                {
+                    "uuid": "0198c0de-0000-4000-8000-000000000004",
+                    "name": "Namuna kafesi",
+                    "kind": "cafe",
+                    "kind_label": "Kafe",
+                    "address": "Namuna ko'chasi, 4",
+                    "district": "Chilonzor tumani",
+                    "agent": {
+                        "id": 7,
+                        "name": "Sardor Namunayev",
+                        "state": "active"
+                    },
+                    "step": "in_review",
+                    "step_label": "Tekshirilmoqda",
+                    "submitted_at": "2027-02-03T08:00:00+00:00",
+                    "duplicates": 0,
+                    "warnings": 0
+                },
+                {
+                    "uuid": "0198c0de-0000-4000-8000-000000000009",
+                    "name": "Namuna oshxonasi 2",
+                    "kind": "cafe",
+                    "kind_label": "Kafe",
+                    "address": "Namuna ko'chasi, 4",
+                    "district": "Chilonzor tumani",
+                    "agent": {
+                        "id": 7,
+                        "name": "Sardor Namunayev",
+                        "state": "active"
+                    },
+                    "step": "in_review",
+                    "step_label": "Tekshirilmoqda",
+                    "submitted_at": "2027-02-03T08:00:00+00:00",
+                    "duplicates": 1,
+                    "warnings": 2
+                }
+            ],
+            "counts": {
+                "check": 2,
+                "unassigned": 1
+            }
+        }
+    },
+    "note": "Oldest first."
+}

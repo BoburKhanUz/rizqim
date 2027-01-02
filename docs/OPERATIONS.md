@@ -469,7 +469,7 @@ p95 ini 0,16 s dan 9 s ga chiqardi (`docs/scale/RESULTS.md`, 3-topilma). Endi `b
 |---|---|---|---|
 | `critical` | `pos/*`, `staff/*` (buyurtmalar doskasi, oshxona chiptalari), `terminal*`, `devices/pair`, `devices/{uuid}/staff-session` (PIN), `auth/refresh`, `payments/click/webhook`, `payments/payme/webhook`, `health`; `/health`, `/up`; POS ilovasining (`X-Rizqim-App` + Sanctum token) aynan kassa shaklidagi so'rovlari: `catalog?channel=pos_hall` / `pos_takeaway` (+ `branch_id`, `store_id`) va `catalog/availability?store_id=...&branch_id=...` | `FPM_CRITICAL_CHILDREN` (4), `static`: doim tayyor | hech qanday nginx cheklovi yo'q |
 | `market` | Mini App mijoz ekranlarining **o'qish** (GET) so'rovlari: `stores` (ro'yxat), `stores/{id}/zones`, `catalog` (mijoz), `catalog/availability` (`branch_id` siz), `orders` (o'z buyurtmalari), `notifications`, `addresses`, `locations`, `geocode/*`, `complaints`; mijoz ilovasi: `app/config`, `checkout/attempts/{key}` | `FPM_MARKET_CHILDREN` (4), `ondemand`, `nice` 10 | ha (pastda) |
-| `default` | qolgan hammasi: `owner/*` (hamkor panel), `partner/*` (hamkor ilovasi, 8-bosqich), `admin/*`, `auth/*` (Mini App kirishi `auth/telegram` ham), `user`, `me/*`, `features`, `devices`, `couriers`, `courier/*` va `fleet/*` (kuryer ilovasi), `reports/*`, `promo/validate`, `store-applications`, `telegram/webhook`, `/api/broadcasting/auth`, yuqoridagi mijoz yo'llarining **yozuvlari** (POST/PUT/DELETE: buyurtma berish `POST /orders`, bekor qilish, baho, manzil, shikoyat); buyurtma berish kutadigan o'qishlar: `delivery/quote`, `stores/{id}/branches/{id}/pickup-slots`, savatning do'koni `stores?for=checkout`; `pos_*` kanal yoki `branch_id` aytilgan, lekin kassa shaklida bo'lmagan `catalog*` so'rovlari | `FPM_DEFAULT_CHILDREN` (4), `ondemand`, `nice` 5 | yo'q |
+| `default` | qolgan hammasi: `owner/*` (hamkor panel), `partner/*` (hamkor ilovasi, 8-bosqich), `admin/*`, `auth/*` (Mini App kirishi `auth/telegram` ham), `user`, `me/*`, `features`, `devices`, `couriers`, `courier/*` va `fleet/*` (kuryer ilovasi), `agents/*` (RIZQIM agentlari ilovasi), `reports/*`, `promo/validate`, `store-applications`, `telegram/webhook`, `/api/broadcasting/auth`, yuqoridagi mijoz yo'llarining **yozuvlari** (POST/PUT/DELETE: buyurtma berish `POST /orders`, bekor qilish, baho, manzil, shikoyat); buyurtma berish kutadigan o'qishlar: `delivery/quote`, `stores/{id}/branches/{id}/pickup-slots`, savatning do'koni `stores?for=checkout`; `pos_*` kanal yoki `branch_id` aytilgan, lekin kassa shaklida bo'lmagan `catalog*` so'rovlari | `FPM_DEFAULT_CHILDREN` (4), `ondemand`, `nice` 5 | yo'q |
 | `analytics` | Mini App statistikasi `POST analytics/events` (oxiridagi `/` bilan ham; P to'lqini, 2-qadam) va ilova xatolari `POST client-errors`, `POST pos/client-errors` (34-bo'lim; kassaniki ham shu yerda, `critical` da emas) va sayt ko'rishlari `POST landing/visits` (37-bo'lim): nginx'da har birining o'z `location`i | `FPM_ANALYTICS_CHILDREN` (2), `ondemand`, `nice` 15, navbat `FPM_ANALYTICS_BACKLOG` (8) | ha (pastda): tana ≤ 32 KB (statistika) / ≤ 128 KB (xatolar) / ≤ 2 KB (sayt ko'rishlari), umumiy limit zonalari, qisqa kutish |
 | `geo` | kuryerlar joylashuvi `POST courier/locations` (7-bosqich, K3; o'z `location`i). Joylashuv yoqilmaguncha so'rov kelmaydi va ishchi ochilmaydi | `FPM_GEO_CHILDREN` (2), `ondemand`, `nice` 10, navbat `FPM_GEO_BACKLOG` (16) | ha (pastda) |
 
@@ -4338,3 +4338,88 @@ Sukut bo'yicha o'chiq. Qo'llanma: [STOCK_PHOTO.md](STOCK_PHOTO.md); AI kaliti, n
 - **O'chirish:** `STOCK_PHOTO_ENABLED=0`. Yozilgan kirimlarga tegmaydi; qo'lda kirim doim ishlaydi.
 - **Navbat:** menyu rasmlari bilan bitta `photos`, ogohlantirishi ham bitta (`photos_queue_age`). Kirimlar ko'p kutib qolsa: `QUEUE_PHOTOS_WORKERS` ni oshiring.
 - **Noto'g'ri kiritilgan kirim** oddiy kirimdek bekor qilinadi (Ombor → Kirimlar). Yangi qo'shilgan masalliq qoladi: kerak bo'lmasa arxivlanadi.
+
+## 59. RIZQIM agentlari (`AGENTS_ENABLED`)
+
+Sukut bo'yicha o'chiq. Nima ekani: [AGENTS.md](AGENTS.md). Kundalik ish (taklif, tekshirish, bloklash):
+[qo'llanma](guides/boshqaruv-markazi.md#agentlar).
+
+### 59.1. BotFather (RIZQIM egasi bir marta qiladi)
+
+Agentlarning alohida boti kerak (mijozlar boti emas). Ilova manzili server sozlamasidagi `TELEGRAM_WEBAPP_URL` manzilidan olinadi:
+`https://<ilova manzili>/agents/` (masalan `https://app.rizqim.uz/agents/`; oxiridagi `/` shart).
+
+1. Telegram'da **@BotFather** ni oching va `/mybots` yozing.
+2. Agentlar botini tanlang (yo'q bo'lsa avval `/newbot` bilan yarating).
+3. **Bot Settings → Configure Mini App → Enable Mini App** (Main Mini App) ni bosing va `https://<ilova manzili>/agents/` manzilini yuboring.
+   Busiz taklif havolasi ilovani ochmaydi.
+4. Orqaga qayting: **Bot Settings → Menu Button → Configure menu button**. Manzil sifatida o'sha manzilni, nom sifatida `Ilova` yozing.
+   (Server ham har ishga tushganda shu tugmani o'zi qo'yadi.)
+5. Botning tokenini **API Token** bo'limidan olib, o'zingiz to'g'ridan-to'g'ri serverdagi `backend/.env` fayliga yozing
+   ([DEPLOY.md](DEPLOY.md), 2-bo'lim).
+
+### 59.2. Yoqish
+
+1. BotFather qadamlari (59.1) bajarilgan.
+2. `backend/.env` da: `AGENT_TELEGRAM_BOT_TOKEN`, `AGENT_TELEGRAM_BOT_USERNAME` (`@` siz), `AGENT_TELEGRAM_WEBHOOK_SECRET`.
+3. Ildizdagi `.env` da `AGENTS_ENABLED=1` (compose shu qiymatni oladi, `backend/.env` dagisini bekor qiladi).
+4. `docker compose up -d --build`. Yuqoridagilarning biri yetishmasa `app:check-production` konteynerni ishga tushirmaydi.
+   Rollar ajratilgan bo'lsa (`DB_OWNER_USERNAME`) yangi jadvallardan keyin `docker compose run --rm db-roles`.
+5. Backend ishga tushganda botning webhook'i o'zi o'rnatiladi; tekshirish 59.6.
+6. Boshqaruv markazi → **Tizim sozlamalari → Agentlar**: kerakli qiymatlarni yozing (bo'sh bo'lsa ilova sonsiz matn ko'rsatadi).
+7. Kim yangi joylarni tekshirishini belgilang. U xodimda `admin.agents.manage`, `admin.stores.manage` va restoran egasiga qo'ng'iroq
+   qilish uchun to'liq telefonni ko'rish ruxsati bo'lsin («Sotuv» rolida telefon yashirin; standartda faqat Superadmin ko'radi).
+8. Avval bitta agent (o'zingiz) va bitta sinov restorani bilan boshidan oxirigacha o'ting.
+
+### 59.3. O'chirish
+
+1. Ildizdagi `.env` da `AGENTS_ENABLED=0`, keyin `docker compose up -d --force-recreate backend queue queue-reports queue-sweep queue-photos scheduler`.
+2. Ilova, webhook va boshqaruv markazidagi bo'lim 404 bo'ladi, xabar ketmaydi, bandlar bo'shatilmaydi. Ma'lumotlar saqlanadi,
+   faqat muddati o'tgan shaxsiy ma'lumotlar (telefon, ism, rasm) odatdagidek tozalanadi.
+3. Tasdiqlangan, lekin ochilmagan restoranlar yashirin qoladi. Ochish kerak bo'lsa arizasini **Restoranlar → Ulash jarayoni** da
+   odatdagidek oxirigacha olib boring (odatdagi ro'yxat qaytadi: bank hisob raqami va boshqalar). Ochilganlari ishlayveradi.
+4. O'chirish paytida kutib turgan sinov buyurtmani (`SINOV BUYURTMA` izohli) server vaqti tugagach o'zi bekor qiladi: `agents:sweep`
+   o'chiq paytda ham shu ishni qiladi. `scheduler` ishlab turgani yetarli.
+
+**Bitta agent taklif qilingandan keyin kodni agentlar qo'shilgan versiyadan eskisiga qaytarmang** (`deploy.sh rollback` va eski tegga
+`git checkout` ham). Eski kod `agent` rolini tanimaydi: shunday hisob uchragan har bir sahifa yoki vazifa xato bilan to'xtaydi. Agentni
+bloklash yoki `AGENTS_ENABLED=0` buni o'zgartirmaydi, hisob bazada qoladi. Agentlarda nosozlik bo'lsa kodni qaytarmang: shu bo'limdagi
+1-qadam bilan o'chirib qo'ying (bazaga tegish shart emas, qolgan hamma narsa oldingidek ishlaydi) va tuzatilgan versiyani chiqaring.
+Agentlar bilan bog'liq bo'lmagan nosozlikda ham agentlarni taniydigan oxirgi yaxshi versiyaga qayting. Hali hech kim taklif qilinmagan
+bo'lsa, kodni odatdagidek qaytarish mumkin ([DEPLOY.md](DEPLOY.md), 7-bo'lim).
+
+### 59.4. Agentning telefoni yo'qolsa
+
+1. **Agentlar → agent → Bloklash** (sabab). Hamma kirishlari darhol yopiladi.
+2. Agent Telegram hisobini tiklagach (yangi telefonda), **Blokdan chiqarish**: shu raqamga yangi havola SMS bilan boradi. Havola
+   yangi Telegram hisobini bog'laydi.
+3. Telefon raqami ham o'zgargan bo'lsa: eski agent bloklangan qoladi, yangi raqam bilan **Agent taklif qilish**, keyin eskisining
+   **Joylarini ko'chirish**. Agentning raqamini o'zgartirib bo'lmaydi. Telegram hisobi eski bo'lsa ham yangi havola ishlaydi: hisob
+   eski agentdan yangisiga o'tadi. Ofisga keladigan xabar va taklif qilgan xodimning bugungi vazifasi bu hisob bloklangan
+   agentniki bo'lganini aytadi. Kutilmagan bo'lsa (havola birovga o'tgan), yangi agentni bloklang. Ilgari joyi bo'lgan agentning
+   havolasi bloklangan hisobda ishlamaydi.
+4. Telefonda qolgan, serverga yuborilmagan yozuvlar yo'qoladi.
+
+### 59.5. Bloklangan agent va qotib qolgan joy
+
+- Bloklangan agentning ochilmagan joylari **Yangi joylar → Agentsiz qolgan** da turadi: **Boshqa agentga berish**, yoki agent kartasida
+  **Joylarini ko'chirish**. Ochilgan restoranlarga ta'sir yo'q.
+- **«Tekshirilmoqda»** da turgan joy: **Tasdiqlash** yoki **Agentga qaytarish**. Butunlay rad etish: **Arizasini ochish → Rad etish**.
+- **«Ochishga tayyor», lekin ochilmayapti:** agent ilovasidagi to'rt belgidan qaysi biri yo'qligini so'rang (o'qitish, signal, QR stend
+  surati, sinov buyurtma). Sinov buyurtma faqat restoran ish vaqtida yuboriladi va restoran xodimi qabul qilishi kerak; ishlamayotgan
+  taom yoki to'xtatilgan menyu ham sabab bo'lishi mumkin. Arizani qo'lda **Faol** ga o'tkazish ham mumkin, lekin avval to'rt narsani
+  o'zingiz tekshiring.
+- **Sinov buyurtma osilib qolsa:** `agents:sweep` (har daqiqa) va `queue` uni o'zi bekor qiladi. Qolsa: `docker compose logs scheduler queue`,
+  qo'lda `docker compose exec backend php artisan agents:sweep`.
+- **«Bu raqamda restoran bor»:** restoran egasining boshqa restorani bor. Bu yo'l bilan ulanmaydi: ofis qo'lda ulaydi.
+- **Muddati tugagan band:** sweep joyni o'zi bo'shatadi, restoran egasi boshqa agentga rozilik bera oladi.
+
+### 59.6. Bot webhook'ini tekshirish
+
+```bash
+docker compose exec backend php artisan telegram:set-webhook --bot=agents
+```
+
+Javob: `Agentlar boti tayyor. Webhook: …/api/v1/telegram/agents/webhook, ilova: …/agents/`. Xato bo'lsa matni sababini aytadi
+(token, maxfiy kalit, HTTPS manzil). Keyin botga `/start` yuboring: agentga «Ilovani ochish» tugmasi, boshqalarga «faqat RIZQIM
+agentlari uchun» javobi keladi. Javob bo'lmasa: `docker compose logs backend | grep "Agents' bot"` (yozuv bo'lmasa Telegram'dan so'rov kelmayapti).

@@ -1,0 +1,47 @@
+{
+    "name": "agents.submit.422.incomplete",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/agents/places/0198c0de-0000-4000-8000-000000000003/submit",
+        "query": null,
+        "headers": {
+            "Idempotency-Key": "0198c0de-0000-7000-8000-00000000b001"
+        },
+        "body": null
+    },
+    "status": 422,
+    "response": {
+        "success": false,
+        "message": "Hali hammasi to'ldirilmagan.",
+        "data": {
+            "reason": "incomplete",
+            "missing": [
+                {
+                    "key": "dishes",
+                    "label": "Menyuda taomlar yetarli emas"
+                },
+                {
+                    "key": "dish_price",
+                    "label": "Narxi yo'q taom bor"
+                },
+                {
+                    "key": "dish_category",
+                    "label": "Turi tanlanmagan taom bor"
+                },
+                {
+                    "key": "hours",
+                    "label": "Ish vaqti"
+                },
+                {
+                    "key": "way",
+                    "label": "Yetkazib berish yoki olib ketish"
+                },
+                {
+                    "key": "staff",
+                    "label": "Buyurtma kimga kelishi"
+                }
+            ]
+        }
+    },
+    "note": null
+}

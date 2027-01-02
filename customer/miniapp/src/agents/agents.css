@@ -1,0 +1,51 @@
+/* RIZQIM Agents: the customers' look (src/index.css), with the few values the agents' pictures have of their own. */
+@import "../index.css";
+@source "./";
+
+:root {
+  --rz-ink: #111111;
+  --rz-night: #101012;
+  --rz-night-muted: #c9cbd1;
+  --rz-line: #e6e8ec;
+  --rz-fg-muted: #5b6675;
+  --rz-success: #166534;
+  --rz-success-soft: #dff3e6;
+  --rz-danger: #b91c1c;
+  --rz-danger-soft: #fde4e1;
+  --rz-danger-soft-fg: #b91c1c;
+  --rz-on-sun: #3d2900;
+  /* The ground of a tag that says nothing good or bad; the edge of a box not ticked yet */
+  --rz-quiet: #e6e8ec;
+  --rz-edge: #a9b2be;
+  --rz-tab-off: #8a94a2;
+}
+:root[data-theme="dark"] {
+  --rz-quiet: rgba(255, 255, 255, 0.14);
+  --rz-edge: rgba(255, 255, 255, 0.4);
+  --rz-tab-off: #8e8e93;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --rz-quiet: rgba(255, 255, 255, 0.14);
+    --rz-edge: rgba(255, 255, 255, 0.4);
+    --rz-tab-off: #8e8e93;
+  }
+}
+
+@theme {
+  --color-quiet: var(--rz-quiet);
+  --color-edge: var(--rz-edge);
+  --color-tab-off: var(--rz-tab-off);
+
+  /* Sizes of the pictures: under a title / a main button and a field / a section / a screen of its own / a step, a result */
+  --text-lead: 15px;
+  --text-lead--line-height: 21px;
+  --text-press: 17px;
+  --text-press--line-height: 24px;
+  --text-part: 18px;
+  --text-part--line-height: 24px;
+  --text-step: 24px;
+  --text-step--line-height: 30px;
+
+  --radius-box: 14px;
+}

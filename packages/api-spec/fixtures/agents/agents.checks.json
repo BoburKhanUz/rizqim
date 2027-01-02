@@ -1,0 +1,38 @@
+{
+    "name": "agents.checks",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/agents/places/0198c0de-0000-4000-8000-000000000006/checks",
+        "query": null,
+        "headers": null,
+        "body": {
+            "staff_trained": true
+        }
+    },
+    "status": 200,
+    "response": {
+        "success": true,
+        "message": "",
+        "data": {
+            "staff_trained": {
+                "done": true,
+                "at": "2027-02-03T09:20:00+00:00"
+            },
+            "alarm": {
+                "done": true,
+                "staff_name": "Dilnoza"
+            },
+            "stand": {
+                "done": true,
+                "at": "2027-02-03T09:25:00+00:00"
+            },
+            "test_order": {
+                "state": "none",
+                "expires_at": null,
+                "passed_at": null
+            },
+            "can_open": false
+        }
+    },
+    "note": null
+}

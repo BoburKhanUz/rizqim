@@ -92,17 +92,19 @@ function StatusDialog({ kind, store, onDone, onClose }: { kind: 'suspend' | 'act
   const t = useT();
   const action = useStoreAction(store.profile.id);
   const suspend = kind === 'suspend';
+  // Not opened yet: it goes back to waiting for its agent and stays hidden
+  const waits = store.application !== null && !['active', 'rejected'].includes(store.application.stage);
   return (
     <ReasonForm
       title={t(suspend ? 'stores_suspendTitle' : 'stores_activateTitle')}
-      text={t(suspend ? 'stores_suspendText' : 'stores_activateText')}
+      text={t(suspend ? 'stores_suspendText' : waits ? 'stores_activateWaitsText' : 'stores_activateText')}
       submitLabel={t(suspend ? 'stores_suspendConfirm' : 'stores_activate')}
       tone={suspend ? 'danger' : 'primary'}
       busy={action.isPending}
       error={action.error ? errorText(action.error, t) : null}
       reasonError={fieldError(action.error, 'reason')}
       onClose={onClose}
-      onSubmit={(reason) => action.mutate({ kind, reason }, { onSuccess: () => onDone(t(suspend ? 'stores_suspendDone' : 'stores_activateDone')) })}
+      onSubmit={(reason) => action.mutate({ kind, reason }, { onSuccess: () => onDone(t(suspend ? 'stores_suspendDone' : waits ? 'stores_activateWaitsDone' : 'stores_activateDone')) })}
     />
   );
 }

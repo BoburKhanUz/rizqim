@@ -115,7 +115,8 @@ final class TenantRls
      * docs/PHASE8_COURIERS_PLAN.md, 11.1), what they are paid. The tenant role has no right on them at all: a statement of a
      * store's request that names one fails (SQLSTATE 42501) instead of showing other stores' rows. Their migration revokes
      * what the default privileges gave, scripts/db-roles.sh does it again on every run (it holds the same names:
-     * TenantRlsInventoryTest compares them), and setupProblems() asks. Read through asApp() by App\Domain\Fleet alone.
+     * TenantRlsInventoryTest compares them), and setupProblems() asks. Read through asApp() by App\Domain\Fleet alone; those of
+     * RIZQIM's field agents (docs/AGENTS.md), who bring restaurants and belong to none, by App\Domain\Agents alone.
      */
     public const PLATFORM_ONLY = [
         'fleet_couriers', 'fleet_shifts', 'fleet_assignments', 'fleet_ops',
@@ -123,6 +124,8 @@ final class TenantRls
         'fleet_zones', 'fleet_tariffs', 'fleet_entries',
         // What they were paid
         'fleet_payout_lists', 'fleet_payouts', 'fleet_payout_entries',
+        // RIZQIM's field agents and the places they bring
+        'agents', 'agent_places', 'agent_place_events',
     ];
 
     /** The policy's expression, as the migration writes it (setupProblems() compares what the catalog holds with it) */
@@ -235,9 +238,11 @@ final class TenantRls
                 . "Siyosatni tiklang (3-bosqich migratsiyasi hali yurmagan bo'lsa: avval TENANT_RLS'siz ishga tushiring) yoki himoyani o'chiring: TENANT_RLS=0 (docs/OPERATIONS.md, 24-bo'lim)";
         }
 
-        if ((bool) config('fleet.enabled', false) && ($open = self::openPlatformTables($role)) !== []) {
-            $problems['platform_open'] = "FLEET_ENABLED=1, lekin {$role} roli RIZQIM kuryerlari jadvallarini o'qiy oladi (" . self::names($open) . "): restoran tranzaksiyasi kuryerning boshqa restoranlardagi ishini ko'rishi mumkin. "
-                . $fix;
+        $fleet = (bool) config('fleet.enabled', false);
+        if (($fleet || (bool) config('agents.enabled', false)) && ($open = self::openPlatformTables($role)) !== []) {
+            $problems['platform_open'] = ($fleet
+                ? "FLEET_ENABLED=1, lekin {$role} roli RIZQIM kuryerlari jadvallarini o'qiy oladi (" . self::names($open) . "): restoran tranzaksiyasi kuryerning boshqa restoranlardagi ishini ko'rishi mumkin. "
+                : "AGENTS_ENABLED=1, lekin {$role} roli RIZQIM agentlari jadvallarini o'qiy oladi (" . self::names($open) . "): restoran tranzaksiyasi boshqa restoranlarning ma'lumotini ko'rishi mumkin. ") . $fix;
         }
 
         return $problems;

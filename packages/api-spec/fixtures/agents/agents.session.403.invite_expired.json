@@ -1,0 +1,21 @@
+{
+    "name": "agents.session.403.invite_expired",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/agents/session",
+        "query": null,
+        "headers": null,
+        "body": {
+            "init_data": "<Telegram.WebApp.initData>"
+        }
+    },
+    "status": 403,
+    "response": {
+        "success": false,
+        "message": "Taklif havolasining muddati tugagan. Ofisdan yangisini so'rang.",
+        "data": {
+            "reason": "invite_expired"
+        }
+    },
+    "note": null
+}

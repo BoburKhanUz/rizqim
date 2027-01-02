@@ -1,0 +1,22 @@
+{
+    "name": "agents.consent_send",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/agents/places/0198c0de-0000-4000-8000-000000000003/consent/send",
+        "query": null,
+        "headers": null,
+        "body": {
+            "channel": "auto"
+        }
+    },
+    "status": 200,
+    "response": {
+        "success": true,
+        "message": "Kod yuborildi.",
+        "data": {
+            "sent": true,
+            "resend_in": 30
+        }
+    },
+    "note": "The same words whichever way it went."
+}

@@ -14,6 +14,13 @@ yozilishini tushuntiradi (P1-12). Barcha endpointlar `/api/v1` ostida.
 | Terminaldagi xodim | `POST /devices/{device}/staff-session` (PIN) | Qisqa xodim sessiyasi (12 soat), terminalga bog'langan |
 | RIZQIM jamoasi (P4-11, Boshqaruv markazi) | `POST /admin/auth/login` (email + parol) → TOTP kod (2FA) | Alohida `admin` tokeni: 12 soat, 60 daqiqa harakatsizlikda tugaydi; faqat `/admin/*` da ishlaydi, boshqa tokenlar u yerda ishlamaydi. [API.md](API.md) "Admin API" |
 
+| RIZQIM agenti (joylarni ulaydi; `AGENTS_ENABLED`) | `POST /agents/session` (agentlar botining initData'si) | Sanctum tokeni `agents-app`, 12 soat, faqat ilova xotirasida, yangilash tokeni yo'q. Faqat `/agents/*` va `POST /auth/logout` |
+
+**Agent roli.** `users.role = agent`: faqat ism, telefonsiz, Telegram ID'siz, restoransiz (telefon va Telegram ID `agents` jadvalida).
+Uning tokeni boshqa hech bir yo'lni ochmaydi (`App\Domain\Agents\AgentWall`), `TokenService` ham unga boshqa token bermaydi.
+Birinchi kirish bir martalik taklif havolasi bilan (`t.me/<bot>?startapp=i_…`, bazada faqat xeshi). Bloklash hamma tokenlarini
+darhol bekor qiladi. Batafsil: [AGENTS.md](AGENTS.md).
+
 ## 1. Telegram va SMS kod bilan kirish
 
 **Telegram.** `POST /auth/telegram` `{initData, bot_username, start_param?}`. Javob o'zgarmagan:

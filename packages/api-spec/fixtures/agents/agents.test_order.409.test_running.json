@@ -1,0 +1,21 @@
+{
+    "name": "agents.test_order.409.test_running",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/agents/places/0198c0de-0000-4000-8000-000000000006/test-order",
+        "query": null,
+        "headers": {
+            "Idempotency-Key": "0198c0de-0000-7000-8000-00000000b001"
+        },
+        "body": null
+    },
+    "status": 409,
+    "response": {
+        "success": false,
+        "message": "Sinov buyurtma yuborilgan. Restoran qabul qilishini kuting.",
+        "data": {
+            "reason": "test_running"
+        }
+    },
+    "note": null
+}

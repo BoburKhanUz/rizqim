@@ -1,0 +1,21 @@
+{
+    "name": "agents.session.422.launch_invalid",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/agents/session",
+        "query": null,
+        "headers": null,
+        "body": {
+            "init_data": "<Telegram.WebApp.initData>"
+        }
+    },
+    "status": 422,
+    "response": {
+        "success": false,
+        "message": "Telegram orqali kirib bo'lmadi. Ilovani yopib, botdan qayta oching.",
+        "data": {
+            "reason": "launch_invalid"
+        }
+    },
+    "note": null
+}

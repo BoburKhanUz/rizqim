@@ -4757,7 +4757,8 @@ Bosqichlar (`App\Enums\StoreApplicationStage`): `application` (Ariza) → `revie
 - `POST .../stage {stage, note?, due_on?, reason?}`: oldinga — o'tilayotgan har bosqichning majburiy bandlari bajarilgan
   bo'lsin (422 `checklist_incomplete`, `data.stage`, `data.missing`); `menu` va keyingilar uchun ovqatxona yaratilgan
   bo'lsin (422 `store_required`); `active` — step-up (403 `reauth_required`) va `reason`, ovqatxona `active` va
-  marketpleysda ko'rinadigan bo'ladi. Orqaga — erkin (`active` dan emas: 422 `already_active`). Rad etilgan ariza faqat
+  marketpleysda ko'rinadigan bo'ladi. Orqaga — erkin (`active` dan emas: 422 `already_active`; agentning joyi
+  bo'lsa ham emas: 422 `use_return`, uni ofis **Agentlar** bo'limida qaytaradi). Rad etilgan ariza faqat
   `application` yoki `review` da qayta ochiladi (422 `reopen_only`). `rejected` ga — faqat `reject` orqali (`use_reject`).
 - Bosqichga kirganda muddat = bugun (Toshkent) + standart kun (yoki `due_on`). Ochiq, muddati o'tgan ariza — `overdue`.
 - `POST .../convert` (step-up, `reason`): ovqatxona yagona yaratish yo'lidan yaratiladi
@@ -4825,7 +4826,8 @@ Buyurtma trendi va faollik faqat ulash jarayonidan o'tgan ovqatxonaga (`active`,
 - `POST .../suspend` — `suspended`, marketpleysdan yashiriladi (yangi Mini App buyurtmasi yo'q). **Kassa to'xtamaydi.**
   409 `already_suspended`.
 - `POST .../activate` — `active` va ko'rinadi (suspended, pending, under_review, rejected dan). `payment_required` /
-  `finance_hold` — 422 `finance_status` (qarz qoidalari hal qiladi); ulash jarayonidagi ovqatxona — 422 `use_pipeline`;
+  `finance_hold` — 422 `finance_status` (qarz qoidalari hal qiladi); ulash jarayonidagi ovqatxona — 422 `use_pipeline`, agenti
+  ochishidan oldin to'xtatilgani esa `pending` ga qaytadi va yashirin turadi;
   409 `already_active`.
 - `PUT .../credit-limit {credit_limit}` — 0–100 000 000 so'm; ledger qoidasi darhol qo'llanadi (limitdan oshsa `active` →
   `payment_required`, limit ichiga qaytsa aksincha), holat tarixiga yoziladi.
@@ -7957,3 +7959,37 @@ Balans: musbat — kuryer restoranga qarz, manfiy — restoran kuryerga qarz.
 - Hisobi yopilmagan kuryerni xodimlardan chiqarish 409 `courier_has_cash`; bunday do'konda bayroqni o'chirish 409 `courier_cash_outstanding`
   (`data.couriers[]`), `force: true` va `reason` bilan majburan.
 - `courier_cash.manage` standart rollarda ega va menejerda; kuryerga berib bo'lmaydi.
+
+## RIZQIM agentlari (1-bosqich)
+
+`AGENTS_ENABLED` o'chiq bo'lsa pastdagi hamma yo'l 404 `not_found`. Shakllar OpenAPI'da va `packages/api-spec/fixtures/agents/*.json`;
+rad sababi `data.reason` da. Qoidalar: [AGENTS.md](AGENTS.md).
+
+Agent ilovasi (`/api/v1/agents/...`, `session` dan boshqasi agent tokeni bilan):
+
+| Yo'l | Nima uchun |
+|---|---|
+| `POST /agents/session` | `{init_data, accept?}`: kirish; birinchi marta `needs_consent` |
+| `GET /agents/me`, `/today`, `/places` (`step`, `q`, `page`) | men, bugungi ishlar, joylarim |
+| `GET /agents/places/{uuid}`, `PUT …` | bitta joy; qoralamani saqlash (`version`) |
+| `GET /agents/similar` (`name`, `lat`, `lng`), `/geocode/reverse` | o'xshash joylar, nuqtaning manzili |
+| `POST …/{uuid}/photo`, `GET …/photo/{outside\|stand}` | surat |
+| `POST …/{uuid}/consent/send`, `…/consent` | restoran egasiga kod (`channel`), kodni kiritish (`code`, `Idempotency-Key`) |
+| `POST …/{uuid}/submit`, `…/give-up`, `…/contacted`, `…/pos-wanted` | tekshirishga yuborish (`Idempotency-Key`), voz kechish (`reason`), qo'ng'iroq qilindi, kassa so'rashdi |
+| `POST …/{uuid}/checks`, `…/test-order`, `…/open` | `staff_trained`, sinov buyurtma, ochish (oxirgi ikkisida `Idempotency-Key`) |
+| `POST /telegram/agents/webhook` | faqat Telegram (`X-Telegram-Bot-Api-Secret-Token`) |
+
+Boshqaruv markazi (`/api/v1/admin/...`; o'qish `admin.agents.view`, o'zgartirish `admin.agents.manage`):
+
+| Yo'l | Nima uchun | Qayta tasdiq |
+|---|---|---|
+| `GET /admin/agents` | agentlar, jami sonlar, hududlar | |
+| `POST /admin/agents` | taklif (`name`, `phone`, `region_id`, `district_id?`); javobda havola bir marta | ha |
+| `POST /admin/agents/{id}/invite`, `/block`, `/unblock` | yangi havola; bloklash va blokdan chiqarish (`reason`) | ha |
+| `POST /admin/agents/{id}/move-places` | joylarni ko'chirish (`to_agent_id`, `all` yoki `place_uuids`) | ha |
+| `GET /admin/agent-places` (`queue=check\|unassigned`), `/{uuid}`, `/{uuid}/photo/{kind}` | tekshirish ro'yxati, bitta joy, surat | |
+| `POST /admin/agent-places/{uuid}/approve` | tasdiqlash (`version`, `called`, `tin`, `legal_name`, `owner_is_employee?`); yana `admin.stores.manage` | ha |
+| `POST /admin/agent-places/{uuid}/return` | qaytarish (`reason`) | |
+| `POST /admin/store-applications/{uuid}/agent` | saytdan kelgan arizani agentga berish (`agent_id`) | |
+
+Yoqilganda `GET /admin/auth/me` da `agents: true`, ariza kartasida `agent` maydoni chiqadi.

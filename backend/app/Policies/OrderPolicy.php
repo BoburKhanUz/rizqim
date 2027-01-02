@@ -31,6 +31,8 @@ class OrderPolicy
         if ($user->role === UserRole::PLATFORM) return $this->platformMemberMay($user, $ability, $arguments);
         // Stage 2 of docs/PHASE8_COURIERS_PLAN.md: RIZQIM's courier belongs to no store. The order that is with them, and nothing else
         if ($user->role === UserRole::FLEET_COURIER) return $this->fleetCourierMay($user, $ability, $arguments);
+        // A RIZQIM agent is the customer of a test order on paper, and sees no order
+        if ($user->role === UserRole::AGENT) return false;
         return null;
     }
 

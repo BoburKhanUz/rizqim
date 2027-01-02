@@ -176,6 +176,8 @@ export interface ApplicationCard extends ApplicationRow {
   activated_at: string | null;
   checklist: ChecklistStage[];
   crm: Crm;
+  // Who of RIZQIM's field agents works on it, null: nobody; left out without agents.view and while agents are switched off
+  agent?: { id: number; name: string; place_uuid: string; step: string; step_label: string } | null;
   audit: AuditEntry[];
   actions: { manage: boolean; convert: boolean; reject: boolean };
 }

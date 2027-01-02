@@ -714,6 +714,14 @@ trait TenancyWorld
             // Telegram message is unique by chat and message id, so each side gets its own
             'deliveries' => fn (array $w, string $p) => ['state' => 'accepted', 'cash_held_by' => null, 'cash_held_amount' => null],
             'delivery_events' => fn (array $w, string $p) => ['type' => 'offered'],
+            // RIZQIM's field agents: an invited one, and a place nobody has agreed to
+            'agents' => fn (array $w, string $p) => ['invite_hash' => null, 'invite_expires_at' => null, 'consent_at' => null, 'consent_version' => null, 'joined_at' => null, 'blocked_at' => null, 'blocked_by' => null],
+            'agent_places' => fn (array $w, string $p) => [
+                'kind' => 'canteen', 'lat' => null, 'lng' => null, 'seen_lat' => null, 'seen_lng' => null, 'seen_accuracy_m' => null, 'seen_at' => null, 'menu' => null, 'work' => null,
+                'photo_path' => null, 'photo_at' => null, 'stand_photo_path' => null, 'stand_photo_at' => null, 'consent_asked_at' => null, 'consent_via' => null, 'consent_at' => null, 'consent_terms' => null,
+                'reserved_until' => null, 'submitted_at' => null, 'returned_at' => null, 'return_reason' => null, 'test_order_id' => null, 'test_passed_at' => null, 'released_at' => null, 'release_reason' => null,
+            ],
+            'agent_place_events' => fn (array $w, string $p) => ['kind' => 'created', 'data' => null],
             'fleet_zones' => fn (array $w, string $p) => ['geometry' => null, 'center_lat' => 41.3, 'center_lng' => 69.2, 'radius_m' => 1000],
             'fleet_tariffs' => fn (array $w, string $p) => ['base_fee' => 13500, 'max_fee' => 31500, 'included_km' => 2, 'busy_factor' => 1, 'busy_hours' => null, 'courier_share' => 85],
             // What a RIZQIM courier is paid: a list nobody has decided on, not paid yet; one a week, so each side has its own

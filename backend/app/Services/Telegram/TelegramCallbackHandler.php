@@ -61,6 +61,11 @@ class TelegramCallbackHandler
             return $answer;
         }
 
+        // RIZQIM's field agents: "Bu men emasman" under the consent code of a restaurant's owner (agd:)
+        if (($answer = app(\App\Domain\Agents\Consent\ConsentButton::class)->handle($callbackQuery)) !== null) {
+            return $answer;
+        }
+
         // A TelegramAction token, optionally followed by ":<choice>" (a cancel reason, or "back")
         [$token, $choice] = array_pad(explode(':', (string) $callbackData, 2), 2, null);
         $telegramAction = $token !== '' ? TelegramAction::where('token', $token)->first() : null;

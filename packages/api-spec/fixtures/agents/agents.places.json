@@ -1,0 +1,195 @@
+{
+    "name": "agents.places",
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/agents/places",
+        "query": null,
+        "headers": null,
+        "body": null
+    },
+    "status": 200,
+    "response": {
+        "success": true,
+        "message": "",
+        "data": {
+            "places": [
+                {
+                    "uuid": "0198c0de-0000-4000-8000-000000000001",
+                    "name": "Namuna oshxonasi",
+                    "kind": "canteen",
+                    "kind_label": "Oshxona",
+                    "address": null,
+                    "district": null,
+                    "lat": null,
+                    "lng": null,
+                    "step": "draft",
+                    "step_label": "Boshlangan",
+                    "reserved_until": null,
+                    "submitted_at": null,
+                    "returned_at": null,
+                    "return_reason": null,
+                    "updated_at": "2027-02-03T09:30:00+00:00",
+                    "contacted": false
+                },
+                {
+                    "uuid": "0198c0de-0000-4000-8000-000000000002",
+                    "name": "Namuna choyxonasi",
+                    "kind": "teahouse",
+                    "kind_label": "Choyxona",
+                    "address": null,
+                    "district": null,
+                    "lat": null,
+                    "lng": null,
+                    "step": "lead",
+                    "step_label": "Saytdan ariza",
+                    "reserved_until": null,
+                    "submitted_at": null,
+                    "returned_at": null,
+                    "return_reason": null,
+                    "updated_at": "2027-02-03T09:30:00+00:00",
+                    "contacted": false
+                },
+                {
+                    "uuid": "0198c0de-0000-4000-8000-000000000003",
+                    "name": "Namuna somsaxonasi",
+                    "kind": "bakery",
+                    "kind_label": "Somsaxona, novvoyxona",
+                    "address": "Namuna ko'chasi, 3",
+                    "district": {
+                        "id": 11,
+                        "name": "Chilonzor tumani"
+                    },
+                    "lat": 41.2756,
+                    "lng": 69.2034,
+                    "step": "agreed",
+                    "step_label": "Rozilik olingan",
+                    "reserved_until": "2027-12-31T18:59:59+00:00",
+                    "submitted_at": null,
+                    "returned_at": null,
+                    "return_reason": null,
+                    "updated_at": "2027-02-03T09:30:00+00:00",
+                    "contacted": false
+                },
+                {
+                    "uuid": "0198c0de-0000-4000-8000-000000000004",
+                    "name": "Namuna kafesi",
+                    "kind": "cafe",
+                    "kind_label": "Kafe",
+                    "address": "Namuna ko'chasi, 4",
+                    "district": {
+                        "id": 11,
+                        "name": "Chilonzor tumani"
+                    },
+                    "lat": 41.2756,
+                    "lng": 69.2034,
+                    "step": "in_review",
+                    "step_label": "Tekshirilmoqda",
+                    "reserved_until": "2027-12-31T18:59:59+00:00",
+                    "submitted_at": "2027-02-03T08:00:00+00:00",
+                    "returned_at": null,
+                    "return_reason": null,
+                    "updated_at": "2027-02-03T09:30:00+00:00",
+                    "contacted": false
+                },
+                {
+                    "uuid": "0198c0de-0000-4000-8000-000000000005",
+                    "name": "Namuna fast food",
+                    "kind": "fast_food",
+                    "kind_label": "Fast food",
+                    "address": "Namuna ko'chasi, 5",
+                    "district": {
+                        "id": 11,
+                        "name": "Chilonzor tumani"
+                    },
+                    "lat": 41.2756,
+                    "lng": 69.2034,
+                    "step": "returned",
+                    "step_label": "Qaytarildi",
+                    "reserved_until": "2027-12-31T18:59:59+00:00",
+                    "submitted_at": "2027-02-02T12:00:00+00:00",
+                    "returned_at": "2027-02-03T07:00:00+00:00",
+                    "return_reason": "Osh narxi noto'g'ri yozilgan. Restoran egasidan so'rab, to'g'rilang.",
+                    "updated_at": "2027-02-03T09:30:00+00:00",
+                    "contacted": false
+                },
+                {
+                    "uuid": "0198c0de-0000-4000-8000-000000000006",
+                    "name": "Namuna milliy taomlar",
+                    "kind": "restaurant",
+                    "kind_label": "Restoran",
+                    "address": "Namuna ko'chasi, 6",
+                    "district": {
+                        "id": 11,
+                        "name": "Chilonzor tumani"
+                    },
+                    "lat": 41.2756,
+                    "lng": 69.2034,
+                    "step": "approved",
+                    "step_label": "Ochishga tayyor",
+                    "reserved_until": null,
+                    "submitted_at": "2027-02-02T12:00:00+00:00",
+                    "returned_at": null,
+                    "return_reason": null,
+                    "updated_at": "2027-02-03T09:30:00+00:00",
+                    "contacted": false
+                },
+                {
+                    "uuid": "0198c0de-0000-4000-8000-000000000007",
+                    "name": "Namuna qahvaxonasi",
+                    "kind": "coffee_shop",
+                    "kind_label": "Qahvaxona",
+                    "address": "Namuna ko'chasi, 7",
+                    "district": {
+                        "id": 11,
+                        "name": "Chilonzor tumani"
+                    },
+                    "lat": 41.2756,
+                    "lng": 69.2034,
+                    "step": "open",
+                    "step_label": "Ishlayapti",
+                    "reserved_until": null,
+                    "submitted_at": "2027-02-01T12:00:00+00:00",
+                    "returned_at": null,
+                    "return_reason": null,
+                    "updated_at": "2027-02-03T09:30:00+00:00",
+                    "contacted": false
+                },
+                {
+                    "uuid": "0198c0de-0000-4000-8000-000000000008",
+                    "name": "Namuna bufeti",
+                    "kind": "other",
+                    "kind_label": "Boshqa",
+                    "address": "Namuna ko'chasi, 8",
+                    "district": {
+                        "id": 11,
+                        "name": "Chilonzor tumani"
+                    },
+                    "lat": 41.2756,
+                    "lng": 69.2034,
+                    "step": "released",
+                    "step_label": "To'xtatilgan",
+                    "reserved_until": null,
+                    "submitted_at": null,
+                    "returned_at": null,
+                    "return_reason": null,
+                    "updated_at": "2027-02-03T09:30:00+00:00",
+                    "contacted": false
+                }
+            ],
+            "counts": {
+                "draft": 1,
+                "lead": 1,
+                "agreed": 1,
+                "in_review": 1,
+                "returned": 1,
+                "approved": 1,
+                "open": 1,
+                "released": 1
+            },
+            "total": 8,
+            "page": 1,
+            "has_more": false
+        }
+    },
+    "note": null
+}

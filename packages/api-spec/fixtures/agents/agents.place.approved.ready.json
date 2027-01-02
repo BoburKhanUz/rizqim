@@ -1,0 +1,128 @@
+{
+    "name": "agents.place.approved.ready",
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/agents/places/0198c0de-0000-4000-8000-000000000006",
+        "query": null,
+        "headers": null,
+        "body": null
+    },
+    "status": 200,
+    "response": {
+        "success": true,
+        "message": "",
+        "data": {
+            "uuid": "0198c0de-0000-4000-8000-000000000006",
+            "name": "Namuna milliy taomlar",
+            "kind": "restaurant",
+            "kind_label": "Restoran",
+            "address": "Namuna ko'chasi, 6",
+            "district": {
+                "id": 11,
+                "name": "Chilonzor tumani"
+            },
+            "lat": 41.2756,
+            "lng": 69.2034,
+            "step": "approved",
+            "step_label": "Ochishga tayyor",
+            "reserved_until": null,
+            "submitted_at": "2027-02-02T12:00:00+00:00",
+            "returned_at": null,
+            "return_reason": null,
+            "updated_at": "2027-02-03T09:30:00+00:00",
+            "version": 4,
+            "editable": false,
+            "owner_name": "Karim aka",
+            "owner_phone": "+998935550011",
+            "tin": null,
+            "menu": [
+                {
+                    "key": "d1",
+                    "name": "Osh",
+                    "price": "35000.00",
+                    "category_id": 3
+                },
+                {
+                    "key": "d2",
+                    "name": "Lag'mon",
+                    "price": "32000.00",
+                    "category_id": 3
+                },
+                {
+                    "key": "d3",
+                    "name": "Achchiq-chuchuk",
+                    "price": "9000.00",
+                    "category_id": 5
+                }
+            ],
+            "work": {
+                "delivery": true,
+                "pickup": true,
+                "delivery_fee": "12000.00",
+                "open": "09:00",
+                "close": "21:00",
+                "staff": {
+                    "self": false,
+                    "name": null,
+                    "phone": null
+                }
+            },
+            "photo_at": "2027-02-02T10:05:00+00:00",
+            "stand_photo_at": "2027-02-03T09:25:00+00:00",
+            "consent": {
+                "asked_at": "2027-02-02T10:10:00+00:00",
+                "given_at": "2027-02-02T10:12:00+00:00"
+            },
+            "missing": [],
+            "checks": {
+                "staff_trained": {
+                    "done": true,
+                    "at": "2027-02-03T09:20:00+00:00"
+                },
+                "alarm": {
+                    "done": true,
+                    "staff_name": "Dilnoza"
+                },
+                "stand": {
+                    "done": true,
+                    "at": "2027-02-03T09:25:00+00:00"
+                },
+                "test_order": {
+                    "state": "passed",
+                    "expires_at": null,
+                    "passed_at": "2027-02-03T09:33:00+00:00"
+                },
+                "can_open": true
+            },
+            "call_phone": "+998935550011",
+            "pos_wanted": false,
+            "from_site": false,
+            "contacted": false,
+            "due_on": null,
+            "events": [
+                {
+                    "kind": "created",
+                    "label": "Joy qo'shildi",
+                    "at": "2027-02-02T10:00:00+00:00"
+                },
+                {
+                    "kind": "consented",
+                    "label": "Restoran egasi rozi bo'ldi",
+                    "at": "2027-02-02T10:12:00+00:00"
+                },
+                {
+                    "kind": "submitted",
+                    "label": "Tekshirishga yuborildi",
+                    "at": "2027-02-02T12:00:00+00:00"
+                },
+                {
+                    "kind": "approved",
+                    "label": "Ofis tasdiqladi",
+                    "at": "2027-02-03T07:30:00+00:00"
+                }
+            ],
+            "created_at": "2027-02-02T10:00:00+00:00"
+        }
+    },
+    "note": "All four checks are done: it can be opened."
+}

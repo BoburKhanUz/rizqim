@@ -1,0 +1,22 @@
+{
+    "name": "admin.application_given.409.has_agent",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/admin/store-applications/0198c0de-0000-4000-8000-0000000000a2/agent",
+        "query": null,
+        "headers": null,
+        "body": {
+            "agent_id": 7
+        }
+    },
+    "status": 409,
+    "response": {
+        "success": false,
+        "message": "Bu ariza boshqa agentga berilgan.",
+        "code": "has_agent",
+        "data": {
+            "reason": "has_agent"
+        }
+    },
+    "note": null
+}

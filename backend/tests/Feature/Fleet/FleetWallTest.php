@@ -82,7 +82,7 @@ class FleetWallTest extends TestCase
     /** Every route that asks who is there, called with the token: nobody (401), the broadcast channels and every guard included. */
     public function test_the_token_is_refused_by_every_other_route(): void
     {
-        config(['customer_app.enabled' => true]);
+        config(['customer_app.enabled' => true, 'agents.enabled' => true]);
         $answers = [];
         $asked = [];
         foreach (Route::getRoutes()->getRoutes() as $route) {

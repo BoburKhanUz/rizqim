@@ -1,0 +1,51 @@
+{
+    "name": "admin.agents_invited",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/admin/agents",
+        "query": null,
+        "headers": null,
+        "body": {
+            "name": "Malika Namunayeva",
+            "phone": "+998935550033",
+            "region_id": 1,
+            "district_id": null
+        }
+    },
+    "status": 201,
+    "response": {
+        "success": true,
+        "message": "Taklif yuborildi.",
+        "data": {
+            "agent": {
+                "id": 8,
+                "name": "Malika Namunayeva",
+                "phone": "+998 90 *** ** 08",
+                "telegram_username": null,
+                "area": "Toshkent shahri",
+                "region": {
+                    "id": 1,
+                    "name": "Toshkent shahri"
+                },
+                "district": null,
+                "state": "invited",
+                "state_label": "Taklif yuborilgan",
+                "invite_expires_at": "2027-02-06T09:00:00+00:00",
+                "joined_at": null,
+                "last_seen_at": null,
+                "blocked_at": null,
+                "block_reason": null,
+                "places": {
+                    "all": 0,
+                    "in_progress": 0,
+                    "open": 0,
+                    "opened_this_month": 0
+                }
+            },
+            "invite_link": "https://t.me/NamunaAgentBot?startapp=i_<taklif>",
+            "sms_sent": true,
+            "store_staff": false
+        }
+    },
+    "note": "The link is shown this once."
+}

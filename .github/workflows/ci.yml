@@ -831,14 +831,15 @@ jobs:
         run: npm run build
 
       # Phase 9 (C1-W1): the same source also builds the customer mobile app. Telegram's own objects are used only in
-      # src/platform/telegram, and neither bundle carries the other's code
-      - name: Platform boundary, and the mobile app's bundle
+      # src/platform/telegram, and neither bundle carries the other's code. RIZQIM Agents (/agents/) is its third build
+      - name: Platform boundary, and the bundles of the mobile app and of RIZQIM Agents
         env:
           VITE_API_URL: https://api.example.uz/api/v1
         run: |
           npm run check:platform
           npm run test:scripts
           npm run build:app
+          npm run build:agents
           npm run check:bundles
 
   e2e:
@@ -2578,6 +2579,7 @@ jobs:
           npm run test:scripts
           npm run build
           npm run build:app
+          npm run build:agents
           npm run check:bundles
 
       - name: Install Chromium

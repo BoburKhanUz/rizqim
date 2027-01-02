@@ -108,6 +108,7 @@ final class ErasureInventory
         'user_attributions.user_id' => 'deleted by AnalyticsErasure::forget: the first-touch row',
         'pending_attributions.telegram_id' => "deleted by AnalyticsErasure::forget: the links parked for the account's Telegram id",
         'client_error_reports.user_id' => 'set NULL by ClientErrorErasure::forget: the error samples are untied from the account',
+        'agent_places.owner_phone' => "set NULL, and owner_name with it, on the places RIZQIM's field agents entered with the account's number; the same number and its name as the staff who take the orders (agent_places.work, `staff`) go too",
         'users.name' => "overwritten with StoreRating::DELETED_AUTHOR — EXCEPT on a row with staff history (a former cashier, waiter or courier: AccountEraser::hasStaffHistory), where the name alone stays: the store's shifts, cash movements, payments, refunds, pay records and couriers' cash accounts name that row, and the store must still read who was at the till and which former courier owes it money (accounting and labour records). Everything else of the row is erased. LAWYER: confirm the legal basis and the period",
         'users.email' => 'set NULL on the users row by the erasure',
         'users.email_verified_at' => 'set NULL on the users row by the erasure',
@@ -189,6 +190,14 @@ final class ErasureInventory
         'courier_earnings.rule' => 'the pay rule the earning was counted by (a mode, an amount): no words, nothing of the customer',
         'fleet_ops.result_data' => 'as courier_ops.result_data, of the RIZQIM couriers',
         'courier_ops.result_data' => "what the server answered an action of the courier app (seconds to wait, attempts left, an amount): numbers only, pruned after 30 days",
+        'agents.phone' => "the number of RIZQIM's own field agent: a staff account, never erased by its user",
+        'agents.telegram_id' => "the Telegram account RIZQIM's own field agent signs in with: a staff account",
+        'agents.telegram_username' => "the Telegram name of RIZQIM's own field agent: a staff account",
+        'agent_places.address' => "a restaurant's business address, as stores.address",
+        'agent_places.lat' => "a restaurant's location, as branches.latitude",
+        'agent_places.lng' => "a restaurant's location, as branches.longitude",
+        'agent_places.seen_lat' => "where RIZQIM's field agent stood when they entered a restaurant; cleared by retention",
+        'agent_places.seen_lng' => "where RIZQIM's field agent stood when they entered a restaurant; cleared by retention",
         'fleet_zones.center_lat' => "the middle of a zone of RIZQIM's couriers, not a customer's address",
         'fleet_zones.center_lng' => "the middle of a zone of RIZQIM's couriers, not a customer's address",
         'delivery_zones.min_lat' => "the box around a store's delivery zone: the store's, not a customer's",
@@ -289,6 +298,7 @@ final class ErasureInventory
      * @var list<string>
      */
     public const STAFF_ACTORS = [
+        'agent_place_events.user_id', 'agents.blocked_by', 'agents.invited_by', 'agents.user_id',
         'alert_rules.updated_by', 'alerts.acknowledged_by', 'alerts.resolved_by', 'bank_terminal_reports.entered_by',
         'banquet_cancellations.approved_by', 'banquet_cancellations.cancelled_by', 'banquet_event_staff.user_id',
         'banquet_events.created_by', 'banquet_events.frozen_by', 'banquet_payment_entries.approved_by',

@@ -22,6 +22,9 @@ enum UserRole: string
     // Stage 2 of docs/PHASE8_COURIERS_PLAN.md: RIZQIM's own courier ("RIZQIM kuryeri"). No store, so not a store role: the
     // token opens /v1/fleet/courier/* and nothing else (App\Domain\Fleet\FleetWall). The person's state is fleet_couriers'
     case FLEET_COURIER = 'fleet_courier';
+    // A RIZQIM field agent ("RIZQIM agenti", docs/AGENTS.md). No store, no phone and no Telegram on the account: those are the
+    // `agents` row's. The token opens /v1/agents/* and nothing else (App\Domain\Agents\AgentWall)
+    case AGENT = 'agent';
 
     public function label(): string
     {
@@ -37,6 +40,7 @@ enum UserRole: string
             self::HOSTESS => 'Hostess',
             self::PLATFORM => 'Platform team',
             self::FLEET_COURIER => 'RIZQIM courier',
+            self::AGENT => 'RIZQIM agent',
         };
     }
 
@@ -57,6 +61,7 @@ enum UserRole: string
             self::HOSTESS => 'Hostes',
             self::PLATFORM => 'RIZQIM jamoasi',
             self::FLEET_COURIER => 'RIZQIM kuryeri',
+            self::AGENT => 'RIZQIM agenti',
         };
     }
 
@@ -105,7 +110,7 @@ enum UserRole: string
             self::OWNER => 50,
             self::MANAGER => 40,
             self::CASHIER, self::WAITER, self::COOK, self::HOSTESS, self::COURIER => 10,
-            self::CUSTOMER, self::PLATFORM, self::FLEET_COURIER => 0,
+            self::CUSTOMER, self::PLATFORM, self::FLEET_COURIER, self::AGENT => 0,
         };
     }
 }

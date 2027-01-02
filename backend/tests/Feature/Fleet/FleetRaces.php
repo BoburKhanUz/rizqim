@@ -39,8 +39,8 @@ trait FleetRaces
             $fleet = User::query()->where('role', 'fleet_courier')->pluck('id')->all();
             $userIds = [...User::query()->whereIn('store_id', $stores)->pluck('id')->all(), $this->customer->id, ...$fleet];
             $this->purgeAsOwner('ALTER TABLE fleet_entries DISABLE TRIGGER USER');
-            // Those of a courier; the zones with their prices and the payouts are not written here
-            foreach (array_diff(array_reverse(TenantRls::PLATFORM_ONLY), ['fleet_zones', 'fleet_tariffs', 'fleet_payout_lists', 'fleet_payouts', 'fleet_payout_entries']) as $table) {
+            // Those of a courier; the zones with their prices, the payouts and the field agents are not written here
+            foreach (array_diff(array_reverse(TenantRls::PLATFORM_ONLY), ['fleet_zones', 'fleet_tariffs', 'fleet_payout_lists', 'fleet_payouts', 'fleet_payout_entries', 'agents', 'agent_places', 'agent_place_events']) as $table) {
                 DB::table($table)->whereIn('courier_id', $fleet)->delete();
             }
             $this->purgeAsOwner('ALTER TABLE fleet_entries ENABLE TRIGGER USER');

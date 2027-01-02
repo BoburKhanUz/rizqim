@@ -2,6 +2,8 @@
 
 namespace App\Services\Admin\Stores;
 
+use App\Domain\Agents\Agents;
+use App\Domain\Agents\Places\PlacePresenter;
 use App\Domain\Fiscal\FiscalReadiness;
 use App\Domain\Fiscal\FiscalSettings;
 use App\Enums\AdminPermission;
@@ -196,7 +198,7 @@ class StorePresenter
                 'suspend' => $canManage && !($store->status === StoreStatus::SUSPENDED && !$store->is_active),
                 'activate' => $canManage && !in_array($store->status, [StoreStatus::PAYMENT_REQUIRED, StoreStatus::FINANCE_HOLD], true)
                     && !($store->status === StoreStatus::ACTIVE && $store->is_active)
-                    && StoreActions::openApplication($store) === null,
+                    && (($open = StoreActions::openApplication($store)) === null || StoreActions::waitsForAgent($store, $open)),
                 'credit_limit' => $canManage,
                 'display' => $canManage,
                 // An owner already on Telegram is never relinked (review F3-1): the action is for an owner still to join
@@ -261,6 +263,8 @@ class StorePresenter
             'activated_at' => $this->iso($application->activated_at),
             'checklist' => $this->pipeline->checklist($application),
             'crm' => $this->crm(null, $application),
+            // Who of RIZQIM's field agents works on it; no such key for a member who may not see them, nor while they are switched off
+            ...(Agents::enabled() && $this->permissions->has($member, AdminPermission::AGENTS_VIEW) ? ['agent' => PlacePresenter::agentOf($application)] : []),
             'audit' => AuditLog::query()->with('user:id,name,role,platform_role,platform_roles')
                 ->where('model_type', $application->getMorphClass())->where('model_id', $application->id)
                 ->orderByDesc('id')->limit(50)->get()->map(fn (AuditLog $log) => $this->auditEntry($log))->values()->all(),

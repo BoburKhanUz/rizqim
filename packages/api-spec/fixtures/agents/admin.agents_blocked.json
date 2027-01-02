@@ -1,0 +1,46 @@
+{
+    "name": "admin.agents_blocked",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/admin/agents/9/block",
+        "query": null,
+        "headers": null,
+        "body": {
+            "reason": "Ishdan ketdi"
+        }
+    },
+    "status": 200,
+    "response": {
+        "success": true,
+        "message": "Agent bloklandi.",
+        "data": {
+            "id": 9,
+            "name": "Jasur Namunayev",
+            "phone": "+998 90 *** ** 09",
+            "telegram_username": null,
+            "area": "Chilonzor tumani",
+            "region": {
+                "id": 1,
+                "name": "Toshkent shahri"
+            },
+            "district": {
+                "id": 11,
+                "name": "Chilonzor tumani"
+            },
+            "state": "blocked",
+            "state_label": "Bloklangan",
+            "invite_expires_at": null,
+            "joined_at": "2027-02-01T08:00:00+00:00",
+            "last_seen_at": "2027-02-03T09:30:00+00:00",
+            "blocked_at": "2027-02-02T16:00:00+00:00",
+            "block_reason": "Ishdan ketdi",
+            "places": {
+                "all": 2,
+                "in_progress": 1,
+                "open": 1,
+                "opened_this_month": 0
+            }
+        }
+    },
+    "note": null
+}

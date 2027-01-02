@@ -1,0 +1,25 @@
+{
+    "name": "admin.agents_invited.409.agent_exists",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/admin/agents",
+        "query": null,
+        "headers": null,
+        "body": {
+            "name": "Malika Namunayeva",
+            "phone": "+998935550033",
+            "region_id": 1,
+            "district_id": null
+        }
+    },
+    "status": 409,
+    "response": {
+        "success": false,
+        "message": "Bu telefon raqamli agent allaqachon bor.",
+        "code": "agent_exists",
+        "data": {
+            "reason": "agent_exists"
+        }
+    },
+    "note": null
+}

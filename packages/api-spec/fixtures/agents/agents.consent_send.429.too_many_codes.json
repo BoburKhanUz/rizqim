@@ -1,0 +1,22 @@
+{
+    "name": "agents.consent_send.429.too_many_codes",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/agents/places/0198c0de-0000-4000-8000-000000000003/consent/send",
+        "query": null,
+        "headers": null,
+        "body": {
+            "channel": "sms"
+        }
+    },
+    "status": 429,
+    "response": {
+        "success": false,
+        "message": "Bu raqamga hozircha boshqa kod yuborib bo'lmaydi. Keyinroq urinib ko'ring.",
+        "data": {
+            "reason": "too_many_codes",
+            "retry_in": 55
+        }
+    },
+    "note": "`retry_in`: seconds; null or absent when it is not said."
+}

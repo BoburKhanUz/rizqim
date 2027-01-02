@@ -1,0 +1,23 @@
+{
+    "name": "agents.test_order",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/agents/places/0198c0de-0000-4000-8000-000000000006/test-order",
+        "query": null,
+        "headers": {
+            "Idempotency-Key": "0198c0de-0000-7000-8000-00000000b001"
+        },
+        "body": null
+    },
+    "status": 200,
+    "response": {
+        "success": true,
+        "message": "",
+        "data": {
+            "state": "waiting",
+            "expires_at": "2027-02-03T09:40:00+00:00",
+            "passed_at": null
+        }
+    },
+    "note": "What became of it: GET the place, checks.test_order."
+}

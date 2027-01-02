@@ -1,0 +1,27 @@
+{
+    "name": "admin.agent_place_approved.409.not_in_review",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/admin/agent-places/0198c0de-0000-4000-8000-000000000004/approve",
+        "query": null,
+        "headers": {
+            "Idempotency-Key": "0198c0de-0000-7000-8000-00000000b001"
+        },
+        "body": {
+            "version": 4,
+            "called": true,
+            "tin": "123456789",
+            "legal_name": "\"NAMUNA TAOM\" MCHJ"
+        }
+    },
+    "status": 409,
+    "response": {
+        "success": false,
+        "message": "Bu joy tekshiruvda emas.",
+        "code": "not_in_review",
+        "data": {
+            "reason": "not_in_review"
+        }
+    },
+    "note": null
+}

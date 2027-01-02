@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { json, meBody, mockFetch, ok, refusal, renderPage } from '@/test/helpers';
-import { storeCard } from './fixtures';
+import { applicationCard, storeCard } from './fixtures';
 import { StoreCardView } from './StoreCardView';
 
 const PERMS = ['stores.view', 'stores.manage', 'subscriptions.manage', 'audit.view'].map((name) => `admin.${name}`);
@@ -103,6 +103,22 @@ describe('StoreCardView', () => {
     expect(await screen.findByText("Restoran to'xtatildi.")).toBeInTheDocument();
     expect(callsTo('POST', '/stores/12/suspend')[0]?.body).toEqual({ reason: 'Gigiyena tekshiruvi' });
     expect(screen.getByRole('button', { name: 'Faollashtirish' })).toBeInTheDocument();
+  });
+
+  it('says that a restaurant stopped before its opening stays hidden', async () => {
+    const stopped = storeCard({
+      profile: { ...storeCard().profile, status: 'suspended', status_label: "To'xtatilgan", is_active: false },
+      application: applicationCard({ stage: 'training', stage_label: "O'qitish" }),
+      actions: { ...storeCard().actions, suspend: false, activate: true },
+    });
+    const { user } = setup({ 'GET /stores/12': () => ok(stopped), 'POST /stores/12/activate': () => ok(stopped) });
+    await user.click(await screen.findByRole('button', { name: 'Faollashtirish' }));
+    const dialog = screen.getByRole('dialog', { name: 'Restoranni faollashtirish' });
+    expect(dialog).toHaveTextContent('Restoran hali ochilmagan');
+    expect(dialog).not.toHaveTextContent("marketpleysda ko'rinadi");
+    await user.type(within(dialog).getByLabelText('Sabab'), 'Tekshirildi');
+    await user.click(within(dialog).getByRole('button', { name: 'Faollashtirish' }));
+    expect(await screen.findByText("Restoran ulash jarayoniga qaytdi, hali yashirin.")).toBeInTheDocument();
   });
 
   it('shows the backend refusal in the dialog', async () => {

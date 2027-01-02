@@ -1,0 +1,28 @@
+{
+    "name": "agents.session",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/agents/session",
+        "query": null,
+        "headers": null,
+        "body": {
+            "init_data": "<Telegram.WebApp.initData>"
+        }
+    },
+    "status": 200,
+    "response": {
+        "success": true,
+        "message": "",
+        "data": {
+            "token": "<token>",
+            "expires_at": "2027-02-03T21:00:00+00:00",
+            "agent": {
+                "id": 7,
+                "name": "Sardor Namunayev",
+                "area": "Chilonzor tumani"
+            },
+            "needs_consent": null
+        }
+    },
+    "note": "Every launch. The token is kept in memory only."
+}

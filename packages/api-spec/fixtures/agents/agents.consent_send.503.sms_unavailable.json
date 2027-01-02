@@ -1,0 +1,21 @@
+{
+    "name": "agents.consent_send.503.sms_unavailable",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/agents/places/0198c0de-0000-4000-8000-000000000003/consent/send",
+        "query": null,
+        "headers": null,
+        "body": {
+            "channel": "sms"
+        }
+    },
+    "status": 503,
+    "response": {
+        "success": false,
+        "message": "Kod yuborilmadi. Birozdan so'ng qayta urinib ko'ring.",
+        "data": {
+            "reason": "sms_unavailable"
+        }
+    },
+    "note": "To `sms` alone: `auto` would say by it that the phone has no Telegram."
+}

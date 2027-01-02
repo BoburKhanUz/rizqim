@@ -26,9 +26,12 @@ RUN PUPPETEER_SKIP_DOWNLOAD=1 npm ci
 # `tsc -b` checks the tests too, and they read the server's own answers from here; nothing of it enters the bundle
 COPY packages/api-spec/fixtures/customer /app/packages/api-spec/fixtures/customer
 COPY packages/api-spec/fixtures/customer-requests.json /app/packages/api-spec/fixtures/
+COPY packages/api-spec/fixtures/agents /app/packages/api-spec/fixtures/agents
 COPY customer/miniapp ./
 
 ARG VITE_BOT_USERNAME=rizqimbot
+# RIZQIM Agents (/agents/): brauzerda ochilsa shu botga yo'naltiradi
+ARG VITE_AGENTS_BOT_USERNAME=RizqimAgentBot
 ARG VITE_API_URL=/api/v1
 # Bo'sh bo'lsa ilova OpenStreetMap'ning ochiq tile serverini ishlatadi (faqat ishlab chiqish va kam trafik uchun)
 ARG VITE_MAP_TILE_URL=
@@ -51,6 +54,7 @@ ARG VITE_SITE_URL=https://rizqim.uz
 # Foydalanish statistikasi o'z serverimizga (true = yoqilgan; bo'sh = o'chiq). customer/miniapp/README.md "Analitika"
 ARG VITE_ANALYTICS_ENABLED=
 ENV VITE_BOT_USERNAME=$VITE_BOT_USERNAME
+ENV VITE_AGENTS_BOT_USERNAME=$VITE_AGENTS_BOT_USERNAME
 ENV VITE_API_URL=$VITE_API_URL
 ENV VITE_MAP_TILE_URL="$VITE_MAP_TILE_URL"
 ENV VITE_MAP_ATTRIBUTION="$VITE_MAP_ATTRIBUTION"
@@ -66,10 +70,11 @@ ENV VITE_PARTNER_WEB_URL="$VITE_PARTNER_WEB_URL"
 ENV VITE_SITE_URL="$VITE_SITE_URL"
 ENV VITE_ANALYTICS_ENABLED="$VITE_ANALYTICS_ENABLED"
 
-RUN npm run build
+RUN npm run build && npm run build:agents
 
 FROM nginx:1.27-alpine
 COPY --from=build /app/customer/miniapp/dist /usr/share/nginx/html
+COPY --from=build /app/customer/miniapp/dist-agents /usr/share/nginx/html/agents
 COPY customer/miniapp/docker/nginx.conf /etc/nginx/conf.d/default.conf
 
 EXPOSE 80

@@ -12,5 +12,7 @@ swagger_parser:
   enums_to_json: true
   # Server-to-server endpoints (payment providers, Telegram): no app calls them, and their `oneOf` answers
   # do not generate valid Dart.
+  # The agents' routes: only their Mini App calls them, and the parser forgets an enum used only in a multipart body.
   exclude_tags:
     - Webhooks
+    - RIZQIM agent

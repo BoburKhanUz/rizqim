@@ -1,0 +1,129 @@
+{
+    "name": "admin.agents",
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/admin/agents",
+        "query": null,
+        "headers": null,
+        "body": null
+    },
+    "status": 200,
+    "response": {
+        "success": true,
+        "message": "",
+        "data": {
+            "agents": [
+                {
+                    "id": 7,
+                    "name": "Sardor Namunayev",
+                    "phone": "+998 90 *** ** 07",
+                    "telegram_username": "namuna_sardor",
+                    "area": "Chilonzor tumani",
+                    "region": {
+                        "id": 1,
+                        "name": "Toshkent shahri"
+                    },
+                    "district": {
+                        "id": 11,
+                        "name": "Chilonzor tumani"
+                    },
+                    "state": "active",
+                    "state_label": "Ishlayapti",
+                    "invite_expires_at": null,
+                    "joined_at": "2027-02-01T08:00:00+00:00",
+                    "last_seen_at": "2027-02-03T09:30:00+00:00",
+                    "blocked_at": null,
+                    "block_reason": null,
+                    "places": {
+                        "all": 8,
+                        "in_progress": 5,
+                        "open": 1,
+                        "opened_this_month": 1
+                    }
+                },
+                {
+                    "id": 8,
+                    "name": "Malika Namunayeva",
+                    "phone": "+998 90 *** ** 08",
+                    "telegram_username": null,
+                    "area": "Toshkent shahri",
+                    "region": {
+                        "id": 1,
+                        "name": "Toshkent shahri"
+                    },
+                    "district": null,
+                    "state": "invited",
+                    "state_label": "Taklif yuborilgan",
+                    "invite_expires_at": "2027-02-06T09:00:00+00:00",
+                    "joined_at": null,
+                    "last_seen_at": null,
+                    "blocked_at": null,
+                    "block_reason": null,
+                    "places": {
+                        "all": 0,
+                        "in_progress": 0,
+                        "open": 0,
+                        "opened_this_month": 0
+                    }
+                },
+                {
+                    "id": 9,
+                    "name": "Jasur Namunayev",
+                    "phone": "+998 90 *** ** 09",
+                    "telegram_username": null,
+                    "area": "Chilonzor tumani",
+                    "region": {
+                        "id": 1,
+                        "name": "Toshkent shahri"
+                    },
+                    "district": {
+                        "id": 11,
+                        "name": "Chilonzor tumani"
+                    },
+                    "state": "blocked",
+                    "state_label": "Bloklangan",
+                    "invite_expires_at": null,
+                    "joined_at": "2027-02-01T08:00:00+00:00",
+                    "last_seen_at": "2027-02-03T09:30:00+00:00",
+                    "blocked_at": "2027-02-02T16:00:00+00:00",
+                    "block_reason": "Ishdan ketdi",
+                    "places": {
+                        "all": 2,
+                        "in_progress": 1,
+                        "open": 1,
+                        "opened_this_month": 0
+                    }
+                }
+            ],
+            "totals": {
+                "active": 1,
+                "invited": 1,
+                "blocked": 1,
+                "waiting": 2,
+                "unassigned": 1
+            },
+            "areas": [
+                {
+                    "id": 1,
+                    "name": "Toshkent shahri",
+                    "districts": [
+                        {
+                            "id": 11,
+                            "name": "Chilonzor tumani"
+                        },
+                        {
+                            "id": 12,
+                            "name": "Yunusobod tumani"
+                        }
+                    ]
+                },
+                {
+                    "id": 2,
+                    "name": "Toshkent viloyati",
+                    "districts": []
+                }
+            ]
+        }
+    },
+    "note": "Phones are masked without admin.pii.view."
+}

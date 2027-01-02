@@ -173,6 +173,13 @@ class User extends Authenticatable
                 throw new \LogicException('A RIZQIM courier account keeps its role and has no store, Telegram or PIN.');
             }
 
+            // A RIZQIM field agent's account carries the name alone (docs/AGENTS.md): with no phone and no Telegram on it, no
+            // customer, staff or courier lookup can find it. It never becomes anything else, and nothing becomes one
+            if (($user->role === \App\Enums\UserRole::AGENT || ($user->exists && $user->getOriginal('role') === \App\Enums\UserRole::AGENT))
+                && (($user->exists && $user->isDirty('role')) || $user->platformRoles() !== [] || array_filter(array_intersect_key($user->getAttributes(), array_flip(['phone', 'telegram_id', 'store_id', 'branch_id', 'telegram_invite_token', 'pin_hash', 'staff_code', 'platform_role']))) !== [])) {
+                throw new \LogicException('A RIZQIM agent account keeps its role and has a name alone: no phone, Telegram, store, PIN or team role.');
+            }
+
             // P4-11: users.role super_admin and the platform role superadmin go together, whichever path sets one of
             // them (the seeder, user:assign-role, the old panel's user form, PlatformTeamService). Wave P: the set
             // (platform_roles) is what counts; a write of the legacy single platform_role replaces the set with it

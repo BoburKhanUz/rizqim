@@ -99,6 +99,9 @@ export class FakeStores {
   messages: Array<{ store: number; text: string; reason: string }> = []
   private nextId = 100
 
+  /** `agentOf`: what the card of an application says of its agent (e2e/fake/agents.ts) */
+  constructor(private agentOf: (application: string) => Record<string, unknown>) {}
+
   route(req: FakeRequest, path: string, body: Record<string, unknown>, can: (permission: string) => boolean, needsRecent: () => Reply | null, actor: { id: number; name: string }): Reply | null {
     if (!(path === '/stores' || path.startsWith('/stores/') || path.startsWith('/store-'))) return null
     const forbidden = fail(403, "Ruxsat yo'q.", { reason: 'forbidden' })
@@ -425,6 +428,7 @@ export class FakeStores {
         notes: application.notes.map((note) => ({ id: note.id, body: note.body, author: { id: 1, name: note.author }, store_id: null, application_id: application.id, created_at: note.at })),
         tasks: this.tasks.filter((task) => task.application === application.uuid).map((task) => this.task(task)),
       },
+      ...this.agentOf(application.uuid),
       audit: [],
       actions: { manage: can('admin.stores.manage'), convert: application.store_id === null && !['active', 'rejected'].includes(application.stage), reject: !['active', 'rejected'].includes(application.stage) },
     }
