@@ -66,7 +66,8 @@ The step is never stored: `AgentPlace::step()` computes it from the application'
   differ, the office's page shows both with a warning, and a released place leaves the application as it was written.
 - "Bu men emasman" under the code in the customers' bot makes an office task and stops codes to that phone for a while, and releases the
   place if it still has the phone (not once the office has approved it). It counts for the phone the message went to: another phone typed
-  since, or the place given up, does not silence it. Kept as the place's event `denied`, with a keyed hash of the phone.
+  since, or the place given up, does not silence it. Kept as the place's event `denied`, with a keyed hash of the phone; the task
+  names the agent who wrote, and the application that is closed with it keeps the phone masked.
 - A phone that already has a restaurant, or an agent's phone, cannot be used. A changed phone ends the consent.
 - An agent's phone is also another number of theirs: one whose account has an agent's Telegram. (A SIM without it nobody can tell: the
   office's call is for that.)

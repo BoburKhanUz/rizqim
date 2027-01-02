@@ -10,8 +10,11 @@ use App\Domain\Agents\Models\Agent;
 use App\Domain\Agents\Models\AgentPlace;
 use App\Domain\Agents\Places\PlaceSteps;
 use App\Domain\CustomerApp\Identity\BotCode;
+use App\Enums\StoreApplicationStage;
+use App\Models\StoreApplication;
 use App\Models\User;
 use App\Services\Admin\Stores\ApplicationPipeline;
+use App\Services\Audit\AuditRedactor;
 use App\Services\Auth\PhoneOtpService;
 use App\Services\Telegram\TelegramMessenger;
 use Illuminate\Support\Facades\DB;
@@ -94,9 +97,15 @@ class ConsentButton
             $place->record(AgentPlaceEventKind::DENIED, null, ['phone' => PhoneOtpService::phoneKey($phone)], $sender);
             $by = $sender->user;
             $words = 'Telefon egasi «Bu men emasman» dedi.';
-            $this->steps->officeTask($place->application ?? $this->steps->closedApplication($place, $phone, $by, $words), $place, $by, "Restoran egasi «Bu men emasman» dedi: «{$place->name}», agent {$by->name}. Agent bilan gaplashing");
+            $application = $place->application ?? $this->steps->closedApplication($place, $phone, $by, $words);
+            $this->steps->officeTask($application, $place, $by, "Restoran egasi «Bu men emasman» dedi: «{$place->name}», agent {$by->name}. Agent bilan gaplashing");
             if ($has && $step !== AgentPlaceStep::RELEASED) {
                 $this->steps->release($place, AgentPlaceRelease::DENIED, $words, null);
+            }
+            $application->refresh();
+            if ($application->stage === StoreApplicationStage::REJECTED && $application->source === StoreApplication::SOURCE_AGENT && $application->phone === $phone) {
+                // Somebody who has nothing to do with RIZQIM: enough of it stays for the office to know which one it talks about
+                $application->update(['phone' => AuditRedactor::maskPhone($phone)]);
             }
 
             return true;

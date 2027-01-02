@@ -85,7 +85,7 @@ class ConsentButtonTest extends TestCase
         $application->update(['stage' => StoreApplicationStage::REVIEW]);
         $this->pressNotMe($this->place, self::CHAT);
         $this->assertSame(ConsentText::DENIED, $this->answered());
-        $this->assertSame(StoreApplicationStage::REJECTED, $application->refresh()->stage);
+        $this->assertSame([StoreApplicationStage::REJECTED, '+99893*****11'], [$application->refresh()->stage, $application->phone]);
     }
 
     /** Who said no is known by the message they had, not by what the agent has made of the place since */
@@ -109,7 +109,7 @@ class ConsentButtonTest extends TestCase
             $this->assertSame(1, $place->events()->where('kind', 'denied')->count(), $way);
             $task = StoreTask::query()->latest('id')->firstOrFail();
             $this->assertStringContainsString("Agent {$way}", $task->title);
-            $this->assertSame([StoreApplicationStage::REJECTED, self::OWNER], [$task->application->stage, $task->application->phone], $way);
+            $this->assertSame([StoreApplicationStage::REJECTED, '+99893*****11'], [$task->application->stage, $task->application->phone], $way);
             // Once, and nobody writes there for a while: not this agent, not another
             $this->pressNotMe($place, self::CHAT);
             $this->assertSame(ConsentText::STALE, $this->answered(), $way);
