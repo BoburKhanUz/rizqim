@@ -484,9 +484,10 @@ final class AccountEraser
             // Codes of the number, except one somebody is typing right now (it dies in five minutes with whoever asked)
             DB::table('phone_verifications')->where('phone', $user->phone)
                 ->where(fn ($query) => $query->whereNotNull('verified_at')->orWhere('expires_at', '<=', now()))->delete();
-            // What they agreed to with RIZQIM's field agent stays with the restaurant; whether the agents' app is on today or not
-            DB::table('agent_places')->where('owner_phone', $user->phone)->update(['owner_phone' => null, 'owner_name' => null, 'updated_at' => now()]);
-            DB::table('agent_places')->where('work->staff->phone', $user->phone)->update(['work->staff' => ['self' => false, 'name' => null, 'phone' => null], 'updated_at' => now()]);
+            // What they agreed to with RIZQIM's field agent stays with the restaurant; whether the agents' app is on today or not.
+            // Another version: the copy on the agent's phone must not write them back
+            DB::table('agent_places')->where('owner_phone', $user->phone)->increment('version', 1, ['owner_phone' => null, 'owner_name' => null, 'updated_at' => now()]);
+            DB::table('agent_places')->where('work->staff->phone', $user->phone)->increment('version', 1, ['work->staff' => ['self' => false, 'name' => null, 'phone' => null], 'updated_at' => now()]);
             // Phase 8, H2: the number as somebody a store's alarm sends SMS to (kept whole there, account or not)
             foreach (DB::table('partner_alert_settings')->whereJsonContains('sms_extra_phones', [['phone' => $user->phone]])->orderBy('id')->lockForUpdate()->get(['id', 'sms_extra_phones']) as $row) {
                 $left = array_values(array_filter((array) json_decode((string) $row->sms_extra_phones, true), fn (array $extra) => $extra['phone'] !== $user->phone));

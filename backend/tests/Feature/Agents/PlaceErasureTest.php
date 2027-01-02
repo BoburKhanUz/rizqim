@@ -37,6 +37,11 @@ class PlaceErasureTest extends TestCase
         $this->assertSame([null, null], [$owns->refresh()->owner_phone, $owns->owner_name]);
         $this->assertSame('Dilnoza', $owns->work['staff']['name']);
 
+        // The agent's phone still has the old copy, and its next sending must not bring them back
+        foreach ([$work, $owns] as $place) {
+            $this->assertSame(2, $place->version);
+        }
+
         // Sent before that: the office sees what is missing and gives the place back, no restaurant is made of nobody
         config(['agents.enabled' => true]);
         $this->app['auth']->forgetGuards();
