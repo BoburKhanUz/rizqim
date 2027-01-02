@@ -187,7 +187,7 @@ final class AgentOffice
             $agent = Agent::query()->whereKey($agentId)->lock(Agent::LOCK)->first();
             $application = StoreApplication::query()->where('uuid', strtolower($uuid))->lockForUpdate()->first() ?? throw AgentRefusal::notFound();
             // With a store already it is past what an agent does
-            if (!$application->stage->isOpen() || $application->stage->needsStore()) {
+            if (!$application->stage->isOpen() || $application->stage->needsStore() || $application->store_id !== null) {
                 throw new AgentRefusal(AgentReason::APPLICATION_CLOSED);
             }
             if (AgentPlace::query()->where('application_id', $application->id)->whereNull('released_at')->exists()) {

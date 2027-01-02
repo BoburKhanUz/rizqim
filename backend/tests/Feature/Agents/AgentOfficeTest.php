@@ -12,6 +12,7 @@ use App\Enums\UserRole;
 use App\Models\AuditLog;
 use App\Models\District;
 use App\Models\Region;
+use App\Models\Store;
 use App\Models\User;
 use App\Services\Sms\SmsServiceInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -271,5 +272,9 @@ class AgentOfficeTest extends TestCase
             AgentContract::assertAnswers('admin.application_given.409.application_closed', $give($this->makeApplication($stage, 'website')->uuid, $agent->id));
         }
         $give((string) Str::uuid(), $agent->id)->assertNotFound();
+        // Reopened after a refusal, with the restaurant it once made: there is nothing left for an agent to bring
+        $reopened = $this->makeApplication(source: 'website');
+        $reopened->forceFill(['store_id' => Store::create(['name' => 'Yashirin', 'status' => 'rejected', 'is_active' => false])->id])->save();
+        $give($reopened->uuid, $agent->id)->assertStatus(409)->assertJsonPath('data.reason', 'application_closed');
     }
 }
