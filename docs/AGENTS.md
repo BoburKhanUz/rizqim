@@ -99,6 +99,10 @@ Tashkent): reminds of reservations that end tomorrow, and clears the owner's pho
 photos of places nobody agreed to (not while the site's application behind one is open) or that were released (`agents.retention`),
 the last even when switched off. Account erasure clears the owner's and the staff's, switched off too. The staff's name and phone leave
 the place with the approval: the manager's account has them.
+- Known, left as it is: switched off for long, an agreed place whose reservation is over and one whose application was refused keep the
+  owner's phone, for nothing releases them until the agents are on again.
+- Known, left as it is: `idempotency_keys` keeps the whole answer of a sending, a consent or an opening, with the phones of the place,
+  for its usual term.
 
 ## Settings (control centre → Tizim sozlamalari → Agentlar)
 
