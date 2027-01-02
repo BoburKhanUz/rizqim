@@ -159,7 +159,7 @@ class AgentPlace extends Model
      */
     public function scopeInStep(Builder $query, AgentPlaceStep $step): void
     {
-        $this->joinStage($query);
+        self::joinStage($query);
         $query->select('agent_places.*')->whereRaw('(' . self::STEP_SQL . ') = ?', [$step->value]);
     }
 
@@ -170,8 +170,8 @@ class AgentPlace extends Model
      */
     public static function countsOf(int $agentId): array
     {
-        $query = static::query()->where('agent_places.agent_id', $agentId);
-        (new static())->joinStage($query);
+        $query = self::query()->where('agent_places.agent_id', $agentId);
+        self::joinStage($query);
 
         return array_map(intval(...), $query->toBase()->selectRaw(self::STEP_SQL . ' AS step, count(*) AS n')->groupByRaw('1')->pluck('n', 'step')->all());
     }
@@ -179,7 +179,7 @@ class AgentPlace extends Model
     /**
      * @param  Builder<AgentPlace>  $query
      */
-    private function joinStage(Builder $query): void
+    private static function joinStage(Builder $query): void
     {
         $query->leftJoin('store_applications AS step_application', 'step_application.id', '=', 'agent_places.application_id');
     }

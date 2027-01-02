@@ -13,19 +13,19 @@ use App\Domain\Agents\Models\AgentPlace;
 final class OpeningChecks
 {
     /**
+     * @param bool $alarm a member of the restaurant's staff has heard the new-order alarm on their phone
      * @return array<string, mixed> AgentShapes::CHECKS
      *
      * @phpstan-return array{staff_trained: array{done: bool, at: string|null}, alarm: array{done: bool, staff_name: string|null}, stand: array{done: bool, at: string|null}, test_order: array{state: string, expires_at: string|null, passed_at: string|null}, can_open: bool}
      *
      * @see AgentShapes::CHECKS
      */
-    public static function of(AgentPlace $place): array
+    public static function of(AgentPlace $place, bool $alarm = false): array
     {
         $staff = $place->work['staff'] ?? null;
         $trained = $place->staff_trained_at !== null;
         $stand = $place->stand_photo_at !== null;
         $passed = $place->test_passed_at !== null;
-        $alarm = false;
 
         return [
             'staff_trained' => ['done' => $trained, 'at' => $place->staff_trained_at?->toIso8601String()],
