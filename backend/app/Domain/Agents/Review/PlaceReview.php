@@ -12,6 +12,7 @@ use App\Domain\Agents\Http\AdminAgentShapes;
 use App\Domain\Agents\Models\Agent;
 use App\Domain\Agents\Models\AgentPlace;
 use App\Domain\Agents\Models\AgentPlaceEvent;
+use App\Domain\Agents\Opening\OpeningChecks;
 use App\Domain\Agents\Places\PlacePresenter;
 use App\Domain\Delivery\Geometry;
 use App\Enums\StoreApplicationStage;
@@ -179,6 +180,7 @@ class PlaceReview
         $duplicates = PlaceDuplicates::of($place);
         $staff = $place->work['staff'] ?? null;
         $self = $staff['self'] ?? false;
+        $name = $staff === null || $self ? null : OpeningChecks::staffName($place);
         $elsewhere = $staff !== null && !$self && $staff['phone'] !== null && StoreProvisioner::phoneTaken($staff['phone']);
         $isAgent = $staff !== null && !$self && Agent::hasPhone($staff['phone']);
 
@@ -187,7 +189,7 @@ class PlaceReview
             'point' => ['ok' => $metres !== null && $metres <= (AgentSettings::pointRadius() ?? PHP_INT_MAX), 'metres' => $metres, 'accuracy_m' => $place->seen_accuracy_m, 'seen_at' => self::iso($place->seen_at)],
             'menu' => ['ok' => $priced === count($menu) && $priced >= ($min ?? 1), 'dishes' => count($menu), 'with_price' => $priced, 'min' => $min],
             'duplicates' => ['ok' => $duplicates === [], 'rows' => $duplicates],
-            'staff' => ['ok' => $staff !== null && !$elsewhere && !$isAgent, 'self' => $self, 'name' => $staff['name'] ?? null, 'phone' => $staff['phone'] ?? null, 'employee_elsewhere' => $elsewhere, 'is_agent' => $isAgent],
+            'staff' => ['ok' => ($self || $name !== null) && !$elsewhere && !$isAgent, 'self' => $self, 'name' => $name, 'phone' => $staff['phone'] ?? null, 'employee_elsewhere' => $elsewhere, 'is_agent' => $isAgent],
         ];
     }
 

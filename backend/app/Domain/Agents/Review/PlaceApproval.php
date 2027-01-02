@@ -71,7 +71,9 @@ class PlaceApproval
                     throw new AgentRefusal(AgentReason::VERSION_CHANGED);
                 }
                 $place->fill(['tin' => $tin, ...array_filter(array_intersect_key($data, ['name' => 1, 'address' => 1, 'district_id' => 1]), filled(...))]);
-                if ($place->lat === null || $place->district_id === null || blank($place->address) || ($place->menu ?? []) === [] || $place->work === null) {
+                if ($place->lat === null || $place->district_id === null || blank($place->address) || ($place->menu ?? []) === [] || $place->work === null
+                    // Somebody who has deleted their account since is no longer written here (AccountEraser)
+                    || $place->owner_phone === null || (!$place->work['staff']['self'] && self::staffPhone($place) === null)) {
                     throw new AgentRefusal(AgentReason::INCOMPLETE);
                 }
                 // The app says it before; somebody may have become an agent since
@@ -162,6 +164,8 @@ class PlaceApproval
                 'branch_id' => (int) Branch::query()->where('store_id', $store->id)->sole()->id,
                 'phone' => self::staffPhone($place),
             ], null, sendInvite: false);
+            // The account has them now, and its holder can have them erased there
+            $place->update(['work' => $place->workWithoutStaff()]);
         }
         $this->flags->set($store, Features::PARTNER_APP, true);
         if ($work['delivery']) {

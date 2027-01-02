@@ -146,6 +146,21 @@ class AgentPlace extends Model
         };
     }
 
+    /**
+     * `work` without the name and number of who takes the orders.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function workWithoutStaff(): ?array
+    {
+        $work = $this->work;
+        if (isset($work['staff'])) {
+            $work['staff'] = ['self' => $work['staff']['self'], 'name' => null, 'phone' => null];
+        }
+
+        return $work;
+    }
+
     /** An application that came by itself and was given to the agent by the office */
     public function fromSite(): bool
     {

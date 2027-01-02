@@ -86,7 +86,8 @@ that rings; where nobody has the app, that the test order was accepted in Telegr
 
 `agents:sweep` every minute: ends reservations that are over (`agreed`, `returned`) and takes back test orders. `--daily` (morning,
 Tashkent): reminds of reservations that end tomorrow, and clears the owner's phone and name, the staff's, the agent's position and the
-photos of places nobody agreed to or that were released (`agents.retention`). Account erasure clears owner data even when switched off.
+photos of places nobody agreed to or that were released (`agents.retention`). Account erasure clears the
+owner's and the staff's even when switched off. The staff's name and phone leave the place with the approval: the manager's account has them.
 
 ## Settings (control centre → Tizim sozlamalari → Agentlar)
 

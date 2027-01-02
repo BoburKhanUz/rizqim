@@ -62,8 +62,9 @@ final class PlacePresenter
     {
         $step = $place->step();
         $application = $place->application;
-        // The owner's number is the agent's only while there is something to do with it
-        $ownerPhone = in_array($step, [AgentPlaceStep::OPEN, AgentPlaceStep::RELEASED], true) ? null : $place->owner_phone;
+        // The owner's number, and the staff's, is the agent's only while there is something to do with it
+        $over = in_array($step, [AgentPlaceStep::OPEN, AgentPlaceStep::RELEASED], true);
+        $ownerPhone = $over ? null : $place->owner_phone;
 
         return [
             ...self::row($place),
@@ -73,7 +74,7 @@ final class PlacePresenter
             'owner_phone' => $ownerPhone,
             'tin' => $place->tin,
             'menu' => $place->menu ?? [],
-            'work' => $place->work,
+            'work' => $over ? $place->workWithoutStaff() : $place->work,
             'photo_at' => self::iso($place->photo_at),
             'stand_photo_at' => self::iso($place->stand_photo_at),
             'consent' => ['asked_at' => self::iso($place->consent_asked_at), 'given_at' => self::iso($place->consent_at)],

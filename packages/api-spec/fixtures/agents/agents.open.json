@@ -65,8 +65,8 @@
                 "close": "21:00",
                 "staff": {
                     "self": false,
-                    "name": "Dilnoza",
-                    "phone": "+998935550022"
+                    "name": null,
+                    "phone": null
                 }
             },
             "photo_at": "2027-02-02T10:05:00+00:00",

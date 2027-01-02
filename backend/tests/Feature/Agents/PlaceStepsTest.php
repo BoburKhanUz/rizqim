@@ -112,10 +112,11 @@ class PlaceStepsTest extends TestCase
 
     public function test_giving_up_frees_the_phone_and_closes_the_agents_application(): void
     {
-        $place = $this->ready(['reserved_until' => now()->addDay()]);
+        $place = $this->ready(['reserved_until' => now()->addDay(), 'work' => ['delivery' => true, 'pickup' => false, 'delivery_fee' => null, 'open' => '09:00', 'close' => '21:00', 'staff' => ['self' => false, 'name' => 'Dilnoza', 'phone' => '+998935550022']]]);
         $answer = $this->act($place, 'give-up', ['reason' => 'Fikridan qaytdi, +998935550077']);
         AgentContract::assertAnswers('agents.give_up', $answer);
         $answer->assertJsonPath('data.owner_phone', null)->assertJsonPath('data.reserved_until', null);
+        $this->assertEquals(['self' => false, 'name' => null, 'phone' => null], $answer->json('data.work.staff'));
         $this->assertSame(AgentPlaceRelease::GIVEN_UP, $place->refresh()->release_reason);
         $application = StoreApplication::query()->sole();
         $this->assertSame(StoreApplicationStage::REJECTED, $application->stage);
