@@ -77,6 +77,8 @@ final class AgentOffice
     /**
      * @param  string  $phone  +998 and nine digits
      * @return array<string, mixed> AdminAgentShapes::INVITED
+     *
+     * @throws AgentRefusal agent_exists, blocked
      */
     public function invite(string $name, string $phone, int $regionId, ?int $districtId, User $by): array
     {
@@ -86,6 +88,10 @@ final class AgentOffice
             $user = new User();
             $user->forceFill(['name' => trim($name), 'role' => UserRole::AGENT])->save();
             $agent = Agent::query()->create(['user_id' => $user->id, 'phone' => $phone, 'region_id' => $regionId, 'district_id' => $districtId, 'invited_by' => $by->id] + $invitation->columns());
+            // Their Telegram is the blocked one's still, so the link would open nothing. (After the phone's own check: whoever works with it now comes first)
+            if (Agent::query()->where('phone', $phone)->whereNotNull('blocked_at')->whereNotNull('telegram_id')->exists()) {
+                throw new AgentRefusal(AgentReason::BLOCKED);
+            }
             AdminAudit::for()->subject($user)->changes([], ['phone' => $phone, 'region_id' => $regionId, 'district_id' => $districtId]);
 
             return $agent;

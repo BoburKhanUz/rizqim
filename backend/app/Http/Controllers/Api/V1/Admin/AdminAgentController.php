@@ -44,7 +44,7 @@ class AdminAgentController extends AdminController
      * By name, phone and area. The one-time link goes to the phone by SMS and is shown in this answer only. Step-up required.
      */
     #[ApiDocResponse(201, type: 'array{success: true, message: string, data: ' . AdminAgentShapes::INVITED . '}')]
-    #[ApiDocResponse(409, 'agent_exists', type: AdminAgentShapes::ERROR)]
+    #[ApiDocResponse(409, 'agent_exists; blocked: an agent who worked with this phone, to be unblocked instead', type: AdminAgentShapes::ERROR)]
     public function store(Request $request): JsonResponse
     {
         // However it is typed; one that is no Uzbek number is as good as none
@@ -56,7 +56,12 @@ class AdminAgentController extends AdminController
             // Null: the whole region
             'district_id' => [...UzValidation::rowId(), Rule::exists('districts', 'id')->where('region_id', is_numeric($request->input('region_id')) ? (int) $request->input('region_id') : 0)],
         ], UzValidation::messages(['name.*' => 'Agentning ismini yozing.', 'phone.required' => "Telefon raqami noto'g'ri. Masalan: +998 90 123 45 67.", 'region_id.*' => 'Hududni tanlang.', 'district_id.*' => 'Bu tuman tanlangan hududda topilmadi.']));
-        $invited = $this->office->invite($data['name'], $data['phone'], (int) $data['region_id'], isset($data['district_id']) ? (int) $data['district_id'] : null, $this->member($request));
+        try {
+            $invited = $this->office->invite($data['name'], $data['phone'], (int) $data['region_id'], isset($data['district_id']) ? (int) $data['district_id'] : null, $this->member($request));
+        } catch (AgentRefusal $refusal) {
+            // The sentence of this word is for the agent
+            return $refusal->reason === AgentReason::BLOCKED ? $this->refuse("Bu raqam bloklangan agentniki. Yangi taklif yubormang, ro'yxatdan topib, uni blokdan chiqaring.", $refusal->reason->value, 409) : throw $refusal;
+        }
 
         return $this->success($invited, $invited['sms_sent'] ? 'Taklif yuborildi.' : self::BY_HAND, 201);
     }

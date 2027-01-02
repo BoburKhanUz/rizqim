@@ -166,6 +166,20 @@ class AgentOfficeTest extends TestCase
         $this->assertNotNull($works->refresh()->telegram_id);
     }
 
+    /** Their Telegram would still find the blocked one, and the new link would open nothing. */
+    public function test_a_blocked_agent_who_worked_is_let_back_and_not_invited_anew(): void
+    {
+        $agent = $this->makeAgent(['blocked_at' => now(), 'blocked_by' => $this->office->id, 'block_reason' => 'Ketdi']);
+        $refused = $this->office('POST', '/agents', $this->newcomer(['phone' => $agent->phone]))->assertStatus(409)->assertJsonPath('data.reason', 'blocked');
+        $this->assertStringContainsString('blokdan chiqaring', $refused->json('message'));
+        $this->assertSame([1, 1, []], [Agent::query()->count(), User::query()->where('role', 'agent')->count(), $this->sms]);
+        $this->office('POST', "/agents/{$agent->id}/unblock", ['reason' => 'Ishga qaytdi'])->assertOk();
+
+        // Somebody else works with that phone by now: it is theirs, and nobody is to be unblocked
+        $this->makeAgent(['blocked_at' => now(), 'blocked_by' => $this->office->id, 'phone' => $agent->phone]);
+        $this->office('POST', '/agents', $this->newcomer(['phone' => $agent->phone]))->assertStatus(409)->assertJsonPath('data.reason', 'agent_exists');
+    }
+
     public function test_the_list_counts_places_and_masks_phones(): void
     {
         AgentContract::assertAnswers('admin.agents.empty', $this->office('GET', '/agents'));
