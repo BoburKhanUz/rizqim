@@ -9,7 +9,8 @@ use App\Enums\StoreStatus;
 use App\Models\Store;
 
 /**
- * What the test order before an opening may do and no other: be placed in a restaurant that is still hidden. An argument of
+ * What the test order before an opening may do and no other: be placed in a restaurant that is still hidden, for pickup and for
+ * cash even where the owner has switched these off (nobody fetches it and nobody pays). An argument of
  * CreateOrderAction::execute(), made by OpeningTest alone (OpeningTestTest holds it): no request, whatever it carries, becomes one.
  * Everything else a checkout asks, a test order is asked too.
  */

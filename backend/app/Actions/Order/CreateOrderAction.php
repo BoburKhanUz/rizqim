@@ -187,7 +187,7 @@ class CreateOrderAction
             }
 
             if ($paymentMethod === 'cash') {
-                if (!$acceptCash) {
+                if (!$acceptCash && !$opening) {
                     throw new Exception("Restoran naqd to'lov qabul qilmaydi.");
                 }
 

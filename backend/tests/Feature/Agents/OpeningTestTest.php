@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Agents;
 
+use App\Actions\Order\CreateOrderAction;
 use App\Domain\Agents\Agents;
 use App\Domain\Agents\Models\Agent;
 use App\Domain\Agents\Models\AgentPlace;
@@ -21,6 +22,7 @@ use App\Enums\UserRole;
 use App\Jobs\SendTelegramRequest;
 use App\Models\Branch;
 use App\Models\BranchProductVariant;
+use App\Models\Device;
 use App\Models\Order;
 use App\Models\ProductVariant;
 use App\Models\Store;
@@ -39,6 +41,7 @@ use App\Support\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
 use Tests\Feature\AdminFixtures;
@@ -205,6 +208,57 @@ class OpeningTestTest extends TestCase
         $this->storeOf($place)->forceFill(['min_order_amount' => 10000])->save();
         $this->send($place)->assertOk()->assertJsonPath('data.state', 'waiting');
         $this->assertSame('12000.00', (string) $this->orderOf($place)->total_price);
+    }
+
+    /** The owner has come in before the opening and takes cards alone. */
+    public function test_a_restaurant_that_has_switched_cash_off(): void
+    {
+        $place = $this->approvedPlace($this->makeAgent());
+        $store = $this->storeOf($place);
+        $store->update(['payment_settings' => ['cash' => ['enabled' => false], 'click' => ['enabled' => true]] + $store->payment_settings]);
+        $this->send($place)->assertOk()->assertJsonPath('data.state', 'waiting');
+        $this->assertSame('cash', $this->orderOf($place)->payment_method);
+
+        // Nobody else: the same restaurant once it is open
+        $store->forceFill(['status' => StoreStatus::ACTIVE, 'is_active' => true])->save();
+        $this->app['auth']->forgetGuards();
+        $answer = $this->withToken(User::factory()->create(['role' => UserRole::CUSTOMER])->createToken('x')->plainTextToken)->postJson('/api/v1/orders', [
+            'store_id' => $store->id, 'type' => 'pickup', 'branch_id' => Branch::query()->where('store_id', $store->id)->value('id'), 'payment_method' => 'cash',
+            'items' => [['variant_id' => ProductVariant::query()->whereRelation('product', 'store_id', $store->id)->value('uuid'), 'quantity' => 1]],
+        ]);
+        $answer->assertStatus(400)->assertJsonPath('message', "Restoran naqd to'lov qabul qilmaydi.");
+    }
+
+    /** The checkout says many of its refusals in plain words; each is an answer to the agent. */
+    public function test_what_else_the_checkout_refuses(): void
+    {
+        $place = $this->approvedPlace($this->makeAgent());
+        $store = $this->storeOf($place);
+        Log::spy();
+
+        // Its till has gone silent
+        config(['marketplace.reachability.enabled' => true]);
+        $store->forceFill(['marketplace_offline_minutes' => 5])->save();
+        $till = Device::query()->create(['name' => 'Kassa', 'type' => 'pos', 'status' => 'active', 'store_id' => $store->id, 'branch_id' => Branch::query()->where('store_id', $store->id)->value('id'), 'token_hash' => hash('sha256', 'sinov'), 'last_seen_at' => now()->subHour()]);
+        $this->send($place)->assertStatus(409)->assertJsonPath('data.reason', 'store_closed_now');
+        Log::shouldNotHaveReceived('warning');
+        $till->forceFill(['last_seen_at' => now()])->save();
+
+        // One nobody has thought of here: written down
+        $limit = $store->credit_limit;
+        $store->forceFill(['credit_limit' => '-1.00', 'debt_balance' => '5.00'])->save();
+        $this->send($place)->assertStatus(409)->assertJsonPath('data.reason', 'no_dish');
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context) => $context['place'] === $place->id && str_contains($context['refusal'], 'qabul qilmayapti'));
+        $store->forceFill(['credit_limit' => $limit, 'debt_balance' => '0.00'])->save();
+        $this->send($place)->assertOk();
+    }
+
+    public function test_a_fault_of_the_checkout_is_no_refusal(): void
+    {
+        $place = $this->approvedPlace($this->makeAgent());
+        $this->mock(CreateOrderAction::class)->shouldReceive('execute')->andThrow(new \RuntimeException('Nosoz'));
+        $this->send($place)->assertStatus(500);
+        $this->assertNull($place->refresh()->test_order_id);
     }
 
     public function test_payload_cannot_open_it(): void

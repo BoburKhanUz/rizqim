@@ -13,6 +13,7 @@ use App\Domain\Agents\Http\AgentShapes;
 use App\Domain\Agents\Models\AgentPlace;
 use App\Domain\Delivery\ZoneResolver;
 use App\Domain\Marketplace\BranchHours;
+use App\Domain\Marketplace\StoreReachability;
 use App\Domain\Marketplace\StoreSchedule;
 use App\Domain\Marketplace\WorkingBranches;
 use App\Domain\Partner\Enums\OrderAlertState;
@@ -36,6 +37,7 @@ use App\Support\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -205,6 +207,7 @@ class OpeningTest
             ->whereHas('product', fn ($product) => $product->where('store_id', $storeId)->where('status', 'active'))
             ->whereNotIn('id', BranchProductVariant::query()->select('variant_id')->where('branch_id', $branch->id)->where('is_active', false))
             ->orderBy('price')->orderBy('id')->limit(self::DISHES)->get();
+        $plain = null;
         foreach ($dishes as $dish) {
             // Enough of them for the smallest order the restaurant takes
             $quantity = max(1, (int) ceil(Money::of($store->min_order_amount)->toFloat() / Money::of($dish->price)->toFloat()));
@@ -214,7 +217,19 @@ class OpeningTest
                 ], new OpeningDoor($place));
             } catch (ValidationException) {
                 // On the stop-list, sold out or sold in the hall alone: the next one
+            } catch (\Exception $e) {
+                // The checkout says the rest of its refusals in plain words, in this very class; any other is a fault
+                if ($e::class !== \Exception::class) {
+                    throw $e;
+                }
+                $plain = $e->getMessage();
             }
+        }
+        if ($plain === StoreReachability::REFUSAL) {
+            throw new AgentRefusal(AgentReason::STORE_CLOSED_NOW);
+        }
+        if ($plain !== null) {
+            Log::warning('A test order before an opening was refused by the checkout.', ['place' => $place->id, 'store' => $storeId, 'refusal' => $plain]);
         }
 
         throw new AgentRefusal(AgentReason::NO_DISH);
