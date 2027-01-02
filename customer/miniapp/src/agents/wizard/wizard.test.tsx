@@ -137,6 +137,17 @@ describe('4: how it works', () => {
     expect(server.to('POST', '/submit')).toHaveLength(0);
   });
 
+  it('asks for the price of the delivery: empty is not free', async () => {
+    const agreed = answer<Place>('agents.place.agreed');
+    serve({ ...agreed, work: { delivery: true, pickup: false, delivery_fee: '10000', open: '09:00', close: '22:00', staff: null } });
+    openApp(`/joylar/${uuid}/4`);
+    press(await screen.findByText('Yetkazish narxi').then(() => /Yetkazish narxi/));
+    fill("So'mda, bepul bo'lsa 0", '');
+    expect(screen.getByRole('button', { name: /Yetkazish narxi/ })).toHaveTextContent('Yozing');
+    fill("So'mda, bepul bo'lsa 0", '0');
+    expect(screen.getByRole('button', { name: /Yetkazish narxi/ })).toHaveTextContent('Bepul');
+  });
+
   it('sends a whole place, and says it is sent', async () => {
     const agreed = answer<Place>('agents.place.agreed');
     const menu = [1, 2, 3].map((n) => ({ key: `d${n}`, name: `Taom ${n}`, price: '10000', category_id: 1 }));

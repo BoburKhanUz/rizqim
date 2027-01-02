@@ -54,6 +54,8 @@ describe('the draft of a place', () => {
     const nothing = change(newDraft('u1', 'Choyxona'), { kind: 'teahouse' });
     expect(missingIn(nothing, rule)).toEqual(['point', 'address', 'district', 'photo', 'consent', 'dishes', 'way', 'hours', 'staff']);
     expect(missingIn(draftOf(returned), rule)).toEqual([]);
+    const fee = (delivery_fee: string | null) => change(draftOf(returned), { work: { ...returned.work!, delivery: true, delivery_fee } });
+    expect([missingIn(fee(null), rule), missingIn(fee('0'), rule)]).toEqual([['delivery'], []]);
     for (const name of ['agents.place.draft', 'agents.place.agreed', 'agents.place.lead']) {
       const place = answer<Place>(name);
       const mine = missingIn(draftOf(place), { minDishes: 3, photo: false });

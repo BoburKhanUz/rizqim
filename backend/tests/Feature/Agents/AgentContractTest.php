@@ -112,6 +112,6 @@ class AgentContractTest extends TestCase
         Cache::flush();
         $ready->menu = [['key' => 'a', 'name' => 'Osh', 'price' => null, 'category_id' => null]];
         $ready->work = ['delivery' => true, 'pickup' => true, 'staff' => ['self' => false, 'name' => 'Dilnoza', 'phone' => null]] + $ready->work;
-        $this->assertSame(['dishes', 'dish_price', 'dish_category', 'staff'], array_column(PlacePresenter::missing($ready), 'key'));
+        $this->assertSame(['dishes', 'dish_price', 'dish_category', 'delivery', 'staff'], array_column(PlacePresenter::missing($ready), 'key'));
     }
 }

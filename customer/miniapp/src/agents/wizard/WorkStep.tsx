@@ -81,7 +81,7 @@ export function WorkStep({ draft, missing }: StepProps) {
         {wrong('way') && <p role="alert" className="mt-1.5 text-note font-semibold text-danger">Kamida bittasini tanlang.</p>}
       </section>
       <div>
-        {work.delivery && <ValueRow label="Yetkazish narxi" value={Number(work.delivery_fee ?? 0) > 0 ? sum(work.delivery_fee) : 'Bepul'} onClick={() => setOpen('fee')} />}
+        {work.delivery && <ValueRow label="Yetkazish narxi" value={!work.delivery_fee ? 'Yozing' : Number(work.delivery_fee) > 0 ? sum(work.delivery_fee) : 'Bepul'} wrong={wrong('delivery')} onClick={() => setOpen('fee')} />}
         <ValueRow label="Ish vaqti" value={work.open && work.close ? `${work.open} – ${work.close}` : 'Yozing'} wrong={wrong('hours')} onClick={() => setOpen('hours')} />
         <ValueRow label="Buyurtma kimga keladi?" value={staff ?? 'Tanlang'} wrong={wrong('staff')} onClick={() => setOpen('staff')} />
         <ValueRow label="STIR (ixtiyoriy)" value={fields.tin || 'Yozilmagan'} wrong={wrong('tin')} onClick={() => setOpen('tin')} />

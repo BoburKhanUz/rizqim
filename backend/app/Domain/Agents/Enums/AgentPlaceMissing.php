@@ -13,6 +13,7 @@ enum AgentPlaceMissing: string
     case DISHES = 'dishes';
     case DISH_PRICE = 'dish_price';
     case DISH_CATEGORY = 'dish_category';
+    case DELIVERY = 'delivery';
     case HOURS = 'hours';
     case WAY = 'way';
     case STAFF = 'staff';
@@ -28,6 +29,7 @@ enum AgentPlaceMissing: string
             self::DISHES => 'Menyuda taomlar yetarli emas',
             self::DISH_PRICE => "Narxi yo'q taom bor",
             self::DISH_CATEGORY => 'Turi tanlanmagan taom bor',
+            self::DELIVERY => 'Yetkazish narxi',
             self::HOURS => 'Ish vaqti',
             self::WAY => 'Yetkazib berish yoki olib ketish',
             self::STAFF => 'Buyurtma kimga kelishi',

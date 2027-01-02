@@ -27,6 +27,8 @@ final class PlaceReadiness
             AgentPlaceMissing::DISHES->value => count($menu) < (AgentSettings::minDishes() ?? 1),
             AgentPlaceMissing::DISH_PRICE->value => in_array(null, array_column($menu, 'price'), true),
             AgentPlaceMissing::DISH_CATEGORY->value => in_array(null, array_column($menu, 'category_id'), true),
+            // A typed 0 is free delivery; an empty fee would be one that nobody has chosen
+            AgentPlaceMissing::DELIVERY->value => ($work['delivery'] ?? false) && blank($work['delivery_fee'] ?? null),
             AgentPlaceMissing::HOURS->value => blank($work['open'] ?? null) || blank($work['close'] ?? null),
             AgentPlaceMissing::WAY->value => !($work['delivery'] ?? false) && !($work['pickup'] ?? false),
             // The office makes an account of this phone: one that is no phone is as good as none

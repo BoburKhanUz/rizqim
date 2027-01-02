@@ -163,13 +163,13 @@ export function hold(draft: Draft, sent: Parcel['sent'], wrong: string[], words:
 /** Everything typed is on the server (or there is nothing the server would take). */
 export const isSent = (draft: Draft): boolean => toSend(draft) === null;
 
-export type MissingKey = 'name' | 'kind' | 'point' | 'address' | 'district' | 'photo' | 'phone' | 'consent' | 'dishes' | 'dish_price' | 'dish_category' | 'hours' | 'way' | 'staff' | 'tin';
+export type MissingKey = 'name' | 'kind' | 'point' | 'address' | 'district' | 'photo' | 'phone' | 'consent' | 'dishes' | 'dish_price' | 'dish_category' | 'hours' | 'way' | 'delivery' | 'staff' | 'tin';
 
 export const STEP_OF: Record<MissingKey, 1 | 2 | 3 | 4> = {
   name: 1, kind: 1, point: 1, address: 1, district: 1, photo: 1,
   phone: 2, consent: 2,
   dishes: 3, dish_price: 3, dish_category: 3,
-  hours: 4, way: 4, staff: 4, tin: 4,
+  hours: 4, way: 4, delivery: 4, staff: 4, tin: 4,
 };
 
 /** What the office would send the place back for, counted here: the same list as the server's, and it works without internet. */
@@ -189,6 +189,8 @@ export function missingIn(draft: Draft, { minDishes, photo }: { minDishes: numbe
     dish_price: menu.some((dish) => dish.price === null),
     dish_category: menu.some((dish) => dish.category_id === null),
     way: !work?.delivery && !work?.pickup,
+    // A 0 somebody has typed is free; an empty one is nobody's answer
+    delivery: Boolean(work?.delivery) && !work?.delivery_fee,
     hours: !work?.open || !work.close,
     staff: !staff || (!staff.self && (!staff.name?.trim() || !isPhone(staff.phone ?? ''))),
     tin: !isTin(fields.tin),

@@ -42,7 +42,7 @@ class PlaceStepsTest extends TestCase
             'application_id' => $this->makeApplication(source: $source)->id, 'name' => 'Baraka', 'kind' => 'cafe', 'lat' => 41.2, 'lng' => 69.2, 'address' => "Bog' ko'chasi, 1", 'district_id' => $this->district->id,
             'owner_name' => 'Salim aka', 'owner_phone' => '+998935550077', 'photo_path' => 'x.jpg', 'photo_at' => now(), 'consent_at' => now(), 'tin' => '301234567',
             'menu' => [['key' => 'a', 'name' => 'Osh', 'price' => '30000.00', 'category_id' => $category->id]],
-            'work' => ['delivery' => true, 'pickup' => false, 'delivery_fee' => null, 'open' => '09:00', 'close' => '21:00', 'staff' => ['self' => true, 'name' => null, 'phone' => null]], ...$with,
+            'work' => ['delivery' => true, 'pickup' => false, 'delivery_fee' => '0.00', 'open' => '09:00', 'close' => '21:00', 'staff' => ['self' => true, 'name' => null, 'phone' => null]], ...$with,
         ]);
     }
 
@@ -79,6 +79,18 @@ class PlaceStepsTest extends TestCase
         $this->assertSame(StoreApplicationStage::APPLICATION, $place->application->refresh()->stage);
 
         $this->assertContains('consent', array_column($this->act($this->makePlace($this->agent), 'submit')->assertStatus(422)->json('data.missing'), 'key'));
+    }
+
+    /** An empty fee would open a restaurant that delivers for nothing; a 0 that was typed is free delivery (test above). */
+    public function test_a_place_that_delivers_says_for_how_much(): void
+    {
+        $place = $this->ready();
+        $place->update(['work' => ['delivery_fee' => null] + $place->work]);
+        $answer = $this->act($place, 'submit')->assertStatus(422);
+        $this->assertSame([['key' => 'delivery', 'label' => 'Yetkazish narxi']], $answer->json('data.missing'));
+        // Nobody asks where nothing is delivered
+        $place->update(['work' => ['delivery' => false, 'pickup' => true] + $place->work]);
+        $this->act($place, 'submit')->assertOk();
     }
 
     public function test_a_returned_place_is_sent_again(): void

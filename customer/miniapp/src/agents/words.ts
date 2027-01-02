@@ -109,6 +109,7 @@ export const MISSING: Record<MissingKey, string> = {
   dish_price: "Narxi yo'q taom bor",
   dish_category: 'Turi tanlanmagan taom bor',
   way: 'Yetkazib berish yoki olib ketish',
+  delivery: 'Yetkazish narxi',
   hours: 'Ish vaqti',
   staff: 'Buyurtma kimga kelishi',
   tin: "STIR 9 ta raqamdan iborat bo'ladi",
