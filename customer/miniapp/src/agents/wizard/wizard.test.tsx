@@ -56,6 +56,16 @@ describe('1: about the place', () => {
   });
 });
 
+it('the office is told where the phone was and how exactly it knew', async () => {
+  Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: (say: (at: object) => void) => say({ coords: { latitude: 41.3, longitude: 69.2, accuracy: 18.6 } }) } });
+  serve(placeWith('agents.place.draft', { lat: null, lng: null }));
+  server.answers['GET /geocode/reverse'] = { address: 'Namuna', district: null };
+  openApp(`/joylar/${uuid}/1`);
+  await waitFor(() => expect(server.to('PUT', uuid)[0]?.body).toMatchObject({ point: { lat: 41.3, lng: 69.2, seen_lat: 41.3, seen_lng: 69.2, seen_accuracy_m: 19 } }), { timeout: 2_000 });
+  expect(Object.keys((server.to('PUT', uuid)[0].body as { point: object }).point)).toHaveLength(5);
+  Reflect.deleteProperty(navigator, 'geolocation');
+});
+
 describe("2: the restaurant's owner says yes", () => {
   it('asks for a whole number, sends the code, and takes its six digits', async () => {
     serve(placeWith('agents.place.draft', { owner_phone: null }));
@@ -126,6 +136,17 @@ describe('3: the menu', () => {
     press("Menyudan o'chirish");
     expect(fields().menu).toHaveLength(1);
   });
+});
+
+it('a dish being changed here while another phone took it out is not lost', async () => {
+  const osh = { key: 'a', name: 'Osh', price: '45000.00', category_id: 1 };
+  serve(placeWith('agents.place.draft', { menu: [osh] }));
+  openApp(`/joylar/${uuid}/3`);
+  press(await screen.findByRole('button', { name: /^Osh/ }).then(() => /^Osh/));
+  act(() => edit(uuid, { menu: [] }));
+  fill("Narxi, so'm", '50000');
+  press('Saqlash');
+  expect(fields().menu).toMatchObject([{ key: 'a', name: 'Osh', price: '50000' }]);
 });
 
 describe('4: how it works', () => {

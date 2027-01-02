@@ -8,6 +8,8 @@ export interface Point {
   /** Where the phone itself was; missing when it did not say. */
   seen_lat?: number | null;
   seen_lng?: number | null;
+  /** How exactly the phone knew it, in metres. */
+  seen_accuracy_m?: number | null;
 }
 
 export interface Fields {
@@ -98,6 +100,22 @@ export function change(draft: Draft, changes: Partial<Fields>): Draft {
   return { ...draft, fields: { ...draft.fields, ...changes }, dirty, stamp, refused: undefined };
 }
 
+const plainName = (dish: Dish) => dish.name.trim().toLowerCase();
+
+/** `was`: the menu both phones began with. What was done to a dish here wins; the other dishes are as the other phone left them. */
+function joinMenus(was: Dish[], mine: Dish[], theirs: Dish[]): Dish[] {
+  const of = (menu: Dish[], dish: Dish) => menu.find(({ key }) => key === dish.key);
+  const untouched = (dish: Dish) => {
+    const before = of(was, dish);
+    return before !== undefined && before.name === dish.name && Number(before.price) === Number(dish.price) && before.category_id === dish.category_id;
+  };
+  const edited = mine.filter((dish) => !untouched(dish));
+  return [
+    ...mine.flatMap((dish) => (untouched(dish) ? (of(theirs, dish) ?? []) : dish)),
+    ...theirs.filter((dish) => !of(was, dish) && !edited.some((own) => own.key === dish.key || plainName(own) === plainName(dish))),
+  ];
+}
+
 /** The server's newer state comes in; what was changed here and not sent stays as it is here. */
 export function receive(draft: Draft, place: Place, sent: Partial<Record<FieldName, number>> = {}): Draft {
   const theirs = fieldsOf(place);
@@ -108,6 +126,8 @@ export function receive(draft: Draft, place: Place, sent: Partial<Record<FieldNa
     if (stamp !== undefined && stamp !== sent[name]) dirty[name] = stamp;
     else (fields as Record<FieldName, unknown>)[name] = theirs[name];
   }
+  // Unless the answer is to a menu of this very phone
+  if (dirty.menu !== undefined && sent.menu === undefined) fields.menu = joinMenus(draft.place?.menu ?? [], fields.menu, theirs.menu);
   return { ...draft, version: place.version, place, fields, dirty };
 }
 

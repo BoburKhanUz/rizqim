@@ -72,4 +72,25 @@ describe('the draft of a place', () => {
     expect(missingIn(work('0'), rule)).toEqual([]);
     expect(missingIn(work(null, false), rule)).toEqual([]);
   });
+
+  it('joins the menus of two phones by the dish: what was done here wins, what the other did stays', () => {
+    const dish = (key: string, name: string, price = '1000') => ({ key, name, price, category_id: 1 });
+    const was = { ...returned, menu: [dish('a', 'Osh'), dish('b', 'Somsa'), dish('c', 'Non'), dish('d', 'Choy')] };
+    // Here: Osh is dearer, Somsa is taken out, Norin and Manti are new
+    let draft = change(draftOf(was), { menu: [dish('a', 'Osh', '2000'), dish('c', 'Non'), dish('d', 'Choy'), dish('m', 'Manti', '7000'), dish('n', 'Norin')] });
+    // There: another price of Osh, Non by another name, Choy taken out, Manti of its own, Shurva new
+    const theirs = { ...was, version: 9, menu: [dish('a', 'Osh', '3000'), dish('b', 'Somsa'), dish('c', 'Patir'), dish('x', 'manti ', '9000'), dish('s', 'Shurva')] };
+    draft = receive(draft, theirs);
+    expect(draft.fields.menu.map(({ key, name, price }) => `${key} ${name} ${price}`)).toEqual(['a Osh 2000', 'c Patir 1000', 'm Manti 7000', 'n Norin 1000', 's Shurva 1000']);
+    expect(toSend(draft)?.body).toMatchObject({ version: 9, menu: draft.fields.menu });
+  });
+
+  it('the answer to an earlier sending of the menu brings back nothing taken out since', () => {
+    const dish = (key: string) => ({ key, name: key, price: '1000', category_id: 1 });
+    let draft = change(draftOf({ ...returned, menu: [] }), { menu: [dish('a'), dish('b')] });
+    const { sent } = toSend(draft)!;
+    draft = change(draft, { menu: [dish('b')] });
+    draft = receive(draft, { ...returned, version: 9, menu: [dish('a'), dish('b')] }, sent);
+    expect(draft.fields.menu.map(({ key }) => key)).toEqual(['b']);
+  });
 });
