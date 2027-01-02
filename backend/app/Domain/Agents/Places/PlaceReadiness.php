@@ -26,7 +26,8 @@ final class PlaceReadiness
             AgentPlaceMissing::ADDRESS->value => blank($place->address),
             AgentPlaceMissing::DISTRICT->value => $place->district_id === null,
             AgentPlaceMissing::PHOTO->value => $place->photo_path === null,
-            AgentPlaceMissing::CONSENT->value => $place->consent_at === null,
+            // Nor of an owner who has deleted their account since (AccountEraser)
+            AgentPlaceMissing::CONSENT->value => $place->consent_at === null || $place->owner_phone === null,
             AgentPlaceMissing::DISHES->value => count($menu) < (AgentSettings::minDishes() ?? 1),
             AgentPlaceMissing::DISH_PRICE->value => in_array(null, array_column($menu, 'price'), true),
             AgentPlaceMissing::DISH_CATEGORY->value => in_array(null, array_column($menu, 'category_id'), true),

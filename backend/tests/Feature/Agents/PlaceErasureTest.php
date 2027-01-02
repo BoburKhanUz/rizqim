@@ -50,5 +50,11 @@ class PlaceErasureTest extends TestCase
             $this->approve($place, $session)->assertStatus(422)->assertJsonPath('code', 'incomplete');
         }
         $this->assertFalse($this->adminJson('GET', "/agent-places/{$work->uuid}", $session)->json('data.facts.staff.ok'));
+
+        // Given back, it names whom to ask anew, and is not sent without them
+        $this->adminJson('POST', "/agent-places/{$owns->uuid}/return", $session, ['reason' => "Restoran egasi hisobini o'chirgan"])->assertOk();
+        $back = $this->agentJson($agent, 'GET', "places/{$owns->uuid}")->assertOk();
+        $this->assertContains('consent', array_column($back->json('data.missing'), 'key'));
+        $this->agentJson($agent, 'POST', "places/{$owns->uuid}/submit")->assertStatus(422)->assertJsonPath('data.reason', 'incomplete');
     }
 }

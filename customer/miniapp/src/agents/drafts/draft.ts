@@ -144,7 +144,7 @@ function ready(name: FieldName, fields: Fields): boolean {
 }
 
 /** The owner's yes: it was given for one phone number, and ends with it. */
-export const isAgreed = ({ place, fields }: Draft): boolean => Boolean(place?.consent.given_at) && (place?.owner_phone ?? '') === fields.owner_phone;
+export const isAgreed = ({ place, fields }: Draft): boolean => Boolean(place?.consent.given_at && place.owner_phone) && place?.owner_phone === fields.owner_phone;
 
 const orNull = (text: string): string | null => text.trim() || null;
 

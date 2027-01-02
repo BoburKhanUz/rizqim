@@ -61,6 +61,11 @@ describe('the draft of a place', () => {
     }
   });
 
+  it('asks anew when the owner who agreed is no longer written', () => {
+    const draft = draftOf({ ...returned, owner_phone: null, owner_name: null });
+    expect(missingIn(draft, rule)).toEqual(['consent']);
+  });
+
   it("keeps the server's word on a staff phone that is an agent's until another is typed", () => {
     const work = { ...returned.work!, staff: { self: false, name: 'Dilnoza', phone: '+998935550022' } };
     const draft = draftOf({ ...returned, work, missing: [{ key: 'staff_phone', label: '' }] });
