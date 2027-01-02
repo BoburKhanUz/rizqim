@@ -32,6 +32,8 @@ return [
             'phone' => ['minute' => 1, 'hour' => 3, 'day' => 5],
             'agent' => ['hour' => 10, 'day' => 30],
             'place' => 6,
+            // Every "Kod yuborish" of a day, sent or refused: what is said of a phone is no directory of phones
+            'tries' => ['agent' => 60, 'place' => 20],
             'resend_seconds' => 30,
             // After "Bu men emasman" no message of any agent goes to the phone
             'denied_days' => 30,

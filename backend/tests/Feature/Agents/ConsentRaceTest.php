@@ -38,7 +38,7 @@ class ConsentRaceTest extends TestCase
         parent::setUp();
         $this->setUpRaces(fn () => $this->setUpAgents());
         $this->phone = '+99893' . random_int(1_000_000, 9_999_999);
-        config(['agents.limits.consent' => ['phone' => ['minute' => 2, 'hour' => 3, 'day' => 3], 'agent' => ['hour' => 9, 'day' => 9], 'place' => 9, 'resend_seconds' => 1, 'denied_days' => 2]]);
+        config(['agents.limits.consent' => ['phone' => ['minute' => 2, 'hour' => 3, 'day' => 3], 'agent' => ['hour' => 9, 'day' => 9], 'place' => 9, 'tries' => ['agent' => 9, 'place' => 9], 'resend_seconds' => 1, 'denied_days' => 2]]);
     }
 
     protected function tearDown(): void
@@ -62,7 +62,7 @@ class ConsentRaceTest extends TestCase
 
     private function draft(): AgentPlace
     {
-        return $this->makePlace($this->makeAgent(), ['owner_phone' => $this->phone, 'district_id' => $this->district->id]);
+        return $this->makePlace($this->makeAgent(), ['owner_phone' => $this->phone, 'consent_asked_at' => now(), 'district_id' => $this->district->id]);
     }
 
     /** Both have a code of the owner and type it at once: one of them has the restaurant, the other is told so. */
@@ -194,7 +194,7 @@ class ConsentRaceTest extends TestCase
     {
         $agent = $this->makeAgent();
         $to = $this->makeAgent();
-        $with = ['owner_phone' => $this->phone, 'district_id' => $this->district->id];
+        $with = ['owner_phone' => $this->phone, 'consent_asked_at' => now(), 'district_id' => $this->district->id];
         $old = $this->makePlace($agent, [...$with, 'consent_at' => now()->subDay(), 'reserved_until' => now()->subMinute()]);
         $new = $this->makePlace($agent, $with);
         app(PhoneOtpService::class)->keep($this->phone, $code = PhoneOtpService::newCode(), $new->consentPurpose());

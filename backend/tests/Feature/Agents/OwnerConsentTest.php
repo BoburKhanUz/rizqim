@@ -229,7 +229,6 @@ class OwnerConsentTest extends TestCase
         foreach ([$this->agent, $this->makeAgent(), $blocked] as $one) {
             $this->place->update(['owner_phone' => $one->phone]);
             AgentContract::assertAnswers('agents.consent_send.422.own_phone', $this->ask());
-            $this->tell('123456')->assertJsonPath('data.reason', 'own_phone');
         }
         User::factory()->create(['role' => UserRole::OWNER, 'phone' => '+998935550066']);
         $this->place->update(['owner_phone' => '+998935550066']);

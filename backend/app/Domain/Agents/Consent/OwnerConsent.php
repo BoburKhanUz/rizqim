@@ -61,10 +61,8 @@ class OwnerConsent
             if ($place->consent_at !== null) {
                 throw new AgentRefusal(AgentReason::ALREADY_AGREED);
             }
+            self::try($agent, $place);
             $phone = self::freePhone($place);
-            if (self::denied($phone)) {
-                throw new AgentRefusal(AgentReason::TOO_MANY_CODES, ['retry_in' => null]);
-            }
             $counted = self::count($agent, $place, $phone, $channel);
 
             $text = ConsentText::of($place->name, (string) $agent->user->name, $this->commission);
@@ -102,6 +100,10 @@ class OwnerConsent
             if ($place->consent_at !== null) {
                 // The answer was lost: what they ask for is done
                 return $place;
+            }
+            if ($place->consent_asked_at === null) {
+                // Nothing went to this phone, and nothing is said of it: that takes a try of send()
+                throw new AgentRefusal(AgentReason::CODE_EXPIRED);
             }
             $phone = self::freePhone($place);
             try {
@@ -194,7 +196,7 @@ class OwnerConsent
     /**
      * One more code, if everybody's limits have room: the phone's own, whichever agents ask, the agent's and the place's. The
      * minute is counted for each channel, so that an SMS may follow half a minute after a first code whichever way that one went,
-     * and the refusal says nothing about it.
+     * and the refusal says nothing about it. Nor does it say that somebody there has said no: their phone has no code left today.
      *
      * @return list<string> what was counted
      *
@@ -204,16 +206,41 @@ class OwnerConsent
     {
         $limits = (array) config('agents.limits.consent');
         $holder = 'agents:consent:phone:' . PhoneOtpService::phoneKey($phone);
-        $counted = [];
-        foreach ([
+        return self::hit([
             ["{$holder}:gap", 1, (int) $limits['resend_seconds']],
             ["{$holder}:minute:{$channel->value}", (int) $limits['phone']['minute'], 60],
             ["{$holder}:hour", (int) $limits['phone']['hour'], 3600],
-            ["{$holder}:day", (int) $limits['phone']['day'], 86400],
+            ["{$holder}:day", self::denied($phone) ? 0 : (int) $limits['phone']['day'], 86400],
             ["agents:consent:agent:{$agent->id}:hour", (int) $limits['agent']['hour'], 3600],
             ["agents:consent:agent:{$agent->id}:day", (int) $limits['agent']['day'], 86400],
             ["agents:consent:place:{$place->id}", (int) $limits['place'], self::PLACE_SECONDS],
-        ] as [$key, $most, $seconds]) {
+        ]);
+    }
+
+    /**
+     * Before any word about the phone, whatever the word is: each tells the agent something about its holder.
+     *
+     * @throws AgentRefusal too_many_codes
+     */
+    private static function try(Agent $agent, AgentPlace $place): void
+    {
+        $limits = (array) config('agents.limits.consent.tries');
+        self::hit([
+            ["agents:consent:tries:place:{$place->id}", (int) $limits['place'], 86400],
+            ["agents:consent:tries:agent:{$agent->id}", (int) $limits['agent'], 86400],
+        ]);
+    }
+
+    /**
+     * @param  list<array{string, int, int}>  $limits  key, how many, in how many seconds
+     * @return list<string> what was counted
+     *
+     * @throws AgentRefusal too_many_codes, and nothing is counted
+     */
+    private static function hit(array $limits): array
+    {
+        $counted = [];
+        foreach ($limits as [$key, $most, $seconds]) {
             $counted[] = $key;
             // An atomic increment: requests side by side do not go past it either
             if (RateLimiter::hit($key, $seconds) > $most) {
