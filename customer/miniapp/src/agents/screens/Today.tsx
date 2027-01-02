@@ -36,8 +36,8 @@ function First({ item, spot }: { item: Item; spot: Spot | null }) {
       <Link to={item.to} className="flex items-center gap-3">
         <Picture src={pictureOf(item.kind)} size={52} />
         <span className="min-w-0 flex-1">
-          <b className="block text-press leading-5.75 font-extrabold break-words">{item.name}</b>
-          <span className={`line-clamp-3 text-note leading-4.75 ${item.bad ? 'font-bold text-danger' : 'text-fg-muted'}`}>{item.note}</span>
+          <b className="block text-press leading-[1.35] font-extrabold break-words">{item.name}</b>
+          <span className={`line-clamp-3 text-note leading-[1.36] ${item.bad ? 'font-bold text-danger' : 'text-fg-muted'}`}>{item.note}</span>
         </span>
         {way && <span className="text-note font-bold text-fg-muted">{way}</span>}
       </Link>
@@ -63,7 +63,7 @@ const Nothing = ({ visited }: { visited: number }) => (
   <div className="flex flex-col items-center px-3 pt-11.5 pb-4 text-center">
     <img src={plate} alt="" className="size-47.5 object-contain" />
     <h2 className="mt-6 text-step font-extrabold">{visited > 0 ? 'Bugungi ishlar tugadi' : "Bugun boradigan joy yo'q"}</h2>
-    <p className="mt-2 text-item leading-6 text-fg-muted">
+    <p className="mt-2 text-item leading-[1.5] text-fg-muted">
       {visited > 0 ? `${visited} ta joyga bordingiz. Vaqtingiz bo'lsa, yaqin atrofdan yangi joy toping.` : "Yaqin atrofdan restoran topib, RIZQIM'ga ulang."}
     </p>
   </div>

@@ -19,8 +19,8 @@ function Check({ done, title, note, side, onClick }: { done: boolean; title: str
     <>
       <span className={cx('grid size-7.5 shrink-0 place-items-center rounded-[10px] border-2', done ? 'border-success bg-success text-on-success' : 'border-edge bg-page')}>{done && <Icon name="ok" size={18} width={3} />}</span>
       <span className="min-w-0 flex-1 text-left">
-        <b className="block text-item leading-5.25 font-bold">{title}</b>
-        <span className="block text-note leading-4.75 text-fg-muted">{note}</span>
+        <b className="block text-item leading-[1.31] font-bold">{title}</b>
+        <span className="block text-note leading-[1.36] text-fg-muted">{note}</span>
       </span>
     </>
   );

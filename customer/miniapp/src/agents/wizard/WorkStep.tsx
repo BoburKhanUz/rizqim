@@ -16,7 +16,7 @@ const USUAL: Work = { delivery: true, pickup: true, delivery_fee: '10000', open:
 const Way = ({ on, title, note, onClick }: { on: boolean; title: string; note: string; onClick: () => void }) => (
   <button type="button" aria-pressed={on} onClick={onClick} className={cx('flex-1 rounded-button border-2 p-3.5 text-left', on ? 'border-action bg-page' : 'border-transparent bg-soft')}>
     <b className="block text-item font-extrabold">{title}</b>
-    <span className="block text-note leading-4.75 text-fg-muted">{note}</span>
+    <span className="block text-note leading-[1.36] text-fg-muted">{note}</span>
   </button>
 );
 
@@ -74,7 +74,7 @@ export function WorkStep({ draft, missing }: StepProps) {
     >
       <section>
         <Label>Kim yetkazadi?</Label>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Way on={work.delivery} title="O'zi yetkazadi" note="Kuryeri bor" onClick={() => set({ delivery: !work.delivery })} />
           <Way on={work.pickup} title="Olib ketish" note="Mijoz o'zi keladi" onClick={() => set({ pickup: !work.pickup })} />
         </div>

@@ -64,7 +64,7 @@ export function MenuStep({ draft }: StepProps) {
         <div>
           {bad.map((it) => (
             <div key={it.key} className="my-1.5 flex min-h-17 items-center gap-3 rounded-button bg-sun py-2.5 pr-2.5 pl-3.5 text-on-sun">
-              <span className="min-w-0 flex-1 text-item leading-5.25 font-bold break-words">
+              <span className="min-w-0 flex-1 text-item leading-[1.31] font-bold break-words">
                 {it.name}
                 <span className="block text-note font-semibold">{it.price === null ? 'Narxi yozilmagan' : 'Turi tanlanmagan'}</span>
               </span>
@@ -73,7 +73,7 @@ export function MenuStep({ draft }: StepProps) {
           ))}
           {shown.map((it, place) => (
             <button key={it.key} type="button" onClick={() => open(it)} className={cx('flex min-h-13.25 w-full items-center gap-3 py-2 text-left', (place < shown.length - 1 || hidden > 0) && 'border-b border-line')}>
-              <span className="min-w-0 flex-1 text-item leading-5.25 font-bold break-words">{it.name}</span>
+              <span className="min-w-0 flex-1 text-item leading-[1.31] font-bold break-words">{it.name}</span>
               <b className="text-item font-bold">{sum(it.price)}</b>
             </button>
           ))}

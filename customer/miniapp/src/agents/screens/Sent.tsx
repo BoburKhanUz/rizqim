@@ -19,7 +19,7 @@ function Mark({ title, note, state, last }: { title: string; note: ReactNode; st
         {!last && <span className="min-h-4.5 w-0.5 flex-1 bg-line" />}
       </span>
       <span className="min-w-0 flex-1 pb-3.5">
-        <b className="block text-item leading-6.75 font-extrabold">{title}</b>
+        <b className="block text-item leading-[1.69] font-extrabold">{title}</b>
         <span className="block text-note text-fg-muted">{note}</span>
       </span>
     </li>

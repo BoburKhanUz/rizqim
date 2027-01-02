@@ -221,6 +221,7 @@ export async function addDish(page: Page, name: string, price: string, category 
   await sheet.getByLabel('Nomi').fill(name)
   await sheet.getByLabel("Narxi, so'm").fill(price)
   await sheet.getByRole('button', { name: category }).click()
+  await page.waitForTimeout(750) // as press()
   await sheet.getByRole('button', { name: 'Saqlash va yana' }).click()
   await expect(sheet.getByLabel('Nomi')).toHaveValue('')
 }

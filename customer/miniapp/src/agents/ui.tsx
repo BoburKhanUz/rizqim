@@ -81,7 +81,7 @@ const TABS = [
 const Tabs = () => (
   <nav aria-label="Bo'limlar" className="flex min-h-18 border-t border-line bg-page pb-[var(--rz-inset-bottom)]">
     {TABS.map(({ to, icon, label }) => (
-      <NavLink key={to} to={to} end replace className={({ isActive }) => cx('flex flex-1 flex-col items-center gap-1 pt-2.25 pb-3.5 text-footnote leading-4', isActive ? 'font-extrabold text-tab-on' : 'font-semibold text-fg-muted [&>svg]:text-tab-off')}>
+      <NavLink key={to} to={to} end replace className={({ isActive }) => cx('flex flex-1 flex-col items-center gap-1 pt-2.25 pb-3.5 text-footnote leading-[1.23]', isActive ? 'font-extrabold text-tab-on' : 'font-semibold text-fg-muted [&>svg]:text-tab-off')}>
         <TabIcon name={icon} />
         {label}
       </NavLink>
@@ -182,7 +182,7 @@ export const Picture = ({ src, size = 48, ground = 'bg-soft' }: { src: string; s
 const TONES: Record<Tone, string> = { sun: 'bg-sun text-on-sun', bad: 'bg-danger-soft text-danger-soft-fg', good: 'bg-success-soft text-success-soft-fg', quiet: 'bg-quiet text-fg' };
 
 export const Tag = ({ tone = 'quiet', children }: { tone?: Tone; children: ReactNode }) => (
-  <span className={cx('shrink-0 rounded-[9px] px-2.25 py-0.75 text-caption leading-4.25 font-bold', TONES[tone])}>{children}</span>
+  <span className={cx('shrink-0 rounded-[9px] px-2.25 py-0.75 text-caption leading-[1.42] font-bold', TONES[tone])}>{children}</span>
 );
 
 interface RowProps {
@@ -201,7 +201,7 @@ export function ListRow({ picture, title, note, side, to, last }: RowProps) {
       {picture && <Picture src={picture} />}
       <span className="min-w-0 flex-1">
         <b className="block text-item font-bold break-words">{title}</b>
-        {note && <span className={cx('text-note leading-4.75 text-fg-muted', typeof note === 'string' ? 'line-clamp-2' : 'block')}>{note}</span>}
+        {note && <span className={cx('text-note leading-[1.36] text-fg-muted', typeof note === 'string' ? 'line-clamp-2' : 'block')}>{note}</span>}
       </span>
       {side}
     </>
@@ -212,14 +212,16 @@ export function ListRow({ picture, title, note, side, to, last }: RowProps) {
 /** A setting on one line: its name, its value, and a press to change it. */
 export const ValueRow = ({ label, value, wrong, onClick }: { label: string; value: string; wrong?: boolean; onClick: () => void }) => (
   <button type="button" onClick={onClick} className="flex min-h-13.25 w-full items-center gap-2.5 border-b border-line py-2 text-left">
-    <span className="flex-1 text-item">{label}</span>
-    <b className={cx('text-right text-item font-extrabold', wrong && 'text-danger')}>{value}</b>
+    <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5">
+      <span className="min-w-[min-content] flex-1 text-item">{label}</span>
+      <b className={cx('text-item font-extrabold', wrong && 'text-danger')}>{value}</b>
+    </span>
     <Icon name="right" size={18} className="text-fg-muted" />
   </button>
 );
 
 export const Sun = ({ title, children, side }: { title?: ReactNode; children?: ReactNode; side?: ReactNode }) => (
-  <section className="flex items-center gap-3 rounded-button bg-sun p-3.5 text-lead leading-5.5 text-on-sun">
+  <section className="flex items-center gap-3 rounded-button bg-sun p-3.5 text-lead leading-[1.47] text-on-sun">
     <div className="min-w-0 flex-1 break-words">
       {title && <b className="block font-extrabold">{title}</b>}
       {children}
@@ -262,9 +264,9 @@ const FIELD = 'flex min-h-13 items-center gap-2.5 rounded-field border-2 bg-soft
 
 export const Label = ({ htmlFor, children }: { htmlFor?: string; children: ReactNode }) =>
   htmlFor ? (
-    <label htmlFor={htmlFor} className="mb-1.5 block text-note leading-4.5 font-bold">{children}</label>
+    <label htmlFor={htmlFor} className="mb-1.5 block text-note leading-[1.29] font-bold">{children}</label>
   ) : (
-    <div className="mb-2 text-note leading-4.5 font-bold">{children}</div>
+    <div className="mb-2 text-note leading-[1.29] font-bold">{children}</div>
   );
 
 type TypedProps = Omit<ComponentProps<'input'>, 'className' | 'prefix' | 'id'> & { label: string; wrong?: string | null; prefix?: string; side?: ReactNode };
@@ -286,7 +288,7 @@ export function TextField({ label, wrong, prefix, side, ...input }: TypedProps) 
         />
         {side}
       </div>
-      {wrong && <p id={`${id}-wrong`} className="mt-1.5 text-note font-semibold text-danger">{wrong}</p>}
+      {wrong && <p id={`${id}-wrong`} role="alert" className="mt-1.5 text-note font-semibold text-danger">{wrong}</p>}
     </div>
   );
 }
@@ -302,7 +304,7 @@ export function SelectField({ label, wrong, children, ...select }: Omit<Componen
         </select>
         <Icon name="right" size={18} className="pointer-events-none absolute right-3.5 rotate-90 text-fg-muted" />
       </div>
-      {wrong && <p className="mt-1.5 text-note font-semibold text-danger">{wrong}</p>}
+      {wrong && <p role="alert" className="mt-1.5 text-note font-semibold text-danger">{wrong}</p>}
     </div>
   );
 }

@@ -13,8 +13,8 @@ const NIGHT = 'rounded-photo border border-night-line bg-night text-on-night';
 const Big = ({ to, icon, title, note, look }: { to: string; icon: IconName; title: string; note: string; look: string }) => (
   <Link to={to} className={cx('flex min-h-37 flex-1 flex-col rounded-photo p-4', look)}>
     <Icon name={icon} size={26} />
-    <b className="mt-auto pt-2 text-press leading-5.5 font-extrabold">{title}</b>
-    <span className="mt-1 text-note leading-4.75">{note}</span>
+    <b className="mt-auto pt-2 text-press leading-[1.29] font-extrabold">{title}</b>
+    <span className="mt-1 text-note leading-[1.36]">{note}</span>
   </Link>
 );
 
@@ -24,7 +24,7 @@ const Question = ({ title, note, children, last }: { title: string; note: string
     <summary className="flex cursor-pointer list-none items-center gap-3 py-3 [&::-webkit-details-marker]:hidden">
       <span className="min-w-0 flex-1">
         <b className="block text-item font-bold">{title}</b>
-        <span className="block text-note leading-4.75 text-fg-muted">{note}</span>
+        <span className="block text-note leading-[1.36] text-fg-muted">{note}</span>
       </span>
       <Icon name="right" size={20} className="text-fg-muted transition-transform group-open:rotate-90" />
     </summary>
@@ -51,7 +51,7 @@ export function Help() {
   ) : undefined;
   return (
     <Screen title="Yordam" foot={foot}>
-      <div className="flex gap-2.5">
+      <div className="flex flex-wrap gap-2.5">
         <Big to="/yordam/gap" icon="message" title="Nima deyish kerak" note="1 daqiqalik gap va javoblar" look={NIGHT} />
         <Big to="/yordam/hisob" icon="sum" title="Hisoblab ko'rsatish" note="Restoran egasi bilan birga" look="bg-sun text-on-sun" />
       </div>
@@ -81,7 +81,7 @@ export function Pitch() {
     <Screen title="Nima deyish kerak" back="/yordam" gap="gap-2.5" foot={<MainButton icon="sum" to="/yordam/hisob">Hisoblab ko'rsatish</MainButton>}>
       <section className={cx(NIGHT, 'px-4.5 py-4')}>
         <h2 className="text-note text-night-muted">1 daqiqalik gap</h2>
-        <p className="mt-2 text-press leading-6.5 font-semibold">
+        <p className="mt-2 text-press leading-[1.53] font-semibold">
           Assalomu alaykum, men RIZQIM'danman. Mijozlar Telegram orqali taom buyurtma qiladi, buyurtma to'g'ri sizning telefoningizga tushadi. Ulanish bepul. Buyurtma bo'lsa, taom narxidan {own} olamiz, bo'lmasa hech narsa to'lamaysiz. Menyuni o'zim kiritib beraman.
         </p>
       </section>

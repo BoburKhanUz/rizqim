@@ -11,7 +11,7 @@ import { useMe } from '../session';
 import { Failed, ListRow, MainButton, Part, Picture, Screen, Sheet, SmallButton, Sun, Tag, TextButton, TextField, Wrong } from '../ui';
 import { dayText, pictureOf, STEP_TONE, untilText } from '../words';
 
-const TILE = 'flex min-h-18 flex-1 flex-col items-center justify-center gap-1.5 rounded-button bg-soft px-2 py-2 text-center text-note leading-4.5 font-bold';
+const TILE = 'flex min-h-18 flex-1 flex-col items-center justify-center gap-1.5 rounded-button bg-soft px-2 py-2 text-center text-note leading-[1.29] font-bold';
 
 const Tile = ({ icon, href, onClick, children }: { icon: IconName; href?: string; onClick?: () => void; children: ReactNode }) => {
   const inside = <><Icon name={icon} />{children}</>;
@@ -114,7 +114,7 @@ export function PlacePage() {
         <button type="button" disabled={place.pos_wanted || busy !== null} onClick={() => void act('pos-wanted')} className="flex items-center gap-3 rounded-button border border-line p-3.5 text-left">
           <Icon name="pos" size={24} />
           <span className="min-w-0 flex-1">
-            <b className="block text-item leading-5.25 font-bold">{place.pos_wanted ? "RIZQIM POS so'raldi" : 'RIZQIM POS kerakmi?'}</b>
+            <b className="block text-item leading-[1.31] font-bold">{place.pos_wanted ? "RIZQIM POS so'raldi" : 'RIZQIM POS kerakmi?'}</b>
             <span className="block text-note text-fg-muted">{place.pos_wanted ? "RIZQIM restoran bilan bog'lanadi" : "Qiziqsa belgilang, RIZQIM bog'lanadi"}</span>
           </span>
           <Icon name={place.pos_wanted ? 'ok' : 'right'} size={20} className="text-fg-muted" />

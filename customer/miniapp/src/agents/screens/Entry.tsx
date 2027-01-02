@@ -48,7 +48,7 @@ const Page = ({ title = 'RIZQIM Agents', foot, children }: { title?: string; foo
     <div className="flex flex-1 flex-col items-center px-7 pt-[clamp(32px,12.8dvh,108px)] text-center">
       <img src={storefront} alt="" className="h-auto w-75 max-w-full" />
       <h1 className="mt-8.5 text-[32px] leading-9.5 font-extrabold tracking-[-0.6px]">{title}</h1>
-      <div className="mt-3 text-press leading-6.25 text-fg-muted">{children}</div>
+      <div className="mt-3 text-press leading-[1.47] text-fg-muted">{children}</div>
     </div>
     <div className="sticky bottom-0 bg-page px-4 pt-3 pb-[calc(var(--rz-inset-bottom)+24px)]">{foot}</div>
   </main>
