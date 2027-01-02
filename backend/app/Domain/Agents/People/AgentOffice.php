@@ -212,7 +212,8 @@ final class AgentOffice
     }
 
     /**
-     * Nobody is given the restaurant they own or work at: the phones written there, and the accounts of the store it has become.
+     * Nobody is given the restaurant they own or work at: the phones written there, and the accounts of the store it has become,
+     * by phone and by Telegram too, for its manager may be known by their customer's account alone.
      *
      * @param  array<?string>  $phones
      * @param  array<?int>  $stores
@@ -221,9 +222,11 @@ final class AgentOffice
      */
     private static function notTheirs(Agent $agent, array $phones, array $stores = []): void
     {
-        $phones = array_values(array_filter(array_map(ApplicationPipeline::normalizePhone(...), array_filter($phones))));
+        $stores = array_filter($stores);
+        $staff = $stores === [] ? collect() : User::query()->whereIn('store_id', $stores)->get(['phone', 'telegram_id']);
+        $phones = array_values(array_filter(array_map(ApplicationPipeline::normalizePhone(...), array_filter([...$phones, ...$staff->pluck('phone')]))));
         $theirs = User::query()->where(fn ($query) => $query->where('phone', $agent->phone)->orWhere('telegram_id', (string) $agent->telegram_id))
-            ->where(fn ($query) => $query->whereIn('phone', $phones)->orWhereIn('store_id', array_filter($stores)))->exists();
+            ->where(fn ($query) => $query->whereIn('phone', $phones)->orWhereIn('store_id', $stores)->orWhereIn('telegram_id', $staff->pluck('telegram_id')->filter()))->exists();
         if ($theirs || in_array($agent->phone, $phones, true)) {
             throw new AgentRefusal(AgentReason::OWN_PLACE);
         }

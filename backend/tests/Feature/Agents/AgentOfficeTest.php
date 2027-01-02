@@ -115,7 +115,20 @@ class AgentOfficeTest extends TestCase
         $own = User::factory()->create(['role' => UserRole::MANAGER, 'phone' => '+998935550071', 'telegram_id' => (string) $to->telegram_id, 'store_id' => $store->id]);
         $approved = tap($this->makeApplication(StoreApplicationStage::TRAINING))->update(['phone' => '+998935550098', 'store_id' => $store->id]);
         $written = tap($this->makeApplication(source: 'website'))->update(['phone' => $to->phone]);
+        // A manager by another Telegram or none there: who they are is told by their customer's account, or by the agent's own number's
+        $staffed = function (string $phone, array $with) {
+            $store = Store::create(['name' => 'Xodimi agent', 'status' => 'pending', 'is_active' => false]);
+            User::factory()->create(['role' => UserRole::MANAGER, 'phone' => $phone, 'store_id' => $store->id] + $with);
+
+            return tap($this->makeApplication(StoreApplicationStage::TRAINING))->update(['phone' => '+998935550096', 'store_id' => $store->id]);
+        };
+        $byPhone = $staffed('+998935550072', ['telegram_id' => null]);
+        User::factory()->create(['phone' => '+998935550072', 'telegram_id' => (string) $to->telegram_id]);
+        $byTelegram = $staffed('+998935550073', ['telegram_id' => '70073']);
+        User::factory()->create(['phone' => $to->phone, 'telegram_id' => '70073']);
         $places = [
+            "its manager's phone, as a customer" => ['application_id' => $byPhone->id, 'owner_phone' => '+998935550096'],
+            "its manager's Telegram, as a customer" => ['application_id' => $byTelegram->id, 'owner_phone' => '+998935550096'],
             'their phone' => ['owner_phone' => $to->phone],
             'their other number' => ['owner_phone' => $own->phone],
             'its staff' => ['work' => ['staff' => ['self' => false, 'name' => 'Dilnoza', 'phone' => $to->phone]]],
