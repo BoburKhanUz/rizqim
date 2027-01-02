@@ -29,6 +29,11 @@ final class AgentApplications
         return Agents::enabled() ? Agents::rows(fn () => AgentPlace::query()->where('application_id', $application->id)->whereNull('released_at')->lockForUpdate()->first()) : null;
     }
 
+    public static function hasPlace(StoreApplication $application): bool
+    {
+        return Agents::enabled() && Agents::rows(fn () => AgentPlace::query()->where('application_id', $application->id)->whereNull('released_at')->exists());
+    }
+
     /** The office has refused the application for good: the place is nobody's. One released already keeps its own reason. */
     public static function rejected(AgentPlace $place, User $member): void
     {

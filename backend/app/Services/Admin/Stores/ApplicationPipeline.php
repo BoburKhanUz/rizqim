@@ -276,6 +276,10 @@ class ApplicationPipeline
         return DB::transaction(function () use ($application, $member, $reason) {
             $place = AgentApplications::lockPlace($application);
             $application = StoreApplication::query()->whereKey($application->id)->lockForUpdate()->firstOrFail();
+            if ($place === null && AgentApplications::hasPlace($application)) {
+                // While this waited. A place is never locked after its application, so the office looks again
+                throw new StoreAdminException('Bu arizani hozirgina agent oldi. Sahifani yangilab, qaytadan qarang.', 'agent_came', 409);
+            }
             if ($application->stage === StoreApplicationStage::REJECTED) {
                 throw new StoreAdminException('Ariza allaqachon rad etilgan.', 'already_rejected', 409);
             }

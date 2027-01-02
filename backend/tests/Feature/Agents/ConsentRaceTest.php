@@ -13,6 +13,8 @@ use App\Domain\Agents\Places\PlaceDraft;
 use App\Domain\Agents\Places\PlaceSteps;
 use App\Models\StoreApplication;
 use App\Models\User;
+use App\Services\Admin\Stores\ApplicationPipeline;
+use App\Services\Admin\Stores\StoreAdminException;
 use App\Services\Auth\PhoneOtpService;
 use App\Services\Sms\SmsServiceInterface;
 use Illuminate\Cache\RateLimiter as Limiter;
@@ -228,5 +230,26 @@ class ConsentRaceTest extends TestCase
             $left->refresh()->update(['phone' => '+998930000000']);
             AgentPlace::query()->where('owner_phone', $this->phone)->update(['owner_phone' => null]);
         }
+    }
+
+    /** The office refuses an application of the site in the moment it becomes an agent's: no place is left behind with its owner's phone. */
+    public function test_an_application_refused_while_its_owner_agrees(): void
+    {
+        $left = $this->makeApplication(source: 'website');
+        $left->update(['phone' => $this->phone]);
+        $place = $this->draft();
+        app(PhoneOtpService::class)->keep($this->phone, $code = PhoneOtpService::newCode(), $place->consentPurpose());
+        $results = $this->race(2, function (int $i) use ($left, $place, $code) {
+            usleep($i * 250_000);
+            try {
+                return $i === 0 ? app(OwnerConsent::class)->give($place->agent, $place, $code)->step()->value : app(ApplicationPipeline::class)->reject($left, $this->office, 'Sinov')->stage->value;
+            } catch (StoreAdminException $e) {
+                return $e->reason;
+            }
+        }, fn () => StoreApplication::query()->whereKey($left->id)->lockForUpdate()->first());
+        $this->assertSame(['agreed', 'agent_came'], $results);
+        $this->assertSame('agreed', $place->refresh()->step()->value);
+        app(ApplicationPipeline::class)->reject($left, $this->office, 'Sinov');
+        $this->assertSame('rejected', $place->refresh()->release_reason->value);
     }
 }
