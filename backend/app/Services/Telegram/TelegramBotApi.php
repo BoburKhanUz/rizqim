@@ -14,9 +14,23 @@ use Illuminate\Support\Facades\Log;
  */
 class TelegramBotApi
 {
+    /** The bot of RIZQIM's field agents (docs/AGENTS.md) */
+    public const AGENTS = 'agent_telegram';
+
+    /** Whose token is used: a block of config/services.php. The customers' bot, but for forBot() */
+    protected string $bot = 'telegram';
+
+    public function forBot(string $bot): static
+    {
+        $api = clone $this;
+        $api->bot = $bot;
+
+        return $api;
+    }
+
     public function token(): ?string
     {
-        $token = config('services.telegram.bot_token');
+        $token = config("services.{$this->bot}.bot_token");
 
         return filled($token) ? (string) $token : null;
     }
