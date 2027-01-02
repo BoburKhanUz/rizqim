@@ -2,14 +2,18 @@
 
 namespace App\Http\Controllers\Api\V1\Admin;
 
+use App\Domain\Agents\AgentRefusal;
+use App\Domain\Agents\Enums\AgentReason;
 use App\Domain\Agents\Http\AdminAgentShapes;
-use App\Domain\Agents\Http\AgentStub;
+use App\Domain\Agents\People\AgentOffice;
+use App\Domain\Pos\Booking\UzPhone;
 use App\Http\Requests\Admin\AdminRules;
 use App\Support\UzValidation;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * Agentlar → Umumiy: RIZQIM's field agents (docs/AGENTS.md). Reads need admin.agents.view, changes admin.agents.manage and, but for
@@ -18,6 +22,10 @@ use Illuminate\Http\Request;
 #[Group('Admin')]
 class AdminAgentController extends AdminController
 {
+    private const BY_HAND = "Taklif tayyor, lekin SMS ketmadi. Havolani agentga o'zingiz yuboring.";
+
+    public function __construct(private readonly AgentOffice $office) {}
+
     /**
      * The agents
      *
@@ -27,7 +35,7 @@ class AdminAgentController extends AdminController
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . AdminAgentShapes::AGENTS . '}')]
     public function index(Request $request): JsonResponse
     {
-        return AgentStub::answer('admin.agents');
+        return $this->success($this->office->all($this->member($request)));
     }
 
     /**
@@ -39,15 +47,18 @@ class AdminAgentController extends AdminController
     #[ApiDocResponse(409, 'agent_exists', type: AdminAgentShapes::ERROR)]
     public function store(Request $request): JsonResponse
     {
-        $request->validate([
+        // However it is typed; one that is no Uzbek number is as good as none
+        $request->merge(['phone' => UzPhone::normalize(is_string($request->input('phone')) ? $request->input('phone') : null)]);
+        $data = $request->validate([
             'name' => 'required|string|min:2|max:100',
             'phone' => 'required|string|max:20',
-            'region_id' => UzValidation::rowId(true),
+            'region_id' => [...UzValidation::rowId(true), Rule::exists('regions', 'id')],
             // Null: the whole region
-            'district_id' => UzValidation::rowId(),
-        ], UzValidation::messages());
+            'district_id' => [...UzValidation::rowId(), Rule::exists('districts', 'id')->where('region_id', is_numeric($request->input('region_id')) ? (int) $request->input('region_id') : 0)],
+        ], UzValidation::messages(['name.*' => 'Agentning ismini yozing.', 'phone.required' => "Telefon raqami noto'g'ri. Masalan: +998 90 123 45 67.", 'region_id.*' => 'Hududni tanlang.', 'district_id.*' => 'Bu tuman tanlangan hududda topilmadi.']));
+        $invited = $this->office->invite($data['name'], $data['phone'], (int) $data['region_id'], isset($data['district_id']) ? (int) $data['district_id'] : null, $this->member($request));
 
-        return AgentStub::answer('admin.agents_invited');
+        return $this->success($invited, $invited['sms_sent'] ? 'Taklif yuborildi.' : self::BY_HAND, 201);
     }
 
     /**
@@ -59,7 +70,14 @@ class AdminAgentController extends AdminController
     #[ApiDocResponse(409, 'already_joined, blocked', type: AdminAgentShapes::ERROR)]
     public function invite(Request $request, string $id): JsonResponse
     {
-        return AgentStub::answer('admin.agents_invited_again');
+        try {
+            $invited = $this->office->inviteAgain((int) $id, $this->member($request));
+        } catch (AgentRefusal $refusal) {
+            // The sentence of this word is for the agent
+            return $refusal->reason === AgentReason::BLOCKED ? $this->refuse('Bu agent bloklangan. Avval uni blokdan chiqaring.', $refusal->reason->value, 409) : throw $refusal;
+        }
+
+        return $this->success($invited, $invited['sms_sent'] ? 'Yangi taklif yuborildi.' : self::BY_HAND);
     }
 
     /**
@@ -70,9 +88,9 @@ class AdminAgentController extends AdminController
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . AdminAgentShapes::AGENT . '}')]
     public function block(Request $request, string $id): JsonResponse
     {
-        $request->validate(['reason' => AdminRules::reason()], UzValidation::messages());
+        $data = $request->validate(['reason' => AdminRules::reason()], UzValidation::messages());
 
-        return AgentStub::answer('admin.agents_blocked');
+        return $this->success($this->office->block((int) $id, trim($data['reason']), $this->member($request)), 'Agent bloklandi.');
     }
 
     /**
@@ -86,7 +104,9 @@ class AdminAgentController extends AdminController
     {
         $request->validate(['reason' => AdminRules::reason()], UzValidation::messages());
 
-        return AgentStub::answer('admin.agents_unblocked');
+        $invited = $this->office->inviteAgain((int) $id, $this->member($request), unblock: true);
+
+        return $this->success($invited, $invited['sms_sent'] ? 'Agent blokdan chiqarildi, yangi taklif yuborildi.' : 'Agent blokdan chiqarildi. ' . self::BY_HAND);
     }
 
     /**
@@ -98,14 +118,16 @@ class AdminAgentController extends AdminController
     #[ApiDocResponse(409, 'target_not_active', type: AdminAgentShapes::ERROR)]
     public function movePlaces(Request $request, string $id): JsonResponse
     {
-        $request->validate([
+        $data = $request->validate([
             'to_agent_id' => UzValidation::rowId(true),
             'all' => 'nullable|boolean',
             'place_uuids' => 'required_unless:all,true|array|min:1|max:500',
             'place_uuids.*' => 'uuid',
         ], UzValidation::messages(['place_uuids.required_unless' => 'Kamida bitta joy tanlang.']));
 
-        return AgentStub::answer('admin.agents_moved');
+        $moved = $this->office->movePlaces((int) $id, (int) $data['to_agent_id'], $request->boolean('all') ? null : array_values($data['place_uuids']), $this->member($request));
+
+        return $this->success(['moved' => $moved], $moved > 0 ? "Joylar boshqa agentga o'tkazildi." : "O'tkaziladigan joy topilmadi.");
     }
 
     /**
@@ -117,8 +139,8 @@ class AdminAgentController extends AdminController
     #[ApiDocResponse(409, 'has_agent, application_closed, target_not_active', type: AdminAgentShapes::ERROR)]
     public function giveApplication(Request $request, string $uuid): JsonResponse
     {
-        $request->validate(['agent_id' => UzValidation::rowId(true)], UzValidation::messages());
+        $data = $request->validate(['agent_id' => UzValidation::rowId(true)], UzValidation::messages());
 
-        return AgentStub::answer('admin.application_given');
+        return $this->success($this->office->giveApplication($uuid, (int) $data['agent_id'], $this->member($request)), 'Ariza agentga berildi.');
     }
 }
