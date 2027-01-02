@@ -12,6 +12,7 @@ use App\Domain\Agents\Enums\AgentReason;
 use App\Domain\Agents\Models\Agent;
 use App\Domain\Agents\Models\AgentPlace;
 use App\Enums\StoreApplicationStage;
+use App\Enums\UserRole;
 use App\Models\Store;
 use App\Models\StoreApplication;
 use App\Models\User;
@@ -221,7 +222,7 @@ class PlaceSteps
                 $this->posTask($place, $application, $by);
             }
         } else {
-            $this->pipeline->update($application, $place->fromSite() ? array_diff_key($fields, array_filter($application->only(['owner_name', 'phone', 'tin']), filled(...))) : $fields);
+            $this->pipeline->update($application, $place->fromSite() ? array_diff_key($fields, array_filter($application->only(['name', 'owner_name', 'phone', 'tin']), filled(...))) : $fields);
         }
         if ($application->stage === StoreApplicationStage::APPLICATION) {
             // The agent's time, not the day the office has for an application nobody has looked at
@@ -244,7 +245,7 @@ class PlaceSteps
 
     /**
      * The place is no agent's any more and the owner's phone is free. An application the agent brought is closed with it; one of the
-     * site goes back to the office as it is. $place is locked (lock()).
+     * site goes back to the office as it was: still to be called when the consent was not its applicant's. $place is locked (lock()).
      *
      * @param  string  $words  for the office, in the closed application
      * @param  string|null  $reason  the agent's own
@@ -260,9 +261,20 @@ class PlaceSteps
         if ($application !== null && !$place->fromSite() && $application->stage->isOpen()) {
             $place->setRelation('application', $this->pipeline->reject($application, $by ?? $place->agent->user, mb_substr($words, 0, 500)));
         }
+        if ($application !== null && $place->fromSite() && $application->stage->isOpen() && $application->phone !== $place->owner_phone && $this->calledByConsent($place, $application)) {
+            $place->setRelation('application', $this->pipeline->tick($application, 'contacted', false, $by ?? $place->agent->user));
+        }
         $this->audit->record('agents.place_released', $place, [], ['release_reason' => $why->value], $reason !== null ? ['reason' => $reason] : [], ['actor' => $by]);
 
         return $place;
+    }
+
+    /** Whether "contacted" stands for the code alone, which somebody has told: neither the office nor the agent has said they called. */
+    private function calledByConsent(AgentPlace $place, StoreApplication $application): bool
+    {
+        $by = $application->checklist['contacted']['by'] ?? null;
+
+        return $by !== null && User::query()->whereKey($by)->where('role', UserRole::AGENT)->exists() && $place->events()->where('kind', AgentPlaceEventKind::CONTACTED)->doesntExist();
     }
 
     /** A reservation ends only while the place is with the agent: what the office does takes none of it. */

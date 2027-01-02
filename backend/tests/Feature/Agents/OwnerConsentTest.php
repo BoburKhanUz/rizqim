@@ -4,6 +4,7 @@ namespace Tests\Feature\Agents;
 
 use App\Domain\Agents\Consent\ConsentButton;
 use App\Domain\Agents\Consent\ConsentText;
+use App\Domain\Agents\Models\AgentPlace;
 use App\Enums\CommissionChannel;
 use App\Enums\StoreApplicationStage;
 use App\Enums\UserRole;
@@ -135,7 +136,7 @@ class OwnerConsentTest extends TestCase
         $this->ask()->assertOk();
         $this->tell($this->texted())->assertOk()->assertJsonPath('data.step', 'agreed');
         $lead->refresh();
-        $this->assertSame(['website', '+998935550099', 'Saytdan Odam', 'Baraka oshxonasi'], [$lead->source, $lead->phone, $lead->owner_name, $lead->name]);
+        $this->assertSame(['website', '+998935550099', 'Saytdan Odam', 'Sinov oshxonasi'], [$lead->source, $lead->phone, $lead->owner_name, $lead->name]);
         $this->assertSame(1, StoreApplication::query()->count());
     }
 
@@ -144,7 +145,7 @@ class OwnerConsentTest extends TestCase
     {
         $lead = $this->makeApplication(source: 'website');
         $lead->update(['phone' => '+998935550099', 'owner_name' => 'Saytdan Odam', 'tin' => '301234567']);
-        $contact = fn () => $lead->refresh()->only(['phone', 'owner_name', 'tin']);
+        $contact = fn () => $lead->refresh()->only(['name', 'phone', 'owner_name', 'tin']);
         $before = $contact();
         $this->place->update(['application_id' => $lead->id, 'owner_name' => 'Tanish', 'tin' => '309999999']);
         $this->ask()->assertOk();
@@ -155,6 +156,30 @@ class OwnerConsentTest extends TestCase
         $this->assertSame($before, $contact());
         $this->agentJson($this->agent, 'POST', "places/{$this->place->uuid}/give-up", ['reason' => 'Ulgurmayman'])->assertOk();
         $this->assertSame($before + ['stage' => StoreApplicationStage::APPLICATION], $contact() + $lead->only('stage'));
+    }
+
+    /** A friend's consent is no call to who wrote on the site: the office has them still to call, unless somebody has */
+    public function test_a_lead_given_up_says_whether_its_applicant_was_called(): void
+    {
+        $ways = [
+            'a friend agreed' => [fn () => null, '+998935550099', false],
+            'the applicant agreed' => [fn () => null, self::OWNER, true],
+            'the agent had called' => [fn (AgentPlace $place) => $this->agentJson($place->agent, 'POST', "places/{$place->uuid}/contacted")->assertOk(), '+998935550099', true],
+            'the office had called' => [fn (AgentPlace $place) => $place->application->update(['checklist' => ['contacted' => ['done_at' => now()->toIso8601String(), 'by' => $this->office->id]]]), '+998935550099', true],
+        ];
+        foreach ($ways as $way => [$before, $applicant, $called]) {
+            $lead = $this->makeApplication(source: 'website');
+            $lead->update(['phone' => $applicant]);
+            $place = $this->draft($this->agent, ['application_id' => $lead->id]);
+            $before($place);
+            $this->ask($place)->assertOk();
+            $this->tell($this->texted(), $place)->assertOk();
+            $this->assertArrayHasKey('contacted', $lead->refresh()->checklist, $way);
+            $this->agentJson($this->agent, 'POST', "places/{$place->uuid}/give-up", ['reason' => 'Ulgurmayman'])->assertOk();
+            $this->assertSame($called, isset($lead->refresh()->checklist['contacted']), $way);
+            $lead->update(['stage' => StoreApplicationStage::REJECTED]);
+            $this->travel(3)->days();
+        }
     }
 
     /** Begun from "Yangi joy", for an owner who has written on the site: one application, the site's own. */
@@ -174,7 +199,7 @@ class OwnerConsentTest extends TestCase
         $this->tell($this->texted())->assertOk()->assertJsonPath('data.step', 'agreed')->assertJsonPath('data.from_site', true)->assertJsonPath('data.contacted', true);
         $this->assertSame([$left->id, $all], [$this->place->refresh()->application_id, StoreApplication::query()->count()]);
         $left->refresh();
-        $this->assertSame(['website', 'Baraka oshxonasi', 'Kechqurun telefon qiling', $this->office->id], [$left->source, $left->name, $left->comment, $left->assignee_id]);
+        $this->assertSame(['website', 'Sinov oshxonasi', 'Kechqurun telefon qiling', $this->office->id], [$left->source, $left->name, $left->comment, $left->assignee_id]);
         $this->assertSame($left->id, StoreTask::query()->sole()->application_id);
     }
 

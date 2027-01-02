@@ -62,8 +62,9 @@ The step is never stored: `AgentPlace::step()` computes it from the application'
   said to who asked for the SMS alone.
 - The agent types the code (`consent`). The first verified consent for a phone wins (a unique index). The exact words, the commission and
   the agent's and the place's names are kept in `consent_terms`; the office is shown a place renamed since.
-- An application of the site keeps the phone, name and TIN of whoever wrote it, whatever phone the agent got the consent on. When the two
-  differ, the office's page shows both with a warning, and a released place leaves the application as it was written.
+- An application of the site keeps the restaurant's name, phone, owner's name and TIN as it was written, whatever phone the agent got
+  the consent on. When the two differ, the office's page shows both with a warning, and a released place leaves the application as it
+  was written, and not called yet unless somebody has called.
 - "Bu men emasman" under the code in the customers' bot makes an office task and stops codes to that phone for a while, and releases the
   place if it still has the phone (not once the office has approved it). It counts for the phone the message went to: another phone typed
   since, or the place given up, does not silence it. Kept as the place's event `denied`, with a keyed hash of the phone; the task
