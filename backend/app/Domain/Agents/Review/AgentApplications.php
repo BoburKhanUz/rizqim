@@ -3,6 +3,7 @@
 namespace App\Domain\Agents\Review;
 
 use App\Domain\Agents\Agents;
+use App\Domain\Agents\Bot\AgentMessages;
 use App\Domain\Agents\Enums\AgentPlaceEventKind;
 use App\Domain\Agents\Enums\AgentPlaceRelease;
 use App\Domain\Agents\Models\AgentPlace;
@@ -34,6 +35,7 @@ final class AgentApplications
         Agents::rows(function () use ($place, $member) {
             $place->forceFill(['released_at' => now(), 'release_reason' => AgentPlaceRelease::REJECTED])->save();
             $place->record(AgentPlaceEventKind::REJECTED, $member);
+            app(AgentMessages::class)->rejected($place);
         });
     }
 }

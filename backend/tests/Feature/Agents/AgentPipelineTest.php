@@ -9,7 +9,9 @@ use App\Models\Store;
 use App\Services\Admin\Stores\ApplicationPipeline;
 use App\Services\Admin\Stores\StoreAdminException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /** The pipeline of applications, where an agent's restaurant goes through it as any other, with its own lists. */
@@ -101,7 +103,12 @@ class AgentPipelineTest extends TestCase
         $gone = $this->makePlace($agent, ['released_at' => now()->subDay(), 'release_reason' => AgentPlaceRelease::GIVEN_UP, 'application_id' => $this->makeApplication()->id]);
         $pipeline = app(ApplicationPipeline::class);
 
+        config(['services.agent_telegram.bot_token' => 'agentlar-boti']);
+        Http::fake(['*' => Http::response(['ok' => true, 'result' => true])]);
         $pipeline->reject($place->application, $this->office, "Bunday joy yo'q");
+        // The agent is told that it is over, and not what the office wrote for itself
+        Http::assertSentCount(1);
+        Http::assertSent(fn (Request $request) => (string) $request['chat_id'] === (string) $agent->telegram_id && str_contains($request['text'], "«{$place->name}»") && !str_contains($request['text'], 'Bunday joy'));
         $place->refresh();
         $this->assertSame([AgentPlaceStep::RELEASED, AgentPlaceRelease::REJECTED], [$place->step(), $place->release_reason]);
         $event = $place->events()->sole();
@@ -112,5 +119,6 @@ class AgentPipelineTest extends TestCase
         // One released before keeps its own reason
         $pipeline->reject($gone->application, $this->office, 'Sinov');
         $this->assertSame([AgentPlaceRelease::GIVEN_UP, 0], [$gone->refresh()->release_reason, $gone->events()->count()]);
+        Http::assertSentCount(1);
     }
 }

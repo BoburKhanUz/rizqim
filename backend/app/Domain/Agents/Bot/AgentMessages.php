@@ -45,6 +45,12 @@ final class AgentMessages
         $this->toHolder($place, "Ofis «{$place->name}» joyini qaytardi." . ($reason !== '' ? "\n\nSababi: {$reason}" : '') . "\n\nTuzatib, qayta yuboring.");
     }
 
+    /** The office refused the place for good. What it wrote with that is its own note: nobody outside is shown it. */
+    public function rejected(AgentPlace $place): void
+    {
+        $this->toHolder($place, "Ofis «{$place->name}» joyini rad etdi. Endi bu joy bilan shug'ullanishingiz shart emas. Savolingiz bo'lsa, ofisga yozing.");
+    }
+
     /** The reservation ends tomorrow. Who calls it sees to it that it is once a day. */
     public function reservationEndsTomorrow(AgentPlace $place): void
     {

@@ -54,9 +54,10 @@ class AgentMessagesTest extends TestCase
         $messages->approved($place);
         $messages->returned($place);
         $messages->reservationEndsTomorrow($place);
+        $messages->rejected($place);
 
         $sent = $this->sent();
-        $this->assertCount(5, $sent);
+        $this->assertCount(6, $sent);
         foreach ($sent as $i => $message) {
             $this->assertSame(['botagentlar-boti', (string) $agent->telegram_id], [$message['bot'], $message['chat']]);
             $this->assertStringNotContainsString('5550077', $message['text']);
