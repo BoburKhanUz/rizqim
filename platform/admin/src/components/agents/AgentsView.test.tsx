@@ -222,6 +222,24 @@ describe('AgentsView', () => {
     expect(keys[0]).toBe(keys[1]);
   });
 
+  it('keeps what was typed and the reason when the place has changed meanwhile, and approves the new version', async () => {
+    window.history.replaceState(null, '', `/agents?tab=places&place=${UUID}`);
+    const place = dataOf<PlaceReview>('agent_place');
+    let version = place.version;
+    const { user, callsTo } = setup({
+      [`GET /agent-places/${UUID}`]: () => withData('agent_place', { ...place, tin: '123456789', version, name: `Kafe ${version}` })(),
+      [`POST /agent-places/${UUID}/approve`]: () => (version++ === place.version ? say('agent_place_approved.409.version_changed') : say('agent_place_approved'))(),
+    });
+    await user.type(await screen.findByLabelText('Yuridik nomi'), 'Namuna MCHJ');
+    await user.click(screen.getByRole('button', { name: "Qo'ng'iroq qildim, tasdiqlash" }));
+    expect(await screen.findByRole('heading', { name: `Kafe ${place.version + 1}` })).toBeInTheDocument();
+    expect(screen.getByText(fixture('agent_place_approved.409.version_changed').response.message)).toBeInTheDocument();
+    expect(screen.getByLabelText('Yuridik nomi')).toHaveValue('Namuna MCHJ');
+    await user.click(screen.getByRole('button', { name: "Qo'ng'iroq qildim, tasdiqlash" }));
+    await screen.findByText('Joy tasdiqlandi. Agent endi uni ochishi mumkin.');
+    expect(callsTo('POST', `/agent-places/${UUID}/approve`).map((call) => (call.body as { version: number }).version)).toEqual([place.version, place.version + 1]);
+  });
+
   it('reads the place again when somebody else was first', async () => {
     window.history.replaceState(null, '', `/agents?tab=places&place=${UUID}`);
     let changed = false;

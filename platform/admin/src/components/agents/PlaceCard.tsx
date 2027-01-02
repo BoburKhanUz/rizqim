@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowLeft, Check, Clock, ExternalLink, MapPin, TriangleAlert } from 'lucide-react';
-import { BlobImage, Button, Card, cx, EmptyState, Field, fieldClass, formatMoney, FormError, InlineError, Pill, Skeleton } from '@rizqim/ui';
+import { BlobImage, Button, Card, cx, EmptyState, Field, fieldClass, formatMoney, FormError, InlineError, NBSP, Pill, Skeleton } from '@rizqim/ui';
 import { keyAfter, useApprovePlace, usePlace, usePlacePhoto, useReturnPlace, type PhotoKind, type PlaceReview } from '@/lib/api/agents';
 import { ApiError } from '@/lib/api/client';
 import { idempotencyKey } from '@/lib/api/orders';
@@ -54,7 +54,7 @@ export function PlaceCard({ uuid, canManage, tiles, onBack, onDone }: { uuid: st
   return (
     <div className="flex flex-col gap-2">
       {back}
-      <Card className="grid grid-cols-1 gap-x-6 gap-y-5 md:p-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <Card className="grid grid-cols-1 gap-x-6 gap-y-4 md:p-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] xl:grid-rows-[auto_1fr]">
         <div className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <div className="flex flex-wrap items-center gap-2">
@@ -67,7 +67,21 @@ export function PlaceCard({ uuid, canManage, tiles, onBack, onDone }: { uuid: st
             {place.step === 'returned' && place.return_reason && <p className="break-words text-footnote text-warning-soft-fg">{t('agents_returned', { reason: place.return_reason })}</p>}
           </div>
           <Facts place={place} checking={checking} />
-          {checking && canManage && can('stores.manage') && <ApproveForm key={place.version} place={place} onDone={onDone} />}
+        </div>
+        {/* Before the decision on a phone, beside the whole of it on a wide screen */}
+        <div className="flex min-w-0 flex-col gap-4 xl:col-start-2 xl:row-span-2 xl:row-start-1">
+          {pictures.length > 0 && (
+            <div className={cx('grid gap-4 xl:grid-cols-1', pictures.length > 1 && 'grid-cols-2')}>
+              {pictures.map((kind) => (
+                <PlacePhoto key={kind} uuid={uuid} kind={kind} />
+              ))}
+            </div>
+          )}
+          {!place.photo && <p className="rounded-control bg-surface-2 px-3 py-6 text-center text-footnote text-fg-muted">{t('agents_photoNone')}</p>}
+          {place.lat !== null && place.lng !== null && <PlaceMap tiles={tiles} name={place.name} lat={place.lat} lng={place.lng} />}
+        </div>
+        <div className="flex min-w-0 flex-col gap-4">
+          {checking && canManage && can('stores.manage') && <ApproveForm place={place} onDone={onDone} />}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             {checking && canManage && (
               <Button variant="secondary" onClick={() => setDoing('return')}>
@@ -87,13 +101,6 @@ export function PlaceCard({ uuid, canManage, tiles, onBack, onDone }: { uuid: st
             )}
           </div>
         </div>
-        <div className="flex min-w-0 flex-col gap-4">
-          {pictures.map((kind) => (
-            <PlacePhoto key={kind} uuid={uuid} kind={kind} />
-          ))}
-          {!place.photo && <p className="rounded-control bg-surface-2 px-3 py-6 text-center text-footnote text-fg-muted">{t('agents_photoNone')}</p>}
-          {place.lat !== null && place.lng !== null && <PlaceMap tiles={tiles} name={place.name} lat={place.lat} lng={place.lng} />}
-        </div>
       </Card>
       {doing === 'return' && <ReturnDialog uuid={uuid} name={place.name} onClose={() => setDoing(null)} onDone={onDone} />}
       {doing === 'move' && <MovePlacesDialog agent={place.agent} place={place} onClose={() => setDoing(null)} onDone={onDone} />}
@@ -105,7 +112,7 @@ export function PlaceCard({ uuid, canManage, tiles, onBack, onDone }: { uuid: st
 function describe({ address, district, kind_label, work }: PlaceReview, t: T): string {
   const how = [
     kind_label,
-    work?.open && work.close && `${work.open} – ${work.close}`,
+    work?.open && work.close && `${work.open}${NBSP}–${NBSP}${work.close}`,
     work?.delivery && (work.delivery_fee ? t('agents_selfDeliveryFee', { fee: formatMoney(work.delivery_fee, 'uz') }) : t('agents_selfDelivery')),
     work?.pickup && t('agents_pickup'),
   ];

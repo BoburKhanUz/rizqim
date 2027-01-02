@@ -14,7 +14,7 @@ import { AGENT_TONE } from './agentsModel';
 import { Phone } from './Phone';
 
 // One grid for the head, the rows and the sum; on a phone a row is a card of its own: each number says what it is
-const COLUMNS = 'md:grid md:grid-cols-[minmax(0,1.5fr)_minmax(0,1.2fr)_repeat(4,minmax(0,0.8fr))_8.5rem_1.25rem] md:items-center md:gap-3';
+const COLUMNS = 'md:grid md:grid-cols-[minmax(0,1.5fr)_minmax(0,1.2fr)_repeat(4,minmax(0,0.8fr))_9.5rem_1.25rem] md:items-center md:gap-3';
 const NUMBERS = [
   ['opened_this_month', 'agents_colMonth'],
   ['all', 'agents_colAll'],
@@ -61,7 +61,7 @@ export function AgentsPanel({ agents, canManage, invite, onInvited, onDone }: { 
               {t(label)}
             </span>
           ))}
-          <span>{t('agents_colState')}</span>
+          <span className="pl-4">{t('agents_colState')}</span>
         </div>
         <ul aria-label={t('agents_list')} className="divide-y divide-line">
           {rows.map((row) => (
@@ -76,7 +76,7 @@ export function AgentsPanel({ agents, canManage, invite, onInvited, onDone }: { 
                     </span>
                   ))}
                 </span>
-                <span className="max-md:absolute max-md:right-4 max-md:top-3">
+                <span className="max-md:absolute max-md:right-4 max-md:top-3 md:pl-4">
                   <Pill tone={AGENT_TONE[row.state]}>{row.state_label}</Pill>
                 </span>
                 <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-fg-muted max-md:absolute max-md:bottom-4 max-md:right-2" />
