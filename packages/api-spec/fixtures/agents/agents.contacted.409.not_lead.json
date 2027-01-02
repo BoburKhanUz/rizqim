@@ -1,0 +1,19 @@
+{
+    "name": "agents.contacted.409.not_lead",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/agents/places/0198c0de-0000-4000-8000-000000000003/contacted",
+        "query": null,
+        "headers": null,
+        "body": null
+    },
+    "status": 409,
+    "response": {
+        "success": false,
+        "message": "Bu joy saytdan kelgan ariza emas.",
+        "data": {
+            "reason": "not_lead"
+        }
+    },
+    "note": null
+}

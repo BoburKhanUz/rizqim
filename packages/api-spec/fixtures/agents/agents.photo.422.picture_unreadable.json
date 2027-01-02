@@ -1,0 +1,22 @@
+{
+    "name": "agents.photo.422.picture_unreadable",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/agents/places/0198c0de-0000-4000-8000-000000000003/photo",
+        "query": null,
+        "headers": null,
+        "body": {
+            "kind": "outside",
+            "photo": "<file>"
+        }
+    },
+    "status": 422,
+    "response": {
+        "success": false,
+        "message": "Rasmni o'qib bo'lmadi. Qayta suratga oling.",
+        "data": {
+            "reason": "picture_unreadable"
+        }
+    },
+    "note": null
+}

@@ -1,0 +1,19 @@
+{
+    "name": "agents.403.not_agent",
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/agents/me",
+        "query": null,
+        "headers": null,
+        "body": null
+    },
+    "status": 403,
+    "response": {
+        "success": false,
+        "message": "Bu bo'lim faqat RIZQIM agentlari uchun.",
+        "data": {
+            "reason": "not_agent"
+        }
+    },
+    "note": "Any other account of RIZQIM."
+}

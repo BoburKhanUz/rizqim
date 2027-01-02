@@ -1,0 +1,21 @@
+{
+    "name": "agents.session.403.not_invited",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/agents/session",
+        "query": null,
+        "headers": null,
+        "body": {
+            "init_data": "<Telegram.WebApp.initData>"
+        }
+    },
+    "status": 403,
+    "response": {
+        "success": false,
+        "message": "Siz hali RIZQIM agenti emassiz. Ofisdan taklif havolasini so'rang.",
+        "data": {
+            "reason": "not_invited"
+        }
+    },
+    "note": null
+}

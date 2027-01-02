@@ -1,0 +1,44 @@
+{
+    "name": "admin.agent_places.unassigned",
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/admin/agent-places",
+        "query": {
+            "queue": "unassigned"
+        },
+        "headers": null,
+        "body": null
+    },
+    "status": 200,
+    "response": {
+        "success": true,
+        "message": "",
+        "data": {
+            "places": [
+                {
+                    "uuid": "0198c0de-0000-4000-8000-000000000005",
+                    "name": "Namuna fast food",
+                    "kind": "fast_food",
+                    "kind_label": "Fast food",
+                    "address": "Namuna ko'chasi, 5",
+                    "district": "Chilonzor tumani",
+                    "agent": {
+                        "id": 9,
+                        "name": "Jasur Namunayev",
+                        "state": "blocked"
+                    },
+                    "step": "returned",
+                    "step_label": "Qaytarildi",
+                    "submitted_at": "2027-02-02T12:00:00+00:00",
+                    "duplicates": 0,
+                    "warnings": 0
+                }
+            ],
+            "counts": {
+                "check": 2,
+                "unassigned": 1
+            }
+        }
+    },
+    "note": null
+}

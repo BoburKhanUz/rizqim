@@ -1,0 +1,47 @@
+{
+    "name": "admin.agents.empty",
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/admin/agents",
+        "query": null,
+        "headers": null,
+        "body": null
+    },
+    "status": 200,
+    "response": {
+        "success": true,
+        "message": "",
+        "data": {
+            "agents": [],
+            "totals": {
+                "active": 0,
+                "invited": 0,
+                "blocked": 0,
+                "waiting": 0,
+                "unassigned": 0
+            },
+            "areas": [
+                {
+                    "id": 1,
+                    "name": "Toshkent shahri",
+                    "districts": [
+                        {
+                            "id": 11,
+                            "name": "Chilonzor tumani"
+                        },
+                        {
+                            "id": 12,
+                            "name": "Yunusobod tumani"
+                        }
+                    ]
+                },
+                {
+                    "id": 2,
+                    "name": "Toshkent viloyati",
+                    "districts": []
+                }
+            ]
+        }
+    },
+    "note": null
+}

@@ -1,0 +1,21 @@
+{
+    "name": "agents.give_up.409.sent",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/agents/places/0198c0de-0000-4000-8000-000000000004/give-up",
+        "query": null,
+        "headers": null,
+        "body": {
+            "reason": "Restoran egasi fikridan qaytdi"
+        }
+    },
+    "status": 409,
+    "response": {
+        "success": false,
+        "message": "Bu joy ofisda tekshirilmoqda. Avval ofis uni qaytarishi kerak.",
+        "data": {
+            "reason": "sent"
+        }
+    },
+    "note": null
+}

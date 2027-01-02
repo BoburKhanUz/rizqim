@@ -1,0 +1,19 @@
+{
+    "name": "agents.404.not_found",
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/agents/places/0198c0de-0000-4000-8000-000000000404",
+        "query": null,
+        "headers": null,
+        "body": null
+    },
+    "status": 404,
+    "response": {
+        "success": false,
+        "message": "Topilmadi.",
+        "data": {
+            "reason": "not_found"
+        }
+    },
+    "note": "No such place, another agent's place, or the whole app is switched off: the same answer."
+}

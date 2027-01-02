@@ -1,0 +1,32 @@
+{
+    "name": "agents.update.429.too_many_places",
+    "request": {
+        "method": "PUT",
+        "path": "/api/v1/agents/places/0198c0de-0000-4000-8000-000000000003",
+        "query": null,
+        "headers": null,
+        "body": {
+            "version": 3,
+            "name": "Namuna somsaxonasi",
+            "kind": "bakery",
+            "point": {
+                "lat": 41.2756,
+                "lng": 69.2034,
+                "seen_lat": 41.2757,
+                "seen_lng": 69.2033,
+                "seen_accuracy_m": 12
+            },
+            "address": "Namuna ko'chasi, 3",
+            "district_id": 11
+        }
+    },
+    "status": 429,
+    "response": {
+        "success": false,
+        "message": "Bugun qo'shish mumkin bo'lgan yangi joylar tugadi. Ertaga davom eting.",
+        "data": {
+            "reason": "too_many_places"
+        }
+    },
+    "note": null
+}

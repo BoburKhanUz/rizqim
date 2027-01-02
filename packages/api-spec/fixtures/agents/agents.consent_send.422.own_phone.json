@@ -1,0 +1,21 @@
+{
+    "name": "agents.consent_send.422.own_phone",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/agents/places/0198c0de-0000-4000-8000-000000000003/consent/send",
+        "query": null,
+        "headers": null,
+        "body": {
+            "channel": "auto"
+        }
+    },
+    "status": 422,
+    "response": {
+        "success": false,
+        "message": "Bu RIZQIM agentining raqami. Restoran egasining raqamini yozing.",
+        "data": {
+            "reason": "own_phone"
+        }
+    },
+    "note": null
+}

@@ -1,0 +1,27 @@
+{
+    "name": "admin.agent_place_approved.422.tin_invalid",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/admin/agent-places/0198c0de-0000-4000-8000-000000000004/approve",
+        "query": null,
+        "headers": {
+            "Idempotency-Key": "0198c0de-0000-7000-8000-00000000b001"
+        },
+        "body": {
+            "version": 4,
+            "called": true,
+            "tin": "12",
+            "legal_name": "\"NAMUNA TAOM\" MCHJ"
+        }
+    },
+    "status": 422,
+    "response": {
+        "success": false,
+        "message": "STIR 9 ta raqamdan iborat bo'lishi kerak.",
+        "code": "tin_invalid",
+        "data": {
+            "reason": "tin_invalid"
+        }
+    },
+    "note": null
+}

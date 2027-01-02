@@ -1,0 +1,36 @@
+<?php
+
+namespace App\Domain\Agents\Places;
+
+use App\Domain\Agents\AgentSettings;
+use App\Domain\Agents\Enums\AgentPlaceMissing;
+use App\Domain\Agents\Models\AgentPlace;
+
+/** What a place still needs before it can be sent to the office: for the app's page and for the sending itself alike. */
+final class PlaceReadiness
+{
+    /**
+     * @return list<AgentPlaceMissing>
+     */
+    public static function missing(AgentPlace $place): array
+    {
+        $menu = $place->menu ?? [];
+        $work = $place->work;
+        $staff = $work['staff'] ?? null;
+        $without = [
+            AgentPlaceMissing::POINT->value => $place->lat === null,
+            AgentPlaceMissing::ADDRESS->value => blank($place->address),
+            AgentPlaceMissing::DISTRICT->value => $place->district_id === null,
+            AgentPlaceMissing::PHOTO->value => $place->photo_path === null,
+            AgentPlaceMissing::CONSENT->value => $place->consent_at === null,
+            AgentPlaceMissing::DISHES->value => count($menu) < (AgentSettings::minDishes() ?? 1),
+            AgentPlaceMissing::DISH_PRICE->value => in_array(null, array_column($menu, 'price'), true),
+            AgentPlaceMissing::DISH_CATEGORY->value => in_array(null, array_column($menu, 'category_id'), true),
+            AgentPlaceMissing::HOURS->value => blank($work['open'] ?? null) || blank($work['close'] ?? null),
+            AgentPlaceMissing::WAY->value => !($work['delivery'] ?? false) && !($work['pickup'] ?? false),
+            AgentPlaceMissing::STAFF->value => $staff === null || (!$staff['self'] && (blank($staff['name'] ?? null) || blank($staff['phone'] ?? null))),
+        ];
+
+        return array_map(AgentPlaceMissing::from(...), array_keys(array_filter($without)));
+    }
+}

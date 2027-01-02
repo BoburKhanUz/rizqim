@@ -1,0 +1,21 @@
+{
+    "name": "agents.submit.409.reservation_over",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/agents/places/0198c0de-0000-4000-8000-000000000003/submit",
+        "query": null,
+        "headers": {
+            "Idempotency-Key": "0198c0de-0000-7000-8000-00000000b001"
+        },
+        "body": null
+    },
+    "status": 409,
+    "response": {
+        "success": false,
+        "message": "Bu joyni band qilish muddati tugagan. Ofisga yozing.",
+        "data": {
+            "reason": "reservation_over"
+        }
+    },
+    "note": null
+}

@@ -1,0 +1,21 @@
+{
+    "name": "admin.agent_place_returned",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/admin/agent-places/0198c0de-0000-4000-8000-000000000004/return",
+        "query": null,
+        "headers": null,
+        "body": {
+            "reason": "Osh narxi noto'g'ri yozilgan. Restoran egasidan so'rab, to'g'rilang."
+        }
+    },
+    "status": 200,
+    "response": {
+        "success": true,
+        "message": "Joy agentga qaytarildi.",
+        "data": {
+            "step": "returned"
+        }
+    },
+    "note": null
+}

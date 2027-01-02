@@ -1,0 +1,97 @@
+<?php
+
+namespace App\Domain\Agents\Http\Controllers;
+
+use App\Domain\Agents\Enums\AgentPlaceStep;
+use App\Domain\Agents\Http\AgentShapes;
+use App\Domain\Agents\Http\AgentStub;
+use App\Support\UzValidation;
+use Dedoc\Scramble\Attributes\Group;
+use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+/**
+ * The agents' app: signing in, and what an agent reads of their own. Every /agents/* route: 404 `not_found` while the agents are
+ * switched off, 401 for an agent who is blocked or has not joined, 403 `not_agent` for any other account.
+ */
+#[Group('RIZQIM agent', 'RIZQIM agenti: joylar, rozilik, ochish.')]
+class AgentPeopleController extends AgentController
+{
+    /**
+     * Sign in
+     *
+     * At every launch of the Mini App: `init_data` is Telegram.WebApp.initData, signed by the agents' bot; an invitation comes inside it
+     * (start_param). The first time `needs_consent` holds the agreement to the use of the agent's own data, and nobody is let in
+     * until the request comes again with its version in `accept`. The token lives 12 hours and is kept in memory only.
+     */
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . AgentShapes::SESSION . '}')]
+    #[ApiDocResponse(403, 'not_invited, invite_used, invite_expired, blocked', type: AgentShapes::ERROR)]
+    #[ApiDocResponse(422, 'launch_invalid', type: AgentShapes::ERROR)]
+    public function session(Request $request): JsonResponse
+    {
+        $request->validate([
+            'init_data' => 'required|string|max:8192',
+            'accept' => 'nullable|string|max:32',
+        ], UzValidation::messages());
+
+        return AgentStub::answer('agents.session');
+    }
+
+    /**
+     * Men: the agent, their area and what the app needs to know
+     *
+     * `districts`: of the agent's region. `texts`: what RIZQIM has typed in the control centre; null is not said at all.
+     * `commission`: per cent, as a new restaurant pays today.
+     */
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . AgentShapes::ME . '}')]
+    public function me(Request $request): JsonResponse
+    {
+        $this->agent($request);
+
+        return AgentStub::answer('agents.me');
+    }
+
+    /**
+     * Bugun: where to go, and what is done today
+     *
+     * `go`: approved, returned, given by the office (`lead`), begun (`draft`), in this order, then by `due_on`.
+     */
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . AgentShapes::TODAY . '}')]
+    public function today(Request $request): JsonResponse
+    {
+        $this->agent($request);
+
+        return AgentStub::answer('agents.today');
+    }
+
+    /**
+     * Joylarim: the agent's own places
+     *
+     * Newest first, 50 per page. `q`: a part of the name. `counts` are of all the places, whatever is asked.
+     */
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . AgentShapes::PLACES . '}')]
+    public function places(Request $request): JsonResponse
+    {
+        $request->validate([
+            'step' => ['nullable', Rule::enum(AgentPlaceStep::class)],
+            'q' => 'nullable|string|max:100',
+            'page' => 'nullable|integer|min:1|max:1000',
+        ], UzValidation::messages());
+
+        return AgentStub::answer('agents.places');
+    }
+
+    /**
+     * One place, whole
+     *
+     * Asked every 3 seconds while a test order waits (`checks.test_order.state` is `waiting`).
+     */
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . AgentShapes::PLACE . '}')]
+    #[ApiDocResponse(404, "not_found: another agent's place as well", type: AgentShapes::ERROR)]
+    public function place(Request $request, string $uuid): JsonResponse
+    {
+        return AgentStub::answer('agents.place.agreed');
+    }
+}

@@ -1,0 +1,25 @@
+{
+    "name": "admin.agents_moved.409.target_not_active",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/admin/agents/9/move-places",
+        "query": null,
+        "headers": {
+            "Idempotency-Key": "0198c0de-0000-7000-8000-00000000b001"
+        },
+        "body": {
+            "to_agent_id": 8,
+            "all": true
+        }
+    },
+    "status": 409,
+    "response": {
+        "success": false,
+        "message": "Tanlangan agent ishlamayapti. Ilovaga kirgan agentni tanlang.",
+        "code": "target_not_active",
+        "data": {
+            "reason": "target_not_active"
+        }
+    },
+    "note": null
+}

@@ -1,0 +1,20 @@
+{
+    "name": "admin.agents_invited_again.409.already_joined",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/admin/agents/7/invite",
+        "query": null,
+        "headers": null,
+        "body": null
+    },
+    "status": 409,
+    "response": {
+        "success": false,
+        "message": "Agent ilovaga kirgan, yangi taklif kerak emas.",
+        "code": "already_joined",
+        "data": {
+            "reason": "already_joined"
+        }
+    },
+    "note": null
+}

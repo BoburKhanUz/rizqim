@@ -1,0 +1,29 @@
+{
+    "name": "agents.today.done",
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/agents/today",
+        "query": null,
+        "headers": null,
+        "body": null
+    },
+    "status": 200,
+    "response": {
+        "success": true,
+        "message": "",
+        "data": {
+            "date": "2027-02-03",
+            "go": [],
+            "done_today": [
+                {
+                    "uuid": "0198c0de-0000-4000-8000-000000000004",
+                    "name": "Namuna kafesi",
+                    "kind": "submitted",
+                    "label": "Tekshirishga yuborildi",
+                    "at": "2027-02-03T08:00:00+00:00"
+                }
+            ]
+        }
+    },
+    "note": "Nothing is left for today."
+}
