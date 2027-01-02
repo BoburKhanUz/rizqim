@@ -14,6 +14,7 @@ use App\Models\Store;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Tests\Feature\AdminFixtures;
 use Tests\Support\AgentContract;
 use Tests\TestCase;
@@ -165,6 +166,65 @@ class ReviewFactsTest extends TestCase
             ['application', 'Saytdan', null, ['phone']],
             ['place', 'Boshqa agentniki', 30, ['point']],
         ], array_map(fn (array $row) => [$row['kind'], $row['name'], $row['metres'], $row['same']], $rows['rows']));
+    }
+
+    /** The list asks for all of its places at once, and says of each what its own page says. */
+    public function test_the_queue_costs_the_same_however_long_it_is(): void
+    {
+        $token = $this->signIn($this->makeMember());
+        $agent = $this->makeAgent();
+        $blocked = $this->makeAgent(['blocked_at' => now(), 'blocked_by' => $this->office->id, 'block_reason' => 'Sinov']);
+        $add = function (int $n) use ($agent, $blocked): void {
+            foreach ([$agent, $blocked] as $of) {
+                // Two on one doorstep, by one name and taxpayer, and one whose staff and owner are known already
+                $first = $this->sentPlace($of, ['name' => "Juft {$n}", 'tin' => (string) (305000000 + $of->id * 100 + $n)]);
+                $this->sentPlace($of, ['name' => "JUFT {$n}", 'tin' => $first->tin, 'lat' => $first->lat, 'lng' => $first->lng]);
+                $third = $this->sentPlace($of, work: ['staff' => ['self' => false, 'name' => 'Dilnoza', 'phone' => '+99893111' . (1000 + $of->id * 100 + $n)]]);
+                User::query()->create(['name' => 'Xodim', 'role' => UserRole::WAITER, 'phone' => $third->work['staff']['phone']]);
+                $this->makePlace($agent, ['owner_phone' => $third->owner_phone, 'consent_at' => now(), 'released_at' => now(), 'release_reason' => AgentPlaceRelease::EXPIRED]);
+                $this->makeApplication(source: 'website')->forceFill(['name' => $of === $agent ? mb_strtoupper($third->name) : 'Boshqa'])->save();
+                $store = Store::create(['name' => $third->name, 'status' => 'active', 'is_active' => true, 'tin' => $first->tin]);
+                Branch::create(['store_id' => $store->id, 'region_id' => $this->region->id, 'district_id' => $this->district->id, 'name' => 'Filial', 'address' => 'Sinov', 'radius_km' => 5, 'is_active' => true, 'latitude' => $third->lat, 'longitude' => $third->lng]);
+            }
+            // Approved since: the name of who takes the orders is on the account alone
+            $this->approvedPlace($blocked);
+        };
+        $ask = function (string $queue) use ($token): array {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $answer = $this->adminJson('GET', "/agent-places?queue={$queue}", $token)->assertOk();
+            DB::disableQueryLog();
+
+            // Without the session's own, which is written to once a second
+            return [count(array_filter(DB::getQueryLog(), fn (array $query) => !str_contains($query['query'], 'personal_access_tokens'))), $answer->json('data.places')];
+        };
+        $add(1);
+        $ask('check');
+        $few = array_map(fn (string $queue) => $ask($queue)[0], ['check', 'unassigned']);
+        foreach ([2, 3, 4] as $n) {
+            $add($n);
+        }
+        foreach (['check' => 24, 'unassigned' => 16] as $queue => $count) {
+            [$queries, $rows] = $ask($queue);
+            $this->assertCount($count, $rows);
+            $this->assertSame($few[$queue === 'check' ? 0 : 1], $queries, $queue);
+            foreach ($rows as $row) {
+                $facts = $this->facts($row['uuid'], $token);
+                $this->assertSame([count($facts['duplicates']['rows']), count(array_filter(array_diff_key($facts, ['duplicates' => 1]), fn (array $fact) => !$fact['ok']))], [$row['duplicates'], $row['warnings']], $row['name']);
+            }
+            $this->assertGreaterThan(1, count(array_unique(array_column($rows, 'duplicates'))));
+            $this->assertGreaterThan(1, count(array_unique(array_column($rows, 'warnings'))));
+        }
+    }
+
+    public function test_a_queue_shows_the_two_hundred_that_wait_longest(): void
+    {
+        $blocked = $this->makeAgent(['blocked_at' => now(), 'blocked_by' => $this->office->id, 'block_reason' => 'Sinov']);
+        foreach (range(1, 202) as $n) {
+            $places[] = $this->makePlace($blocked)->uuid;
+        }
+        $answer = $this->adminJson('GET', '/agent-places?queue=unassigned', $this->signIn($this->makeMember()))->assertJsonPath('data.counts.unassigned', 202);
+        $this->assertSame(array_slice($places, 0, 200), array_column($answer->json('data.places'), 'uuid'));
     }
 
     public function test_the_two_queues(): void

@@ -35,6 +35,7 @@ class AdminAgentPlaceController extends AdminController
      * Places to check
      *
      * `queue` check (default): sent by an agent, the oldest first. `unassigned`: not open yet, and the agent is blocked.
+     * At most 200 places; `counts` are of all.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . AdminAgentShapes::QUEUE . '}')]
     public function index(Request $request): JsonResponse

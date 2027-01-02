@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\Auth\StaffPhoneLoginService;
 use App\Services\Telegram\TelegramMessenger;
 use App\Services\Telegram\TelegramText;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -156,15 +157,35 @@ class StoreProvisioner
      */
     public static function phoneTaken(string $phone, ?int $exceptUserId = null, bool $employees = true): bool
     {
-        return User::query()
-            ->where('phone', $phone)
-            ->where('role', '!=', UserRole::CUSTOMER->value)
-            // One phone may have a store's account and that of a RIZQIM courier (docs/PHASE8_COURIERS_PLAN.md, 11.1)
-            ->where('role', '!=', UserRole::FLEET_COURIER->value)
+        return self::holders([$phone])
             ->when(!$employees, fn ($query) => $query->where(fn ($query) => $query->whereNotNull('platform_role')
                 ->orWhereNotIn('role', array_map(fn (UserRole $role) => $role->value, UserRole::assignableStaffRoles()))))
             ->when($exceptUserId !== null, fn ($query) => $query->whereKeyNot($exceptUserId))
             ->exists();
+    }
+
+    /**
+     * phoneTaken() of many at once.
+     *
+     * @param  list<string>  $phones
+     * @return list<string> those that are taken
+     */
+    public static function takenPhones(array $phones): array
+    {
+        return array_values(self::holders($phones)->distinct()->pluck('phone')->all());
+    }
+
+    /**
+     * @param  list<string>  $phones
+     * @return Builder<User>
+     */
+    private static function holders(array $phones): Builder
+    {
+        return User::query()
+            ->whereIn('phone', $phones)
+            ->where('role', '!=', UserRole::CUSTOMER->value)
+            // One phone may have a store's account and that of a RIZQIM courier (docs/PHASE8_COURIERS_PLAN.md, 11.1)
+            ->where('role', '!=', UserRole::FLEET_COURIER->value);
     }
 
     private function announce(Store $store, User $owner, Branch $branch, string $link, ?string $channel): void

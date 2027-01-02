@@ -41,8 +41,12 @@ final class OpeningChecks
         ];
     }
 
-    /** Who takes the orders: as the agent wrote it, and once there is a restaurant, as its manager's account says. */
-    public static function staffName(AgentPlace $place): ?string
+    /**
+     * Who takes the orders: as the agent wrote it, and once there is a restaurant, as its manager's account says.
+     *
+     * @param  array<int, string>|null  $managers  managers() of many places, asked for already
+     */
+    public static function staffName(AgentPlace $place, ?array $managers = null): ?string
     {
         $staff = $place->work['staff'] ?? null;
         if ($staff['self'] ?? true) {
@@ -50,7 +54,16 @@ final class OpeningChecks
         }
         $storeId = $place->application?->store_id;
 
-        return $staff['name'] ?? ($storeId !== null ? User::query()->where('store_id', $storeId)->where('role', UserRole::MANAGER)->orderBy('id')->value('name') : null);
+        return $staff['name'] ?? ($storeId !== null ? ($managers ?? self::managers([(int) $storeId]))[(int) $storeId] ?? null : null);
+    }
+
+    /**
+     * @param  list<int>  $storeIds
+     * @return array<int, string> the first manager's name by the store
+     */
+    public static function managers(array $storeIds): array
+    {
+        return User::query()->whereIn('store_id', $storeIds)->where('role', UserRole::MANAGER)->orderByDesc('id')->pluck('name', 'store_id')->all();
     }
 
     /**

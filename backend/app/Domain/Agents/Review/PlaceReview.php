@@ -22,6 +22,7 @@ use App\Services\Admin\AdminPii;
 use App\Services\Admin\Stores\StoreProvisioner;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -32,6 +33,9 @@ class PlaceReview
 {
     private const WITH = [...PlacePresenter::WITH, 'agent.user:id,name'];
 
+    /** The longest waiting; `counts` are of all */
+    private const ROWS = 200;
+
     public function __construct(private readonly AdminPii $pii) {}
 
     /**
@@ -41,9 +45,11 @@ class PlaceReview
      */
     public function queue(AgentQueue $queue): array
     {
+        $places = Agents::rows(fn () => self::waiting($queue)->with(self::WITH)->orderByRaw('coalesce(agent_places.submitted_at, agent_places.created_at)')->orderBy('agent_places.id')->limit(self::ROWS)->get());
+        $known = self::known($places);
+
         return Agents::rows(fn () => [
-            'places' => self::waiting($queue)->with(self::WITH)->orderByRaw('coalesce(agent_places.submitted_at, agent_places.created_at)')->orderBy('agent_places.id')->get()
-                ->map(fn (AgentPlace $place) => $this->row($place))->all(),
+            'places' => $places->map(fn (AgentPlace $place) => $this->row($place, $known))->all(),
             'counts' => array_combine(array_column(AgentQueue::cases(), 'value'), array_map(fn (AgentQueue $of) => self::waiting($of)->count(), AgentQueue::cases())),
         ]);
     }
@@ -67,7 +73,7 @@ class PlaceReview
             $work['staff']['phone'] = $staffPhone;
         }
         $categories = Category::query()->whereIn('id', array_filter(array_column($place->menu ?? [], 'category_id')))->pluck('name', 'id');
-        $facts = $this->facts($place);
+        $facts = $this->facts($place, self::known(collect([$place])));
         $facts['staff']['phone'] = $staffPhone;
         if ($facts['consent']['applicant'] !== null) {
             $facts['consent']['applicant']['phone'] = (string) $phone($facts['consent']['applicant']['phone']);
@@ -140,14 +146,39 @@ class PlaceReview
     }
 
     /**
+     * What the facts of these places are told from: the same few questions however many they are.
+     *
+     * @param  Collection<int, AgentPlace>  $places
+     * @return array{consents: array<string, list<int>>, duplicates: array<int, list<array{kind: string, name: string, address: string|null, metres: int|null, same: list<string>}>>, taken: list<string>, agents: list<string>, managers: array<int, string>, min_dishes: int|null, radius: int|null}
+     */
+    private static function known(Collection $places): array
+    {
+        $staff = array_values(array_unique(array_filter($places->map(fn (AgentPlace $place) => $place->work['staff']['phone'] ?? null)->all())));
+        $owners = $places->pluck('owner_phone')->filter()->unique();
+
+        return [
+            // Places by the phone that has agreed
+            'consents' => Agents::rows(fn () => AgentPlace::query()->whereIn('owner_phone', $owners)->whereNotNull('consent_at')->get(['id', 'owner_phone']))
+                ->groupBy('owner_phone')->map(fn (Collection $agreed) => $agreed->modelKeys())->all(),
+            'duplicates' => PlaceDuplicates::of($places),
+            'taken' => StoreProvisioner::takenPhones($staff),
+            'agents' => Agents::rows(fn () => Agent::query()->whereIn('phone', $staff)->pluck('phone')->all()),
+            'managers' => OpeningChecks::managers($places->pluck('application.store_id')->filter()->values()->all()),
+            'min_dishes' => AgentSettings::minDishes(),
+            'radius' => AgentSettings::pointRadius(),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $known  known()
      * @return array<string, mixed> AdminAgentShapes::QUEUE_ROW
      *
      * @see AdminAgentShapes::QUEUE_ROW
      */
-    private function row(AgentPlace $place): array
+    private function row(AgentPlace $place, array $known): array
     {
         $step = $place->step();
-        ['duplicates' => $duplicates] = $facts = $this->facts($place);
+        ['duplicates' => $duplicates] = $facts = $this->facts($place, $known);
         unset($facts['duplicates']);
 
         return [
@@ -167,26 +198,27 @@ class PlaceReview
     }
 
     /**
+     * @param  array<string, mixed>  $known  known()
      * @return array{consent: array{ok: bool, at: string|null, via: string|null, words: string|null, phone_had_consent_before: bool, applicant: array{name: string, phone: string}|null}, point: array{ok: bool, metres: int|null, accuracy_m: int|null, seen_at: string|null}, menu: array{ok: bool, dishes: int, with_price: int, min: int|null}, duplicates: array{ok: bool, rows: list<array{kind: string, name: string, address: string|null, metres: int|null, same: list<string>}>}, staff: array{ok: bool, self: bool, name: string|null, phone: string|null, employee_elsewhere: bool, is_agent: bool}}
      */
-    private function facts(AgentPlace $place): array
+    private function facts(AgentPlace $place, array $known): array
     {
-        $before = $place->owner_phone !== null && Agents::rows(fn () => AgentPlace::query()->whereKeyNot($place->id)->where('owner_phone', $place->owner_phone)->whereNotNull('consent_at')->exists());
+        $before = $place->owner_phone !== null && array_diff($known['consents'][$place->owner_phone] ?? [], [$place->id]) !== [];
         $applicant = $place->fromSite() && $place->application?->phone !== $place->owner_phone ? ['name' => $place->application->owner_name, 'phone' => $place->application->phone] : null;
         $metres = $place->lat !== null && $place->seen_lat !== null ? (int) round(Geometry::haversineKm($place->lat, (float) $place->lng, $place->seen_lat, (float) $place->seen_lng) * 1000) : null;
         $menu = $place->menu ?? [];
         $priced = count(array_filter($menu, fn (array $dish) => $dish['price'] !== null));
-        $min = AgentSettings::minDishes();
-        $duplicates = PlaceDuplicates::of($place);
+        $min = $known['min_dishes'];
+        $duplicates = $known['duplicates'][$place->id];
         $staff = $place->work['staff'] ?? null;
         $self = $staff['self'] ?? false;
-        $name = $staff === null || $self ? null : OpeningChecks::staffName($place);
-        $elsewhere = $staff !== null && !$self && $staff['phone'] !== null && StoreProvisioner::phoneTaken($staff['phone']);
-        $isAgent = $staff !== null && !$self && Agent::hasPhone($staff['phone']);
+        $name = $staff === null || $self ? null : OpeningChecks::staffName($place, $known['managers']);
+        $elsewhere = $staff !== null && !$self && in_array($staff['phone'], $known['taken'], true);
+        $isAgent = $staff !== null && !$self && in_array($staff['phone'], $known['agents'], true);
 
         return [
             'consent' => ['ok' => $place->consent_at !== null && !$before && $applicant === null, 'at' => self::iso($place->consent_at), 'via' => $place->consent_via, 'words' => $place->consent_terms['words'] ?? null, 'phone_had_consent_before' => $before, 'applicant' => $applicant],
-            'point' => ['ok' => $metres !== null && $metres <= (AgentSettings::pointRadius() ?? PHP_INT_MAX), 'metres' => $metres, 'accuracy_m' => $place->seen_accuracy_m, 'seen_at' => self::iso($place->seen_at)],
+            'point' => ['ok' => $metres !== null && $metres <= ($known['radius'] ?? PHP_INT_MAX), 'metres' => $metres, 'accuracy_m' => $place->seen_accuracy_m, 'seen_at' => self::iso($place->seen_at)],
             'menu' => ['ok' => $priced === count($menu) && $priced >= ($min ?? 1), 'dishes' => count($menu), 'with_price' => $priced, 'min' => $min],
             'duplicates' => ['ok' => $duplicates === [], 'rows' => $duplicates],
             'staff' => ['ok' => ($self || $name !== null) && !$elsewhere && !$isAgent, 'self' => $self, 'name' => $name, 'phone' => $staff['phone'] ?? null, 'employee_elsewhere' => $elsewhere, 'is_agent' => $isAgent],
