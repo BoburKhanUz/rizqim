@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Domain\Agents\Agents;
+use App\Domain\Agents\Opening\TestOrderSweep;
 use App\Domain\Agents\Places\PlaceSweep;
 use Illuminate\Console\Command;
 
@@ -17,24 +18,18 @@ class AgentsSweepCommand extends Command
 
     protected $description = "Let go of the field agents' places whose time is over (every minute), remind and forget (--daily)";
 
-    public function handle(PlaceSweep $places): int
+    public function handle(PlaceSweep $places, TestOrderSweep $tests): int
     {
         if (!Agents::enabled()) {
             return self::SUCCESS;
         }
         $done = $this->option('daily')
             ? ['reminded' => $places->remind(), 'forgotten' => $places->forget()]
-            : ['expired' => $places->expire(), 'test orders' => $this->testOrders()];
+            : ['expired' => $places->expire(), 'test orders' => $tests->run()];
         foreach (array_filter($done) as $what => $count) {
             $this->info("{$what}: {$count}");
         }
 
         return self::SUCCESS;
-    }
-
-    /** AT THE JOIN WITH P3: the test orders nobody has accepted in time, in P3's own class; how many were ended. */
-    private function testOrders(): int
-    {
-        return 0;
     }
 }

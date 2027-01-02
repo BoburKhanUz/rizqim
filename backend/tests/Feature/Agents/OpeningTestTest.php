@@ -133,7 +133,7 @@ class OpeningTestTest extends TestCase
         config(['agents.enabled' => false]);
         $this->assertSame(0, $sweep->run());
         config(['agents.enabled' => true]);
-        $sweep->run();
+        $this->artisan('agents:sweep')->expectsOutput('test orders: 1')->assertSuccessful();
         $this->assertSame(OrderStatus::CANCELED, $order->refresh()->status);
         $this->assertSame(OrderAlertState::VOID, OrderAlert::query()->where('order_id', $order->id)->sole()->state);
         $this->travel(2)->minutes();
