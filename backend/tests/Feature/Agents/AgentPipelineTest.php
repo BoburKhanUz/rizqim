@@ -156,6 +156,11 @@ class AgentPipelineTest extends TestCase
             $this->assertSame($to, $pipeline->move($application, $to, $this->office)->stage);
         }
 
+        // Given to an agent out of the office's own check and not sent by them: nothing of theirs is undone by it
+        $application = $with(StoreApplicationStage::REVIEW);
+        $this->makePlace($this->makeAgent(), ['application_id' => $application->id, 'owner_phone' => '+998935550188']);
+        $this->assertSame(StoreApplicationStage::APPLICATION, $pipeline->move($application, StoreApplicationStage::APPLICATION, $this->office)->stage);
+
         // Forward as ever
         $application = $with(StoreApplicationStage::DEVICES);
         $this->makePlace($this->makeAgent(), ['application_id' => $application->id, 'owner_phone' => '+998935550199', 'consent_at' => now(), 'submitted_at' => now()]);

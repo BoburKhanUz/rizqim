@@ -139,7 +139,7 @@ class ApplicationPipeline
             if ($from === StoreApplicationStage::REJECTED && !in_array($to, [StoreApplicationStage::APPLICATION, StoreApplicationStage::REVIEW], true)) {
                 throw new StoreAdminException("Rad etilgan ariza faqat «Ariza» yoki «Tekshiruv» bosqichida qayta ochiladi.", 'reopen_only');
             }
-            if ($from !== StoreApplicationStage::REJECTED && $to->position() < $from->position() && !$returned && AgentApplications::hasPlace($application)) {
+            if ($from !== StoreApplicationStage::REJECTED && $to->position() < $from->position() && !$returned && AgentApplications::hasPlace($application, sent: true)) {
                 throw new StoreAdminException(
                     "Bu joyni agent olib kelgan, arizasini bu yerdan orqaga qaytarib bo'lmaydi. Tekshiruvdagi joyni «Agentlar» bo'limida «Agentga qaytarish» bilan qaytaring; joy kerak bo'lmasa, arizani rad eting.",
                     'use_return',

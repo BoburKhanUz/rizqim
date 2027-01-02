@@ -29,9 +29,10 @@ final class AgentApplications
         return Agents::enabled() ? Agents::rows(fn () => AgentPlace::query()->where('application_id', $application->id)->whereNull('released_at')->lockForUpdate()->first()) : null;
     }
 
-    public static function hasPlace(StoreApplication $application): bool
+    /** @param  bool  $sent  one that its agent has sent to the office */
+    public static function hasPlace(StoreApplication $application, bool $sent = false): bool
     {
-        return Agents::enabled() && Agents::rows(fn () => AgentPlace::query()->where('application_id', $application->id)->whereNull('released_at')->exists());
+        return Agents::enabled() && Agents::rows(fn () => AgentPlace::query()->where('application_id', $application->id)->whereNull('released_at')->when($sent, fn ($query) => $query->whereNotNull('submitted_at'))->exists());
     }
 
     /**
