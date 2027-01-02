@@ -46,7 +46,7 @@ function write(uuid: string): void {
   writes.delete(uuid);
   const draft = get(uuid);
   // Only looked at: nothing of it is the phone's own
-  if (!draft || (draft.stamp === 0 && !draft.dish && !draft.asked)) return;
+  if (!draft || (draft.stamp === 0 && !draft.dish && !draft.asked && !draft.submit)) return;
   try {
     localStorage.setItem(draftKey(uuid), JSON.stringify(draft));
   } catch {
@@ -214,6 +214,9 @@ export async function settle(uuid: string): Promise<void> {
   await submit(uuid);
 }
 
+/** The draft says what went wrong, and is not sent for checking until that is pressed again. */
+const stop = (uuid: string, error: unknown): void => alter(uuid, (now) => ({ ...now, submit: undefined, refused: now.refused ?? sayRefusal(error) }));
+
 function schedule(uuid: string, after = PUSH_MS): void {
   clearTimeout(pushes.get(uuid));
   pushes.set(
@@ -223,7 +226,7 @@ function schedule(uuid: string, after = PUSH_MS): void {
       settle(uuid).catch((error: unknown) => {
         if (error instanceof NoAnswer) return; // the connection's watch takes it up
         if (!(error instanceof Refusal) || error.status >= 500 || error.reason === 'too_often') return schedule(uuid, AGAIN_MS);
-        alter(uuid, (now) => ({ ...now, refused: now.refused ?? sayRefusal(error) }));
+        stop(uuid, error);
       });
     }, after),
   );
@@ -273,7 +276,12 @@ export function adopt(place: Place): void {
 export async function sendForChecking(uuid: string): Promise<void> {
   alter(uuid, (draft) => ({ ...draft, submit: draft.submit ?? newIdempotencyKey(), refused: undefined }));
   write(uuid);
-  await settle(uuid);
+  try {
+    await settle(uuid);
+  } catch (error) {
+    if (!(error instanceof NoAnswer)) stop(uuid, error);
+    throw error;
+  }
 }
 
 const setPhoto = (key: string, photo: Photo | null): void =>
