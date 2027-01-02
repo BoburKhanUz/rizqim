@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { platform } from '../../platform';
 import type { Place } from '../api';
 import { useDrafts } from '../drafts/store';
-import { answer } from '../test/fixtures';
+import { answer, fixture } from '../test/fixtures';
 import { at, fill, openApp, press } from '../test/open';
 import { placeWith, Server } from '../test/server';
 
@@ -84,6 +84,24 @@ describe("2: the restaurant's owner says yes", () => {
     await waitFor(() => expect(at()).toBe(`/joylar/${uuid}/3`));
     const [first, second] = server.to('POST', '/consent');
     expect(first.key).not.toBe(second.key);
+  });
+
+  it('says when to try again, unless that is no matter of minutes', async () => {
+    serve(placeWith('agents.place.draft'));
+    const wait = (retry_in: number) => {
+      const refused = fixture('agents.consent_send.429.too_many_codes');
+      server.answers['POST /places/:uuid/consent/send'] = { ...refused, response: { ...(refused.response as object), data: { reason: 'too_many_codes', retry_in } } };
+    };
+    wait(600);
+    openApp(`/joylar/${uuid}/2`);
+    await screen.findByLabelText('Restoran egasining telefoni');
+    fill('Restoran egasining telefoni', '90 123 45 67');
+    press('Kod yuborish');
+    expect(await screen.findByRole('alert')).toHaveTextContent("10 daqiqadan keyin qayta urinib ko'ring.");
+    wait(20 * 86400);
+    press('Kod yuborish');
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Keyinroq urinib ko'ring."));
+    expect(screen.getByRole('alert')).not.toHaveTextContent('daqiqadan');
   });
 
   it('without internet the code waits and the menu does not', async () => {

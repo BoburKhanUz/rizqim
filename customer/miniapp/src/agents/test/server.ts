@@ -8,7 +8,7 @@ interface Sent {
   key: string | null;
 }
 
-/** The agents' API for a test: what each "GET /today" answers is a fixture's name or data; what is not named gets no answer. */
+/** The agents' API for a test: what each "GET /today" answers is a fixture's name, a changed fixture or data; what is not named gets no answer. */
 export class Server {
   online = true;
   sent: Sent[] = [];
@@ -27,7 +27,7 @@ export class Server {
     this.sent.push({ method, path, body: typeof body === 'string' ? JSON.parse(body) : ((body as FormData | undefined) ?? null), key: (headers as Record<string, string>)['Idempotency-Key'] ?? null });
     const found = this.answers[`${method} ${path}`] ?? this.answers[`${method} ${path.replace(/[0-9a-f-]{36}/, ':uuid')}`];
     if (found === undefined) throw new TypeError(`No answer for ${method} ${path}`);
-    const { status, response } = typeof found === 'string' ? fixture(found) : { status: 200, response: { success: true, message: '', data: found } };
+    const { status, response } = typeof found === 'string' ? fixture(found) : 'response' in found ? (found as ReturnType<typeof fixture>) : { status: 200, response: { success: true, message: '', data: found } };
     return new Response(JSON.stringify(response), { status, headers: { 'Content-Type': 'application/json' } });
   }
 }
