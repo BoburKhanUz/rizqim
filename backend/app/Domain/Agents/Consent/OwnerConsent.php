@@ -163,8 +163,7 @@ class OwnerConsent
     private static function freePhone(AgentPlace $place): string
     {
         $phone = ApplicationPipeline::normalizePhone((string) $place->owner_phone) ?? throw new AgentRefusal(AgentReason::PHONE_INVALID);
-        // Any agent's, a former one's too: none of them agrees for a restaurant
-        if (Agent::query()->where('phone', $phone)->exists()) {
+        if (Agent::hasPhone($phone)) {
             throw new AgentRefusal(AgentReason::OWN_PHONE);
         }
         // As StoreProvisioner asks at the approval: what it would refuse there is said before anybody has worked on it

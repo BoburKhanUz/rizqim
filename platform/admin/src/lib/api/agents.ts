@@ -19,7 +19,10 @@ export type PlaceQueue = 'check' | 'unassigned';
 export type PlaceQueuePage = Data<'admin.agents.places'>;
 export type PlaceRow = PlaceQueuePage['places'][number];
 // `facts.*.ok` false: something to look at, never a refusal
-export type PlaceReview = Data<'admin.agents.place'>;
+export type PlaceReview = Data<'admin.agents.place'> & {
+  // In the server's answer already; of the generated client when it is made again
+  facts: { staff: { is_agent: boolean } };
+};
 export type ApplicationAgent = Data<'admin.agents.application_given'>;
 export type PhotoKind = 'outside' | 'stand';
 

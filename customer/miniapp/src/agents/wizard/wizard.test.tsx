@@ -137,6 +137,17 @@ describe('4: how it works', () => {
     expect(server.to('POST', '/submit')).toHaveLength(0);
   });
 
+  it("says that the staff's number is an agent's", async () => {
+    const returned = answer<Place>('agents.place.returned');
+    serve({ ...returned, missing: [{ key: 'staff_phone', label: 'Xodimning raqami RIZQIM agentiniki' }] });
+    openApp(`/joylar/${uuid}/4`);
+    await screen.findByText('Ish tartibi');
+    press('Tekshirishga yuborish');
+    press(/Buyurtma kimga keladi/);
+    expect(await screen.findByText('Bu RIZQIM agentining raqami. Xodimning raqamini yozing.')).toBeInTheDocument();
+    expect(server.to('POST', '/submit')).toHaveLength(0);
+  });
+
   it('sends a whole place, and says it is sent', async () => {
     const agreed = answer<Place>('agents.place.agreed');
     const menu = [1, 2, 3].map((n) => ({ key: `d${n}`, name: `Taom ${n}`, price: '10000', category_id: 1 }));

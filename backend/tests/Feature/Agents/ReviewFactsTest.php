@@ -101,10 +101,20 @@ class ReviewFactsTest extends TestCase
         $facts = $this->facts($place->uuid, $root);
         $this->assertSame([false, true, false, true], [$facts['consent']['ok'], $facts['consent']['phone_had_consent_before'], $facts['staff']['ok'], $facts['staff']['employee_elsewhere']]);
 
+        $this->assertFalse($facts['staff']['is_agent']);
+
         $row = $this->adminJson('GET', '/agent-places', $root)->assertOk()->json('data.places.0');
         $this->assertSame([0, 4], [$row['duplicates'], $row['warnings']]);
         // Nothing of it refuses
         $this->approve($place, $this->confirmedSession($this->makeMember()))->assertOk();
+    }
+
+    public function test_staff_who_are_an_agent_are_a_warning(): void
+    {
+        $agent = $this->makeAgent();
+        $place = $this->sentPlace($agent, work: ['staff' => ['self' => false, 'name' => 'Dilnoza', 'phone' => $agent->phone]]);
+        $facts = $this->facts($place->uuid, $this->signIn($this->makeMember()));
+        $this->assertSame([false, true, false], [$facts['staff']['ok'], $facts['staff']['is_agent'], $facts['staff']['employee_elsewhere']]);
     }
 
     public function test_what_looks_like_it_already(): void

@@ -163,7 +163,7 @@ class PlaceReview
     }
 
     /**
-     * @return array{consent: array{ok: bool, at: string|null, via: string|null, words: string|null, phone_had_consent_before: bool}, point: array{ok: bool, metres: int|null, accuracy_m: int|null, seen_at: string|null}, menu: array{ok: bool, dishes: int, with_price: int, min: int|null}, duplicates: array{ok: bool, rows: list<array{kind: string, name: string, address: string|null, metres: int|null, same: list<string>}>}, staff: array{ok: bool, self: bool, name: string|null, phone: string|null, employee_elsewhere: bool}}
+     * @return array{consent: array{ok: bool, at: string|null, via: string|null, words: string|null, phone_had_consent_before: bool}, point: array{ok: bool, metres: int|null, accuracy_m: int|null, seen_at: string|null}, menu: array{ok: bool, dishes: int, with_price: int, min: int|null}, duplicates: array{ok: bool, rows: list<array{kind: string, name: string, address: string|null, metres: int|null, same: list<string>}>}, staff: array{ok: bool, self: bool, name: string|null, phone: string|null, employee_elsewhere: bool, is_agent: bool}}
      */
     private function facts(AgentPlace $place): array
     {
@@ -176,13 +176,14 @@ class PlaceReview
         $staff = $place->work['staff'] ?? null;
         $self = $staff['self'] ?? false;
         $elsewhere = $staff !== null && !$self && $staff['phone'] !== null && StoreProvisioner::phoneTaken($staff['phone']);
+        $isAgent = $staff !== null && !$self && Agent::hasPhone($staff['phone']);
 
         return [
             'consent' => ['ok' => $place->consent_at !== null && !$before, 'at' => self::iso($place->consent_at), 'via' => $place->consent_via, 'words' => $place->consent_terms['words'] ?? null, 'phone_had_consent_before' => $before],
             'point' => ['ok' => $metres !== null && $metres <= (AgentSettings::pointRadius() ?? PHP_INT_MAX), 'metres' => $metres, 'accuracy_m' => $place->seen_accuracy_m, 'seen_at' => self::iso($place->seen_at)],
             'menu' => ['ok' => $priced === count($menu) && $priced >= ($min ?? 1), 'dishes' => count($menu), 'with_price' => $priced, 'min' => $min],
             'duplicates' => ['ok' => $duplicates === [], 'rows' => $duplicates],
-            'staff' => ['ok' => $staff !== null && !$elsewhere, 'self' => $self, 'name' => $staff['name'] ?? null, 'phone' => $staff['phone'] ?? null, 'employee_elsewhere' => $elsewhere],
+            'staff' => ['ok' => $staff !== null && !$elsewhere && !$isAgent, 'self' => $self, 'name' => $staff['name'] ?? null, 'phone' => $staff['phone'] ?? null, 'employee_elsewhere' => $elsewhere, 'is_agent' => $isAgent],
         ];
     }
 

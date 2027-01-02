@@ -83,7 +83,7 @@ export function WorkStep({ draft, missing }: StepProps) {
       <div>
         {work.delivery && <ValueRow label="Yetkazish narxi" value={Number(work.delivery_fee ?? 0) > 0 ? sum(work.delivery_fee) : 'Bepul'} onClick={() => setOpen('fee')} />}
         <ValueRow label="Ish vaqti" value={work.open && work.close ? `${work.open} – ${work.close}` : 'Yozing'} wrong={wrong('hours')} onClick={() => setOpen('hours')} />
-        <ValueRow label="Buyurtma kimga keladi?" value={staff ?? 'Tanlang'} wrong={wrong('staff')} onClick={() => setOpen('staff')} />
+        <ValueRow label="Buyurtma kimga keladi?" value={staff ?? 'Tanlang'} wrong={wrong('staff') || wrong('staff_phone')} onClick={() => setOpen('staff')} />
         <ValueRow label="STIR (ixtiyoriy)" value={fields.tin || 'Yozilmagan'} wrong={wrong('tin')} onClick={() => setOpen('tin')} />
       </div>
       {told && elsewhere.length > 0 && (
@@ -127,7 +127,7 @@ export function WorkStep({ draft, missing }: StepProps) {
                 inputMode="tel"
                 placeholder="90 123 45 67"
                 value={groupPhone(nationalDigits(work.staff.phone))}
-                wrong={told && !isPhone(work.staff.phone ?? '') ? "Raqamni to'liq yozing: 9 ta raqam." : null}
+                wrong={told && !isPhone(work.staff.phone ?? '') ? "Raqamni to'liq yozing: 9 ta raqam." : missing.includes('staff_phone') ? MISSING.staff_phone : null}
                 onChange={({ target }) => {
                   const digits = phoneDigits(target.value);
                   set({ staff: { ...work.staff!, phone: digits === '' ? null : `+998${digits}` } });

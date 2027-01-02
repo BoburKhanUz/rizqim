@@ -2,6 +2,7 @@
 
 namespace App\Domain\Agents\Models;
 
+use App\Domain\Agents\Agents;
 use App\Domain\Agents\Enums\AgentState;
 use App\Models\District;
 use App\Models\Region;
@@ -73,6 +74,18 @@ class Agent extends Model
             $this->joined_at !== null => AgentState::ACTIVE,
             default => AgentState::INVITED,
         };
+    }
+
+    /**
+     * Whether any of these numbers is an agent's, a former one's too: none of them agrees for a restaurant or takes its orders.
+     *
+     * @param  string|null  ...$phones  normalized; null: nobody's
+     */
+    public static function hasPhone(?string ...$phones): bool
+    {
+        $phones = array_filter($phones);
+
+        return $phones !== [] && Agents::rows(fn () => self::query()->whereIn('phone', $phones)->exists());
     }
 
     /** Where they work, as people say it: the district, or the whole region. */

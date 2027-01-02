@@ -62,6 +62,8 @@ The step is never stored: `AgentPlace::step()` computes it from the application'
 - "Bu men emasman" under the code in the customers' bot releases the place, makes an office task and stops codes to that phone for a while.
   It works until the office has approved.
 - A phone that already has a restaurant, or an agent's phone, cannot be used. A changed phone ends the consent.
+- Nor can any agent's phone, a former one's too, be the phone of the staff who take the orders: the draft names it (`staff_phone`) and the
+  approval refuses it (`agent_phone`). Somebody who works at a restaurant can still be invited: two accounts, each as it was.
 - Limits per phone, agent and place: `config/agents.php`.
 
 ## Test order and opening

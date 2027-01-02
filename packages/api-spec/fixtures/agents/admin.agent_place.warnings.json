@@ -117,11 +117,12 @@
                     ]
                 },
                 "staff": {
-                    "ok": true,
+                    "ok": false,
                     "self": false,
                     "name": "Dilnoza",
                     "phone": "+998 93 *** ** 22",
-                    "employee_elsewhere": false
+                    "employee_elsewhere": false,
+                    "is_agent": true
                 }
             },
             "events": [

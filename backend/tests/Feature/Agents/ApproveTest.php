@@ -126,6 +126,21 @@ class ApproveTest extends TestCase
         }
     }
 
+    /** Invited after the place was sent, or the place was written past the app */
+    public function test_no_agent_becomes_a_restaurants_staff_or_owner(): void
+    {
+        $token = $this->confirmedSession($this->makeMember());
+        $place = $this->sentPlace($this->makeAgent());
+        $former = $this->makeAgent(['phone' => $place->work['staff']['phone'], 'blocked_at' => now(), 'blocked_by' => $this->office->id, 'block_reason' => 'x']);
+        $before = User::query()->count();
+        AgentContract::assertAnswers('admin.agent_place_approved.409.agent_phone', $this->approve($place, $token));
+        $former->update(['phone' => $place->owner_phone]);
+        $this->approve($place, $token)->assertStatus(409)->assertJsonPath('code', 'agent_phone');
+        $this->assertSame([$before, 0, AgentPlaceStep::IN_REVIEW], [User::query()->count(), Store::query()->count(), $place->refresh()->step()]);
+        $former->update(['phone' => '+998930000009']);
+        $this->approve($place, $token)->assertOk();
+    }
+
     public function test_the_same_restaurant_is_not_made_twice(): void
     {
         $token = $this->confirmedSession($this->makeMember());

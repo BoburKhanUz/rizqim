@@ -111,5 +111,6 @@ export const MISSING: Record<MissingKey, string> = {
   way: 'Yetkazib berish yoki olib ketish',
   hours: 'Ish vaqti',
   staff: 'Buyurtma kimga kelishi',
+  staff_phone: 'Bu RIZQIM agentining raqami. Xodimning raqamini yozing.',
   tin: "STIR 9 ta raqamdan iborat bo'ladi",
 };
