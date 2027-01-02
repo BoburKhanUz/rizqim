@@ -144,8 +144,7 @@ class AgentPagesTest extends TestCase
         ];
         $walked = [];
         foreach (Route::getRoutes()->getRoutes() as $route) {
-            // (Those of the opening: once they are written)
-            if (!str_starts_with($route->uri(), 'api/v1/agents/places/{uuid}') || str_contains(file_get_contents((new \ReflectionClass($route->getControllerClass()))->getFileName()), 'AgentStub::answer(')) {
+            if (!str_starts_with($route->uri(), 'api/v1/agents/places/{uuid}')) {
                 continue;
             }
             $walked[] = $name = $route->methods()[0] . ' ' . substr($route->uri(), strlen('api/v1/agents/places/{uuid}'));
@@ -165,8 +164,9 @@ class AgentPagesTest extends TestCase
             $mine = $ask($own->uuid);
             $this->assertTrue($mine->isSuccessful() || !in_array($mine->json('data.reason'), [null, 'not_found'], true), "{$name}: {$mine->getStatusCode()} {$mine->getContent()}");
         }
-        $this->assertEqualsCanonicalizing(['GET ', 'PUT ', 'POST /photo', 'GET /photo/{kind}', 'POST /submit', 'POST /give-up', 'POST /contacted', 'POST /pos-wanted', 'POST /consent/send', 'POST /consent'],
-            array_values(array_filter($walked, fn (string $name) => !in_array($name, ['POST /checks', 'POST /test-order', 'POST /open'], true))));
+        $this->assertEqualsCanonicalizing([
+            'GET ', 'PUT ', 'POST /photo', 'GET /photo/{kind}', 'POST /submit', 'POST /give-up', 'POST /contacted', 'POST /pos-wanted', 'POST /consent/send', 'POST /consent', 'POST /checks', 'POST /test-order', 'POST /open',
+        ], $walked);
         $this->assertEquals([$before, 0], [$row(), $foreign->events()->count()]);
     }
 }
