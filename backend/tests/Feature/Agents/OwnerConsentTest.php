@@ -357,10 +357,25 @@ class OwnerConsentTest extends TestCase
         $commission = $this->mock(CommissionPolicy::class);
         $commission->shouldReceive('defaultRate')->andReturnUsing(fn (CommissionChannel $channel) => $channel === CommissionChannel::PICKUP ? '4.50' : '7.00');
         $text = ConsentText::of("Барака\nhttps://yomon.uz @bot <b>Қўқон</b>", 'Шерзод Ғаниев', $commission);
-        $this->assertStringContainsString('«Барака https yomon uz bot b Қўқон b»', $text->bot('123456'));
+        $this->assertStringContainsString('«Барака b Қўқон b»', $text->bot('123456'));
         $this->assertStringContainsString("7% (restoran o'zi yetkazsa), 4.5% (mijoz o'zi olib ketsa)", $text->bot('123456'));
         $this->assertStringContainsString("Sherzod G'aniev", $text->sms('123456'));
         $this->assertMatchesRegularExpression('/\A[\x20-\x7e]+\z/', $text->sms('123456'));
+    }
+
+    /** What an agent types goes to a stranger under RIZQIM's name: it says which restaurant, never whom to call or where to go */
+    public function test_a_name_carries_no_number_and_no_link(): void
+    {
+        $commission = app(CommissionPolicy::class);
+        foreach ([
+            'Plov 24 №1' => 'Plov 24 №1', 'Osh 1991' => 'Osh 1991',
+            'Osh +998 (90) 123-45-67 qiling' => 'Osh qiling', 'Osh 8600123412341234' => 'Osh', 'Osh 90.123.45.67' => 'Osh',
+            'Osh https://yomon.uz/yutuq' => 'Osh', 'Osh www.yomon.uz' => 'Osh', 'Osh t.me/yomon' => 'Osh', 'Osh @yomon_bot' => 'Osh', 'Osh yomon.uz' => 'Osh',
+        ] as $typed => $said) {
+            $text = ConsentText::of($typed, 'Sardor Agent', $commission);
+            $this->assertStringContainsString("«{$said}»", $text->bot('123456'), $typed);
+            $this->assertStringContainsString('"' . trim(str_replace('№', '', $said)) . '"', str_replace('No1', '1', $text->sms('123456')), $typed);
+        }
     }
 
     public function test_switched_off_there_is_no_route(): void

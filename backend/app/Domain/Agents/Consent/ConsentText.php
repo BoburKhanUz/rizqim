@@ -9,7 +9,7 @@ use Illuminate\Support\Str;
 /**
  * What a restaurant's owner is asked, for somebody who has never heard of RIZQIM: who writes, which restaurant, which agent, what
  * is taken and of what, that nobody is paid in cash, and that telling the code is agreeing. The commission is CommissionPolicy's
- * own. Both names are what an agent or the office typed: a line of letters, never a link or a line of its own.
+ * own. Both names are what an agent or the office typed: a line of letters, never a link, a phone or a line of its own.
  */
 final class ConsentText
 {
@@ -96,6 +96,8 @@ final class ConsentText
 
     private static function line(string $name, int $length): string
     {
+        // A link, a user name, and digits enough for a phone or a card: the message goes out as RIZQIM's
+        $name = (string) preg_replace(['#\S*(?:://|www\.|t\.me/|@)\S*#iu', '#[\p{L}\p{N}.-]+\.[a-z]{2,}\b\S*#u', '#(?:\p{N}[\s().+-]*){7,}#u'], ' ', $name);
         $name = (string) preg_replace("/[^\p{L}\p{M}\p{N} '’‘ʻʼ`&№-]+/u", ' ', $name);
 
         return trim(mb_substr(Str::squish($name), 0, $length));
