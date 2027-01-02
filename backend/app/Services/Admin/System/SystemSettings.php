@@ -2,6 +2,7 @@
 
 namespace App\Services\Admin\System;
 
+use App\Domain\Agents\Agents;
 use App\Models\Setting;
 use App\Support\SettingSecrets;
 use Illuminate\Support\Facades\Cache;
@@ -18,13 +19,20 @@ use Illuminate\Support\Facades\Cache;
  *
  * The value a setting has follows setting(): a row in `settings` with a non-null value wins (an empty string too: it
  * means "nothing"), then config/settings.php (.env), then the code's own default.
+ *
+ * The group `agents` (RIZQIM's field agents, docs/AGENTS.md) is there only while they are switched on, and none of it has a
+ * default: the repository is public, and the numbers are the business's own (App\Domain\Agents\AgentSettings).
  */
 final class SystemSettings
 {
+    /** Shown and written only while the field agents are switched on */
+    private const AGENTS = 'agents';
+
     public const GROUPS = [
         'sms' => 'SMS',
         'telegram' => 'Telegram',
         'general' => 'Umumiy',
+        self::AGENTS => 'Agentlar',
     ];
 
     /**
@@ -69,6 +77,41 @@ final class SystemSettings
             'description' => "sms.onlinegroup.uz → Ilovalar sahifasida yaratilgan ilovaning kaliti (sk_..., «sms:send» ruxsati bilan). Faqat oxirgi 4 belgisi ko'rinadi; almashtirish alohida amal.",
             'type' => 'secret',
         ],
+        'agents_reserve_days' => [
+            'group' => self::AGENTS,
+            'label' => 'Joy necha kunga band qilinadi',
+            'description' => "Restoran egasi rozi bo'lgandan keyin joy shu agentda qoladigan kunlar soni. Bo'sh bo'lsa muddat yo'q.",
+            'type' => 'text',
+            'rules' => ['regex:/^[1-9]\d{0,2}$/'],
+        ],
+        'agents_min_dishes' => [
+            'group' => self::AGENTS,
+            'label' => 'Kamida nechta taom kerak',
+            'description' => "Agent joyni tekshirishga yuborishi uchun menyuda bo'lishi kerak bo'lgan taomlar soni. Bo'sh bo'lsa bittasi yetarli.",
+            'type' => 'text',
+            'rules' => ['regex:/^[1-9]\d{0,2}$/'],
+        ],
+        'agents_point_radius_m' => [
+            'group' => self::AGENTS,
+            'label' => 'Joydan uzoqlik chegarasi, metr',
+            'description' => "Agent xaritadagi nuqtadan shundan uzoqda turgan bo'lsa, tekshiruvda ogohlantirish chiqadi. Agentga aytilmaydi. Bo'sh bo'lsa ogohlantirish yo'q.",
+            'type' => 'text',
+            'rules' => ['regex:/^[1-9]\d{0,4}$/'],
+        ],
+        'agents_pay_text' => [
+            'group' => self::AGENTS,
+            'label' => 'Haq haqida matn',
+            'description' => "Agentlar ilovasida haq to'lash haqida ko'rinadigan gap. Bo'sh bo'lsa ilovada haq haqida hech narsa yozilmaydi.",
+            'type' => 'text',
+            'rules' => ['max:300'],
+        ],
+        'agents_office_contact' => [
+            'group' => self::AGENTS,
+            'label' => 'Ofis bilan aloqa',
+            'description' => "Agent savol bilan murojaat qiladigan telefon raqami yoki Telegram nomi (@ bilan). Bo'sh bo'lsa ilovada ko'rinmaydi.",
+            'type' => 'text',
+            'rules' => ['max:64', 'regex:/^(\+998\d{9}|@[A-Za-z0-9_]{5,32})$/'],
+        ],
     ];
 
     /**
@@ -96,14 +139,15 @@ final class SystemSettings
      */
     public function groups(): array
     {
-        $rows = Setting::query()->whereIn('key', array_keys(self::EDITABLE))->get()->keyBy('key');
+        $editable = self::editable();
+        $rows = Setting::query()->whereIn('key', array_keys($editable))->get()->keyBy('key');
 
         $groups = [];
-        foreach (self::GROUPS as $group => $label) {
+        foreach (array_filter(self::GROUPS, self::isThere(...), ARRAY_FILTER_USE_KEY) as $group => $label) {
             $groups[$group] = ['key' => $group, 'label' => $label, 'items' => []];
         }
 
-        foreach (self::EDITABLE as $key => $definition) {
+        foreach ($editable as $key => $definition) {
             $groups[$definition['group']]['items'][] = $this->editableItem($key, $definition, $rows->get($key));
         }
         foreach (self::SERVER as $key => $definition) {
@@ -111,6 +155,21 @@ final class SystemSettings
         }
 
         return array_values($groups);
+    }
+
+    private static function isThere(string $group): bool
+    {
+        return $group !== self::AGENTS || Agents::enabled();
+    }
+
+    /**
+     * EDITABLE without the groups of what is switched off.
+     *
+     * @return array<string, array{group: string, label: string, description: string, type: string, default?: string, options?: array<string, string>, rules?: list<string>}>
+     */
+    private static function editable(): array
+    {
+        return array_filter(self::EDITABLE, fn (array $definition) => self::isThere($definition['group']));
     }
 
     public static function isSecret(string $key): bool
@@ -126,7 +185,7 @@ final class SystemSettings
     public static function valueRules(): array
     {
         $rules = [];
-        foreach (self::EDITABLE as $key => $definition) {
+        foreach (self::editable() as $key => $definition) {
             if ($definition['type'] !== 'secret') {
                 $rules["values.{$key}"] = ['nullable', 'string', ...$definition['rules']];
             }
@@ -145,7 +204,7 @@ final class SystemSettings
     public function update(array $values): array
     {
         foreach (array_keys($values) as $key) {
-            if (!array_key_exists($key, self::EDITABLE)) {
+            if (!array_key_exists($key, self::editable())) {
                 throw new SystemAdminException("Bunday sozlama yo'q: {$key}.", 'unknown_setting');
             }
             if (self::isSecret($key)) {

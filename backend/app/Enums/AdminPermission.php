@@ -34,6 +34,10 @@ enum AdminPermission: string
     case DELIVERY_VIEW = 'admin.delivery.view';
     // Add, approve and block a courier; zones and their prices
     case COURIERS_MANAGE = 'admin.couriers.manage';
+    // RIZQIM's field agents (Agentlar, docs/AGENTS.md): who they are, the places they bring, what waits for the office
+    case AGENTS_VIEW = 'admin.agents.view';
+    // Invite, block, move places, give an application, approve (with stores.manage) and return a place
+    case AGENTS_MANAGE = 'admin.agents.manage';
     case SUPPORT_VIEW = 'admin.support.view';
     case SUPPORT_MANAGE = 'admin.support.manage';
     case USERS_VIEW = 'admin.users.view';
@@ -70,6 +74,8 @@ enum AdminPermission: string
             self::MONITORING_MANAGE => 'Monitoring: fon vazifalari va ogohlantirishlar',
             self::DELIVERY_VIEW => "Yetkazishni ko'rish",
             self::COURIERS_MANAGE => 'Kuryerlar, hududlar va tariflarni boshqarish',
+            self::AGENTS_VIEW => "Agentlarni ko'rish",
+            self::AGENTS_MANAGE => 'Agentlar va ular olib kelgan joylarni boshqarish',
             self::SUPPORT_VIEW => "Murojaatlarni ko'rish",
             self::SUPPORT_MANAGE => 'Murojaatlarni hal qilish',
             self::USERS_VIEW => "Foydalanuvchilarni ko'rish",
@@ -97,6 +103,7 @@ enum AdminPermission: string
             self::SUBSCRIPTIONS_MANAGE, self::DEVICES_VIEW => 'POS va obunalar',
             self::FINANCE_VIEW, self::FINANCE_MANAGE, self::PAYOUTS_APPROVE => 'Moliya',
             self::DELIVERY_VIEW, self::COURIERS_MANAGE => 'Yetkazish',
+            self::AGENTS_VIEW, self::AGENTS_MANAGE => 'Agentlar',
             self::SUPPORT_VIEW, self::SUPPORT_MANAGE, self::USERS_VIEW => 'Mijozlar va yordam',
             self::MARKETING_VIEW, self::MARKETING_MANAGE => 'Marketing',
             self::MONITORING_VIEW, self::MONITORING_MANAGE => 'Monitoring',

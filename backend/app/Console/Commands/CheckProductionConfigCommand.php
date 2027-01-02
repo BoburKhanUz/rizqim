@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Domain\Agents\Agents;
 use App\Enums\UserRole;
 use App\Models\User;
 use App\Support\Database\OwnerConnection;
@@ -95,7 +96,7 @@ class CheckProductionConfigCommand extends Command
             $this->warn("OGOHLANTIRISH: HEALTHCHECKS_PING_URL bo'sh: server yoki scheduler to'xtasa hech kim xabar bermaydi. healthchecks.io da bepul tekshiruv ochib, manzilini ildizdagi .env ga yozing (docs/OPERATIONS.md, 21-bo'lim).");
         }
 
-        $problems = array_merge($problems, $this->reverbProblems(), $this->databaseRoleProblems(), $this->tenantRlsProblems(), $this->ofdMarketplaceProblems(), $this->courierCodeProblems(), $this->accountProblems(), $this->accountDeletionProblems(), $this->staffReviewProblems());
+        $problems = array_merge($problems, $this->reverbProblems(), $this->databaseRoleProblems(), $this->tenantRlsProblems(), $this->ofdMarketplaceProblems(), $this->courierCodeProblems(), $this->accountProblems(), $this->accountDeletionProblems(), $this->staffReviewProblems(), $this->agentProblems());
         $this->warnPaymentProviders();
         $this->warnPaymentCredentials();
         $this->warnCourierTracking();
@@ -427,6 +428,41 @@ class CheckProductionConfigCommand extends Command
         if ($pictures !== null && $pictures !== $originOf(config('app.url'))) {
             $this->warn("OGOHLANTIRISH: CUSTOMER_APP_ENABLED=true, rasmlar esa boshqa manzilda ({$pictures}): ilova ularni faqat yig'ish paytida shu manzil berilgan bo'lsa ko'rsatadi. GitHub'dagi CUSTOMER_APP_IMAGE_ORIGINS shu manzil ekanini tekshiring (docs/CUSTOMER_APP.md, 4-bo'lim).");
         }
+    }
+
+    /**
+     * RIZQIM's field agents (docs/AGENTS.md), when switched on: their bot is their only way in, so without it nobody gets in, and
+     * with the customers' token in its place a launch of the customers' bot would be good there. Without TENANT_RLS it is said, not
+     * refused: no route of theirs reads a store's table but the test order, which names its store.
+     *
+     * @return list<string>
+     */
+    private function agentProblems(): array
+    {
+        if (!Agents::enabled()) {
+            return [];
+        }
+        $problems = [];
+        $token = trim((string) config('services.agent_telegram.bot_token'));
+        if ($token === '') {
+            $problems[] = "AGENTS_ENABLED=1, lekin AGENT_TELEGRAM_BOT_TOKEN o'rnatilmagan: agentlar ilovaga kira olmaydi";
+        } elseif ($token === trim((string) config('services.telegram.bot_token'))) {
+            $problems[] = 'AGENT_TELEGRAM_BOT_TOKEN mijozlar botining tokeni (TELEGRAM_BOT_TOKEN) bilan bir xil: agentlarga alohida bot kerak';
+        }
+        if (preg_match('/^[A-Za-z0-9_-]{1,256}$/', (string) config('services.agent_telegram.webhook_secret')) !== 1) {
+            $problems[] = "AGENTS_ENABLED=1, lekin AGENT_TELEGRAM_WEBHOOK_SECRET o'rnatilmagan yoki unda A-Z, a-z, 0-9, \"_\" va \"-\" dan boshqa belgi bor";
+        }
+        if (preg_match('/^[A-Za-z0-9_]{5,32}$/', (string) config('services.agent_telegram.bot_username')) !== 1) {
+            $problems[] = "AGENTS_ENABLED=1, lekin AGENT_TELEGRAM_BOT_USERNAME o'rnatilmagan yoki noto'g'ri (@ belgisisiz yoziladi): taklif havolasi shu nomdan tuziladi";
+        }
+        if (Agents::appUrl() === null) {
+            $problems[] = "AGENTS_ENABLED=1, lekin agentlar ilovasining manzili yo'q: u TELEGRAM_WEBAPP_URL dan olinadi va https:// bilan boshlanishi kerak";
+        }
+        if (!TenantRls::enabled()) {
+            $this->warn("OGOHLANTIRISH: AGENTS_ENABLED=1, lekin TENANT_RLS o'chiq: restoranlarning ma'lumotini agentlardan faqat ilova kodi himoya qiladi, baza emas.");
+        }
+
+        return $problems;
     }
 
     /**

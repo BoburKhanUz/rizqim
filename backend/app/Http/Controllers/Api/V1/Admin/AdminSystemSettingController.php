@@ -38,7 +38,7 @@ class AdminSystemSettingController extends AdminController
     /**
      * Settings
      *
-     * Groups `sms`, `telegram`, `general`. `editable=false` items come from the server's configuration (.env) and only
+     * Groups `sms`, `telegram`, `general`, and `agents` while RIZQIM's field agents are switched on. `editable=false` items come from the server's configuration (.env) and only
      * show. `source`: `settings` (stored here), `env`, `default` (the code's own) or null (not set). A secret
      * (`secret=true`) has `value: null`, `configured` and `last4` (null for a value under 16 characters).
      */
