@@ -126,6 +126,20 @@ describe('SystemView', () => {
     expect(screen.queryByRole('link', { name: /Tariflar katalogi/ })).not.toBeInTheDocument();
   });
 
+  it('shows and saves a group it has no card of its own for (Agentlar) by its label', async () => {
+    const user = userEvent.setup();
+    const agents = { key: 'agents', label: 'Agentlar', items: [item({ key: 'agents_office_contact', label: 'Ofis bilan aloqa', value: null })] };
+    const { callsTo } = mockFetch({ 'GET /auth/me': me(), 'GET /system/settings': () => ok({ groups: [...GROUPS, agents] }), 'PATCH /system/settings': () => ok({ groups: [...GROUPS, agents] }) });
+    renderPage(<SystemView />);
+    const group = await screen.findByRole('region', { name: 'Agentlar' });
+    await user.type(within(group).getByLabelText('Ofis bilan aloqa'), '@namuna');
+    await user.click(within(group).getByRole('button', { name: 'Saqlash' }));
+    const dialog = await screen.findByRole('dialog', { name: "Sozlamalarni o'zgartirish" });
+    await user.type(within(dialog).getByLabelText('Sabab'), "Yangi raqam");
+    await user.click(within(dialog).getByRole('button', { name: 'Saqlash' }));
+    await waitFor(() => expect(callsTo('PATCH', '/system/settings')[0]?.body).toEqual({ values: { agents_office_contact: '@namuna' }, reason: 'Yangi raqam' }));
+  });
+
   it('saves only the changed plain settings with a reason', async () => {
     const user = userEvent.setup();
     const { callsTo } = mockFetch({ 'GET /auth/me': me(), 'GET /system/settings': () => ok({ groups: GROUPS }), 'PATCH /system/settings': () => ok({ groups: GROUPS }) });

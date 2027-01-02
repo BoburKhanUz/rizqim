@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentList, PlaceQueuePage, PlaceReview } from '@/lib/api/agents';
 import { DEFAULT_MAP_CONFIG } from '@/lib/map';
-import { json, meBody, mockFetch, renderPage } from '@/test/helpers';
+import { json, meBody, mockFetch, refusal, renderPage } from '@/test/helpers';
 import { AgentsView } from './AgentsView';
 
 // Leaflet's own part is tested with the partner panel
@@ -127,11 +127,32 @@ describe('AgentsView', () => {
     ]);
   });
 
-  it('says to pass the link on by hand when the SMS did not go', async () => {
+  it('warns when the SMS did not go, and copies the link to pass on by hand', async () => {
     const { user } = setup({ 'POST /agents/8/invite': withData('agents_invited_again', { ...dataOf<object>('agents_invited_again'), sms_sent: false }) });
     await user.click(await screen.findByRole('button', { name: /^Malika/ }));
     await user.click(screen.getByRole('button', { name: 'Yangi havola yuborish' }));
-    expect(await screen.findByText(/SMS yuborilmadi. Havoladan nusxa olib, Malika Namunayeva ga o'zingiz yuboring/)).toBeInTheDocument();
+    const link = await screen.findByRole('dialog', { name: 'Taklif havolasi' });
+    expect(within(link).getByRole('alert')).toHaveTextContent("SMS yuborilmadi. Havoladan nusxa olib, Malika Namunayeva ga o'zingiz yuboring.");
+    expect(link).not.toHaveTextContent('SMS bilan yuborildi');
+    await user.click(within(link).getByRole('button', { name: 'Havoladan nusxa olish' }));
+    expect(await window.navigator.clipboard.readText()).toBe(dataOf<{ invite_link: string }>('agents_invited_again').invite_link);
+    expect(await within(link).findByText('Nusxa olindi')).toBeInTheDocument();
+  });
+
+  it("says the server's sentence when the agent was blocked meanwhile, and then offers the way back", async () => {
+    const list = dataOf<AgentList>('agents');
+    let blocked = false;
+    const { user } = setup({
+      'GET /agents': () => json({ success: true, message: '', data: { ...list, agents: list.agents.map((agent) => (agent.id === 8 && blocked ? { ...agent, state: 'blocked', state_label: 'Bloklangan' } : agent)) } }),
+      'POST /agents/8/invite': () => {
+        blocked = true;
+        return refusal(409, 'Bu agent bloklangan. Avval blokdan chiqaring.', { reason: 'blocked' });
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: /^Malika/ }));
+    await user.click(screen.getByRole('button', { name: 'Yangi havola yuborish' }));
+    expect(await screen.findByText('Bu agent bloklangan. Avval blokdan chiqaring.')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Blokdan chiqarish' })).toBeInTheDocument();
   });
 
   it('blocks with a reason; moves the places of a blocked one; lets them in again by a new link', async () => {

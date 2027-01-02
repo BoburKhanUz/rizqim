@@ -59,6 +59,7 @@ export const audit = defineSection({
     audit_a_delivery_payouts_paid: "Kuryerga to'landi deb belgilandi",
     // Agentlar
     audit_a_agents_invited: 'Agent taklif qilindi',
+    audit_a_agents_joined: 'Agent ilovaga kirdi',
     audit_a_agents_invited_again: 'Agentga yangi taklif yuborildi',
     audit_a_agents_blocked: 'Agent bloklandi',
     audit_a_agents_unblocked: 'Agent blokdan chiqarildi',

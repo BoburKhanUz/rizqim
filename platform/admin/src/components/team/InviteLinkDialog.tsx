@@ -10,7 +10,8 @@ import { useT } from '../I18nProvider';
 
 // The one-time invite link: shown here once, with a copy button. Closing the dialog forgets it (the server cannot show it again;
 // "Taklifni qayta yuborish" makes a new one). `text`: in other words than a team member's (Agentlar).
-export function InviteLinkDialog({ name, link, text, onClose }: { name: string; link: InviteLink; text?: string; onClose: () => void }) {
+// `byHand`: the link has reached nobody; said as a warning, and copying becomes the main button.
+export function InviteLinkDialog({ name, link, text, byHand, onClose }: { name: string; link: InviteLink; text?: string; byHand?: string; onClose: () => void }) {
   const t = useT();
   const [copied, setCopied] = useState(false);
 
@@ -29,17 +30,22 @@ export function InviteLinkDialog({ name, link, text, onClose }: { name: string; 
       closeLabel={t('close')}
       onClose={onClose}
       footer={
-        <Button onClick={onClose} data-autofocus>
+        <Button variant={byHand ? 'secondary' : 'primary'} onClick={onClose} data-autofocus={byHand ? undefined : true}>
           {t('team_linkDone')}
         </Button>
       }
     >
+      {byHand && (
+        <p role="alert" className="mb-4 rounded-control bg-warning-soft px-3 py-2.5 text-footnote font-bold text-warning-soft-fg">
+          {byHand}
+        </p>
+      )}
       {link.url ? (
         <Field label={t('team_linkLabel')}>
           {(control) => (
             <div className="flex items-stretch gap-2">
               <input {...control} readOnly value={link.url} className={`${fieldClass} min-w-0 flex-1 font-mono text-footnote`} onFocus={(event) => event.currentTarget.select()} />
-              <Button variant="secondary" icon={copied ? Check : Copy} aria-label={t('team_linkCopy')} onClick={() => void copy()}>
+              <Button variant={byHand ? 'primary' : 'secondary'} data-autofocus={byHand ? true : undefined} icon={copied ? Check : Copy} aria-label={t('team_linkCopy')} onClick={() => void copy()}>
                 {copied ? t('copied') : t('copy')}
               </Button>
             </div>

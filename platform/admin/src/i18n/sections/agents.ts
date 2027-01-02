@@ -41,7 +41,8 @@ export const agents = defineSection({
     agents_wholeRegion: 'Butun hudud',
     agents_choose: 'Tanlang',
     agents_linkSent: "Havola {{name}} telefoniga SMS bilan yuborildi. U faqat hozir ko'rsatiladi va {{time}} gacha amal qiladi.",
-    agents_linkByHand: "SMS yuborilmadi. Havoladan nusxa olib, {{name}} ga o'zingiz yuboring. U faqat hozir ko'rsatiladi va {{time}} gacha amal qiladi.",
+    agents_linkOnce: "Havola faqat hozir ko'rsatiladi va {{time}} gacha amal qiladi.",
+    agents_linkByHand: "SMS yuborilmadi. Havoladan nusxa olib, {{name}} ga o'zingiz yuboring.",
 
     // Agent
     agents_inviteUntil: 'Taklif amal qiladi',
