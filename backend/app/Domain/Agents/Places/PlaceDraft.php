@@ -45,7 +45,7 @@ class PlaceDraft
             $place = AgentPlace::query()->where('uuid', $uuid)->first();
             if ($place === null && $version === null) {
                 // Counted one after another; and the same new place sent twice at once is one place
-                Agent::query()->whereKey($agent->id)->lock('for no key update')->first();
+                Agent::query()->whereKey($agent->id)->lock(Agent::LOCK)->first();
                 $place = AgentPlace::query()->where('uuid', $uuid)->first();
                 if ($place === null) {
                     return $this->begin($agent, $uuid, $data);

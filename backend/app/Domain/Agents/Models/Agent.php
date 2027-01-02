@@ -39,6 +39,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Agent extends Model
 {
+    /**
+     * For lock(), never lockForUpdate(): each event of a place has a foreign key to this row, and whoever writes one holds the place
+     * that the holder of this lock may be waiting for. Before any place.
+     */
+    public const LOCK = 'for no key update';
+
     protected $guarded = ['id'];
 
     protected $hidden = ['invite_hash'];

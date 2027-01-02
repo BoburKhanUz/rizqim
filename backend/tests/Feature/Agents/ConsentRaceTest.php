@@ -8,7 +8,9 @@ use App\Domain\Agents\Consent\OwnerConsent;
 use App\Domain\Agents\Enums\AgentConsentChannel;
 use App\Domain\Agents\Models\Agent;
 use App\Domain\Agents\Models\AgentPlace;
+use App\Domain\Agents\People\AgentOffice;
 use App\Domain\Agents\Places\PlaceDraft;
+use App\Domain\Agents\Places\PlaceSteps;
 use App\Models\StoreApplication;
 use App\Models\User;
 use App\Services\Auth\PhoneOtpService;
@@ -150,5 +152,56 @@ class ConsentRaceTest extends TestCase
         }, fn () => AgentPlace::query()->whereKey($place->id)->lockForUpdate()->first());
         sort($results);
         $this->assertSame(['v2', 'version_changed'], $results);
+    }
+
+    /**
+     * The office gives an application, or moves the places, while the agent is at work: neither stops the other, for an agent's row is
+     * never locked so that an event of theirs (its foreign key) would wait for it.
+     */
+    public function test_the_office_and_the_agent_at_work_do_not_lock_each_other_out(): void
+    {
+        $agent = $this->makeAgent();
+        $to = $this->makeAgent();
+        $lead = $this->makePlace($agent, ['application_id' => $this->makeApplication(source: 'website')->id]);
+        // First the agent waits for the row held here, then the office has the agent's and waits behind them
+        $race = fn (AgentPlace|StoreApplication $held, \Closure $act, \Closure $office) => $this->race(2, function (int $i) use ($act, $office) {
+            usleep($i * 250_000);
+            try {
+                return (string) ($i === 0 ? $act() : $office());
+            } catch (AgentRefusal $e) {
+                return $e->reason->value;
+            }
+        }, fn () => $held->newQuery()->whereKey($held->id)->lockForUpdate()->first());
+
+        $this->assertSame(['lead', 'has_agent'], $race(
+            $lead->application,
+            fn () => app(PlaceSteps::class)->contacted($agent, $lead)->step()->value,
+            fn () => app(AgentOffice::class)->giveApplication($lead->application->uuid, $agent->id, $this->office)['name'],
+        ));
+        $this->assertSame(['lead', '1'], $race(
+            $lead,
+            fn () => app(PlaceSteps::class)->posWanted($agent, $lead)->step()->value,
+            fn () => app(AgentOffice::class)->movePlaces($agent->id, $to->id, null, $this->office),
+        ));
+        $this->assertSame(['contacted', 'pos_wanted', 'moved'], $lead->events()->pluck('kind')->map->value->all());
+        $this->assertSame($to->id, $lead->refresh()->agent_id);
+    }
+
+    /** An owner whose reservation with the same agent is over agrees again while the office moves both places. */
+    public function test_two_places_of_one_owner_are_locked_in_the_order_the_office_takes_them(): void
+    {
+        $agent = $this->makeAgent();
+        $to = $this->makeAgent();
+        $with = ['owner_phone' => $this->phone, 'district_id' => $this->district->id];
+        $old = $this->makePlace($agent, [...$with, 'consent_at' => now()->subDay(), 'reserved_until' => now()->subMinute()]);
+        $new = $this->makePlace($agent, $with);
+        app(PhoneOtpService::class)->keep($this->phone, $code = PhoneOtpService::newCode(), $new->consentPurpose());
+        $results = $this->race(2, function (int $i) use ($agent, $to, $new, $code) {
+            usleep($i * 300_000);
+
+            return $i === 0 ? app(OwnerConsent::class)->give($agent, $new, $code)->step()->value : (string) app(AgentOffice::class)->movePlaces($agent->id, $to->id, null, $this->office);
+        }, fn () => AgentPlace::query()->whereKey($new->id)->lockForUpdate()->first(), 900_000);
+        $this->assertSame(['agreed', '1'], $results);
+        $this->assertSame(['expired', $to->id], [$old->refresh()->release_reason->value, $new->refresh()->agent_id]);
     }
 }

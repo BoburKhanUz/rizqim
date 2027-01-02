@@ -124,6 +124,8 @@ class OwnerConsent
 
     private function agreed(Agent $agent, AgentPlace $place, string $phone): AgentPlace
     {
+        // Of two places the lower id first, as AgentOffice::movePlaces() takes them
+        AgentPlace::query()->whereKey(array_filter([$place->id, self::holder($place, $phone)?->id]))->orderBy('id')->lockForUpdate()->get();
         $place = PlaceSteps::lock($place, $agent);
         if (!$place->step()->editable()) {
             throw new AgentRefusal(AgentReason::NOT_EDITABLE);
@@ -134,8 +136,9 @@ class OwnerConsent
         }
         $holder = self::holder($place, $phone);
         if ($holder !== null) {
+            // (One that has agreed since the two were locked is not waited for: it is not over)
+            $holder = PlaceSteps::reservationOver($holder) ? PlaceSteps::lock($holder) : $holder;
             // Its time is over and the sweep has not come yet
-            $holder = PlaceSteps::lock($holder);
             PlaceSteps::reservationOver($holder) ? $this->steps->expire($holder) : throw new AgentRefusal(AgentReason::PHONE_RESERVED);
         }
 

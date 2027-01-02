@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * What moves a place on or lets it go, short of the office's own part: sent, given up, taken from the agent. The application behind
- * it moves with it (ApplicationPipeline), in one transaction. Locks are always taken in this order: place, application, store.
+ * it moves with it (ApplicationPipeline), in one transaction. Locks are always taken in this order: place (of two, by id), application, store.
  */
 class PlaceSteps
 {

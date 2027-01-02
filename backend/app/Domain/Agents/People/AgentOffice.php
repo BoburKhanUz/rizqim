@@ -35,7 +35,7 @@ use Illuminate\Support\Str;
  */
 final class AgentOffice
 {
-    /** An agent is locked before places, a place before its application. */
+    /** Locks: agents (Agent::LOCK), places by id, a place's application. */
     public function __construct(
         private readonly AdminPii $pii,
         private readonly TokenService $tokens,
@@ -151,7 +151,7 @@ final class AgentOffice
     public function movePlaces(int $fromId, int $toId, ?array $uuids, User $by): int
     {
         return Agents::rows(fn () => DB::transaction(function () use ($fromId, $toId, $uuids, $by) {
-            $agents = Agent::query()->whereKey([$fromId, $toId])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $agents = Agent::query()->whereKey([$fromId, $toId])->orderBy('id')->lock(Agent::LOCK)->get()->keyBy('id');
             $from = $agents->get($fromId) ?? throw AgentRefusal::notFound();
             $to = $agents->get($toId);
             if ($to === null || $toId === $fromId || $to->state() !== AgentState::ACTIVE) {
@@ -178,7 +178,7 @@ final class AgentOffice
     public function giveApplication(string $uuid, int $agentId, User $by): array
     {
         return Agents::rows(fn () => DB::transaction(function () use ($uuid, $agentId, $by) {
-            $agent = Agent::query()->whereKey($agentId)->lockForUpdate()->first();
+            $agent = Agent::query()->whereKey($agentId)->lock(Agent::LOCK)->first();
             $application = StoreApplication::query()->where('uuid', strtolower($uuid))->lockForUpdate()->first() ?? throw AgentRefusal::notFound();
             // With a store already it is past what an agent does
             if (!$application->stage->isOpen() || $application->stage->needsStore()) {
@@ -204,7 +204,7 @@ final class AgentOffice
 
     private static function locked(int $id): Agent
     {
-        return Agent::query()->whereKey($id)->lockForUpdate()->first() ?? throw AgentRefusal::notFound();
+        return Agent::query()->whereKey($id)->lock(Agent::LOCK)->first() ?? throw AgentRefusal::notFound();
     }
 
     /**
