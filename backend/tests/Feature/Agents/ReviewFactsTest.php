@@ -123,6 +123,19 @@ class ReviewFactsTest extends TestCase
         $this->assertSame([$place->owner_phone, 'Karim aka', '+998935550099'], [$this->staffOf($place)->phone, $this->staffOf($place)->name, $place->application->refresh()->phone]);
     }
 
+    public function test_a_place_renamed_after_the_consent_is_shown_with_the_name_then(): void
+    {
+        $root = $this->signIn($this->makeMember());
+        $place = $this->sentPlace($this->makeAgent(), ['name' => 'Baraka oshxonasi', 'consent_terms' => ['words' => 'Sinov matni', 'place' => 'Baraka oshxonasi']]);
+        $facts = fn () => array_intersect_key($this->facts($place->uuid, $root)['consent'], ['ok' => 1, 'asked_name' => 1]);
+        $this->assertSame(['ok' => true, 'asked_name' => null], $facts());
+        // The same name to anybody who reads it
+        $place->update(['name' => 'BARAKA  Oshxonasi']);
+        $this->assertSame(['ok' => true, 'asked_name' => null], $facts());
+        $place->update(['name' => 'Yulduz kafesi']);
+        $this->assertSame(['ok' => false, 'asked_name' => 'Baraka oshxonasi'], $facts());
+    }
+
     public function test_staff_who_are_an_agent_are_a_warning(): void
     {
         $agent = $this->makeAgent();

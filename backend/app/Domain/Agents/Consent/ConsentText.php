@@ -77,11 +77,11 @@ final class ConsentText
     /**
      * agent_places.consent_terms: the words as they went, without the code.
      *
-     * @return array{words: string, commission: array<string, string>, agent: string}
+     * @return array{words: string, commission: array<string, string>, agent: string, place: string}
      */
     public function terms(bool $bot): array
     {
-        return ['words' => $bot ? $this->bot(self::HIDDEN) : $this->sms(self::HIDDEN), 'commission' => $this->rates, 'agent' => $this->agent];
+        return ['words' => $bot ? $this->bot(self::HIDDEN) : $this->sms(self::HIDDEN), 'commission' => $this->rates, 'agent' => $this->agent, 'place' => $this->place];
     }
 
     private function commission(): string

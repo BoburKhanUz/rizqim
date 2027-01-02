@@ -94,6 +94,7 @@ export const agents = defineSection({
     agents_consent_bot: 'Telegram orqali tasdiqlangan, {{time}}',
     agents_consentNone: 'Rozilik olinmagan',
     agents_consentBefore: 'Bu telefon raqam boshqa joy uchun ham rozilik bergan',
+    agents_consentName: "Nom rozilikdan keyin o'zgargan. Restoran egasidan so'ralgan nom: {{name}}",
     agents_consentApplicant: "Arizani boshqa odam yozgan, unga ham qo'ng'iroq qiling: {{name}}",
     agents_consentWords: 'Restoran egasiga yuborilgan matn',
     agents_pointOk: "Agent joyda bo'lgan",

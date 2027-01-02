@@ -51,7 +51,7 @@ class OwnerConsentTest extends TestCase
         $place = $this->place->refresh();
         $this->assertSame(['sms', null], [$place->consent_via, $place->consent_at]);
         $this->assertStringNotContainsString($this->texted(), (string) json_encode($place->consent_terms));
-        $this->assertSame('Sardor Agent', $place->consent_terms['agent']);
+        $this->assertSame(['Sardor Agent', 'Baraka oshxonasi'], [$place->consent_terms['agent'], $place->consent_terms['place']]);
         $this->assertStringNotContainsString('5550011', AuditLog::query()->get()->toJson());
     }
 

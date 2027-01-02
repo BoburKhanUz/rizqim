@@ -157,6 +157,7 @@ function Facts({ place, checking }: { place: PlaceReview; checking: boolean }) {
       <Fact mark={mark(consent.ok)} title={t(consent.ok ? 'agents_consentOk' : 'agents_consentLook')}>
         <p>{consent.at ? t(consent.via === 'bot' ? 'agents_consent_bot' : 'agents_consent_sms', { time: when(consent.at) }) : t('agents_consentNone')}</p>
         {consent.phone_had_consent_before && <p className="text-fg">{t('agents_consentBefore')}</p>}
+        {consent.asked_name && <p className="text-fg">{t('agents_consentName', { name: consent.asked_name })}</p>}
         {consent.applicant && (
           <p className="flex flex-wrap items-center gap-x-2 text-fg">
             {t('agents_consentApplicant', { name: consent.applicant.name })}
