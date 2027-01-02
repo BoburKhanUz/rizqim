@@ -11,8 +11,10 @@ use App\Models\District;
 use App\Models\Region;
 use App\Models\StoreApplication;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Tests\Support\AgentContract;
 
 /** RIZQIM's field agents switched on, with an area, people and places. */
 trait AgentFixtures
@@ -69,5 +71,26 @@ trait AgentFixtures
         $this->flushHeaders();
 
         return ($agent !== null ? $this->withToken($this->agentToken($agent)) : $this)->json($method, '/api/v1/agents/' . ltrim($path, '/'), $data, $headers);
+    }
+
+    /**
+     * For a route that still answers its example (Http\AgentStub): the example's own request, sent for real through the route's
+     * middlewares and rules, is answered with the example. Whoever writes the route takes its line away here and asks
+     * AgentContract::assertAnswers() of their own tests.
+     */
+    protected function assertStub(string $fixture, ?Agent $agent = null, ?string $officeToken = null): void
+    {
+        ['method' => $method, 'path' => $path, 'query' => $query, 'body' => $body] = AgentContract::fixture($fixture)['request'];
+        $body ??= [];
+        $uri = $path . ($query !== null ? '?' . http_build_query($query) : '');
+        $this->app['auth']->forgetGuards();
+        $this->flushHeaders();
+        $token = $officeToken ?? ($agent !== null ? $this->agentToken($agent) : null);
+        $headers = ['Accept' => 'application/json', 'Idempotency-Key' => (string) Str::uuid(), ...($token !== null ? ['Authorization' => "Bearer {$token}"] : [])];
+        $response = isset($body['photo'])
+            ? $this->post($uri, [...$body, 'photo' => UploadedFile::fake()->image('joy.jpg', 40, 40)], $headers)
+            : $this->json($method, $uri, $body, $headers);
+        AgentContract::assertAnswers($fixture, $response);
+        $this->assertEquals(AgentContract::fixture($fixture)['response'], $response->json());
     }
 }
