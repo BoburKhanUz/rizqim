@@ -68,6 +68,9 @@ class PlaceReview
         $categories = Category::query()->whereIn('id', array_filter(array_column($place->menu ?? [], 'category_id')))->pluck('name', 'id');
         $facts = $this->facts($place);
         $facts['staff']['phone'] = $staffPhone;
+        if ($facts['consent']['applicant'] !== null) {
+            $facts['consent']['applicant']['phone'] = (string) $phone($facts['consent']['applicant']['phone']);
+        }
         $events = Agents::rows(fn () => $place->events()->get());
         $names = User::query()->whereIn('id', $events->pluck('user_id')->filter()->unique())->pluck('name', 'id');
 
@@ -163,11 +166,12 @@ class PlaceReview
     }
 
     /**
-     * @return array{consent: array{ok: bool, at: string|null, via: string|null, words: string|null, phone_had_consent_before: bool}, point: array{ok: bool, metres: int|null, accuracy_m: int|null, seen_at: string|null}, menu: array{ok: bool, dishes: int, with_price: int, min: int|null}, duplicates: array{ok: bool, rows: list<array{kind: string, name: string, address: string|null, metres: int|null, same: list<string>}>}, staff: array{ok: bool, self: bool, name: string|null, phone: string|null, employee_elsewhere: bool, is_agent: bool}}
+     * @return array{consent: array{ok: bool, at: string|null, via: string|null, words: string|null, phone_had_consent_before: bool, applicant: array{name: string, phone: string}|null}, point: array{ok: bool, metres: int|null, accuracy_m: int|null, seen_at: string|null}, menu: array{ok: bool, dishes: int, with_price: int, min: int|null}, duplicates: array{ok: bool, rows: list<array{kind: string, name: string, address: string|null, metres: int|null, same: list<string>}>}, staff: array{ok: bool, self: bool, name: string|null, phone: string|null, employee_elsewhere: bool, is_agent: bool}}
      */
     private function facts(AgentPlace $place): array
     {
         $before = $place->owner_phone !== null && Agents::rows(fn () => AgentPlace::query()->whereKeyNot($place->id)->where('owner_phone', $place->owner_phone)->whereNotNull('consent_at')->exists());
+        $applicant = $place->fromSite() && $place->application?->phone !== $place->owner_phone ? ['name' => $place->application->owner_name, 'phone' => $place->application->phone] : null;
         $metres = $place->lat !== null && $place->seen_lat !== null ? (int) round(Geometry::haversineKm($place->lat, (float) $place->lng, $place->seen_lat, (float) $place->seen_lng) * 1000) : null;
         $menu = $place->menu ?? [];
         $priced = count(array_filter($menu, fn (array $dish) => $dish['price'] !== null));
@@ -179,7 +183,7 @@ class PlaceReview
         $isAgent = $staff !== null && !$self && Agent::hasPhone($staff['phone']);
 
         return [
-            'consent' => ['ok' => $place->consent_at !== null && !$before, 'at' => self::iso($place->consent_at), 'via' => $place->consent_via, 'words' => $place->consent_terms['words'] ?? null, 'phone_had_consent_before' => $before],
+            'consent' => ['ok' => $place->consent_at !== null && !$before && $applicant === null, 'at' => self::iso($place->consent_at), 'via' => $place->consent_via, 'words' => $place->consent_terms['words'] ?? null, 'phone_had_consent_before' => $before, 'applicant' => $applicant],
             'point' => ['ok' => $metres !== null && $metres <= (AgentSettings::pointRadius() ?? PHP_INT_MAX), 'metres' => $metres, 'accuracy_m' => $place->seen_accuracy_m, 'seen_at' => self::iso($place->seen_at)],
             'menu' => ['ok' => $priced === count($menu) && $priced >= ($min ?? 1), 'dishes' => count($menu), 'with_price' => $priced, 'min' => $min],
             'duplicates' => ['ok' => $duplicates === [], 'rows' => $duplicates],

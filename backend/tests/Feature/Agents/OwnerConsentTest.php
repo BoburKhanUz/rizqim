@@ -132,8 +132,26 @@ class OwnerConsentTest extends TestCase
         $this->ask()->assertOk();
         $this->tell($this->texted())->assertOk()->assertJsonPath('data.step', 'agreed');
         $lead->refresh();
-        $this->assertSame(['website', self::OWNER, 'Saytdan Odam', 'Baraka oshxonasi'], [$lead->source, $lead->phone, $lead->owner_name, $lead->name]);
+        $this->assertSame(['website', '+998935550099', 'Saytdan Odam', 'Baraka oshxonasi'], [$lead->source, $lead->phone, $lead->owner_name, $lead->name]);
         $this->assertSame(1, StoreApplication::query()->count());
+    }
+
+    /** Whoever wrote on the site is the office's to call, whosever phone the agent has typed since */
+    public function test_the_applicant_stays_in_the_application_of_the_site(): void
+    {
+        $lead = $this->makeApplication(source: 'website');
+        $lead->update(['phone' => '+998935550099', 'owner_name' => 'Saytdan Odam', 'tin' => '301234567']);
+        $contact = fn () => $lead->refresh()->only(['phone', 'owner_name', 'tin']);
+        $before = $contact();
+        $this->place->update(['application_id' => $lead->id, 'owner_name' => 'Tanish', 'tin' => '309999999']);
+        $this->ask()->assertOk();
+        $this->tell($this->texted())->assertOk()->assertJsonPath('data.owner_phone', self::OWNER);
+        $this->assertSame($before, $contact());
+        // The phone changed after the consent, and the place given up
+        $this->agentJson($this->agent, 'PUT', "places/{$this->place->uuid}", ['version' => 1, 'owner_phone' => '+998935550055'])->assertOk();
+        $this->assertSame($before, $contact());
+        $this->agentJson($this->agent, 'POST', "places/{$this->place->uuid}/give-up", ['reason' => 'Ulgurmayman'])->assertOk();
+        $this->assertSame($before + ['stage' => StoreApplicationStage::APPLICATION], $contact() + $lead->only('stage'));
     }
 
     /** Begun from "Yangi joy", for an owner who has written on the site: one application, the site's own. */

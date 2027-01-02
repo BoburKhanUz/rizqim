@@ -21,7 +21,8 @@ export type PlaceRow = PlaceQueuePage['places'][number];
 // `facts.*.ok` false: something to look at, never a refusal
 export type PlaceReview = Data<'admin.agents.place'> & {
   // In the server's answer already; of the generated client when it is made again
-  facts: { staff: { is_agent: boolean } };
+  // `applicant`: who wrote on the site, when it is not who agreed
+  facts: { staff: { is_agent: boolean }; consent: { applicant: { name: string; phone: string } | null } };
 };
 export type ApplicationAgent = Data<'admin.agents.application_given'>;
 export type PhotoKind = 'outside' | 'stand';

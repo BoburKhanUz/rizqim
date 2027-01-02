@@ -201,7 +201,8 @@ class PlaceSteps
     }
 
     /**
-     * The application a place has, or a new one, with what the agent has written. $place is locked.
+     * The application a place has, or a new one, with what the agent has written. Whoever wrote one on the site stays in it: the
+     * office calls them too when the agent's owner is somebody else (PlaceReview). $place is locked.
      */
     public function application(AgentPlace $place, User $by): StoreApplication
     {
@@ -220,7 +221,7 @@ class PlaceSteps
                 $this->posTask($place, $application, $by);
             }
         } else {
-            $this->pipeline->update($application, $fields);
+            $this->pipeline->update($application, $place->fromSite() ? array_diff_key($fields, array_filter($application->only(['owner_name', 'phone', 'tin']), filled(...))) : $fields);
         }
         if ($application->stage === StoreApplicationStage::APPLICATION) {
             // The agent's time, not the day the office has for an application nobody has looked at

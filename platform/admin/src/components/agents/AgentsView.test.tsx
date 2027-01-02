@@ -193,6 +193,7 @@ describe('AgentsView', () => {
     expect(window.location.search).toBe(`?tab=places&place=${WARNED}`);
     for (const warning of ['Restoran egasining roziligini tekshiring', "Agent joyda bo'lganini aniqlang", "O'xshash joy bor", 'Bu raqam RIZQIM agentiniki']) expect(facts).toHaveTextContent(warning);
     expect(facts).toHaveTextContent("Restoran: Namuna oshxonasi Namuna ko'chasi, 21, 40 metr narida, mos keladi: nomi, joylashuvi");
+    expect(facts).toHaveTextContent("Arizani boshqa odam yozgan, unga ham qo'ng'iroq qiling: Salim aka");
     expect(facts).toHaveTextContent("3 ta taom, hammasida narx bor");
     expect(facts).toHaveTextContent("Xodimning ismi va raqamini o'qib bering: Dilnoza, +998 93 *** ** 22. U shu yerda ishlaydimi?");
     expect(screen.getByTestId('map')).toHaveTextContent('41.2756,69.2034');
