@@ -57,10 +57,11 @@ class AgentPagesTest extends TestCase
     {
         $agent = $this->makeAgent();
         $at = fn (StoreApplicationStage $stage, string $source = 'agent', array $with = []) => tap($this->makeApplication($stage, $source))->update($with)->id;
+        $called = ['checklist' => ['contacted' => ['done_at' => now()->toIso8601String()]]];
         $later = $this->makePlace($agent, ['name' => 'Kelishilgan, keyin', 'application_id' => $at(StoreApplicationStage::APPLICATION), 'consent_at' => now(), 'reserved_until' => now()->addDays(9)]);
         $this->makePlace($agent, ['name' => 'Boshlangan']);
         $this->makePlace($agent, ['name' => 'Kelishilgan, oldin', 'application_id' => $at(StoreApplicationStage::APPLICATION), 'consent_at' => now(), 'reserved_until' => now()->addDays(2)]);
-        $this->makePlace($agent, ['name' => 'Saytdan, ertaga', 'application_id' => $at(StoreApplicationStage::APPLICATION, 'website', ['due_on' => now()->addDay()])]);
+        $this->makePlace($agent, ['name' => 'Saytdan, ertaga', 'application_id' => $at(StoreApplicationStage::APPLICATION, 'website', ['due_on' => now()->addDay()] + $called)]);
         $this->makePlace($agent, ['name' => 'Saytdan, bugun', 'application_id' => $at(StoreApplicationStage::APPLICATION, 'website', ['due_on' => now()])]);
         $this->makePlace($agent, ['name' => 'Qaytarilgan', 'application_id' => $at(StoreApplicationStage::APPLICATION), 'consent_at' => now(), 'returned_at' => now(), 'return_reason' => 'Rasm xira']);
         $this->makePlace($agent, ['name' => 'Tasdiqlangan', 'application_id' => $at(StoreApplicationStage::TRAINING), 'consent_at' => now(), 'submitted_at' => now()]);
@@ -86,6 +87,7 @@ class AgentPagesTest extends TestCase
             ['Tasdiqlangan', 'approved'], ['Qaytarilgan', 'returned'], ['Saytdan, bugun', 'lead'], ['Saytdan, ertaga', 'lead'],
             ['Kelishilgan, oldin', 'draft'], ['Kelishilgan, keyin', 'draft'], ['Boshlangan', 'draft'],
         ], array_map(fn (array $row) => [$row['place']['name'], $row['why']], $today->json('data.go')));
+        $this->assertSame(['Saytdan, ertaga'], array_values(array_map(fn (array $row) => $row['place']['name'], array_filter($today->json('data.go'), fn (array $row) => $row['place']['contacted']))));
         $this->assertSame([['Tashlangan', 'created'], ['Tekshiruvda', 'submitted']], array_map(fn (array $row) => [$row['name'], $row['kind']], $today->json('data.done_today')));
 
         AgentContract::assertAnswers('agents.today.done', $this->agentJson($this->makeAgent(), 'GET', 'today')->assertJsonPath('data.go', []));

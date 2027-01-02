@@ -50,6 +50,7 @@ final class PlacePresenter
             'returned_at' => self::iso($place->returned_at),
             'return_reason' => $place->return_reason,
             'updated_at' => self::iso($place->updated_at),
+            'contacted' => isset(($place->application->checklist ?? [])['contacted']),
         ];
     }
 
@@ -83,7 +84,6 @@ final class PlacePresenter
             'call_phone' => $step === AgentPlaceStep::OPEN ? $application?->store?->phone : $ownerPhone,
             'pos_wanted' => $place->events->contains('kind', AgentPlaceEventKind::POS_WANTED),
             'from_site' => $place->fromSite(),
-            'contacted' => isset(($application->checklist ?? [])['contacted']),
             'due_on' => self::dueOn($place),
             'events' => $place->events->map(fn (AgentPlaceEvent $event) => ['kind' => $event->kind->value, 'label' => $event->kind->label(), 'at' => $event->created_at->toIso8601String()])->values()->all(),
             'created_at' => self::iso($place->created_at),

@@ -19,7 +19,7 @@ final class AgentShapes
         . ' commission: array{rizqim_courier: string, own_delivery: string, pickup: string}}';
 
     public const ROW = 'uuid: string, name: string, kind: \App\Enums\StoreFormat, kind_label: string, address: string|null, district: array{id: int, name: string}|null, lat: float|null, lng: float|null,'
-        . ' step: \App\Domain\Agents\Enums\AgentPlaceStep, step_label: string, reserved_until: string|null, submitted_at: string|null, returned_at: string|null, return_reason: string|null, updated_at: string|null';
+        . ' step: \App\Domain\Agents\Enums\AgentPlaceStep, step_label: string, reserved_until: string|null, submitted_at: string|null, returned_at: string|null, return_reason: string|null, updated_at: string|null, contacted: bool';
 
     public const PLACE_ROW = 'array{' . self::ROW . '}';
 
@@ -40,12 +40,12 @@ final class AgentShapes
     /**
      * The whole place. `missing`: what it needs before it can be sent. `checks`: only between the office's approval and the opening.
      * `call_phone`: the owner's until the opening, the restaurant's own after it. `from_site`: the office gave it from the site's
-     * applications; `contacted` is about those.
+     * applications; `contacted` (in the lists too) is about those.
      */
     public const PLACE = 'array{' . self::ROW . ', version: int, editable: bool, owner_name: string|null, owner_phone: string|null, tin: string|null, menu: list<' . self::DISH . '>, work: ' . self::WORK . '|null,'
         . ' photo_at: string|null, stand_photo_at: string|null, consent: array{asked_at: string|null, given_at: string|null},'
         . ' missing: list<array{key: \App\Domain\Agents\Enums\AgentPlaceMissing, label: string}>, checks: ' . self::CHECKS . '|null, call_phone: string|null,'
-        . ' pos_wanted: bool, from_site: bool, contacted: bool, due_on: string|null, events: list<array{kind: \App\Domain\Agents\Enums\AgentPlaceEventKind, label: string, at: string}>, created_at: string|null}';
+        . ' pos_wanted: bool, from_site: bool, due_on: string|null, events: list<array{kind: \App\Domain\Agents\Enums\AgentPlaceEventKind, label: string, at: string}>, created_at: string|null}';
 
     public const SIMILAR = 'array{places: list<array{name: string, address: string|null, badge: \App\Domain\Agents\Enums\AgentSimilarBadge, until: string|null}>}';
 
