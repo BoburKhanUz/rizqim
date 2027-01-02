@@ -3,6 +3,8 @@ import type { Place } from '../api';
 import { answer } from '../test/fixtures';
 import { placeWith, Server } from '../test/server';
 
+vi.mock('../../lib/telegram', async (real) => ({ ...(await real<typeof import('../../lib/telegram')>()), getInitData: () => `user=${encodeURIComponent('{"id":501}')}&hash=test` }));
+
 // Each load is the app opened anew: the modules are fresh, the phone's storage stays
 async function load(agent = 7) {
   vi.resetModules();
@@ -51,6 +53,7 @@ describe('the drafts on the phone', () => {
   let server: Server;
   beforeEach(() => {
     vi.useFakeTimers();
+    localStorage.clear();
     server = new Server();
   });
   afterEach(() => {
@@ -228,5 +231,75 @@ describe('the drafts on the phone', () => {
     expect(await again.sendForChecking(place.uuid)).toBe(true);
     expect(again.draft(place.uuid)).toBeUndefined();
     expect(again.useDrafts.getState().news[place.uuid]).toMatchObject({ what: 'late' });
+  });
+
+  it("a place that is another agent's now leaves the phone, and that is said", async () => {
+    const { adopt, edit, draft, useDrafts } = await load();
+    await import('../session');
+    const place = answer<Place>('agents.place.draft');
+    adopt(place);
+    server.answers['PUT /places/:uuid'] = 'agents.404.not_found';
+    edit(place.uuid, { owner_name: 'Karim' });
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(draft(place.uuid)).toBeUndefined();
+    expect(Object.keys(localStorage).filter((key) => key.includes(place.uuid))).toEqual([]);
+    expect(useDrafts.getState().news[place.uuid]).toEqual({ what: 'gone', name: place.name });
+  });
+
+  it('while the app is switched off the drafts and the pictures stay, and go out once it is on', async () => {
+    const kept = phoneStore();
+    const place = answer<Place>('agents.place.draft');
+    const photo = `rizqim-agents:7:photo:${place.uuid}:outside`;
+    kept.set(photo, new Blob(['x']));
+    const { adopt, edit, draft } = await load();
+    const { useSession } = await import('../session');
+    adopt(place);
+    for (const way of ['GET /me', 'PUT /places/:uuid', 'POST /places/:uuid/photo']) server.answers[way] = 'agents.404.not_found';
+    await vi.advanceTimersByTimeAsync(50);
+    edit(place.uuid, { owner_name: 'Karim' });
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(useSession.getState().phase).toBe('off');
+    expect(draft(place.uuid).fields.owner_name).toBe('Karim');
+    expect(draft(place.uuid).refused).toBeUndefined();
+    expect([...kept.keys()]).toEqual([photo]);
+
+    Object.assign(server.answers, { 'GET /me': { ...answer<object>('agents.me'), id: 7 }, 'PUT /places/:uuid': { ...place, version: 9, owner_name: 'Karim' }, 'POST /places/:uuid/photo': { ...place, version: 9 } });
+    await useSession.getState().enter();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(useSession.getState().phase).toBe('ready');
+    expect(draft(place.uuid).version).toBe(9);
+    expect(kept.size).toBe(0);
+  });
+
+  it('a blocked agent leaves nothing of the restaurants on the phone, another agent keeps theirs', async () => {
+    const kept = phoneStore();
+    kept.set('rizqim-agents:7:photo:x:outside', new Blob(['x']));
+    kept.set('rizqim-agents:8:photo:y:outside', new Blob(['y']));
+    server.answers['GET /me'] = { ...answer<object>('agents.me'), id: 7 };
+    await load(8).then(({ start }) => start('Boshqaning joyi'));
+    const first = await load(7);
+    const session = (await import('../session')).useSession;
+    await session.getState().enter();
+    first.start('Namuna');
+    server.answers['POST /session'] = 'agents.session.403.blocked';
+    await session.getState().enter();
+    await vi.advanceTimersByTimeAsync(400);
+    expect(session.getState().phase).toBe('refused');
+    expect(Object.keys(localStorage).filter((key) => key.startsWith('rizqim-agents:7:'))).toEqual([]);
+    expect(Object.keys(localStorage).filter((key) => key.startsWith('rizqim-agents:8:'))).toHaveLength(1);
+    expect([...kept.keys()]).toEqual(['rizqim-agents:8:photo:y:outside']);
+  });
+
+  it('the same in a launch of its own: who was here is known by the Telegram account', async () => {
+    server.answers['GET /me'] = { ...answer<object>('agents.me'), id: 7 };
+    await load(7);
+    await (await import('../session')).useSession.getState().enter();
+    (await import('./store')).start('Namuna');
+
+    server.answers['POST /session'] = 'agents.session.403.blocked';
+    vi.resetModules();
+    await (await import('../session')).useSession.getState().enter();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(Object.keys(localStorage).filter((key) => key.startsWith('rizqim-agents:7:'))).toEqual([]);
   });
 });

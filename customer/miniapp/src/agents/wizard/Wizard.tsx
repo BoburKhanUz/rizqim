@@ -6,6 +6,7 @@ import { missingIn, nextStep } from '../drafts/draft';
 import { useDrafts, usePhoto } from '../drafts/store';
 import { useMe } from '../session';
 import { Failed, Screen } from '../ui';
+import { GONE } from '../words';
 import { AboutStep } from './AboutStep';
 import { ConsentStep } from './ConsentStep';
 import { MenuStep } from './MenuStep';
@@ -18,6 +19,7 @@ export function Wizard() {
   const { uuid = '', step = '' } = useParams();
   const { error, refetch } = usePlace(uuid);
   const draft = useDrafts((state) => state.drafts[uuid]);
+  const gone = useDrafts((state) => state.news[uuid]?.what === 'gone');
   const photo = usePhoto(uuid, 'outside');
   const me = useMe();
   const { data } = usePlace(uuid);
@@ -28,7 +30,7 @@ export function Wizard() {
     return (
       <Screen title="" back="/">
         {error ? (
-          <Failed words={sayRefusal(error)} onRetry={() => void refetch()} />
+          <Failed words={gone ? GONE : sayRefusal(error)} onRetry={() => void refetch()} />
         ) : (
           <div aria-busy="true" role="status" aria-label="Yuklanmoqda" className="space-y-4">
             <Skeleton className="h-8 w-2/3" />

@@ -8,9 +8,9 @@ import { useToday } from '../data';
 import { useDrafts } from '../drafts/store';
 import { Icon } from '../icons';
 import { useSpot, type Spot } from '../position';
-import { Failed, ListRow, MainButton, Part, Picture, Rows, Screen, SmallButton } from '../ui';
+import { Failed, ListRow, MainButton, Part, Picture, Rows, Screen, SmallButton, Sun } from '../ui';
 import { wayTo } from '../ways';
-import { dayAndWeekday, noteOf, pictureOf, wayText } from '../words';
+import { dayAndWeekday, GONE, noteOf, pictureOf, wayText } from '../words';
 
 interface Item {
   uuid: string;
@@ -29,6 +29,7 @@ function First({ item, spot }: { item: Item; spot: Spot | null }) {
   // The list has no phone numbers: the one of this place is asked for
   const asked = useQuery({ queryKey: ['place', item.uuid], queryFn: () => call<Place>('GET', `/places/${item.uuid}`), enabled: place !== null });
   const phone = asked.data?.call_phone;
+  const note = place?.step === 'lead' && asked.data ? noteOf(asked.data) : item.note;
   const route = mapRouteUrl(place?.lat, place?.lng);
   const way = place && wayText(spot, place);
   return (
@@ -37,7 +38,7 @@ function First({ item, spot }: { item: Item; spot: Spot | null }) {
         <Picture src={pictureOf(item.kind)} size={52} />
         <span className="min-w-0 flex-1">
           <b className="block text-press leading-[1.35] font-extrabold break-words">{item.name}</b>
-          <span className={`line-clamp-3 text-note leading-[1.36] ${item.bad ? 'font-bold text-danger' : 'text-fg-muted'}`}>{item.note}</span>
+          <span className={`line-clamp-3 text-note leading-[1.36] ${item.bad ? 'font-bold text-danger' : 'text-fg-muted'}`}>{note}</span>
         </span>
         {way && <span className="text-note font-bold text-fg-muted">{way}</span>}
       </Link>
@@ -73,6 +74,7 @@ export function Today() {
   const { data, error, refetch } = useToday();
   const spot = useSpot();
   const drafts = useDrafts((state) => state.drafts);
+  const news = useDrafts((state) => state.news);
 
   const fromServer: Item[] = (data?.go ?? []).map(({ place }) => ({
     uuid: place.uuid,
@@ -94,6 +96,9 @@ export function Today() {
 
   return (
     <Screen title="Bugun" sub={dayAndWeekday(data?.date ?? today())} foot={<MainButton icon="plus" to="/yangi">Yangi joy qo'shish</MainButton>}>
+      {Object.entries(news).filter(([, { what }]) => what === 'gone').map(([uuid, { name }]) => (
+        <Sun key={uuid} title={`${name} endi sizda emas`}>{GONE} Yozganlaringiz telefondan o'chirildi.</Sun>
+      ))}
       {first ? (
         <>
           <Part title="Borish kerak" side={`${items.length} ta joy`} />

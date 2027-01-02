@@ -1,10 +1,10 @@
 import { create } from 'zustand';
 import { newIdempotencyKey } from '../../lib/idempotency';
-import { call, isReason, NoAnswer, Refusal, sayRefusal, type PhotoKind, type Place } from '../api';
+import { call, isGone, isReason, NoAnswer, Refusal, sayRefusal, type PhotoKind, type Place } from '../api';
 import { useNet } from '../net';
 import { wrongWords } from '../words';
 import { change, draftOf, hold, isSent, newDraft, receive, stuck, toSend, type Draft, type Fields } from './draft';
-import { forgetPhoto, keepPhoto, keptPhoto, keptPhotoKeys, shrink } from './photos';
+import { forgetPhoto, forgetPhotos, keepPhoto, keptPhoto, keptPhotoKeys, shrink } from './photos';
 
 // What is typed is on the phone at once (localStorage, 300 ms after the last letter and when the app leaves the screen) and on
 // the server as soon as it can be reached.
@@ -17,9 +17,9 @@ export interface Photo {
   refused?: string;
 }
 
-/** late: changed here when the office already had it; the change stayed out. */
+/** late: changed here when the office already had it, the change stayed out. gone: the office gave the place to another agent. */
 interface News {
-  what: 'late';
+  what: 'late' | 'gone';
   name: string;
 }
 
@@ -124,11 +124,20 @@ export const notes = {
 
 /* ------------------------------------------------------------------- to the server */
 
-let tell: (place: Place) => void = () => {};
+/** null: the place is not this agent's any more. */
+let tell: (uuid: string, place: Place | null) => void = () => {};
 /** Who else wants to know a place's new state (App: the query cache). */
 export const onPlace = (listener: typeof tell): void => {
   tell = listener;
 };
+
+/** The server knows no such place of this agent's: what the phone has of it, the owner's name and phone too, goes. */
+export function lose(uuid: string): void {
+  if (typeof get(uuid)?.version !== 'number') return;
+  tellOf(uuid, 'gone');
+  drop(uuid);
+  tell(uuid, null);
+}
 
 const pushes = new Map<string, ReturnType<typeof setTimeout>>();
 const running = new Map<string, Promise<void>>();
@@ -142,20 +151,21 @@ async function send(uuid: string): Promise<void> {
     try {
       const place = await call<Place>('PUT', `/places/${uuid}`, { body: parcel.body });
       alter(uuid, (now) => receive(now, place, parcel.sent));
-      tell(place);
+      tell(uuid, place);
     } catch (error) {
       if (isReason(error, 'version_changed') && (error as Refusal).data.place) {
         const place = (error as Refusal).data.place as Place;
         alter(uuid, (now) => receive(now, place));
       } else if (isReason(error, 'place_exists', 'not_editable')) {
         const place = await call<Place>('GET', `/places/${uuid}`);
-        tell(place);
+        tell(uuid, place);
         if (!place.editable) {
           close(uuid);
           throw error;
         }
         alter(uuid, (now) => receive(now, place));
       } else {
+        if (isGone(error)) lose(uuid);
         if (isReason(error, 'validation')) {
           const wrong = Object.keys(((error as Refusal).data.errors as object | undefined) ?? {});
           alter(uuid, (now) => hold(now, parcel.sent, wrong, (paths) => wrongWords(paths, parcel.body)));
@@ -200,8 +210,9 @@ function upload(uuid: string, kind: PhotoKind): Promise<void> {
         useDrafts.setState(({ photos }) => (photos[key] ? { photos: { ...photos, [key]: { ...photos[key], waiting: false } } } : { photos }));
       }
       alter(uuid, (now) => receive(now, place));
-      tell(place);
+      tell(uuid, place);
     } catch (error) {
+      if (isGone(error)) lose(uuid);
       if (error instanceof Refusal && error.status >= 400 && error.status < 500 && error.status !== 429 && error.status !== 401) {
         await forgetPhoto(storedPhotoKey(uuid, kind));
         setPhoto(key, { url: '', waiting: false, refused: sayRefusal(error) });
@@ -223,7 +234,7 @@ async function submit(uuid: string): Promise<void> {
   try {
     const place = await call<Place>('POST', `/places/${uuid}/submit`, { key: draft.submit });
     close(uuid);
-    tell(place);
+    tell(uuid, place);
   } catch (error) {
     if (error instanceof Refusal && error.status < 500 && error.status !== 429 && error.status !== 401) {
       const missing = (error.data.missing as { label: string }[] | undefined)?.map(({ label }) => label).join(', ');
@@ -268,8 +279,10 @@ const waiting = (): string[] => {
   ];
 };
 
+const sendWaiting = (): void => waiting().forEach((uuid) => schedule(uuid, 0));
+
 useNet.subscribe((now, before) => {
-  if (now.online && !before.online) waiting().forEach((uuid) => schedule(uuid, 0));
+  if (now.online && !before.online) sendWaiting();
 });
 
 /* ------------------------------------------------------------------- for the screens */
@@ -349,7 +362,8 @@ const storedKeys = (start: string): string[] => {
 
 /** The agent is known: their drafts come off the phone, and what waits goes out. */
 export function openDrafts(agent: number): void {
-  if (useDrafts.getState().agent === agent) return;
+  // Signed in again in the middle of work
+  if (useDrafts.getState().agent === agent) return sendWaiting();
   const drafts: Record<string, Draft> = {};
   const start = `${prefix(agent)}draft:`;
   useDrafts.setState({ agent, drafts, photos: {}, news: {} });
@@ -371,8 +385,18 @@ export function openDrafts(agent: number): void {
       const key = stored.slice(before.length);
       if (photo && !useDrafts.getState().photos[key]) setPhoto(key, { url: URL.createObjectURL(photo), waiting: true });
     }
-    waiting().forEach((uuid) => schedule(uuid, 0));
+    sendWaiting();
   })();
+}
+
+/** A blocked agent's phone keeps nothing of the restaurants. */
+export async function forgetAgent(agent: number): Promise<void> {
+  if (useDrafts.getState().agent === agent) {
+    Object.keys(useDrafts.getState().drafts).forEach(drop);
+    useDrafts.setState({ agent: null, drafts: {}, photos: {}, news: {} });
+  }
+  storedKeys(prefix(agent)).forEach((key) => localStorage.removeItem(key));
+  await forgetPhotos(prefix(agent));
 }
 
 if (typeof window !== 'undefined') {

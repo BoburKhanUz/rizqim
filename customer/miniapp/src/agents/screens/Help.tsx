@@ -45,9 +45,9 @@ export function Help() {
   const url = contactUrl(texts.office_contact);
   const phone = texts.office_contact?.replace(/[^\d+]/g, '');
   const foot = url ? (
-    <MainButton icon="message" onClick={() => platform.openExternal(url)}>RIZQIM boshlig'iga yozish</MainButton>
+    <MainButton icon="message" onClick={() => platform.openExternal(url)}>Ofisga yozish</MainButton>
   ) : phone && /^\+?\d{9,}$/.test(phone) ? (
-    <MainButton icon="phone" href={`tel:${phone}`}>RIZQIM boshlig'iga qo'ng'iroq</MainButton>
+    <MainButton icon="phone" href={`tel:${phone}`}>Ofisga qo'ng'iroq</MainButton>
   ) : undefined;
   return (
     <Screen title="Yordam" foot={foot}>
@@ -58,9 +58,9 @@ export function Help() {
       <Part title="Ko'p so'raladi" />
       <div className="-mt-1.5">
         {texts.pay_text && <Question title="Haqim qachon yoziladi?" note="Ofis yozgan tartib">{texts.pay_text}</Question>}
-        <Question title="Joy boshqa agentda ekan" note="Muddatida ulanmasa, bo'shaydi">Bitta joyni bitta agent ulaydi. Muddatida ulanmasa, joy bo'shaydi va uni siz ulashingiz mumkin bo'ladi.</Question>
-        <Question title="Restoran egasiga kod bormadi" note="SMS orqali qayta yuboring">Raqamni tekshiring, keyin "SMS yuborish"ni bosing. Baribir kelmasa, bizga yozing.</Question>
-        <Question title="Restoran egasi pul berdi" note="Olmang, darhol bizga yozing">RIZQIM ulash uchun restorandan pul olmaydi. Pulni qaytaring va shu kuniyoq bizga yozing.</Question>
+        <Question title="Joy boshqa agentda ekan" note="Bitta joyni bitta agent ulaydi">U agent voz kechsa, joy bo'shaydi va uni siz ulashingiz mumkin bo'ladi. Hozircha boshqa joyga o'ting.</Question>
+        <Question title="Restoran egasiga kod bormadi" note="SMS orqali qayta yuboring">Raqamni tekshiring, keyin "SMS yuborish"ni bosing. Baribir kelmasa, ofisga xabar bering.</Question>
+        <Question title="Restoran egasi pul berdi" note="Olmang, darhol ofisga xabar bering">RIZQIM ulash uchun restorandan pul olmaydi. Pulni qaytaring va shu kuniyoq ofisga xabar bering.</Question>
         <Question title="Internet yo'q bo'lsa-chi?" note="Yozavering, o'zi yuboriladi" last>Yozganlaringiz telefonda saqlanadi va internet kelganda o'zi yuboriladi. Faqat kod olish, sinov buyurtma va joyni ochish uchun internet kerak.</Question>
       </div>
     </Screen>

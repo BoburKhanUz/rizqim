@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { QueryClient, useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { call, picture, Refusal, type PhotoKind, type Place, type Places, type Today } from './api';
-import { adopt, onPlace, useDrafts } from './drafts/store';
+import { call, isGone, picture, Refusal, type PhotoKind, type Place, type Places, type Today } from './api';
+import { adopt, lose, onPlace, useDrafts } from './drafts/store';
 
 // What the server tells, as the screens read it
 export const queries = new QueryClient({
@@ -31,7 +31,11 @@ export function usePlace(uuid: string, every: (place: Place | undefined) => numb
   const unknown = useDrafts((state) => state.drafts[uuid]?.version === null);
   const query = useQuery({
     queryKey: placeKey(uuid),
-    queryFn: ({ signal }) => call<Place>('GET', `/places/${uuid}`, { signal }),
+    queryFn: ({ signal }) =>
+      call<Place>('GET', `/places/${uuid}`, { signal }).catch((error: unknown) => {
+        if (isGone(error)) lose(uuid);
+        throw error;
+      }),
     enabled: !unknown,
     refetchInterval: ({ state }) => every(state.data),
   });
@@ -54,7 +58,15 @@ export const usePicture = (uuid: string, kind: PhotoKind, at: string | null) =>
 /** A place has changed: its page knows at once, the lists ask again. */
 export function told(place: Place): void {
   queries.setQueryData(placeKey(place.uuid), place);
+  askLists();
+}
+
+function askLists(): void {
   void queries.invalidateQueries({ queryKey: TODAY });
   void queries.invalidateQueries({ queryKey: PLACES });
 }
-onPlace(told);
+onPlace((uuid, place) => {
+  if (place) return told(place);
+  void queries.resetQueries({ queryKey: placeKey(uuid) });
+  askLists();
+});

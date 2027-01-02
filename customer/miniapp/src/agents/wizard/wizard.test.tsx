@@ -203,9 +203,9 @@ describe('4: how it works', () => {
     await screen.findByText('Ish tartibi');
     // The answer comes once the agent is on another screen
     const answered = vi.mocked(fetch).getMockImplementation()!;
-    let arrive = () => {};
+    const held: (() => void)[] = [];
     vi.mocked(fetch).mockImplementation(async (url, init) => {
-      if (String(url).endsWith('/submit')) await new Promise<void>((done) => (arrive = done));
+      if (String(url).endsWith('/submit')) await new Promise<void>((done) => held.push(done));
       return answered(url, init);
     });
     server.answers['POST /places/:uuid/submit'] = placeWith('agents.place.in_review', { uuid });
@@ -217,9 +217,19 @@ describe('4: how it works', () => {
     press('Orqaga');
     press('Orqaga');
     await screen.findByText('Borish kerak');
-    arrive();
+    held.forEach((arrive) => arrive());
     await waitFor(() => expect(useDrafts.getState().drafts[uuid]).toBeUndefined());
+    await act(() => new Promise<void>((done) => setTimeout(done, 50)));
     expect(screen.getByText('Borish kerak')).toBeInTheDocument();
+  });
+
+  it("a place the office gave to another agent is said to be so, in the middle of work", async () => {
+    server.answers[`GET /places/${uuid}`] = placeWith('agents.place.draft', { uuid });
+    openApp(`/joylar/${uuid}/4`);
+    await screen.findByText('Ish tartibi');
+    for (const way of ['GET', 'PUT']) server.answers[`${way} /places/${uuid}`] = 'agents.404.not_found';
+    press(/Olib ketish/);
+    expect(await screen.findByText('Ofis bu joyni boshqa agentga bergan.', {}, { timeout: 3_000 })).toBeInTheDocument();
   });
 
   it('a change that came too late is told of', async () => {

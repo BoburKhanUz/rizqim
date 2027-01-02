@@ -89,7 +89,7 @@ export const STEP_TONE: Record<Step, Tone> = { draft: 'quiet', lead: 'sun', agre
 export function noteOf(place: Row): string {
   if (place.step === 'returned') return place.return_reason ? `Qaytarildi: ${place.return_reason}` : "Qaytarildi, to'g'rilab qayta yuboring";
   if (place.step === 'approved') return "Tekshiruvdan o'tdi, ochish mumkin";
-  if (place.step === 'lead') return "Saytdan ariza, bugun bog'laning";
+  if (place.step === 'lead') return place.contacted ? "Bog'landingiz, endi joyga boring" : "Saytdan ariza, bugun bog'laning";
   if (place.step === 'in_review') return 'RIZQIM tekshiryapti';
   if (place.step === 'agreed') return place.reserved_until ? `Rozilik olingan, ${untilText(place.reserved_until)} yuboring` : 'Rozilik olingan, davom ettiring';
   if (place.step === 'draft') return 'Boshlangan, davom ettiring';
@@ -114,6 +114,9 @@ export const MISSING: Record<MissingKey, string> = {
   staff: 'Buyurtma kimga kelishi',
   tin: "STIR 9 ta raqamdan iborat bo'ladi",
 };
+
+/** Of a place that is not this agent's any more. */
+export const GONE = 'Ofis bu joyni boshqa agentga bergan.';
 
 const FIELDS: Record<FieldName, string> = {
   name: 'Joyning nomi',

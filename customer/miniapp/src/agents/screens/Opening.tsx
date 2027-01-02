@@ -128,7 +128,7 @@ export function Opening() {
       {wrong && <Wrong>{wrong}</Wrong>}
       <ul className="flex flex-col gap-3">
         <Check done={checks.staff_trained.done} title="Xodim qabul qilishni o'rgandi" note={checks.staff_trained.done ? (checks.alarm.staff_name ?? 'Belgilandi') : "Buyurtmani qabul qilib ko'rsating, keyin belgilang"} onClick={() => void trained()} side={busy === 'trained' && <Spinner className="size-5" />} />
-        <Check done={checks.alarm.done} title="Buyurtma ovozi yoqilgan" note={checks.alarm.done ? 'Telefon ovozi baland turibdi' : 'Xodim telefonida: Hamkor ilovasida "Signalni sinash"ni bosing'} />
+        <Check done={checks.alarm.done} title="Buyurtma ovozi yoqilgan" note={checks.alarm.done ? 'Buyurtma xodimga yetib boradi' : 'Xodim telefonida: Hamkor ilovasida "Signalni sinash"ni bosing'} />
         <Check
           done={standDone}
           title="QR stend qo'yildi"

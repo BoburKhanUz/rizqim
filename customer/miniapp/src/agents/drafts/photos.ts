@@ -79,6 +79,9 @@ export async function forgetPhoto(key: string, photo?: Blob): Promise<void> {
   await inStore('readwrite', (store) => store.delete(key));
 }
 
+/** All of them under this beginning. */
+export const forgetPhotos = async (prefix: string): Promise<void> => void (await Promise.all((await keptPhotoKeys(prefix)).map((key) => forgetPhoto(key))));
+
 export async function keptPhotoKeys(prefix: string): Promise<string[]> {
   const stored = (await inStore('readonly', (store) => store.getAllKeys())) ?? [];
   return [...new Set([...stored.map(String), ...inMemory.keys()])].filter((key) => key.startsWith(prefix));
