@@ -529,8 +529,8 @@ Havola ishlamay qolsa yoki muddati tugasa: agentni bosing → **Yangi havola yub
 8. **STIR** (9 ta raqam) va **Yuridik nomi** ni yozing, **Qo'ng'iroq qildim, tasdiqlash** ni bosing (kod so'raydi, «Restoranlar»ni
    o'zgartirish ruxsati ham kerak). Restoran egasining raqami boshqa restoran xodimida bo'lsa, ekran so'raydi: aynan shu odam bo'lsa belgilang.
 
-Tasdiqlagach restoran **yashirin** holda yaratiladi: menyu kiritiladi, to'lov faqat **naqd** (bank hisob raqami berilgach restoran
-egasi qolganini o'zi yoqadi), restoran egasiga Telegram havolasi SMS bilan boradi. SMS ketmasa ekranda aytiladi: restoran sahifasidagi
+Tasdiqlagach restoran **yashirin** holda yaratiladi: menyu kiritiladi, to'lov faqat **naqd** (Click va Payme'ni restoran
+egasi keyin Hamkor panelining Sozlamalar bo'limida o'zi yoqadi), restoran egasiga Telegram havolasi SMS bilan boradi. SMS ketmasa ekranda aytiladi: restoran sahifasidagi
 **Telegram havola** bilan qayta yuboring. Keyin agent restoranga borib ishga tushiradi.
 
 Ofis ishlayotgan paytda agent joyni o'zgartira olmaydi. Boshqa qurilmada o'zgartirilgan bo'lsa, tasdiqlash o'tmaydi: sahifani
