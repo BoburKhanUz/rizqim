@@ -4,13 +4,11 @@ namespace Tests\Feature\Agents;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Tests\Feature\AdminFixtures;
 use Tests\TestCase;
 
-/** The opening, and the office that checks. The file of whoever writes AgentOpeningController and AdminAgentPlaceController. */
+/** The opening. The file of whoever writes AgentOpeningController. */
 class AgentOpeningRoutesTest extends TestCase
 {
-    use AdminFixtures;
     use AgentFixtures;
     use RefreshDatabase;
 
@@ -19,14 +17,6 @@ class AgentOpeningRoutesTest extends TestCase
         'agents.checks',
         'agents.test_order',
         'agents.open',
-    ];
-
-    private const WAITING_OFFICE = [
-        'admin.agent_places.check',
-        'admin.agent_places.unassigned',
-        'admin.agent_place',
-        'admin.agent_place_approved',
-        'admin.agent_place_returned',
     ];
 
     /** @return array<string, array{string}> */
@@ -40,14 +30,5 @@ class AgentOpeningRoutesTest extends TestCase
     {
         $this->setUpAgents();
         $this->assertStub($fixture, $this->makeAgent());
-    }
-
-    public function test_the_office_is_answered_the_examples(): void
-    {
-        $this->setUpAgents();
-        $token = $this->confirmedSession($this->makeMember());
-        foreach (self::WAITING_OFFICE as $fixture) {
-            $this->assertStub($fixture, officeToken: $token);
-        }
     }
 }

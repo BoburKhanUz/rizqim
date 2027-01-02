@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers\Api\V1\Admin;
 
-use App\Domain\Agents\AgentRefusal;
+use App\Domain\Agents\Enums\AgentPhoto;
 use App\Domain\Agents\Enums\AgentQueue;
 use App\Domain\Agents\Http\AdminAgentShapes;
-use App\Domain\Agents\Http\AgentStub;
+use App\Domain\Agents\Review\PlaceApproval;
+use App\Domain\Agents\Review\PlaceReview;
 use App\Http\Requests\Admin\AdminRules;
+use App\Services\Admin\AdminAudit;
+use App\Services\Admin\Stores\StoreAdminException;
 use App\Support\UzValidation;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
@@ -23,6 +26,11 @@ use Symfony\Component\HttpFoundation\Response;
 #[Group('Admin')]
 class AdminAgentPlaceController extends AdminController
 {
+    public function __construct(
+        private readonly PlaceReview $review,
+        private readonly PlaceApproval $approval,
+    ) {}
+
     /**
      * Places to check
      *
@@ -33,7 +41,7 @@ class AdminAgentPlaceController extends AdminController
     {
         $queue = $request->validate(['queue' => ['nullable', Rule::enum(AgentQueue::class)]], UzValidation::messages())['queue'] ?? AgentQueue::CHECK->value;
 
-        return AgentStub::answer("admin.agent_places.{$queue}");
+        return $this->success($this->review->queue(AgentQueue::from($queue)));
     }
 
     /**
@@ -44,7 +52,7 @@ class AdminAgentPlaceController extends AdminController
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . AdminAgentShapes::REVIEW . '}')]
     public function show(Request $request, string $uuid): JsonResponse
     {
-        return AgentStub::answer('admin.agent_place');
+        return $this->success($this->review->show($uuid, $this->member($request)));
     }
 
     /**
@@ -56,7 +64,7 @@ class AdminAgentPlaceController extends AdminController
     #[ApiDocResponse(404, 'not_found', type: AdminAgentShapes::ERROR)]
     public function photo(Request $request, string $uuid, string $kind): Response
     {
-        throw AgentRefusal::notFound();
+        return response($this->review->photo($uuid, AgentPhoto::from($kind)), 200, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, no-store']);
     }
 
     /**
@@ -71,7 +79,7 @@ class AdminAgentPlaceController extends AdminController
     #[ApiDocResponse(422, 'not_called, tin_invalid', type: AdminAgentShapes::ERROR)]
     public function approve(Request $request, string $uuid): JsonResponse
     {
-        $request->validate([
+        $data = $request->validate([
             'version' => 'required|integer|min:1',
             'called' => 'required|boolean',
             'tin' => 'required|string|max:20',
@@ -79,10 +87,18 @@ class AdminAgentPlaceController extends AdminController
             'owner_is_employee' => 'nullable|boolean',
             'name' => 'nullable|string|min:1|max:120',
             'address' => 'nullable|string|max:255',
-            'district_id' => UzValidation::rowId(),
+            'district_id' => [...UzValidation::rowId(), Rule::exists('districts', 'id')],
         ], UzValidation::messages());
 
-        return AgentStub::answer('admin.agent_place_approved');
+        try {
+            ['place' => $place, 'store' => $store, 'link_sent' => $sent] = $this->approval->approve($uuid, [...$data, 'version' => (int) $data['version'], 'called' => (bool) $data['called']], $this->member($request));
+        } catch (StoreAdminException $e) {
+            return $this->refuse($e->getMessage(), $e->reason, $e->status, $e->data);
+        }
+        AdminAudit::for($request)->subject($place->application)->store((int) $store->id)->changes(['store_id' => null], ['store_id' => (int) $store->id])->meta(['store_name' => $store->name]);
+
+        return $this->success(['store_id' => (int) $store->id, 'step' => $place->step()->value], 'Joy tasdiqlandi. Agent endi uni ochishi mumkin.'
+            . ($sent ? '' : " Restoran egasiga havola SMS bilan ketmadi: uni restoran sahifasidan qayta yuboring."));
     }
 
     /**
@@ -94,8 +110,15 @@ class AdminAgentPlaceController extends AdminController
     #[ApiDocResponse(409, 'not_in_review', type: AdminAgentShapes::ERROR)]
     public function giveBack(Request $request, string $uuid): JsonResponse
     {
-        $request->validate(['reason' => AdminRules::reason()], UzValidation::messages());
+        $data = $request->validate(['reason' => AdminRules::reason()], UzValidation::messages());
 
-        return AgentStub::answer('admin.agent_place_returned');
+        try {
+            $place = $this->approval->giveBack($uuid, $data['reason'], $this->member($request));
+        } catch (StoreAdminException $e) {
+            return $this->refuse($e->getMessage(), $e->reason, $e->status, $e->data);
+        }
+        AdminAudit::for($request)->subject($place->application);
+
+        return $this->success(['step' => $place->step()->value], 'Joy agentga qaytarildi.');
     }
 }
