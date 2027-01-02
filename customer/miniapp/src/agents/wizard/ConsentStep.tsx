@@ -73,7 +73,7 @@ export function ConsentStep({ draft }: StepProps) {
     }
   };
 
-  const confirm = async () => {
+  const agree = async () => {
     if (!codeSent) return;
     if (code.length < CODE_LENGTH) return setWrong({ words: `Kod ${CODE_LENGTH} ta raqamdan iborat. Hammasini yozing.`, of: 'code' });
     setBusy('confirm');
@@ -117,7 +117,7 @@ export function ConsentStep({ draft }: StepProps) {
   const later = <div className="text-center"><TextButton onClick={on}>{online ? "Rozilikni keyin olaman, menyuga o'tish" : "Internet kelguncha menyuni to'ldirish"}</TextButton></div>;
   if (codeSent) {
     return (
-      <StepScreen draft={draft} step={2} title="Restoran egasining roziligi" sub="Telefoniga kod bordi. Aytgan kodini yozing." gap="gap-3.5" foot={<MainButton busy={busy === 'confirm'} onClick={() => void confirm()}>Tasdiqlash</MainButton>}>
+      <StepScreen draft={draft} step={2} title="Restoran egasining roziligi" sub="Telefoniga kod bordi. Aytgan kodini yozing." gap="gap-3.5" foot={<MainButton busy={busy === 'confirm'} onClick={() => void agree()}>Tasdiqlash</MainButton>}>
         <PhoneCard phone={fields.owner_phone} onChange={() => keep(uuid, { asked: undefined })} />
         <div className="[--color-ink:var(--color-action)]">
           <CodeBoxes
@@ -130,7 +130,7 @@ export function ConsentStep({ draft }: StepProps) {
               setWrong(null);
               keep(uuid, { asked: { ...asked, code: codeTyped(target.value, code) } });
             }}
-            onKeyDown={({ key }) => key === 'Enter' && void confirm()}
+            onKeyDown={({ key }) => key === 'Enter' && void agree()}
           />
         </div>
         {wrong && <p role="alert" className="text-note font-semibold text-danger">{wrong.words}</p>}
