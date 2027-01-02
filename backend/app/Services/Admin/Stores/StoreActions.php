@@ -2,6 +2,7 @@
 
 namespace App\Services\Admin\Stores;
 
+use App\Domain\Agents\Review\AgentApplications;
 use App\Enums\StoreApplicationStage;
 use App\Enums\StoreStatus;
 use App\Enums\UserRole;
@@ -24,7 +25,8 @@ use Illuminate\Support\Str;
  *    the kassa never stops taking payments and printing receipts;
  *  - activate: back to active and visible, from suspended, pending, under review or rejected. Not from
  *    payment_required / finance_hold (the debt rules and Moliya decide those) and not while the store's
- *    application is still in the pipeline (its `faol` stage activates it);
+ *    application is still in the pipeline (its `faol` stage activates it). A restaurant suspended before its agent
+ *    opened it only goes back to waiting for them: pending and hidden;
  *  - credit limit: how much the store may owe (a positive amount; kept as the negative floor stores.credit_limit),
  *    then the same block rule LedgerService applies: over the limit an active store becomes payment_required, back
  *    within it a payment_required store becomes active;
@@ -57,8 +59,14 @@ class StoreActions
         });
     }
 
+    /** Suspended before its agent opened it: nobody else can open it, so activate() puts it back where it was. */
+    public static function waitsForAgent(Store $store, ?StoreApplication $open): bool
+    {
+        return $store->status === StoreStatus::SUSPENDED && $open !== null && AgentApplications::hasPlace($open);
+    }
+
     /**
-     * @return array{before: array<string, mixed>, after: array<string, mixed>}
+     * @return array{before: array<string, mixed>, after: array<string, mixed>, message?: string}
      *
      * @throws StoreAdminException
      */
@@ -73,7 +81,11 @@ class StoreActions
                     'finance_status',
                 );
             }
-            if (!$fromPipeline && self::openApplication($store) !== null) {
+            $open = $fromPipeline ? null : self::openApplication($store);
+            if (self::waitsForAgent($store, $open)) {
+                return $this->setStatus($store, StoreStatus::PENDING, false, $member, $reason) + ['message' => 'Restoran ulash jarayoniga qaytdi, hali yashirin.'];
+            }
+            if ($open !== null) {
                 throw new StoreAdminException("Restoran hali ulash jarayonida: arizani «Faol» bosqichiga o'tkazing.", 'use_pipeline');
             }
             if ($store->status === StoreStatus::ACTIVE && $store->is_active) {

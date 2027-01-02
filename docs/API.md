@@ -4826,7 +4826,8 @@ Buyurtma trendi va faollik faqat ulash jarayonidan o'tgan ovqatxonaga (`active`,
 - `POST .../suspend` — `suspended`, marketpleysdan yashiriladi (yangi Mini App buyurtmasi yo'q). **Kassa to'xtamaydi.**
   409 `already_suspended`.
 - `POST .../activate` — `active` va ko'rinadi (suspended, pending, under_review, rejected dan). `payment_required` /
-  `finance_hold` — 422 `finance_status` (qarz qoidalari hal qiladi); ulash jarayonidagi ovqatxona — 422 `use_pipeline`;
+  `finance_hold` — 422 `finance_status` (qarz qoidalari hal qiladi); ulash jarayonidagi ovqatxona — 422 `use_pipeline`, agenti
+  ochishidan oldin to'xtatilgani esa `pending` ga qaytadi va yashirin turadi;
   409 `already_active`.
 - `PUT .../credit-limit {credit_limit}` — 0–100 000 000 so'm; ledger qoidasi darhol qo'llanadi (limitdan oshsa `active` →
   `payment_required`, limit ichiga qaytsa aksincha), holat tarixiga yoziladi.

@@ -9,6 +9,7 @@ use App\Domain\Agents\Models\AgentPlace;
 use App\Enums\DeviceType;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Enums\PlatformRole;
 use App\Enums\StoreApplicationStage;
 use App\Enums\StoreStatus;
 use App\Enums\UserRole;
@@ -40,6 +41,29 @@ class OpenPlaceTest extends TestCase
         parent::setUp();
         $this->freezeSecond();
         $this->prepareSentPlaces();
+    }
+
+    /** Stopped by the office before it was opened: it waits for its agent again, hidden as it was. */
+    public function test_a_restaurant_stopped_before_its_opening_goes_back_to_waiting(): void
+    {
+        $place = $this->approvedPlace($this->makeAgent());
+        $store = $this->storeOf($place);
+        $token = $this->confirmedSession($this->makeMember(PlatformRole::SALES));
+        $does = fn (string $what) => $this->adminJson('POST', "/stores/{$store->id}/{$what}", $token, ['reason' => 'Tekshiruv']);
+        $does('suspend')->assertOk()->assertJsonPath('data.actions.activate', true);
+        $this->act($place, 'checks', ['staff_trained' => true])->assertStatus(409)->assertJsonPath('data.reason', 'not_approved');
+
+        // Not while the agents are off: then it is a restaurant as any other in the pipeline
+        config(['agents.enabled' => false]);
+        $does('activate')->assertStatus(422)->assertJsonPath('code', 'use_pipeline');
+        $this->assertFalse($this->adminJson('GET', "/stores/{$store->id}", $token)->assertOk()->json('data.actions.activate'));
+        config(['agents.enabled' => true]);
+
+        $does('activate')->assertOk()->assertJsonPath('data.profile.status', 'pending')->assertJsonPath('data.profile.is_active', false)->assertJsonPath('data.actions.activate', false);
+        $this->assertSame(StoreApplicationStage::TRAINING, $place->application->refresh()->stage);
+        $this->act($place, 'checks', ['staff_trained' => true])->assertOk();
+        // One that only waits is opened by nobody but the agent
+        $does('activate')->assertStatus(422)->assertJsonPath('code', 'use_pipeline');
     }
 
     public function test_from_approved_to_open(): void

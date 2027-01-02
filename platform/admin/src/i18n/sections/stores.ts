@@ -250,6 +250,8 @@ export const stores = defineSection({
     stores_activateTitle: 'Restoranni faollashtirish',
     stores_activateText: "Restoran yana marketpleysda ko'rinadi va buyurtma qabul qiladi.",
     stores_activateDone: 'Restoran faollashtirildi.',
+    stores_activateWaitsText: "Restoran hali ochilmagan: ulash jarayoniga qaytadi va yashirin turadi. Uni agent joyida ochadi.",
+    stores_activateWaitsDone: 'Restoran ulash jarayoniga qaytdi, hali yashirin.',
     stores_creditTitle: 'Kredit limiti',
     stores_creditText: "Restoran RIZQIMga ko'pi bilan qancha qarz bo'la oladi. Qarz limitdan oshsa, yangi Mini App buyurtmalari to'xtaydi (kassa ishlayveradi).",
     stores_creditLabel: "Limit (so'm)",
