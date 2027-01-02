@@ -72,6 +72,8 @@ class PlaceApproval
                 }
                 $place->fill(['tin' => $tin, ...array_filter(array_intersect_key($data, ['name' => 1, 'address' => 1, 'district_id' => 1]), filled(...))]);
                 if ($place->lat === null || $place->district_id === null || blank($place->address) || ($place->menu ?? []) === [] || $place->work === null
+                    // Sent before the app asked for it: an empty fee is not a free delivery
+                    || ($place->work['delivery'] && $place->work['delivery_fee'] === null)
                     // Somebody who has deleted their account since is no longer written here (AccountEraser)
                     || $place->owner_phone === null || (!$place->work['staff']['self'] && self::staffPhone($place) === null)) {
                     throw new AgentRefusal(AgentReason::INCOMPLETE);

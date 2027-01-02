@@ -77,7 +77,7 @@ class AdminAgentPlaceController extends AdminController
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . AdminAgentShapes::APPROVED . '}')]
     #[ApiDocResponse(409, 'not_in_review, version_changed, duplicate (with the store), owner_phone_taken, owner_phone_employee, agent_phone', type: AdminAgentShapes::ERROR_DUPLICATE)]
-    #[ApiDocResponse(422, 'not_called, tin_invalid', type: AdminAgentShapes::ERROR)]
+    #[ApiDocResponse(422, 'not_called, tin_invalid, incomplete', type: AdminAgentShapes::ERROR)]
     public function approve(Request $request, string $uuid): JsonResponse
     {
         $data = $request->validate([

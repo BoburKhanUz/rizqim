@@ -80,6 +80,18 @@ class ApproveTest extends TestCase
         $this->assertStringNotContainsString('SMS', $answer->json('message'));
     }
 
+    /** Sent before the fee was asked for: nobody has said that it delivers for nothing */
+    public function test_a_place_that_delivers_for_nobody_knows_how_much_goes_back(): void
+    {
+        $token = $this->confirmedSession($this->makeMember());
+        $place = $this->sentPlace($this->makeAgent(), work: ['delivery_fee' => null]);
+        $this->approve($place, $token)->assertStatus(422)->assertJsonPath('code', 'incomplete');
+        $this->assertSame(0, Store::query()->count());
+        $free = $this->sentPlace($this->makeAgent(), work: ['delivery_fee' => '0.00']);
+        $this->approve($free, $token)->assertOk();
+        $this->assertSame(0, $this->storeOf($free)->payment_settings['delivery_fee']);
+    }
+
     /** The manager's account has them from now on: the place keeps no copy, for nobody to read or to forget to erase */
     public function test_the_staffs_name_and_phone_leave_the_place_with_the_approval(): void
     {
