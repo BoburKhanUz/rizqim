@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data567.dart';
+import 'data585.dart';
 
 part 'get_v1_stores_store_branches_branch_pickup_slots_response.g.dart';
 
@@ -22,7 +22,7 @@ class GetV1StoresStoreBranchesBranchPickupSlotsResponse {
 
   final bool success;
   final String message;
-  final Data567 data;
+  final Data585 data;
 
   Map<String, Object?> toJson() =>
       _$GetV1StoresStoreBranchesBranchPickupSlotsResponseToJson(this);

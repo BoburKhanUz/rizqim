@@ -4,30 +4,55 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'sms_phones.dart';
+import 'menu_import_status.dart';
+import 'photos11.dart';
+import 'paper6.dart';
+import 'same_as5.dart';
+import 'lines36.dart';
+import 'result11.dart';
 
 part 'data377.g.dart';
 
 @JsonSerializable()
 class Data377 {
   const Data377({
+    required this.id,
+    required this.status,
     required this.branchId,
-    required this.smsEnabled,
-    required this.smsPhones,
-    required this.maxSmsPhones,
+    required this.createdAt,
+    required this.seesMoney,
+    required this.photos,
+    required this.paper,
+    required this.total,
+    required this.sameAs,
+    required this.lines,
+    required this.linesMax,
+    required this.linesCut,
+    required this.result,
   });
 
   factory Data377.fromJson(Map<String, Object?> json) =>
       _$Data377FromJson(json);
 
+  final int id;
+  final MenuImportStatus status;
   @JsonKey(name: 'branch_id')
   final int branchId;
-  @JsonKey(name: 'sms_enabled')
-  final bool smsEnabled;
-  @JsonKey(name: 'sms_phones')
-  final List<SmsPhones> smsPhones;
-  @JsonKey(name: 'max_sms_phones')
-  final int maxSmsPhones;
+  @JsonKey(name: 'created_at')
+  final String createdAt;
+  @JsonKey(name: 'sees_money')
+  final bool seesMoney;
+  final List<Photos11> photos;
+  final Paper6 paper;
+  final String total;
+  @JsonKey(name: 'same_as')
+  final SameAs5? sameAs;
+  final List<Lines36> lines;
+  @JsonKey(name: 'lines_max')
+  final int linesMax;
+  @JsonKey(name: 'lines_cut')
+  final int linesCut;
+  final Result11? result;
 
   Map<String, Object?> toJson() => _$Data377ToJson(this);
 }

@@ -7,71 +7,71 @@ part of 'data321.dart';
 // **************************************************************************
 
 Data321 _$Data321FromJson(Map<String, dynamic> json) => Data321(
-  id: (json['id'] as num).toInt(),
-  name: json['name'] as String,
+  businessDate: json['business_date'] as String,
   timezone: json['timezone'] as String,
-  logo: json['logo'] as String?,
-  logoUrl: json['logo_url'] as String?,
-  banner: json['banner'] as String?,
-  bannerUrl: json['banner_url'] as String?,
-  description: json['description'] as String?,
-  phone: json['phone'] as String?,
-  address: json['address'] as String?,
-  locationUrl: json['location_url'] as String?,
-  isOpen: json['is_open'] as bool,
-  minOrderAmount: json['min_order_amount'] as num,
-  paymentSettings: PaymentSettings.fromJson(
-    json['payment_settings'] as Map<String, dynamic>,
-  ),
-  paymentAccountType: PaymentAccountType.fromJson(
-    json['payment_account_type'] as String,
-  ),
-  status: StoreStatus.fromJson(json['status'] as String),
-  isOrderLocked: json['is_order_locked'] as bool,
-  allowedMethods: (json['allowed_methods'] as List<dynamic>)
-      .map((e) => e as String)
+  generatedAt: json['generated_at'] as String,
+  basis: json['basis'] as String,
+  finalValue: json['final'] as bool,
+  store: Store7.fromJson(json['store'] as Map<String, dynamic>),
+  sales: Sales.fromJson(json['sales'] as Map<String, dynamic>),
+  byTender: (json['by_tender'] as List<dynamic>)
+      .map((e) => ByTender2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  tin: json['tin'] as String?,
-  taxRegime: json['tax_regime'] == null
-      ? null
-      : TaxRegime.fromJson(json['tax_regime'] as String?),
-  legalName: json['legal_name'] as String?,
-  legalAddress: json['legal_address'] as String?,
-  complaintContact: json['complaint_contact'] as String?,
-  returnPolicy: json['return_policy'] as String?,
-  defaultReturnPolicy: json['default_return_policy'] as String,
-  telegram: Telegram.fromJson(json['telegram'] as Map<String, dynamic>),
-  fiscalSettings: FiscalSettings4.fromJson(
-    json['fiscal_settings'] as Map<String, dynamic>,
+  byWaiter: (json['by_waiter'] as List<dynamic>)
+      .map((e) => ByWaiter.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  discounts: Discounts.fromJson(json['discounts'] as Map<String, dynamic>),
+  voids: Voids.fromJson(json['voids'] as Map<String, dynamic>),
+  refunds: Refunds2.fromJson(json['refunds'] as Map<String, dynamic>),
+  cash: Cash2.fromJson(json['cash'] as Map<String, dynamic>),
+  repayments: Repayments.fromJson(json['repayments'] as Map<String, dynamic>),
+  deposits: Deposits.fromJson(json['deposits'] as Map<String, dynamic>),
+  batchWriteoffs: BatchWriteoffs.fromJson(
+    json['batch_writeoffs'] as Map<String, dynamic>,
   ),
+  shifts: (json['shifts'] as List<dynamic>)
+      .map((e) => Shifts4.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  branches: (json['branches'] as List<dynamic>)
+      .map((e) => Branches8.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  online: Online.fromJson(json['online'] as Map<String, dynamic>),
+  latePayments: LatePayments.fromJson(
+    json['late_payments'] as Map<String, dynamic>,
+  ),
+  grandTotal: json['grand_total'] as String,
+  unassignedPayments: UnassignedPayments.fromJson(
+    json['unassigned_payments'] as Map<String, dynamic>,
+  ),
+  topProducts: (json['top_products'] as List<dynamic>)
+      .map((e) => TopProducts2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  compare: Compare.fromJson(json['compare'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data321ToJson(Data321 instance) => <String, dynamic>{
-  'id': instance.id,
-  'name': instance.name,
+  'business_date': instance.businessDate,
   'timezone': instance.timezone,
-  'logo': instance.logo,
-  'logo_url': instance.logoUrl,
-  'banner': instance.banner,
-  'banner_url': instance.bannerUrl,
-  'description': instance.description,
-  'phone': instance.phone,
-  'address': instance.address,
-  'location_url': instance.locationUrl,
-  'is_open': instance.isOpen,
-  'min_order_amount': instance.minOrderAmount,
-  'payment_settings': instance.paymentSettings,
-  'payment_account_type': instance.paymentAccountType,
-  'status': instance.status,
-  'is_order_locked': instance.isOrderLocked,
-  'allowed_methods': instance.allowedMethods,
-  'tin': instance.tin,
-  'tax_regime': instance.taxRegime,
-  'legal_name': instance.legalName,
-  'legal_address': instance.legalAddress,
-  'complaint_contact': instance.complaintContact,
-  'return_policy': instance.returnPolicy,
-  'default_return_policy': instance.defaultReturnPolicy,
-  'telegram': instance.telegram,
-  'fiscal_settings': instance.fiscalSettings,
+  'generated_at': instance.generatedAt,
+  'basis': instance.basis,
+  'final': instance.finalValue,
+  'store': instance.store,
+  'sales': instance.sales,
+  'by_tender': instance.byTender,
+  'by_waiter': instance.byWaiter,
+  'discounts': instance.discounts,
+  'voids': instance.voids,
+  'refunds': instance.refunds,
+  'cash': instance.cash,
+  'repayments': instance.repayments,
+  'deposits': instance.deposits,
+  'batch_writeoffs': instance.batchWriteoffs,
+  'shifts': instance.shifts,
+  'branches': instance.branches,
+  'online': instance.online,
+  'late_payments': instance.latePayments,
+  'grand_total': instance.grandTotal,
+  'unassigned_payments': instance.unassignedPayments,
+  'top_products': instance.topProducts,
+  'compare': instance.compare,
 };

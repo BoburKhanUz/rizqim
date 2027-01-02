@@ -8,13 +8,13 @@ part 'data571.g.dart';
 
 @JsonSerializable()
 class Data571 {
-  const Data571({required this.key, required this.kid});
+  const Data571({required this.alertReadyAt});
 
   factory Data571.fromJson(Map<String, Object?> json) =>
       _$Data571FromJson(json);
 
-  final String key;
-  final int kid;
+  @JsonKey(name: 'alert_ready_at')
+  final String alertReadyAt;
 
   Map<String, Object?> toJson() => _$Data571ToJson(this);
 }

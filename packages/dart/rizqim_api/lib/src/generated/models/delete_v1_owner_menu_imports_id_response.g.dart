@@ -11,7 +11,7 @@ DeleteV1OwnerMenuImportsIdResponse _$DeleteV1OwnerMenuImportsIdResponseFromJson(
 ) => DeleteV1OwnerMenuImportsIdResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data230.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data248.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$DeleteV1OwnerMenuImportsIdResponseToJson(

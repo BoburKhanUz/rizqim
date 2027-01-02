@@ -4,35 +4,35 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'variants.dart';
+import 'tracking_state.dart';
+import 'courier9.dart';
+import 'position2.dart';
+import 'pickup8.dart';
 
 part 'data108.g.dart';
 
 @JsonSerializable()
 class Data108 {
   const Data108({
-    required this.productId,
-    required this.name,
-    required this.description,
-    required this.imageUrl,
-    required this.batchTracked,
-    required this.variants,
+    required this.state,
+    required this.courier,
+    required this.position,
+    required this.pickup,
+    required this.etaMinutes,
+    required this.nextPollS,
   });
 
   factory Data108.fromJson(Map<String, Object?> json) =>
       _$Data108FromJson(json);
 
-  @JsonKey(name: 'product_id')
-  final int productId;
-  final String name;
-  final String? description;
-  @JsonKey(name: 'image_url')
-  final String? imageUrl;
-
-  /// P2-30: sold from a batch (kazan): without an open batch on the branch it is sold out (docs/MENU.md §4)
-  @JsonKey(name: 'batch_tracked')
-  final bool batchTracked;
-  final List<Variants> variants;
+  final TrackingState state;
+  final Courier9? courier;
+  final Position2? position;
+  final Pickup8? pickup;
+  @JsonKey(name: 'eta_minutes')
+  final int? etaMinutes;
+  @JsonKey(name: 'next_poll_s')
+  final int nextPollS;
 
   Map<String, Object?> toJson() => _$Data108ToJson(this);
 }

@@ -4,17 +4,26 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'shift2.dart';
-
 part 'data24.g.dart';
 
 @JsonSerializable()
 class Data24 {
-  const Data24({required this.shift});
+  const Data24({
+    required this.state,
+    this.claimToken,
+    this.openedMonth,
+    this.expiresIn,
+  });
 
   factory Data24.fromJson(Map<String, Object?> json) => _$Data24FromJson(json);
 
-  final Shift2 shift;
+  final String state;
+  @JsonKey(name: 'claim_token')
+  final String? claimToken;
+  @JsonKey(name: 'opened_month')
+  final String? openedMonth;
+  @JsonKey(name: 'expires_in')
+  final int? expiresIn;
 
   Map<String, Object?> toJson() => _$Data24ToJson(this);
 }

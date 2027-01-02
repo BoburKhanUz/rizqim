@@ -4,32 +4,42 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'user.dart';
-import 'store.dart';
-import 'deletion6.dart';
+import 'order_alert_state.dart';
+import 'acked_by2.dart';
+import 'order_alert_ack_via.dart';
+import 'order_alert_ack_reason.dart';
 
 part 'data572.g.dart';
 
 @JsonSerializable()
 class Data572 {
   const Data572({
-    required this.user,
-    required this.store,
-    required this.smsVerificationRequired,
-    this.deletion,
-    this.accountDeletion,
+    required this.id,
+    required this.orderUuid,
+    required this.state,
+    required this.ackedAt,
+    required this.ackedBy,
+    required this.ackVia,
+    required this.ackReason,
+    required this.version,
   });
 
   factory Data572.fromJson(Map<String, Object?> json) =>
       _$Data572FromJson(json);
 
-  final User user;
-  final Store? store;
-  @JsonKey(name: 'sms_verification_required')
-  final bool smsVerificationRequired;
-  final Deletion6? deletion;
-  @JsonKey(name: 'account_deletion')
-  final bool? accountDeletion;
+  final int id;
+  @JsonKey(name: 'order_uuid')
+  final String orderUuid;
+  final OrderAlertState state;
+  @JsonKey(name: 'acked_at')
+  final String? ackedAt;
+  @JsonKey(name: 'acked_by')
+  final AckedBy2? ackedBy;
+  @JsonKey(name: 'ack_via')
+  final OrderAlertAckVia? ackVia;
+  @JsonKey(name: 'ack_reason')
+  final OrderAlertAckReason? ackReason;
+  final int version;
 
   Map<String, Object?> toJson() => _$Data572ToJson(this);
 }

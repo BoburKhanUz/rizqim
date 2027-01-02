@@ -7,13 +7,23 @@ part of 'data541.dart';
 // **************************************************************************
 
 Data541 _$Data541FromJson(Map<String, dynamic> json) => Data541(
-  voucher: Voucher2.fromJson(json['voucher'] as Map<String, dynamic>),
-  entries: (json['entries'] as List<dynamic>)
-      .map((e) => Entries14.fromJson(e as Map<String, dynamic>))
+  shift: json['shift'] == null
+      ? null
+      : Shift9.fromJson(json['shift'] as Map<String, dynamic>),
+  report: json['report'] == null
+      ? null
+      : Report.fromJson(json['report'] as Map<String, dynamic>),
+  shifts: (json['shifts'] as List<dynamic>)
+      .map((e) => Shifts5.fromJson(e as Map<String, dynamic>))
       .toList(),
+  lastClose: json['last_close'] == null
+      ? null
+      : LastClose.fromJson(json['last_close'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data541ToJson(Data541 instance) => <String, dynamic>{
-  'voucher': instance.voucher,
-  'entries': instance.entries,
+  'shift': instance.shift,
+  'report': instance.report,
+  'shifts': instance.shifts,
+  'last_close': instance.lastClose,
 };

@@ -7,29 +7,33 @@ part of 'data392.dart';
 // **************************************************************************
 
 Data392 _$Data392FromJson(Map<String, dynamic> json) => Data392(
-  daysBefore: (json['days_before'] as num).toInt(),
-  rulePercent: json['rule_percent'] as String,
-  paid: json['paid'] as String,
-  computedRetained: json['computed_retained'] as String,
-  retained: json['retained'] as String,
-  refund: json['refund'] as String,
-  overridden: json['overridden'] as bool,
-  cashRefund: json['cash_refund'] as String,
-  transferRefund: json['transfer_refund'] as String,
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows10.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  id: (json['id'] as num).toInt(),
+  branchId: (json['branch_id'] as num).toInt(),
+  type: StopListSubject.fromJson(json['type'] as String),
+  subjectId: (json['subject_id'] as num).toInt(),
+  subjectUuid: json['subject_uuid'] as String?,
+  name: json['name'] as String?,
+  reason: json['reason'] as String?,
+  until: json['until'] as String?,
+  createdBy: (json['created_by'] as num?)?.toInt(),
+  createdByName: json['created_by_name'] as String?,
+  createdAt: json['created_at'] as String?,
+  closes: json['closes'] == null
+      ? null
+      : Closes2.fromJson(json['closes'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data392ToJson(Data392 instance) => <String, dynamic>{
-  'days_before': instance.daysBefore,
-  'rule_percent': instance.rulePercent,
-  'paid': instance.paid,
-  'computed_retained': instance.computedRetained,
-  'retained': instance.retained,
-  'refund': instance.refund,
-  'overridden': instance.overridden,
-  'cash_refund': instance.cashRefund,
-  'transfer_refund': instance.transferRefund,
-  'rows': instance.rows,
+  'id': instance.id,
+  'branch_id': instance.branchId,
+  'type': instance.type,
+  'subject_id': instance.subjectId,
+  'subject_uuid': instance.subjectUuid,
+  'name': instance.name,
+  'reason': instance.reason,
+  'until': instance.until,
+  'created_by': instance.createdBy,
+  'created_by_name': instance.createdByName,
+  'created_at': instance.createdAt,
+  'closes': instance.closes,
 };

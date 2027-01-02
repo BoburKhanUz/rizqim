@@ -7,25 +7,29 @@ part of 'data136.dart';
 // **************************************************************************
 
 Data136 _$Data136FromJson(Map<String, dynamic> json) => Data136(
-  name: json['name'] as String,
-  quantity: (json['quantity'] as num).toInt(),
-  basePrice: json['base_price'] as String,
-  delta: json['delta'] as String,
-  price: json['price'] as String,
-  parts: (json['parts'] as List<dynamic>)
-      .map((e) => Parts.fromJson(e as Map<String, dynamic>))
+  branchId: (json['branch_id'] as num).toInt(),
+  cardMode: json['card_mode'] == null
+      ? null
+      : CardMode.fromJson(json['card_mode'] as String?),
+  cardModeLabel: json['card_mode_label'] as String?,
+  checklist: (json['checklist'] as List<dynamic>)
+      .map((e) => Checklist.fromJson(e as Map<String, dynamic>))
       .toList(),
-  fiscalMode: ComboFiscalMode.fromJson(json['fiscal_mode'] as String),
-  fiscal: Fiscal.fromJson(json['fiscal'] as Map<String, dynamic>),
+  checklistComplete: json['checklist_complete'] as bool,
+  differenceThreshold: json['difference_threshold'] as String,
+  askBankTotal: json['ask_bank_total'] as bool,
+  sharedTerminal: json['shared_terminal'] as bool,
+  updatedAt: json['updated_at'] as String?,
 );
 
 Map<String, dynamic> _$Data136ToJson(Data136 instance) => <String, dynamic>{
-  'name': instance.name,
-  'quantity': instance.quantity,
-  'base_price': instance.basePrice,
-  'delta': instance.delta,
-  'price': instance.price,
-  'parts': instance.parts,
-  'fiscal_mode': instance.fiscalMode,
-  'fiscal': instance.fiscal,
+  'branch_id': instance.branchId,
+  'card_mode': instance.cardMode,
+  'card_mode_label': instance.cardModeLabel,
+  'checklist': instance.checklist,
+  'checklist_complete': instance.checklistComplete,
+  'difference_threshold': instance.differenceThreshold,
+  'ask_bank_total': instance.askBankTotal,
+  'shared_terminal': instance.sharedTerminal,
+  'updated_at': instance.updatedAt,
 };

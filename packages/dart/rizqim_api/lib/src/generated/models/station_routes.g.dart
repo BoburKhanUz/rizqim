@@ -9,7 +9,7 @@ part of 'station_routes.dart';
 StationRoutes _$StationRoutesFromJson(Map<String, dynamic> json) =>
     StationRoutes(
       categories: (json['categories'] as List<dynamic>)
-          .map((e) => Categories.fromJson(e as Map<String, dynamic>))
+          .map((e) => Categories2.fromJson(e as Map<String, dynamic>))
           .toList(),
       products: (json['products'] as List<dynamic>)
           .map((e) => Products11.fromJson(e as Map<String, dynamic>))

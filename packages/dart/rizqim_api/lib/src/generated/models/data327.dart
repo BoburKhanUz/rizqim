@@ -4,44 +4,50 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'components3.dart';
+import 'period10.dart';
+import 'totals7.dart';
+import 'refunds3.dart';
+import 'rows6.dart';
 
 part 'data327.g.dart';
 
 @JsonSerializable()
 class Data327 {
   const Data327({
-    required this.uuid,
+    required this.period,
     required this.branchId,
-    required this.userId,
-    required this.userName,
-    required this.role,
-    required this.roleLabel,
-    required this.effectiveFrom,
-    required this.components,
-    required this.note,
-    required this.updatedAt,
+    required this.groupBy,
+    required this.basis,
+    required this.basisLabel,
+    required this.estimate,
+    required this.hasRecipes,
+    required this.totals,
+    required this.refunds,
+    required this.rows,
+    required this.limits,
+    required this.generatedAt,
   });
 
   factory Data327.fromJson(Map<String, Object?> json) =>
       _$Data327FromJson(json);
 
-  final String uuid;
+  final Period10 period;
   @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'user_id')
-  final int? userId;
-  @JsonKey(name: 'user_name')
-  final String? userName;
-  final String? role;
-  @JsonKey(name: 'role_label')
-  final String? roleLabel;
-  @JsonKey(name: 'effective_from')
-  final String effectiveFrom;
-  final List<Components3> components;
-  final String? note;
-  @JsonKey(name: 'updated_at')
-  final String? updatedAt;
+  final int? branchId;
+  @JsonKey(name: 'group_by')
+  final String groupBy;
+  final String basis;
+  @JsonKey(name: 'basis_label')
+  final String basisLabel;
+  final bool estimate;
+  @JsonKey(name: 'has_recipes')
+  final bool hasRecipes;
+  final Totals7 totals;
+  final Refunds3 refunds;
+  final List<Rows6> rows;
+  final List<String> limits;
+  @JsonKey(name: 'generated_at')
+  final String generatedAt;
 
   Map<String, Object?> toJson() => _$Data327ToJson(this);
 }

@@ -4,58 +4,33 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'branch6.dart';
-import 'polygon3.dart';
-import 'bbox3.dart';
+import 'rows.dart';
+import 'modifiers4.dart';
+import 'summary2.dart';
+import 'missing_ingredients.dart';
 
 part 'data163.g.dart';
 
 @JsonSerializable()
 class Data163 {
   const Data163({
-    required this.id,
-    required this.name,
-    required this.branchId,
-    required this.branch,
-    required this.polygon,
-    required this.bbox,
-    required this.areaKm2,
-    required this.deliveryPrice,
-    required this.minOrderAmount,
-    required this.freeDeliveryFrom,
-    required this.etaMinutes,
-    required this.priority,
-    required this.active,
-    required this.createdAt,
-    required this.updatedAt,
+    required this.rows,
+    required this.modifiers,
+    required this.summary,
+    required this.missingIngredients,
+    required this.generatedAt,
   });
 
   factory Data163.fromJson(Map<String, Object?> json) =>
       _$Data163FromJson(json);
 
-  final int id;
-  final String name;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final Branch6? branch;
-  final Polygon3 polygon;
-  final Bbox3 bbox;
-  @JsonKey(name: 'area_km2')
-  final String areaKm2;
-  @JsonKey(name: 'delivery_price')
-  final String deliveryPrice;
-  @JsonKey(name: 'min_order_amount')
-  final String minOrderAmount;
-  @JsonKey(name: 'free_delivery_from')
-  final String? freeDeliveryFrom;
-  @JsonKey(name: 'eta_minutes')
-  final int? etaMinutes;
-  final int priority;
-  final bool active;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
-  @JsonKey(name: 'updated_at')
-  final String? updatedAt;
+  final List<Rows> rows;
+  final List<Modifiers4> modifiers;
+  final Summary2 summary;
+  @JsonKey(name: 'missing_ingredients')
+  final List<MissingIngredients> missingIngredients;
+  @JsonKey(name: 'generated_at')
+  final String generatedAt;
 
   Map<String, Object?> toJson() => _$Data163ToJson(this);
 }

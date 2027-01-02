@@ -11,7 +11,7 @@ DeleteV1AreaDemandResponse _$DeleteV1AreaDemandResponseFromJson(
 ) => DeleteV1AreaDemandResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data5.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data23.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$DeleteV1AreaDemandResponseToJson(

@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data77.dart';
+import 'data95.dart';
 
 part 'put_v1_me_notification_preferences_response.g.dart';
 
@@ -22,7 +22,7 @@ class PutV1MeNotificationPreferencesResponse {
 
   final bool success;
   final String message;
-  final Data77 data;
+  final Data95 data;
 
   Map<String, Object?> toJson() =>
       _$PutV1MeNotificationPreferencesResponseToJson(this);

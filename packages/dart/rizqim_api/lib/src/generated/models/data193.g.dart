@@ -7,31 +7,11 @@ part of 'data193.dart';
 // **************************************************************************
 
 Data193 _$Data193FromJson(Map<String, dynamic> json) => Data193(
-  receipt: Receipt.fromJson(json['receipt'] as Map<String, dynamic>),
-  canRebuild: json['can_rebuild'] as bool,
-  blockedReason: json['blocked_reason'] as String?,
-  blockedMessage: json['blocked_message'] as String?,
-  taxRegime: TaxRegime.fromJson(json['tax_regime'] as String?),
-  total: json['total'] as String,
-  vatTotal: VatTotal.fromJson(json['vat_total'] as Map<String, dynamic>),
-  currentRegimeVatTotal: json['current_regime_vat_total'] as String?,
-  oldLines: (json['old_lines'] as List<dynamic>)
-      .map((e) => OldLines.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  newLines: (json['new_lines'] as List<dynamic>?)
-      ?.map((e) => NewLines.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  employee: User.fromJson(json['employee'] as Map<String, dynamic>),
+  inviteLink: json['invite_link'] as String,
 );
 
 Map<String, dynamic> _$Data193ToJson(Data193 instance) => <String, dynamic>{
-  'receipt': instance.receipt,
-  'can_rebuild': instance.canRebuild,
-  'blocked_reason': instance.blockedReason,
-  'blocked_message': instance.blockedMessage,
-  'tax_regime': instance.taxRegime,
-  'total': instance.total,
-  'vat_total': instance.vatTotal,
-  'current_regime_vat_total': instance.currentRegimeVatTotal,
-  'old_lines': instance.oldLines,
-  'new_lines': instance.newLines,
+  'employee': instance.employee,
+  'invite_link': instance.inviteLink,
 };

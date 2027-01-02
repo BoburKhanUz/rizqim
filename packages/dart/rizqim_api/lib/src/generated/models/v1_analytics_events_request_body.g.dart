@@ -12,7 +12,7 @@ V1AnalyticsEventsRequestBody _$V1AnalyticsEventsRequestBodyFromJson(
   sessionId: json['session_id'] as String,
   platform: json['platform'] as String,
   events: (json['events'] as List<dynamic>)
-      .map((e) => Events.fromJson(e as Map<String, dynamic>))
+      .map((e) => Events10.fromJson(e as Map<String, dynamic>))
       .toList(),
   appVersion: json['app_version'] as String?,
   startParam: json['start_param'] as String?,

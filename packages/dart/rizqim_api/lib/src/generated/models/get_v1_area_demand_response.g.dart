@@ -11,7 +11,7 @@ GetV1AreaDemandResponse _$GetV1AreaDemandResponseFromJson(
 ) => GetV1AreaDemandResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data3.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data21.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1AreaDemandResponseToJson(

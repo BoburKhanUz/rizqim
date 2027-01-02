@@ -11,7 +11,7 @@ _$PostV1PosBillsUuidFiscalManualResponseFromJson(Map<String, dynamic> json) =>
     PostV1PosBillsUuidFiscalManualResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data414.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data432.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$PostV1PosBillsUuidFiscalManualResponseToJson(

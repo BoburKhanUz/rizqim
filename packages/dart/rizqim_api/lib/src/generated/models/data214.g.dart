@@ -7,15 +7,23 @@ part of 'data214.dart';
 // **************************************************************************
 
 Data214 _$Data214FromJson(Map<String, dynamic> json) => Data214(
-  kinds: (json['kinds'] as List<dynamic>)
-      .map((e) => Kinds.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  stations: (json['stations'] as List<dynamic>)
-      .map((e) => Stations6.fromJson(e as Map<String, dynamic>))
+  tin: json['tin'] as String?,
+  taxRegime: json['tax_regime'] == null
+      ? null
+      : TaxRegime.fromJson(json['tax_regime'] as String?),
+  fiscalSettings: FiscalSettings2.fromJson(
+    json['fiscal_settings'] as Map<String, dynamic>,
+  ),
+  drivers: (json['drivers'] as List<dynamic>).map((e) => e as String).toList(),
+  taxRegimes: (json['tax_regimes'] as List<dynamic>)
+      .map((e) => TaxRegimes2.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data214ToJson(Data214 instance) => <String, dynamic>{
-  'kinds': instance.kinds,
-  'stations': instance.stations,
+  'tin': instance.tin,
+  'tax_regime': instance.taxRegime,
+  'fiscal_settings': instance.fiscalSettings,
+  'drivers': instance.drivers,
+  'tax_regimes': instance.taxRegimes,
 };

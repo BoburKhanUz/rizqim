@@ -4,24 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'modules.dart';
+import 'subscriptions2.dart';
 
 part 'data98.g.dart';
 
 @JsonSerializable()
 class Data98 {
-  const Data98({
-    required this.branchId,
-    required this.modules,
-    required this.plans,
-  });
+  const Data98({required this.subscriptions, required this.awayUntil});
 
   factory Data98.fromJson(Map<String, Object?> json) => _$Data98FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final Modules modules;
-  final List<List<dynamic>> plans;
+  final List<Subscriptions2> subscriptions;
+  @JsonKey(name: 'away_until')
+  final String? awayUntil;
 
   Map<String, Object?> toJson() => _$Data98ToJson(this);
 }

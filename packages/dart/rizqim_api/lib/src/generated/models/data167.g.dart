@@ -7,33 +7,29 @@ part of 'data167.dart';
 // **************************************************************************
 
 Data167 _$Data167FromJson(Map<String, dynamic> json) => Data167(
-  uuid: json['uuid'] as String,
-  type: json['type'] as String,
-  name: json['name'] as String,
-  platform: json['platform'] as String?,
-  appVersion: json['app_version'] as String?,
-  storeId: (json['store_id'] as num?)?.toInt(),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  user: json['user'] == null
-      ? null
-      : User12.fromJson(json['user'] as Map<String, dynamic>),
-  hasPushToken: json['has_push_token'] as bool,
-  lastSeenAt: json['last_seen_at'] as String?,
-  revokedAt: json['revoked_at'] as String?,
-  createdAt: json['created_at'] as String?,
+  productId: (json['product_id'] as num).toInt(),
+  productName: json['product_name'] as String,
+  inCalculator: json['in_calculator'] as bool,
+  personsPerKg: json['persons_per_kg'] as String,
+  yieldQuantity: json['yield_quantity'] as String?,
+  yieldUnit: json['yield_unit'] as String,
+  yieldMissing: json['yield_missing'] as bool,
+  portionGrams: (json['portion_grams'] as num?)?.toInt(),
+  currentVersion: (json['current_version'] as num).toInt(),
+  lines: (json['lines'] as List<dynamic>)
+      .map((e) => Lines2.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data167ToJson(Data167 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'type': instance.type,
-  'name': instance.name,
-  'platform': instance.platform,
-  'app_version': instance.appVersion,
-  'store_id': instance.storeId,
-  'branch_id': instance.branchId,
-  'user': instance.user,
-  'has_push_token': instance.hasPushToken,
-  'last_seen_at': instance.lastSeenAt,
-  'revoked_at': instance.revokedAt,
-  'created_at': instance.createdAt,
+  'product_id': instance.productId,
+  'product_name': instance.productName,
+  'in_calculator': instance.inCalculator,
+  'persons_per_kg': instance.personsPerKg,
+  'yield_quantity': instance.yieldQuantity,
+  'yield_unit': instance.yieldUnit,
+  'yield_missing': instance.yieldMissing,
+  'portion_grams': instance.portionGrams,
+  'current_version': instance.currentVersion,
+  'lines': instance.lines,
 };

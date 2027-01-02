@@ -7,21 +7,21 @@ part of 'data146.dart';
 // **************************************************************************
 
 Data146 _$Data146FromJson(Map<String, dynamic> json) => Data146(
-  prices: (json['prices'] as List<dynamic>)
-      .map((e) => Prices3.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  modifiers: (json['modifiers'] as List<dynamic>)
-      .map((e) => Modifiers5.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  summary: Summary3.fromJson(json['summary'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num).toInt(),
+  timezone: json['timezone'] as String,
+  businessDayStartsAt: json['business_day_starts_at'] as String,
+  posSettings: PosSettings.fromJson(
+    json['pos_settings'] as Map<String, dynamic>,
+  ),
+  kitchenOutput: KitchenOutput.fromJson(
+    json['kitchen_output'] as Map<String, dynamic>,
+  ),
 );
 
 Map<String, dynamic> _$Data146ToJson(Data146 instance) => <String, dynamic>{
-  'prices': instance.prices,
-  'rows': instance.rows,
-  'modifiers': instance.modifiers,
-  'summary': instance.summary,
+  'branch_id': instance.branchId,
+  'timezone': instance.timezone,
+  'business_day_starts_at': instance.businessDayStartsAt,
+  'pos_settings': instance.posSettings,
+  'kitchen_output': instance.kitchenOutput,
 };

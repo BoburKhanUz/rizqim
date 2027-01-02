@@ -7,15 +7,13 @@ part of 'data449.dart';
 // **************************************************************************
 
 Data449 _$Data449FromJson(Map<String, dynamic> json) => Data449(
-  totalDebt: json['total_debt'] as String,
-  count: (json['count'] as num).toInt(),
-  accounts: (json['accounts'] as List<dynamic>)
-      .map((e) => Accounts3.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  booking: Booking2.fromJson(json['booking'] as Map<String, dynamic>),
+  payment: Payment8.fromJson(json['payment'] as Map<String, dynamic>),
+  fiscal: Fiscal32.fromJson(json['fiscal'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data449ToJson(Data449 instance) => <String, dynamic>{
-  'total_debt': instance.totalDebt,
-  'count': instance.count,
-  'accounts': instance.accounts,
+  'booking': instance.booking,
+  'payment': instance.payment,
+  'fiscal': instance.fiscal,
 };

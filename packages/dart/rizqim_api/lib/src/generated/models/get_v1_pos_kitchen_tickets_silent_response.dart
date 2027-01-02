@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data469.dart';
+import 'data487.dart';
 
 part 'get_v1_pos_kitchen_tickets_silent_response.g.dart';
 
@@ -22,7 +22,7 @@ class GetV1PosKitchenTicketsSilentResponse {
 
   final bool success;
   final String message;
-  final Data469 data;
+  final Data487 data;
 
   Map<String, Object?> toJson() =>
       _$GetV1PosKitchenTicketsSilentResponseToJson(this);

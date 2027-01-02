@@ -12,7 +12,7 @@ _$GetV1OwnerBranchesIdLabelSettingsResponseFromJson(
 ) => GetV1OwnerBranchesIdLabelSettingsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data124.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data142.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OwnerBranchesIdLabelSettingsResponseToJson(

@@ -7,23 +7,33 @@ part of 'data523.dart';
 // **************************************************************************
 
 Data523 _$Data523FromJson(Map<String, dynamic> json) => Data523(
-  shift: json['shift'] == null
+  orderUuid: json['order_uuid'] as String,
+  number: (json['number'] as num).toInt(),
+  businessDate: json['business_date'] as String?,
+  status: json['status'] == null
       ? null
-      : Shift9.fromJson(json['shift'] as Map<String, dynamic>),
-  report: json['report'] == null
-      ? null
-      : Report.fromJson(json['report'] as Map<String, dynamic>),
-  shifts: (json['shifts'] as List<dynamic>)
-      .map((e) => Shifts5.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  lastClose: json['last_close'] == null
-      ? null
-      : LastClose.fromJson(json['last_close'] as Map<String, dynamic>),
+      : PickupStatus.fromJson(json['status'] as String),
+  channel: json['channel'] as String,
+  orderStatus: json['order_status'] as String,
+  readyAt: json['ready_at'] as String?,
+  calledAt: json['called_at'] as String?,
+  callCount: (json['call_count'] as num).toInt(),
+  handedAt: json['handed_at'] as String?,
+  openedAt: json['opened_at'] as String?,
+  tillUnpaid: json['till_unpaid'] as bool?,
 );
 
 Map<String, dynamic> _$Data523ToJson(Data523 instance) => <String, dynamic>{
-  'shift': instance.shift,
-  'report': instance.report,
-  'shifts': instance.shifts,
-  'last_close': instance.lastClose,
+  'order_uuid': instance.orderUuid,
+  'number': instance.number,
+  'business_date': instance.businessDate,
+  'status': instance.status,
+  'channel': instance.channel,
+  'order_status': instance.orderStatus,
+  'ready_at': instance.readyAt,
+  'called_at': instance.calledAt,
+  'call_count': instance.callCount,
+  'handed_at': instance.handedAt,
+  'opened_at': instance.openedAt,
+  'till_unpaid': instance.tillUnpaid,
 };

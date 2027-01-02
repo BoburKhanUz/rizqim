@@ -4,26 +4,29 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'places.dart';
+import 'counts.dart';
+
 part 'data3.g.dart';
 
 @JsonSerializable()
 class Data3 {
   const Data3({
-    required this.available,
-    required this.requested,
-    required this.lat,
-    required this.lng,
-    required this.createdAt,
+    required this.places,
+    required this.counts,
+    required this.total,
+    required this.page,
+    required this.hasMore,
   });
 
   factory Data3.fromJson(Map<String, Object?> json) => _$Data3FromJson(json);
 
-  final bool available;
-  final bool requested;
-  final String lat;
-  final String lng;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  final List<Places> places;
+  final Counts counts;
+  final int total;
+  final int page;
+  @JsonKey(name: 'has_more')
+  final bool hasMore;
 
   Map<String, Object?> toJson() => _$Data3ToJson(this);
 }

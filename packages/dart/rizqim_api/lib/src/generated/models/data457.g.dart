@@ -7,13 +7,25 @@ part of 'data457.dart';
 // **************************************************************************
 
 Data457 _$Data457FromJson(Map<String, dynamic> json) => Data457(
-  created: (json['created'] as num).toInt(),
-  members: (json['members'] as List<dynamic>)
-      .map((e) => Members2.fromJson(e as Map<String, dynamic>))
+  channel: Channel8.fromJson(json['channel'] as String),
+  menuVersion: json['menu_version'] as String,
+  branch: Branch19.fromJson(json['branch'] as Map<String, dynamic>),
+  categories: (json['categories'] as List<dynamic>)
+      .map((e) => Category.fromJson(e as Map<String, dynamic>))
       .toList(),
+  products: (json['products'] as List<dynamic>)
+      .map((e) => Products.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  availability: Availability.fromJson(
+    json['availability'] as Map<String, dynamic>,
+  ),
 );
 
 Map<String, dynamic> _$Data457ToJson(Data457 instance) => <String, dynamic>{
-  'created': instance.created,
-  'members': instance.members,
+  'channel': instance.channel,
+  'menu_version': instance.menuVersion,
+  'branch': instance.branch,
+  'categories': instance.categories,
+  'products': instance.products,
+  'availability': instance.availability,
 };

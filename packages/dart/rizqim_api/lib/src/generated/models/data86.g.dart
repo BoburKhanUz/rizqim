@@ -7,15 +7,13 @@ part of 'data86.dart';
 // **************************************************************************
 
 Data86 _$Data86FromJson(Map<String, dynamic> json) => Data86(
-  items: (json['items'] as List<dynamic>)
-      .map((e) => Items8.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  unreadCount: (json['unread_count'] as num).toInt(),
-  pagination: Pagination.fromJson(json['pagination'] as Map<String, dynamic>),
+  attemptsLeft: (json['attempts_left'] as num?)?.toInt(),
+  waitS: (json['wait_s'] as num?)?.toInt(),
+  message: json['message'] as String?,
 );
 
 Map<String, dynamic> _$Data86ToJson(Data86 instance) => <String, dynamic>{
-  'items': instance.items,
-  'unread_count': instance.unreadCount,
-  'pagination': instance.pagination,
+  'attempts_left': instance.attemptsLeft,
+  'wait_s': instance.waitS,
+  'message': instance.message,
 };

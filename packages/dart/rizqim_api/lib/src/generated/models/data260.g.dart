@@ -7,31 +7,23 @@ part of 'data260.dart';
 // **************************************************************************
 
 Data260 _$Data260FromJson(Map<String, dynamic> json) => Data260(
-  slots: Slots5.fromJson(json['slots'] as Map<String, dynamic>),
-  holdHours: (json['hold_hours'] as num).toInt(),
-  guestWarningThresholds: (json['guest_warning_thresholds'] as List<dynamic>)
-      .map((e) => (e as num).toInt())
+  roles: (json['roles'] as List<dynamic>)
+      .map((e) => Roles.fromJson(e as String))
       .toList(),
-  windowStart: json['window_start'] as String,
-  windowEnd: json['window_end'] as String,
-  advanceMxik: json['advance_mxik'] as String?,
-  advancePackageCode: json['advance_package_code'] as String?,
-  cancellationMxik: json['cancellation_mxik'] as String?,
-  cancellationPackageCode: json['cancellation_package_code'] as String?,
-  quoteCurrency: json['quote_currency'] as String?,
-  version: (json['version'] as num).toInt(),
+  permissions: (json['permissions'] as List<dynamic>)
+      .map((e) => Permissions.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  matrix: (json['matrix'] as Map<String, dynamic>).map(
+    (k, e) => MapEntry(k, Map<String, bool>.from(e as Map)),
+  ),
+  defaults: (json['defaults'] as Map<String, dynamic>).map(
+    (k, e) => MapEntry(k, Map<String, bool>.from(e as Map)),
+  ),
 );
 
 Map<String, dynamic> _$Data260ToJson(Data260 instance) => <String, dynamic>{
-  'slots': instance.slots,
-  'hold_hours': instance.holdHours,
-  'guest_warning_thresholds': instance.guestWarningThresholds,
-  'window_start': instance.windowStart,
-  'window_end': instance.windowEnd,
-  'advance_mxik': instance.advanceMxik,
-  'advance_package_code': instance.advancePackageCode,
-  'cancellation_mxik': instance.cancellationMxik,
-  'cancellation_package_code': instance.cancellationPackageCode,
-  'quote_currency': instance.quoteCurrency,
-  'version': instance.version,
+  'roles': instance.roles,
+  'permissions': instance.permissions,
+  'matrix': instance.matrix,
+  'defaults': instance.defaults,
 };

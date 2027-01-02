@@ -7,23 +7,83 @@ part of 'data209.dart';
 // **************************************************************************
 
 Data209 _$Data209FromJson(Map<String, dynamic> json) => Data209(
-  branchId: (json['branch_id'] as num).toInt(),
-  enabled: json['enabled'] as bool,
-  expoScope: json['expo_scope'] as String,
-  limits: Limits.fromJson(json['limits'] as Map<String, dynamic>),
-  stations: (json['stations'] as List<dynamic>)
-      .map((e) => Stations3.fromJson(e as Map<String, dynamic>))
+  uuid: json['uuid'] as String,
+  type: Type6.fromJson(json['type'] as String),
+  status: Status6.fromJson(json['status'] as String),
+  paymentForm: PaymentForm.fromJson(json['payment_form'] as String),
+  driver: json['driver'] as String,
+  provider: json['provider'] as String?,
+  nonFiscal: json['non_fiscal'] as bool,
+  taxRegime: json['tax_regime'] as String?,
+  total: json['total'] as String,
+  vatTotal: json['vat_total'] as String,
+  fiscalSign: json['fiscal_sign'] as String?,
+  receiptNumber: json['receipt_number'] as String?,
+  qrUrl: json['qr_url'] as String?,
+  terminalId: json['terminal_id'] as String?,
+  error: json['error'] as String?,
+  attempts: (json['attempts'] as num).toInt(),
+  nextAttemptAt: json['next_attempt_at'] as String?,
+  issuedAt: json['issued_at'] as String?,
+  createdAt: json['created_at'] as String,
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  deviceId: (json['device_id'] as num?)?.toInt(),
+  subjectType: json['subject_type'] as String?,
+  subjectId: (json['subject_id'] as num?)?.toInt(),
+  originalReceiptUuid: json['original_receipt_uuid'] as String?,
+  lines: (json['lines'] as List<dynamic>)
+      .map((e) => Lines10.fromJson(e as Map<String, dynamic>))
       .toList(),
-  products: (json['products'] as List<dynamic>)
-      .map((e) => Products5.fromJson(e as Map<String, dynamic>))
+  payments: (json['payments'] as List<dynamic>)
+      .map((e) => Payments3.fromJson(e as Map<String, dynamic>))
       .toList(),
+  tenderMarks: (json['tender_marks'] as List<dynamic>)
+      .map((e) => TenderMarks2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  failureKind: json['failure_kind'] == null
+      ? null
+      : FiscalFailureKind.fromJson(json['failure_kind'] as String),
+  mayBeRegistered: json['may_be_registered'] as bool?,
+  canRebuild: json['can_rebuild'] as bool?,
+  revisions: (json['revisions'] as List<dynamic>?)
+      ?.map((e) => Revisions2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  manualMark: json['manual_mark'] == null
+      ? null
+      : ManualMark2.fromJson(json['manual_mark'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data209ToJson(Data209 instance) => <String, dynamic>{
+  'uuid': instance.uuid,
+  'type': instance.type,
+  'status': instance.status,
+  'payment_form': instance.paymentForm,
+  'driver': instance.driver,
+  'provider': instance.provider,
+  'non_fiscal': instance.nonFiscal,
+  'tax_regime': instance.taxRegime,
+  'total': instance.total,
+  'vat_total': instance.vatTotal,
+  'fiscal_sign': instance.fiscalSign,
+  'receipt_number': instance.receiptNumber,
+  'qr_url': instance.qrUrl,
+  'terminal_id': instance.terminalId,
+  'error': instance.error,
+  'attempts': instance.attempts,
+  'next_attempt_at': instance.nextAttemptAt,
+  'issued_at': instance.issuedAt,
+  'created_at': instance.createdAt,
   'branch_id': instance.branchId,
-  'enabled': instance.enabled,
-  'expo_scope': instance.expoScope,
-  'limits': instance.limits,
-  'stations': instance.stations,
-  'products': instance.products,
+  'device_id': instance.deviceId,
+  'subject_type': instance.subjectType,
+  'subject_id': instance.subjectId,
+  'original_receipt_uuid': instance.originalReceiptUuid,
+  'lines': instance.lines,
+  'payments': instance.payments,
+  'tender_marks': instance.tenderMarks,
+  'failure_kind': instance.failureKind,
+  'may_be_registered': instance.mayBeRegistered,
+  'can_rebuild': instance.canRebuild,
+  'revisions': instance.revisions,
+  'manual_mark': instance.manualMark,
 };

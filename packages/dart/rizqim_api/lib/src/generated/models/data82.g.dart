@@ -7,15 +7,21 @@ part of 'data82.dart';
 // **************************************************************************
 
 Data82 _$Data82FromJson(Map<String, dynamic> json) => Data82(
-  changeToken: json['change_token'] as String,
-  method: json['method'] as String,
-  expiresIn: (json['expires_in'] as num).toInt(),
-  matchCode: json['match_code'] as String?,
+  total: json['total'] as String,
+  paid: json['paid'] as String,
+  unpaid: json['unpaid'] as String,
+  deliveries: (json['deliveries'] as num).toInt(),
+  cashCollected: json['cash_collected'] as String,
+  days: (json['days'] as List<dynamic>)
+      .map((e) => Days2.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data82ToJson(Data82 instance) => <String, dynamic>{
-  'change_token': instance.changeToken,
-  'method': instance.method,
-  'match_code': instance.matchCode,
-  'expires_in': instance.expiresIn,
+  'total': instance.total,
+  'paid': instance.paid,
+  'unpaid': instance.unpaid,
+  'deliveries': instance.deliveries,
+  'cash_collected': instance.cashCollected,
+  'days': instance.days,
 };

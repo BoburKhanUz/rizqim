@@ -7,19 +7,13 @@ part of 'data15.dart';
 // **************************************************************************
 
 Data15 _$Data15FromJson(Map<String, dynamic> json) => Data15(
-  state: json['state'] as String,
-  orderUuid: json['order_uuid'] as String?,
-  orderNumber: json['order_number'] as String?,
-  status: json['status'] as String?,
-  paymentUrl: json['payment_url'] as String?,
-  paymentExpiresAt: json['payment_expires_at'] as String?,
+  state: AgentTestState.fromJson(json['state'] as String),
+  expiresAt: json['expires_at'] as String?,
+  passedAt: json['passed_at'] as String?,
 );
 
 Map<String, dynamic> _$Data15ToJson(Data15 instance) => <String, dynamic>{
   'state': instance.state,
-  'order_uuid': instance.orderUuid,
-  'order_number': instance.orderNumber,
-  'status': instance.status,
-  'payment_url': instance.paymentUrl,
-  'payment_expires_at': instance.paymentExpiresAt,
+  'expires_at': instance.expiresAt,
+  'passed_at': instance.passedAt,
 };

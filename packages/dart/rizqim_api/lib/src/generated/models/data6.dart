@@ -4,26 +4,33 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'staff_trained3.dart';
+import 'alarm3.dart';
+import 'stand3.dart';
+import 'test_order3.dart';
+
 part 'data6.g.dart';
 
 @JsonSerializable()
 class Data6 {
   const Data6({
-    required this.state,
-    this.claimToken,
-    this.openedMonth,
-    this.expiresIn,
+    required this.staffTrained,
+    required this.alarm,
+    required this.stand,
+    required this.testOrder,
+    required this.canOpen,
   });
 
   factory Data6.fromJson(Map<String, Object?> json) => _$Data6FromJson(json);
 
-  final String state;
-  @JsonKey(name: 'claim_token')
-  final String? claimToken;
-  @JsonKey(name: 'opened_month')
-  final String? openedMonth;
-  @JsonKey(name: 'expires_in')
-  final int? expiresIn;
+  @JsonKey(name: 'staff_trained')
+  final StaffTrained3 staffTrained;
+  final Alarm3 alarm;
+  final Stand3 stand;
+  @JsonKey(name: 'test_order')
+  final TestOrder3 testOrder;
+  @JsonKey(name: 'can_open')
+  final bool canOpen;
 
   Map<String, Object?> toJson() => _$Data6ToJson(this);
 }

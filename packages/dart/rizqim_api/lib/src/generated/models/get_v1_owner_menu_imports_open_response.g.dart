@@ -13,7 +13,7 @@ GetV1OwnerMenuImportsOpenResponse _$GetV1OwnerMenuImportsOpenResponseFromJson(
   message: json['message'] as String,
   data: json['data'] == null
       ? null
-      : Data228.fromJson(json['data'] as Map<String, dynamic>),
+      : Data246.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OwnerMenuImportsOpenResponseToJson(

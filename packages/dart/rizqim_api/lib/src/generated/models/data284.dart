@@ -4,48 +4,34 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'sold.dart';
-import 'redeemed.dart';
-import 'refunded.dart';
-import 'outstanding.dart';
-import 'blocked2.dart';
-import 'expired.dart';
+import 'hub3.dart';
+import 'candidates3.dart';
 
 part 'data284.g.dart';
 
 @JsonSerializable()
 class Data284 {
   const Data284({
-    required this.from,
-    required this.to,
     required this.branchId,
-    required this.sold,
-    required this.redeemed,
-    required this.refunded,
-    required this.netChange,
-    required this.outstanding,
-    required this.blocked,
-    required this.expired,
-    required this.asOf,
+    required this.keyId,
+    required this.rotatedAt,
+    required this.port,
+    required this.hub,
+    required this.candidates,
   });
 
   factory Data284.fromJson(Map<String, Object?> json) =>
       _$Data284FromJson(json);
 
-  final String from;
-  final String to;
   @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final Sold sold;
-  final Redeemed redeemed;
-  final Refunded refunded;
-  @JsonKey(name: 'net_change')
-  final String netChange;
-  final Outstanding outstanding;
-  final Blocked2 blocked;
-  final Expired expired;
-  @JsonKey(name: 'as_of')
-  final String asOf;
+  final int branchId;
+  @JsonKey(name: 'key_id')
+  final int keyId;
+  @JsonKey(name: 'rotated_at')
+  final String? rotatedAt;
+  final int port;
+  final Hub3? hub;
+  final List<Candidates3> candidates;
 
   Map<String, Object?> toJson() => _$Data284ToJson(this);
 }

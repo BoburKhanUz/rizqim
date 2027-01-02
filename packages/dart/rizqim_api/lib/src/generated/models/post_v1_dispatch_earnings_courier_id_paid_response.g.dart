@@ -12,7 +12,7 @@ _$PostV1DispatchEarningsCourierIdPaidResponseFromJson(
 ) => PostV1DispatchEarningsCourierIdPaidResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data54.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data72.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1DispatchEarningsCourierIdPaidResponseToJson(

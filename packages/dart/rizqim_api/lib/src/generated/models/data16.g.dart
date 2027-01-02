@@ -7,11 +7,19 @@ part of 'data16.dart';
 // **************************************************************************
 
 Data16 _$Data16FromJson(Map<String, dynamic> json) => Data16(
-  accepted: (json['accepted'] as num).toInt(),
-  dropped: (json['dropped'] as num).toInt(),
+  token: json['token'] as String?,
+  expiresAt: json['expires_at'] as String?,
+  agent: json['agent'] == null
+      ? null
+      : Agent.fromJson(json['agent'] as Map<String, dynamic>),
+  needsConsent: json['needs_consent'] == null
+      ? null
+      : NeedsConsent.fromJson(json['needs_consent'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data16ToJson(Data16 instance) => <String, dynamic>{
-  'accepted': instance.accepted,
-  'dropped': instance.dropped,
+  'token': instance.token,
+  'expires_at': instance.expiresAt,
+  'agent': instance.agent,
+  'needs_consent': instance.needsConsent,
 };

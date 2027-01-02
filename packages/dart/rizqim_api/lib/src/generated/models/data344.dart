@@ -4,26 +4,44 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'counts6.dart';
+import 'components2.dart';
 
 part 'data344.g.dart';
 
 @JsonSerializable()
 class Data344 {
   const Data344({
+    required this.uuid,
     required this.branchId,
-    required this.counts,
-    required this.nextCursor,
+    required this.userId,
+    required this.userName,
+    required this.role,
+    required this.roleLabel,
+    required this.effectiveFrom,
+    required this.components,
+    required this.note,
+    required this.updatedAt,
   });
 
   factory Data344.fromJson(Map<String, Object?> json) =>
       _$Data344FromJson(json);
 
+  final String uuid;
   @JsonKey(name: 'branch_id')
   final int branchId;
-  final List<Counts6> counts;
-  @JsonKey(name: 'next_cursor')
-  final String? nextCursor;
+  @JsonKey(name: 'user_id')
+  final int? userId;
+  @JsonKey(name: 'user_name')
+  final String? userName;
+  final String? role;
+  @JsonKey(name: 'role_label')
+  final String? roleLabel;
+  @JsonKey(name: 'effective_from')
+  final String effectiveFrom;
+  final List<Components2> components;
+  final String? note;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
 
   Map<String, Object?> toJson() => _$Data344ToJson(this);
 }

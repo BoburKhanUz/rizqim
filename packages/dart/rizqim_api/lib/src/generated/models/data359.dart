@@ -4,55 +4,25 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'menu_import_status.dart';
-import 'photos11.dart';
-import 'paper6.dart';
-import 'same_as5.dart';
-import 'lines36.dart';
-import 'result11.dart';
-
 part 'data359.g.dart';
 
 @JsonSerializable()
 class Data359 {
   const Data359({
-    required this.id,
-    required this.status,
-    required this.branchId,
-    required this.createdAt,
-    required this.seesMoney,
-    required this.photos,
-    required this.paper,
-    required this.total,
-    required this.sameAs,
-    required this.lines,
-    required this.linesMax,
-    required this.linesCut,
-    required this.result,
+    required this.userId,
+    required this.staffCode,
+    required this.pinSetAt,
   });
 
   factory Data359.fromJson(Map<String, Object?> json) =>
       _$Data359FromJson(json);
 
-  final int id;
-  final MenuImportStatus status;
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'created_at')
-  final String createdAt;
-  @JsonKey(name: 'sees_money')
-  final bool seesMoney;
-  final List<Photos11> photos;
-  final Paper6 paper;
-  final String total;
-  @JsonKey(name: 'same_as')
-  final SameAs5? sameAs;
-  final List<Lines36> lines;
-  @JsonKey(name: 'lines_max')
-  final int linesMax;
-  @JsonKey(name: 'lines_cut')
-  final int linesCut;
-  final Result11? result;
+  @JsonKey(name: 'user_id')
+  final int userId;
+  @JsonKey(name: 'staff_code')
+  final String? staffCode;
+  @JsonKey(name: 'pin_set_at')
+  final String? pinSetAt;
 
   Map<String, Object?> toJson() => _$Data359ToJson(this);
 }

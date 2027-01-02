@@ -4,17 +4,17 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'issues.dart';
+import 'entries2.dart';
 
 part 'data56.g.dart';
 
 @JsonSerializable()
 class Data56 {
-  const Data56({required this.issues, required this.nextCursor});
+  const Data56({required this.entries, required this.nextCursor});
 
   factory Data56.fromJson(Map<String, Object?> json) => _$Data56FromJson(json);
 
-  final List<Issues> issues;
+  final List<Entries2> entries;
   @JsonKey(name: 'next_cursor')
   final String? nextCursor;
 

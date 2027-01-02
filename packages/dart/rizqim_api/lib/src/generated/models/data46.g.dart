@@ -7,13 +7,21 @@ part of 'data46.dart';
 // **************************************************************************
 
 Data46 _$Data46FromJson(Map<String, dynamic> json) => Data46(
-  deliveries: (json['deliveries'] as List<dynamic>)
-      .map((e) => Deliveries2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  nextCursor: json['next_cursor'] as String?,
+  id: (json['id'] as num).toInt(),
+  name: json['name'] as String,
+  phone: json['phone'] as String?,
+  telegramUsername: json['telegram_username'] as String?,
+  role: json['role'] as String,
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  courierType: json['courier_type'] as String,
 );
 
 Map<String, dynamic> _$Data46ToJson(Data46 instance) => <String, dynamic>{
-  'deliveries': instance.deliveries,
-  'next_cursor': instance.nextCursor,
+  'id': instance.id,
+  'name': instance.name,
+  'phone': instance.phone,
+  'telegram_username': instance.telegramUsername,
+  'role': instance.role,
+  'branch_id': instance.branchId,
+  'courier_type': instance.courierType,
 };

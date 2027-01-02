@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data6.dart';
+import 'data24.dart';
 
 part 'post_v1_auth_phone_approval_response.g.dart';
 
@@ -21,7 +21,7 @@ class PostV1AuthPhoneApprovalResponse {
 
   final bool success;
   final String message;
-  final Data6 data;
+  final Data24 data;
 
   Map<String, Object?> toJson() =>
       _$PostV1AuthPhoneApprovalResponseToJson(this);

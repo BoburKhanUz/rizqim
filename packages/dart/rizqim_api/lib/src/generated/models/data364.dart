@@ -4,29 +4,26 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'receipts2.dart';
+import 'count2.dart';
+import 'lines25.dart';
+import 'ingredients5.dart';
 
 part 'data364.g.dart';
 
 @JsonSerializable()
 class Data364 {
   const Data364({
-    required this.branchId,
-    required this.seesMoney,
-    required this.receipts,
-    required this.nextCursor,
+    required this.count,
+    required this.lines,
+    required this.ingredients,
   });
 
   factory Data364.fromJson(Map<String, Object?> json) =>
       _$Data364FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'sees_money')
-  final bool seesMoney;
-  final List<Receipts2> receipts;
-  @JsonKey(name: 'next_cursor')
-  final String? nextCursor;
+  final Count2 count;
+  final List<Lines25> lines;
+  final List<Ingredients5> ingredients;
 
   Map<String, Object?> toJson() => _$Data364ToJson(this);
 }

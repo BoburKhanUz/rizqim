@@ -7,17 +7,19 @@ part of 'data111.dart';
 // **************************************************************************
 
 Data111 _$Data111FromJson(Map<String, dynamic> json) => Data111(
-  branchId: (json['branch_id'] as num).toInt(),
-  businessDay: BusinessDay.fromJson(
-    json['business_day'] as Map<String, dynamic>,
-  ),
-  days: (json['days'] as List<dynamic>)
-      .map((e) => Days4.fromJson(e as Map<String, dynamic>))
+  data: (json['data'] as List<dynamic>)
+      .map((e) => Data110.fromJson(e as Map<String, dynamic>))
       .toList(),
+  currentPage: (json['current_page'] as num).toInt(),
+  lastPage: (json['last_page'] as num).toInt(),
+  perPage: (json['per_page'] as num).toInt(),
+  total: (json['total'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data111ToJson(Data111 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'business_day': instance.businessDay,
-  'days': instance.days,
+  'data': instance.data,
+  'current_page': instance.currentPage,
+  'last_page': instance.lastPage,
+  'per_page': instance.perPage,
+  'total': instance.total,
 };

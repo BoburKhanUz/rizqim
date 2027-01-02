@@ -7,31 +7,15 @@ part of 'data555.dart';
 // **************************************************************************
 
 Data555 _$Data555FromJson(Map<String, dynamic> json) => Data555(
-  user: User37.fromJson(json['user'] as Map<String, dynamic>),
-  store: Store10.fromJson(json['store'] as Map<String, dynamic>),
-  branches: (json['branches'] as List<dynamic>)
-      .map((e) => Branches10.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  linkedStores: (json['linked_stores'] as List<dynamic>)
-      .map((e) => LinkedStores.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  permissions: (json['permissions'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-  features: Features.fromJson(json['features'] as Map<String, dynamic>),
-  alert: Alert.fromJson(json['alert'] as Map<String, dynamic>),
-  app: App.fromJson(json['app'] as Map<String, dynamic>),
-  serverTime: json['server_time'] as String,
+  id: (json['id'] as num).toInt(),
+  name: json['name'] as String,
+  serviceState: json['service_state'] as String?,
+  serviceStateAt: json['service_state_at'] as String?,
 );
 
 Map<String, dynamic> _$Data555ToJson(Data555 instance) => <String, dynamic>{
-  'user': instance.user,
-  'store': instance.store,
-  'branches': instance.branches,
-  'linked_stores': instance.linkedStores,
-  'permissions': instance.permissions,
-  'features': instance.features,
-  'alert': instance.alert,
-  'app': instance.app,
-  'server_time': instance.serverTime,
+  'id': instance.id,
+  'name': instance.name,
+  'service_state': instance.serviceState,
+  'service_state_at': instance.serviceStateAt,
 };

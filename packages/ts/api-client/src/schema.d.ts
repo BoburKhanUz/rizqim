@@ -63,6 +63,213 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/agent-places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Places to check
+         * @description `queue` check (default): sent by an agent, the oldest first. `unassigned`: not open yet, and the agent is blocked.
+         */
+        get: operations["admin.agents.places"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/agent-places/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One place with the facts to check
+         * @description A fact that is not `ok` is something to look at, not a refusal.
+         */
+        get: operations["admin.agents.place"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/agent-places/{uuid}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve: make the restaurant
+         * @description After a call to its owner (`called`). Makes the store, its menu and its staff, hidden until the agent opens it; cash only, until a
+         *     bank account is given. `version`: of the place the office has looked at. `name`, `address`, `district_id` put the draft right.
+         *     Needs admin.stores.manage as well. Step-up required; an Idempotency-Key is honoured.
+         */
+        post: operations["admin.agents.place_approved"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/agent-places/{uuid}/photo/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A picture of the place
+         * @description `kind`: outside or stand.
+         */
+        get: operations["admin.agents.place_photo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/agent-places/{uuid}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give a place back to its agent
+         * @description With the reason, which the agent reads. They put it right and send it again.
+         */
+        post: operations["admin.agents.place_returned"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The agents
+         * @description All of them: those who work first, then the invited, then the blocked. `totals.waiting`: places to be checked; `totals.unassigned`:
+         *     places not open yet whose agent is blocked. `areas`: the regions and districts an agent may be given.
+         */
+        get: operations["admin.agents"];
+        put?: never;
+        /**
+         * Invite an agent
+         * @description By name, phone and area. The one-time link goes to the phone by SMS and is shown in this answer only. Step-up required.
+         */
+        post: operations["admin.agents.invited"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/agents/{id}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Block an agent
+         * @description They are signed out everywhere at once; their places stay theirs until moved. Step-up required.
+         */
+        post: operations["admin.agents.blocked"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/agents/{id}/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A new invitation
+         * @description The old link stops working. Step-up required.
+         */
+        post: operations["admin.agents.invited_again"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/agents/{id}/move-places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move an agent's places to another agent
+         * @description `place_uuids`, or `all`: every place that is not open or given up. Step-up required; an Idempotency-Key is honoured.
+         */
+        post: operations["admin.agents.places_moved"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/agents/{id}/unblock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Let a blocked agent back
+         * @description With a new invitation: their old Telegram account opens nothing until the link is used. Step-up required.
+         */
+        post: operations["admin.agents.unblocked"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/audit-logs": {
         parameters: {
             query?: never;
@@ -266,7 +473,8 @@ export interface paths {
          * The signed-in member
          * @description Who is signed in, their platform role and effective admin permissions (the admin app shows only the sections
          *     these allow), 2FA state and the current session (`reauthenticated_until`: the step-up confirmation, if any). `delivery`:
-         *     which of Yetkazish there is: `all`, or `payouts` alone (switched off with earnings on the books); left out: none of it.
+         *     which of Yetkazish there is: `all`, or `payouts` alone (switched off with earnings on the books); left out: none of it. `agents`: RIZQIM's
+         *     field agents are switched on (Agentlar); left out otherwise.
          */
         get: operations["admin.auth.me"];
         put?: never;
@@ -4336,6 +4544,26 @@ export interface paths {
         patch: operations["admin.stores.applications.updated"];
         trace?: never;
     };
+    "/v1/admin/store-applications/{uuid}/agent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give an application from the site to an agent
+         * @description It appears on the agent's "Bugun" page. The answer is also the key `agent` of the application's card.
+         */
+        post: operations["admin.agents.application_given"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/store-applications/{uuid}/checklist": {
         parameters: {
             query?: never;
@@ -5300,7 +5528,7 @@ export interface paths {
         };
         /**
          * Settings
-         * @description Groups `sms`, `telegram`, `general`. `editable=false` items come from the server's configuration (.env) and only
+         * @description Groups `sms`, `telegram`, `general`, and `agents` while RIZQIM's field agents are switched on. `editable=false` items come from the server's configuration (.env) and only
          *     show. `source`: `settings` (stored here), `env`, `default` (the code's own) or null (not set). A secret
          *     (`secret=true`) has `value: null`, `configured` and `last4` (null for a value under 16 characters).
          */
@@ -5659,6 +5887,367 @@ export interface paths {
          * @description Clears the block; the person signs in again. `reason` is required. Answers the card. 409 `not_blocked`.
          */
         post: operations["admin.users.unblocked"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/geocode/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Address of a map point
+         * @description As GET /geocode/reverse of the customers' app, which an agent's token does not open.
+         */
+        get: operations["agentPeople.address"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Men: the agent, their area and what the app needs to know
+         * @description `districts`: of the agent's region. `texts`: what RIZQIM has typed in the control centre; null is not said at all.
+         *     `commission`: per cent, as a new restaurant pays today.
+         */
+        get: operations["agentPeople.me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Joylarim: the agent's own places
+         * @description Newest first, 50 per page. `q`: a part of the name. `counts` are of all the places, whatever is asked.
+         */
+        get: operations["agentPeople.places"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/places/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One place, whole
+         * @description Asked every 3 seconds while a test order waits (`checks.test_order.state` is `waiting`).
+         */
+        get: operations["agentPeople.place"];
+        /**
+         * Save the draft
+         * @description The uuid is made on the phone; sending the same again changes nothing. `version`: the one the phone has, null for a new place
+         *     (then `name` and `kind` are required). Any part may be left out and stays as it was; `menu` and `work` are replaced whole. Another
+         *     `owner_phone` after the consent ends that consent.
+         */
+        put: operations["agentDraft.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/places/{uuid}/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark that the staff are trained (the other three checks the server sees by itself) */
+        post: operations["agentOpening.checks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/places/{uuid}/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give the owner's code
+         * @description The first agent whose code fits has the restaurant; the other gets 409 `phone_reserved`. An Idempotency-Key is honoured.
+         */
+        post: operations["agentConsent.give"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/places/{uuid}/consent/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the owner a code
+         * @description To the draft's `owner_phone`. The answer is the same whichever way the code went. `channel` sms: when it has not come.
+         */
+        post: operations["agentConsent.send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/places/{uuid}/contacted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The owner of an application from the site has been called */
+        post: operations["agentDraft.contacted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/places/{uuid}/give-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give a place up
+         * @description The restaurant's owner may then agree with another agent at once. Giving up twice is fine.
+         */
+        post: operations["agentDraft.giveUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/places/{uuid}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open the restaurant
+         * @description From now on customers see it. 422 `checks_missing` names what is left. An Idempotency-Key is honoured.
+         */
+        post: operations["agentOpening.open"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/places/{uuid}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a picture
+         * @description `outside`: while the place may be edited; `stand` (the QR stand): after the office has approved it. Replaces the one before.
+         */
+        post: operations["agentDraft.photo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/places/{uuid}/photo/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The picture itself
+         * @description `kind`: outside or stand.
+         */
+        get: operations["agentDraft.showPhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/places/{uuid}/pos-wanted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The restaurant would like a till (POS): a task for the office, once */
+        post: operations["agentDraft.posWanted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/places/{uuid}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send to the office
+         * @description 422 `incomplete` names what is missing. An Idempotency-Key is honoured.
+         */
+        post: operations["agentDraft.submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/places/{uuid}/test-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a test order
+         * @description A real order of the cheapest dish that the staff accept as any other; the server takes it back by itself. What became of it:
+         *     `checks.test_order` of the place. An Idempotency-Key is honoured.
+         */
+        post: operations["agentOpening.testOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in
+         * @description At every launch of the Mini App: `init_data` is Telegram.WebApp.initData, signed by the agents' bot; an invitation comes inside it
+         *     (start_param). The first time `needs_consent` holds the agreement to the use of the agent's own data, and nobody is let in
+         *     until the request comes again with its version in `accept`. The token lives 12 hours and is kept in memory only.
+         */
+        post: operations["agentPeople.session"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/similar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Places like the one being typed
+         * @description Five at most: their name, address and whether they are RIZQIM's (`ulangan`) or reserved (`band`). Never whose.
+         */
+        get: operations["agentDraft.similar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bugun: where to go, and what is done today
+         * @description `go`: approved, returned, given by the office (`lead`), begun (`draft`), in this order, then by `due_on`.
+         */
+        get: operations["agentPeople.today"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -18946,6 +19535,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/telegram/agents/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The agents' bot
+         * @description Called by Telegram alone, with the agents' own secret in X-Telegram-Bot-Api-Secret-Token.
+         */
+        post: operations["agentWebhook.handle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/telegram/webhook": {
         parameters: {
             query?: never;
@@ -19190,7 +19799,107 @@ export interface components {
          * @description P4-11: what a RIZQIM team member may do in the Boshqaruv markazi (admin API /api/v1/admin, `admin.can:` middleware). Separate from the store-level App\Enums\Permission: an admin permission never lets anyone act inside a store as its staff. Defaults per platform role: App\Services\Admin\PlatformRolePermissions; the superadmin may change them. Stage B sections (Bugun, Buyurtmalar, Monitoring...) use the entries that are already here.
          * @enum {string}
          */
-        AdminPermission: "admin.today.view" | "admin.orders.view" | "admin.orders.intervene" | "admin.orders.refund_request" | "admin.orders.refund_approve" | "admin.stores.view" | "admin.stores.manage" | "admin.stores.impersonate" | "admin.reviews.moderate" | "admin.finance.view" | "admin.finance.manage" | "admin.payouts.approve" | "admin.subscriptions.manage" | "admin.devices.view" | "admin.monitoring.view" | "admin.monitoring.manage" | "admin.delivery.view" | "admin.couriers.manage" | "admin.support.view" | "admin.support.manage" | "admin.users.view" | "admin.marketing.view" | "admin.marketing.manage" | "admin.integrations.view" | "admin.integrations.manage" | "admin.system.manage" | "admin.team.manage" | "admin.audit.view" | "admin.pii.view" | "admin.export";
+        AdminPermission: "admin.today.view" | "admin.orders.view" | "admin.orders.intervene" | "admin.orders.refund_request" | "admin.orders.refund_approve" | "admin.stores.view" | "admin.stores.manage" | "admin.stores.impersonate" | "admin.reviews.moderate" | "admin.finance.view" | "admin.finance.manage" | "admin.payouts.approve" | "admin.subscriptions.manage" | "admin.devices.view" | "admin.monitoring.view" | "admin.monitoring.manage" | "admin.delivery.view" | "admin.couriers.manage" | "admin.agents.view" | "admin.agents.manage" | "admin.support.view" | "admin.support.manage" | "admin.users.view" | "admin.marketing.view" | "admin.marketing.manage" | "admin.integrations.view" | "admin.integrations.manage" | "admin.system.manage" | "admin.team.manage" | "admin.audit.view" | "admin.pii.view" | "admin.export";
+        /**
+         * AgentCheck
+         * @description The four things that are true before an agent can open a restaurant.
+         * @enum {string}
+         */
+        AgentCheck: "staff_trained" | "alarm" | "stand" | "test_order";
+        /**
+         * AgentConsentChannel
+         * @description How the agent asks for the code to be sent: what was chosen in the end is never told to them.
+         * @enum {string}
+         */
+        AgentConsentChannel: "auto" | "sms";
+        /**
+         * AgentPhoto
+         * @description The two pictures of a place, each with its two columns.
+         * @enum {string}
+         */
+        AgentPhoto: "outside" | "stand";
+        /**
+         * AgentPlaceEventKind
+         * @description What happened to a place (agent_place_events.kind): "Tarix" in the app.
+         * @enum {string}
+         */
+        AgentPlaceEventKind: "created" | "consented" | "denied" | "submitted" | "returned" | "approved" | "test_passed" | "opened" | "moved" | "released" | "rejected" | "contacted" | "pos_wanted";
+        /**
+         * AgentPlaceMissing
+         * @description What a place still needs before it can be sent to the office, in the order of the app's own steps.
+         * @enum {string}
+         */
+        AgentPlaceMissing: "point" | "address" | "district" | "photo" | "consent" | "dishes" | "dish_price" | "dish_category" | "hours" | "way" | "staff";
+        /**
+         * AgentPlaceStep
+         * @description How far a place an agent brings has got. Computed (App\Domain\Agents\Models\AgentPlace::step()), never stored.
+         *     | |
+         *     |---|
+         *     | `draft` <br/> Begun by the agent; the owner has not agreed yet |
+         *     | `lead` <br/> An application from the site, given to the agent; the owner has not agreed yet |
+         *     | `agreed` <br/> The owner gave the code |
+         *     | `in_review` <br/> With RIZQIM's office |
+         *     | `returned` <br/> The office sent it back with a reason |
+         *     | `approved` <br/> The store is made and hidden; four checks are left |
+         *     | `open` <br/>  |
+         *     | `released` <br/>  |
+         * @enum {string}
+         */
+        AgentPlaceStep: "draft" | "lead" | "agreed" | "in_review" | "returned" | "approved" | "open" | "released";
+        /**
+         * AgentQueue
+         * @description The office's two lists of places.
+         *     | |
+         *     |---|
+         *     | `check` <br/> Sent by an agent, to be checked |
+         *     | `unassigned` <br/> Not open yet, and whoever holds it is blocked |
+         * @enum {string}
+         */
+        AgentQueue: "check" | "unassigned";
+        /**
+         * AgentReason
+         * @description Every refusal of the agents' app and of its part of the control centre: the word the clients read (`data.reason`), its HTTP status and the sentence people see. One place for all of them; thrown as App\Domain\Agents\AgentRefusal.
+         * @enum {string}
+         */
+        AgentReason: "not_found" | "not_agent" | "not_invited" | "invite_used" | "invite_expired" | "blocked" | "launch_invalid" | "name_short" | "version_changed" | "not_editable" | "place_exists" | "too_many_places" | "picture_unreadable" | "phone_connected" | "phone_reserved" | "already_agreed" | "phone_invalid" | "own_phone" | "too_many_codes" | "sms_unavailable" | "code_invalid" | "code_expired" | "incomplete" | "reservation_over" | "not_approved" | "test_running" | "no_dish" | "store_closed_now" | "checks_missing" | "already_open" | "sent" | "not_lead" | "agent_exists" | "already_joined" | "target_not_active" | "not_called" | "tin_invalid" | "not_in_review" | "duplicate" | "owner_phone_taken" | "owner_phone_employee" | "has_agent" | "application_closed";
+        /**
+         * AgentSimilarBadge
+         * @description What an agent is told about a restaurant like the one they type: no agent, phone or id.
+         *     | |
+         *     |---|
+         *     | `band` <br/> Reserved by another agent, or being checked |
+         *     | `ulangan` <br/> A restaurant of RIZQIM already |
+         * @enum {string}
+         */
+        AgentSimilarBadge: "band" | "ulangan";
+        /**
+         * AgentState
+         * @description Whether a field agent may work. Computed (App\Domain\Agents\Models\Agent::state()), never stored.
+         *     | |
+         *     |---|
+         *     | `invited` <br/> Invited; the link has not been used |
+         *     | `active` <br/>  |
+         *     | `blocked` <br/>  |
+         * @enum {string}
+         */
+        AgentState: "invited" | "active" | "blocked";
+        /**
+         * AgentTestState
+         * @description | |
+         *     |---|
+         *     | `none` <br/>  |
+         *     | `waiting` <br/>  |
+         *     | `passed` <br/>  |
+         *     | `not_accepted` <br/> Nobody accepted it in time, or the staff refused it: another one may be sent |
+         * @enum {string}
+         */
+        AgentTestState: "none" | "waiting" | "passed" | "not_accepted";
+        /**
+         * AgentTodayWhy
+         * @description Why a place is on the "Bugun" page; the page lists them in this order, then by due date.
+         * @enum {string}
+         */
+        AgentTodayWhy: "approved" | "returned" | "lead" | "draft";
         /**
          * AlertDeviceRequest
          * @description The body of POST /staff/alerts/{id}/mute and POST /staff/alerts/test/confirm: the phone it is about.
@@ -22413,7 +23122,7 @@ export interface components {
          * UserRole
          * @enum {string}
          */
-        UserRole: "super_admin" | "owner" | "manager" | "customer" | "courier" | "cashier" | "waiter" | "cook" | "hostess" | "platform" | "fleet_courier";
+        UserRole: "super_admin" | "owner" | "manager" | "customer" | "courier" | "cashier" | "waiter" | "cook" | "hostess" | "platform" | "fleet_courier" | "agent";
         /**
          * WeightBasis
          * @description P6-25 (B3): which weight a "weight later" dish's kg price is for (products.weight_mode, kept on the sold line as order_items.weight_basis): the fish as chosen, before cooking (`raw`), or as served (`cooked`).
@@ -22653,6 +23362,720 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "admin.agents.places": {
+        parameters: {
+            query?: {
+                queue?: components["schemas"]["AgentQueue"] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            places: {
+                                uuid: string;
+                                name: string;
+                                kind: components["schemas"]["StoreFormat"];
+                                kind_label: string;
+                                address: string | null;
+                                district: string | null;
+                                agent: {
+                                    id: number;
+                                    name: string;
+                                    state: components["schemas"]["AgentState"];
+                                };
+                                step: components["schemas"]["AgentPlaceStep"];
+                                step_label: string;
+                                submitted_at: string | null;
+                                duplicates: number;
+                                warnings: number;
+                            }[];
+                            counts: {
+                                check: number;
+                                unassigned: number;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.agents.place": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                            version: number;
+                            name: string;
+                            kind: components["schemas"]["StoreFormat"];
+                            kind_label: string;
+                            address: string | null;
+                            district: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            lat: number | null;
+                            lng: number | null;
+                            step: components["schemas"]["AgentPlaceStep"];
+                            step_label: string;
+                            agent: {
+                                id: number;
+                                name: string;
+                                state: components["schemas"]["AgentState"];
+                            };
+                            application: {
+                                uuid: string;
+                                stage: components["schemas"]["StoreApplicationStage"];
+                                source: string;
+                                store_id: number | null;
+                            } | null;
+                            owner_name: string | null;
+                            owner_phone: string | null;
+                            tin: string | null;
+                            menu: {
+                                key: string;
+                                name: string;
+                                price: string | null;
+                                category_id: number | null;
+                                category: string | null;
+                            }[];
+                            work: {
+                                delivery: boolean;
+                                pickup: boolean;
+                                delivery_fee: string | null;
+                                open: string | null;
+                                close: string | null;
+                                staff: {
+                                    self: boolean;
+                                    name: string | null;
+                                    phone: string | null;
+                                } | null;
+                            } | null;
+                            photo: boolean;
+                            stand_photo: boolean;
+                            submitted_at: string | null;
+                            returned_at: string | null;
+                            return_reason: string | null;
+                            reserved_until: string | null;
+                            facts: {
+                                consent: {
+                                    ok: boolean;
+                                    at: string | null;
+                                    via: string | null;
+                                    words: string | null;
+                                    phone_had_consent_before: boolean;
+                                };
+                                point: {
+                                    ok: boolean;
+                                    metres: number | null;
+                                    accuracy_m: number | null;
+                                    seen_at: string | null;
+                                };
+                                menu: {
+                                    ok: boolean;
+                                    dishes: number;
+                                    with_price: number;
+                                    min: number | null;
+                                };
+                                duplicates: {
+                                    ok: boolean;
+                                    rows: {
+                                        kind: string;
+                                        name: string;
+                                        address: string | null;
+                                        metres: number | null;
+                                        same: string[];
+                                    }[];
+                                };
+                                staff: {
+                                    ok: boolean;
+                                    self: boolean;
+                                    name: string | null;
+                                    phone: string | null;
+                                    employee_elsewhere: boolean;
+                                };
+                            };
+                            events: {
+                                kind: components["schemas"]["AgentPlaceEventKind"];
+                                label: string;
+                                at: string;
+                                by: string | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "admin.agents.place_approved": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    called: boolean;
+                    tin: string;
+                    legal_name: string;
+                    owner_is_employee?: boolean | null;
+                    name?: string | null;
+                    address?: string | null;
+                    district_id?: number | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            store_id: number;
+                            step: components["schemas"]["AgentPlaceStep"];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description not_in_review, version_changed, duplicate (with the store), owner_phone_taken, owner_phone_employee */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_called, tin_invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.agents.place_photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                    "image/jpeg": string;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.agents.place_returned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            step: components["schemas"]["AgentPlaceStep"];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description not_in_review */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            agents: {
+                                id: number;
+                                name: string;
+                                phone: string | null;
+                                telegram_username: string | null;
+                                area: string;
+                                region: {
+                                    id: number;
+                                    name: string;
+                                };
+                                district: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                state: components["schemas"]["AgentState"];
+                                state_label: string;
+                                invite_expires_at: string | null;
+                                joined_at: string | null;
+                                last_seen_at: string | null;
+                                blocked_at: string | null;
+                                block_reason: string | null;
+                                places: {
+                                    all: number;
+                                    in_progress: number;
+                                    open: number;
+                                    opened_this_month: number;
+                                };
+                            }[];
+                            totals: {
+                                active: number;
+                                invited: number;
+                                blocked: number;
+                                waiting: number;
+                                unassigned: number;
+                            };
+                            areas: {
+                                id: number;
+                                name: string;
+                                districts: {
+                                    id: number;
+                                    name: string;
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "admin.agents.invited": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    phone: string;
+                    region_id: number;
+                    /** @description Null: the whole region */
+                    district_id?: number | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            agent: {
+                                id: number;
+                                name: string;
+                                phone: string | null;
+                                telegram_username: string | null;
+                                area: string;
+                                region: {
+                                    id: number;
+                                    name: string;
+                                };
+                                district: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                state: components["schemas"]["AgentState"];
+                                state_label: string;
+                                invite_expires_at: string | null;
+                                joined_at: string | null;
+                                last_seen_at: string | null;
+                                blocked_at: string | null;
+                                block_reason: string | null;
+                                places: {
+                                    all: number;
+                                    in_progress: number;
+                                    open: number;
+                                    opened_this_month: number;
+                                };
+                            };
+                            invite_link: string;
+                            sms_sent: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description agent_exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.agents.blocked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            name: string;
+                            phone: string | null;
+                            telegram_username: string | null;
+                            area: string;
+                            region: {
+                                id: number;
+                                name: string;
+                            };
+                            district: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            state: components["schemas"]["AgentState"];
+                            state_label: string;
+                            invite_expires_at: string | null;
+                            joined_at: string | null;
+                            last_seen_at: string | null;
+                            blocked_at: string | null;
+                            block_reason: string | null;
+                            places: {
+                                all: number;
+                                in_progress: number;
+                                open: number;
+                                opened_this_month: number;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.agents.invited_again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            agent: {
+                                id: number;
+                                name: string;
+                                phone: string | null;
+                                telegram_username: string | null;
+                                area: string;
+                                region: {
+                                    id: number;
+                                    name: string;
+                                };
+                                district: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                state: components["schemas"]["AgentState"];
+                                state_label: string;
+                                invite_expires_at: string | null;
+                                joined_at: string | null;
+                                last_seen_at: string | null;
+                                blocked_at: string | null;
+                                block_reason: string | null;
+                                places: {
+                                    all: number;
+                                    in_progress: number;
+                                    open: number;
+                                    opened_this_month: number;
+                                };
+                            };
+                            invite_link: string;
+                            sms_sent: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description already_joined, blocked */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.agents.places_moved": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    to_agent_id: number;
+                    all?: boolean | null;
+                    place_uuids?: string[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            moved: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description target_not_active */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.agents.unblocked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            agent: {
+                                id: number;
+                                name: string;
+                                phone: string | null;
+                                telegram_username: string | null;
+                                area: string;
+                                region: {
+                                    id: number;
+                                    name: string;
+                                };
+                                district: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                state: components["schemas"]["AgentState"];
+                                state_label: string;
+                                invite_expires_at: string | null;
+                                joined_at: string | null;
+                                last_seen_at: string | null;
+                                blocked_at: string | null;
+                                block_reason: string | null;
+                                places: {
+                                    all: number;
+                                    in_progress: number;
+                                    open: number;
+                                    opened_this_month: number;
+                                };
+                            };
+                            invite_link: string;
+                            sms_sent: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description agent_exists: the phone is another agent's now */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
         };
     };
     "admin.audit_logs": {
@@ -23196,6 +24619,7 @@ export interface operations {
                                 current: boolean;
                             } | null;
                             delivery?: string;
+                            agents?: boolean;
                         };
                     };
                 };
@@ -25777,7 +27201,7 @@ export interface operations {
             query?: {
                 stage?: "application" | "review" | "menu" | "devices" | "training" | "trial" | "active" | "rejected" | "open" | "overdue" | null;
                 assignee_id?: string | null;
-                source?: "website" | "telegram" | "admin" | null;
+                source?: "website" | "telegram" | "admin" | "agent" | null;
                 q?: string | null;
             };
             header?: never;
@@ -30206,6 +31630,7 @@ export interface operations {
                                 current: boolean;
                             } | null;
                             delivery?: string;
+                            agents?: boolean;
                         };
                     };
                 };
@@ -35325,7 +36750,7 @@ export interface operations {
             query?: {
                 stage?: "application" | "review" | "menu" | "devices" | "training" | "trial" | "active" | "rejected" | "open" | "overdue" | null;
                 assignee_id?: string | null;
-                source?: "website" | "telegram" | "admin" | null;
+                source?: "website" | "telegram" | "admin" | "agent" | null;
                 q?: string | null;
                 per_page?: number | null;
                 page?: number | null;
@@ -35503,6 +36928,54 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.agents.application_given": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    agent_id: number;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            name: string;
+                            place_uuid: string;
+                            step: components["schemas"]["AgentPlaceStep"];
+                            step_label: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description has_agent, application_closed, target_not_active */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -39423,6 +40896,1719 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "agentPeople.address": {
+        parameters: {
+            query: {
+                lat: number;
+                lng: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            address: string;
+                            lat: number;
+                            lng: number;
+                            district: string | null;
+                            region: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description The point has no address */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description The map service does not answer: the address is typed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "agentPeople.me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            name: string;
+                            area: string;
+                            region: {
+                                id: number;
+                                name: string;
+                            };
+                            district: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            districts: {
+                                id: number;
+                                name: string;
+                            }[];
+                            categories: {
+                                id: number;
+                                name: string;
+                            }[];
+                            kinds: {
+                                key: components["schemas"]["StoreFormat"];
+                                label: string;
+                            }[];
+                            texts: {
+                                min_dishes: number | null;
+                                pay_text: string | null;
+                                office_contact: string | null;
+                            };
+                            commission: {
+                                rizqim_courier: string;
+                                own_delivery: string;
+                                pickup: string;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "agentPeople.places": {
+        parameters: {
+            query?: {
+                step?: components["schemas"]["AgentPlaceStep"] | null;
+                q?: string | null;
+                page?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            places: {
+                                uuid: string;
+                                name: string;
+                                kind: components["schemas"]["StoreFormat"];
+                                kind_label: string;
+                                address: string | null;
+                                district: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                lat: number | null;
+                                lng: number | null;
+                                step: components["schemas"]["AgentPlaceStep"];
+                                step_label: string;
+                                reserved_until: string | null;
+                                submitted_at: string | null;
+                                returned_at: string | null;
+                                return_reason: string | null;
+                                updated_at: string | null;
+                            }[];
+                            counts: {
+                                draft: number;
+                                lead: number;
+                                agreed: number;
+                                in_review: number;
+                                returned: number;
+                                approved: number;
+                                open: number;
+                                released: number;
+                            };
+                            total: number;
+                            page: number;
+                            has_more: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "agentPeople.place": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                            name: string;
+                            kind: components["schemas"]["StoreFormat"];
+                            kind_label: string;
+                            address: string | null;
+                            district: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            lat: number | null;
+                            lng: number | null;
+                            step: components["schemas"]["AgentPlaceStep"];
+                            step_label: string;
+                            reserved_until: string | null;
+                            submitted_at: string | null;
+                            returned_at: string | null;
+                            return_reason: string | null;
+                            updated_at: string | null;
+                            version: number;
+                            editable: boolean;
+                            owner_name: string | null;
+                            owner_phone: string | null;
+                            tin: string | null;
+                            menu: {
+                                key: string;
+                                name: string;
+                                price: string | null;
+                                category_id: number | null;
+                            }[];
+                            work: {
+                                delivery: boolean;
+                                pickup: boolean;
+                                delivery_fee: string | null;
+                                open: string | null;
+                                close: string | null;
+                                staff: {
+                                    self: boolean;
+                                    name: string | null;
+                                    phone: string | null;
+                                } | null;
+                            } | null;
+                            photo_at: string | null;
+                            stand_photo_at: string | null;
+                            consent: {
+                                asked_at: string | null;
+                                given_at: string | null;
+                            };
+                            missing: {
+                                key: components["schemas"]["AgentPlaceMissing"];
+                                label: string;
+                            }[];
+                            checks: {
+                                staff_trained: {
+                                    done: boolean;
+                                    at: string | null;
+                                };
+                                alarm: {
+                                    done: boolean;
+                                    staff_name: string | null;
+                                };
+                                stand: {
+                                    done: boolean;
+                                    at: string | null;
+                                };
+                                test_order: {
+                                    state: components["schemas"]["AgentTestState"];
+                                    expires_at: string | null;
+                                    passed_at: string | null;
+                                };
+                                can_open: boolean;
+                            } | null;
+                            call_phone: string | null;
+                            pos_wanted: boolean;
+                            from_site: boolean;
+                            contacted: boolean;
+                            due_on: string | null;
+                            events: {
+                                kind: components["schemas"]["AgentPlaceEventKind"];
+                                label: string;
+                                at: string;
+                            }[];
+                            created_at: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description not_found: another agent's place as well */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "agentDraft.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    version?: number | null;
+                    name?: string;
+                    kind?: components["schemas"]["StoreFormat"];
+                    point?: {
+                        lat?: number;
+                        lng?: number;
+                        /** @description Where the phone itself was, when it said so */
+                        seen_lat?: number | null;
+                        seen_lng?: number | null;
+                        seen_accuracy_m?: number | null;
+                    };
+                    address?: string | null;
+                    district_id?: number | null;
+                    owner_name?: string | null;
+                    owner_phone?: string | null;
+                    tin?: string | null;
+                    menu?: {
+                        key: string;
+                        name: string;
+                        price?: number | null;
+                        category_id?: number | null;
+                    }[] | null;
+                    work?: {
+                        delivery?: boolean;
+                        pickup?: boolean;
+                        delivery_fee?: number | null;
+                        open?: string | null;
+                        close?: string | null;
+                        staff?: {
+                            self?: boolean;
+                            name?: string | null;
+                            phone?: string | null;
+                        } | null;
+                    };
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                            name: string;
+                            kind: components["schemas"]["StoreFormat"];
+                            kind_label: string;
+                            address: string | null;
+                            district: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            lat: number | null;
+                            lng: number | null;
+                            step: components["schemas"]["AgentPlaceStep"];
+                            step_label: string;
+                            reserved_until: string | null;
+                            submitted_at: string | null;
+                            returned_at: string | null;
+                            return_reason: string | null;
+                            updated_at: string | null;
+                            version: number;
+                            editable: boolean;
+                            owner_name: string | null;
+                            owner_phone: string | null;
+                            tin: string | null;
+                            menu: {
+                                key: string;
+                                name: string;
+                                price: string | null;
+                                category_id: number | null;
+                            }[];
+                            work: {
+                                delivery: boolean;
+                                pickup: boolean;
+                                delivery_fee: string | null;
+                                open: string | null;
+                                close: string | null;
+                                staff: {
+                                    self: boolean;
+                                    name: string | null;
+                                    phone: string | null;
+                                } | null;
+                            } | null;
+                            photo_at: string | null;
+                            stand_photo_at: string | null;
+                            consent: {
+                                asked_at: string | null;
+                                given_at: string | null;
+                            };
+                            missing: {
+                                key: components["schemas"]["AgentPlaceMissing"];
+                                label: string;
+                            }[];
+                            checks: {
+                                staff_trained: {
+                                    done: boolean;
+                                    at: string | null;
+                                };
+                                alarm: {
+                                    done: boolean;
+                                    staff_name: string | null;
+                                };
+                                stand: {
+                                    done: boolean;
+                                    at: string | null;
+                                };
+                                test_order: {
+                                    state: components["schemas"]["AgentTestState"];
+                                    expires_at: string | null;
+                                    passed_at: string | null;
+                                };
+                                can_open: boolean;
+                            } | null;
+                            call_phone: string | null;
+                            pos_wanted: boolean;
+                            from_site: boolean;
+                            contacted: boolean;
+                            due_on: string | null;
+                            events: {
+                                kind: components["schemas"]["AgentPlaceEventKind"];
+                                label: string;
+                                at: string;
+                            }[];
+                            created_at: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description version_changed (with the place as it is), not_editable, place_exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description too_many_places */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "agentOpening.checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    staff_trained: boolean;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            staff_trained: {
+                                done: boolean;
+                                at: string | null;
+                            };
+                            alarm: {
+                                done: boolean;
+                                staff_name: string | null;
+                            };
+                            stand: {
+                                done: boolean;
+                                at: string | null;
+                            };
+                            test_order: {
+                                state: components["schemas"]["AgentTestState"];
+                                expires_at: string | null;
+                                passed_at: string | null;
+                            };
+                            can_open: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description not_approved, already_open */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "agentConsent.give": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                            name: string;
+                            kind: components["schemas"]["StoreFormat"];
+                            kind_label: string;
+                            address: string | null;
+                            district: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            lat: number | null;
+                            lng: number | null;
+                            step: components["schemas"]["AgentPlaceStep"];
+                            step_label: string;
+                            reserved_until: string | null;
+                            submitted_at: string | null;
+                            returned_at: string | null;
+                            return_reason: string | null;
+                            updated_at: string | null;
+                            version: number;
+                            editable: boolean;
+                            owner_name: string | null;
+                            owner_phone: string | null;
+                            tin: string | null;
+                            menu: {
+                                key: string;
+                                name: string;
+                                price: string | null;
+                                category_id: number | null;
+                            }[];
+                            work: {
+                                delivery: boolean;
+                                pickup: boolean;
+                                delivery_fee: string | null;
+                                open: string | null;
+                                close: string | null;
+                                staff: {
+                                    self: boolean;
+                                    name: string | null;
+                                    phone: string | null;
+                                } | null;
+                            } | null;
+                            photo_at: string | null;
+                            stand_photo_at: string | null;
+                            consent: {
+                                asked_at: string | null;
+                                given_at: string | null;
+                            };
+                            missing: {
+                                key: components["schemas"]["AgentPlaceMissing"];
+                                label: string;
+                            }[];
+                            checks: {
+                                staff_trained: {
+                                    done: boolean;
+                                    at: string | null;
+                                };
+                                alarm: {
+                                    done: boolean;
+                                    staff_name: string | null;
+                                };
+                                stand: {
+                                    done: boolean;
+                                    at: string | null;
+                                };
+                                test_order: {
+                                    state: components["schemas"]["AgentTestState"];
+                                    expires_at: string | null;
+                                    passed_at: string | null;
+                                };
+                                can_open: boolean;
+                            } | null;
+                            call_phone: string | null;
+                            pos_wanted: boolean;
+                            from_site: boolean;
+                            contacted: boolean;
+                            due_on: string | null;
+                            events: {
+                                kind: components["schemas"]["AgentPlaceEventKind"];
+                                label: string;
+                                at: string;
+                            }[];
+                            created_at: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description phone_reserved, not_editable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description code_invalid, code_expired */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "agentConsent.send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    channel: components["schemas"]["AgentConsentChannel"];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            sent: boolean;
+                            resend_in: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description phone_connected, phone_reserved, already_agreed, not_editable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description phone_invalid, own_phone */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description too_many_codes */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description sms_unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "agentDraft.contacted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                            name: string;
+                            kind: components["schemas"]["StoreFormat"];
+                            kind_label: string;
+                            address: string | null;
+                            district: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            lat: number | null;
+                            lng: number | null;
+                            step: components["schemas"]["AgentPlaceStep"];
+                            step_label: string;
+                            reserved_until: string | null;
+                            submitted_at: string | null;
+                            returned_at: string | null;
+                            return_reason: string | null;
+                            updated_at: string | null;
+                            version: number;
+                            editable: boolean;
+                            owner_name: string | null;
+                            owner_phone: string | null;
+                            tin: string | null;
+                            menu: {
+                                key: string;
+                                name: string;
+                                price: string | null;
+                                category_id: number | null;
+                            }[];
+                            work: {
+                                delivery: boolean;
+                                pickup: boolean;
+                                delivery_fee: string | null;
+                                open: string | null;
+                                close: string | null;
+                                staff: {
+                                    self: boolean;
+                                    name: string | null;
+                                    phone: string | null;
+                                } | null;
+                            } | null;
+                            photo_at: string | null;
+                            stand_photo_at: string | null;
+                            consent: {
+                                asked_at: string | null;
+                                given_at: string | null;
+                            };
+                            missing: {
+                                key: components["schemas"]["AgentPlaceMissing"];
+                                label: string;
+                            }[];
+                            checks: {
+                                staff_trained: {
+                                    done: boolean;
+                                    at: string | null;
+                                };
+                                alarm: {
+                                    done: boolean;
+                                    staff_name: string | null;
+                                };
+                                stand: {
+                                    done: boolean;
+                                    at: string | null;
+                                };
+                                test_order: {
+                                    state: components["schemas"]["AgentTestState"];
+                                    expires_at: string | null;
+                                    passed_at: string | null;
+                                };
+                                can_open: boolean;
+                            } | null;
+                            call_phone: string | null;
+                            pos_wanted: boolean;
+                            from_site: boolean;
+                            contacted: boolean;
+                            due_on: string | null;
+                            events: {
+                                kind: components["schemas"]["AgentPlaceEventKind"];
+                                label: string;
+                                at: string;
+                            }[];
+                            created_at: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description not_lead */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "agentDraft.giveUp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                            name: string;
+                            kind: components["schemas"]["StoreFormat"];
+                            kind_label: string;
+                            address: string | null;
+                            district: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            lat: number | null;
+                            lng: number | null;
+                            step: components["schemas"]["AgentPlaceStep"];
+                            step_label: string;
+                            reserved_until: string | null;
+                            submitted_at: string | null;
+                            returned_at: string | null;
+                            return_reason: string | null;
+                            updated_at: string | null;
+                            version: number;
+                            editable: boolean;
+                            owner_name: string | null;
+                            owner_phone: string | null;
+                            tin: string | null;
+                            menu: {
+                                key: string;
+                                name: string;
+                                price: string | null;
+                                category_id: number | null;
+                            }[];
+                            work: {
+                                delivery: boolean;
+                                pickup: boolean;
+                                delivery_fee: string | null;
+                                open: string | null;
+                                close: string | null;
+                                staff: {
+                                    self: boolean;
+                                    name: string | null;
+                                    phone: string | null;
+                                } | null;
+                            } | null;
+                            photo_at: string | null;
+                            stand_photo_at: string | null;
+                            consent: {
+                                asked_at: string | null;
+                                given_at: string | null;
+                            };
+                            missing: {
+                                key: components["schemas"]["AgentPlaceMissing"];
+                                label: string;
+                            }[];
+                            checks: {
+                                staff_trained: {
+                                    done: boolean;
+                                    at: string | null;
+                                };
+                                alarm: {
+                                    done: boolean;
+                                    staff_name: string | null;
+                                };
+                                stand: {
+                                    done: boolean;
+                                    at: string | null;
+                                };
+                                test_order: {
+                                    state: components["schemas"]["AgentTestState"];
+                                    expires_at: string | null;
+                                    passed_at: string | null;
+                                };
+                                can_open: boolean;
+                            } | null;
+                            call_phone: string | null;
+                            pos_wanted: boolean;
+                            from_site: boolean;
+                            contacted: boolean;
+                            due_on: string | null;
+                            events: {
+                                kind: components["schemas"]["AgentPlaceEventKind"];
+                                label: string;
+                                at: string;
+                            }[];
+                            created_at: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description already_open, sent */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "agentOpening.open": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                            name: string;
+                            kind: components["schemas"]["StoreFormat"];
+                            kind_label: string;
+                            address: string | null;
+                            district: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            lat: number | null;
+                            lng: number | null;
+                            step: components["schemas"]["AgentPlaceStep"];
+                            step_label: string;
+                            reserved_until: string | null;
+                            submitted_at: string | null;
+                            returned_at: string | null;
+                            return_reason: string | null;
+                            updated_at: string | null;
+                            version: number;
+                            editable: boolean;
+                            owner_name: string | null;
+                            owner_phone: string | null;
+                            tin: string | null;
+                            menu: {
+                                key: string;
+                                name: string;
+                                price: string | null;
+                                category_id: number | null;
+                            }[];
+                            work: {
+                                delivery: boolean;
+                                pickup: boolean;
+                                delivery_fee: string | null;
+                                open: string | null;
+                                close: string | null;
+                                staff: {
+                                    self: boolean;
+                                    name: string | null;
+                                    phone: string | null;
+                                } | null;
+                            } | null;
+                            photo_at: string | null;
+                            stand_photo_at: string | null;
+                            consent: {
+                                asked_at: string | null;
+                                given_at: string | null;
+                            };
+                            missing: {
+                                key: components["schemas"]["AgentPlaceMissing"];
+                                label: string;
+                            }[];
+                            checks: {
+                                staff_trained: {
+                                    done: boolean;
+                                    at: string | null;
+                                };
+                                alarm: {
+                                    done: boolean;
+                                    staff_name: string | null;
+                                };
+                                stand: {
+                                    done: boolean;
+                                    at: string | null;
+                                };
+                                test_order: {
+                                    state: components["schemas"]["AgentTestState"];
+                                    expires_at: string | null;
+                                    passed_at: string | null;
+                                };
+                                can_open: boolean;
+                            } | null;
+                            call_phone: string | null;
+                            pos_wanted: boolean;
+                            from_site: boolean;
+                            contacted: boolean;
+                            due_on: string | null;
+                            events: {
+                                kind: components["schemas"]["AgentPlaceEventKind"];
+                                label: string;
+                                at: string;
+                            }[];
+                            created_at: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description not_approved, already_open */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description checks_missing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "agentDraft.photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    kind: components["schemas"]["AgentPhoto"];
+                    /**
+                     * Format: binary
+                     * @description Maximum file size: 5120 kilobytes.
+                     */
+                    photo: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                            name: string;
+                            kind: components["schemas"]["StoreFormat"];
+                            kind_label: string;
+                            address: string | null;
+                            district: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            lat: number | null;
+                            lng: number | null;
+                            step: components["schemas"]["AgentPlaceStep"];
+                            step_label: string;
+                            reserved_until: string | null;
+                            submitted_at: string | null;
+                            returned_at: string | null;
+                            return_reason: string | null;
+                            updated_at: string | null;
+                            version: number;
+                            editable: boolean;
+                            owner_name: string | null;
+                            owner_phone: string | null;
+                            tin: string | null;
+                            menu: {
+                                key: string;
+                                name: string;
+                                price: string | null;
+                                category_id: number | null;
+                            }[];
+                            work: {
+                                delivery: boolean;
+                                pickup: boolean;
+                                delivery_fee: string | null;
+                                open: string | null;
+                                close: string | null;
+                                staff: {
+                                    self: boolean;
+                                    name: string | null;
+                                    phone: string | null;
+                                } | null;
+                            } | null;
+                            photo_at: string | null;
+                            stand_photo_at: string | null;
+                            consent: {
+                                asked_at: string | null;
+                                given_at: string | null;
+                            };
+                            missing: {
+                                key: components["schemas"]["AgentPlaceMissing"];
+                                label: string;
+                            }[];
+                            checks: {
+                                staff_trained: {
+                                    done: boolean;
+                                    at: string | null;
+                                };
+                                alarm: {
+                                    done: boolean;
+                                    staff_name: string | null;
+                                };
+                                stand: {
+                                    done: boolean;
+                                    at: string | null;
+                                };
+                                test_order: {
+                                    state: components["schemas"]["AgentTestState"];
+                                    expires_at: string | null;
+                                    passed_at: string | null;
+                                };
+                                can_open: boolean;
+                            } | null;
+                            call_phone: string | null;
+                            pos_wanted: boolean;
+                            from_site: boolean;
+                            contacted: boolean;
+                            due_on: string | null;
+                            events: {
+                                kind: components["schemas"]["AgentPlaceEventKind"];
+                                label: string;
+                                at: string;
+                            }[];
+                            created_at: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description not_editable, not_approved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description picture_unreadable */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "agentDraft.showPhoto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                    "image/jpeg": string;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "agentDraft.posWanted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                            name: string;
+                            kind: components["schemas"]["StoreFormat"];
+                            kind_label: string;
+                            address: string | null;
+                            district: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            lat: number | null;
+                            lng: number | null;
+                            step: components["schemas"]["AgentPlaceStep"];
+                            step_label: string;
+                            reserved_until: string | null;
+                            submitted_at: string | null;
+                            returned_at: string | null;
+                            return_reason: string | null;
+                            updated_at: string | null;
+                            version: number;
+                            editable: boolean;
+                            owner_name: string | null;
+                            owner_phone: string | null;
+                            tin: string | null;
+                            menu: {
+                                key: string;
+                                name: string;
+                                price: string | null;
+                                category_id: number | null;
+                            }[];
+                            work: {
+                                delivery: boolean;
+                                pickup: boolean;
+                                delivery_fee: string | null;
+                                open: string | null;
+                                close: string | null;
+                                staff: {
+                                    self: boolean;
+                                    name: string | null;
+                                    phone: string | null;
+                                } | null;
+                            } | null;
+                            photo_at: string | null;
+                            stand_photo_at: string | null;
+                            consent: {
+                                asked_at: string | null;
+                                given_at: string | null;
+                            };
+                            missing: {
+                                key: components["schemas"]["AgentPlaceMissing"];
+                                label: string;
+                            }[];
+                            checks: {
+                                staff_trained: {
+                                    done: boolean;
+                                    at: string | null;
+                                };
+                                alarm: {
+                                    done: boolean;
+                                    staff_name: string | null;
+                                };
+                                stand: {
+                                    done: boolean;
+                                    at: string | null;
+                                };
+                                test_order: {
+                                    state: components["schemas"]["AgentTestState"];
+                                    expires_at: string | null;
+                                    passed_at: string | null;
+                                };
+                                can_open: boolean;
+                            } | null;
+                            call_phone: string | null;
+                            pos_wanted: boolean;
+                            from_site: boolean;
+                            contacted: boolean;
+                            due_on: string | null;
+                            events: {
+                                kind: components["schemas"]["AgentPlaceEventKind"];
+                                label: string;
+                                at: string;
+                            }[];
+                            created_at: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "agentDraft.submit": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                            name: string;
+                            kind: components["schemas"]["StoreFormat"];
+                            kind_label: string;
+                            address: string | null;
+                            district: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            lat: number | null;
+                            lng: number | null;
+                            step: components["schemas"]["AgentPlaceStep"];
+                            step_label: string;
+                            reserved_until: string | null;
+                            submitted_at: string | null;
+                            returned_at: string | null;
+                            return_reason: string | null;
+                            updated_at: string | null;
+                            version: number;
+                            editable: boolean;
+                            owner_name: string | null;
+                            owner_phone: string | null;
+                            tin: string | null;
+                            menu: {
+                                key: string;
+                                name: string;
+                                price: string | null;
+                                category_id: number | null;
+                            }[];
+                            work: {
+                                delivery: boolean;
+                                pickup: boolean;
+                                delivery_fee: string | null;
+                                open: string | null;
+                                close: string | null;
+                                staff: {
+                                    self: boolean;
+                                    name: string | null;
+                                    phone: string | null;
+                                } | null;
+                            } | null;
+                            photo_at: string | null;
+                            stand_photo_at: string | null;
+                            consent: {
+                                asked_at: string | null;
+                                given_at: string | null;
+                            };
+                            missing: {
+                                key: components["schemas"]["AgentPlaceMissing"];
+                                label: string;
+                            }[];
+                            checks: {
+                                staff_trained: {
+                                    done: boolean;
+                                    at: string | null;
+                                };
+                                alarm: {
+                                    done: boolean;
+                                    staff_name: string | null;
+                                };
+                                stand: {
+                                    done: boolean;
+                                    at: string | null;
+                                };
+                                test_order: {
+                                    state: components["schemas"]["AgentTestState"];
+                                    expires_at: string | null;
+                                    passed_at: string | null;
+                                };
+                                can_open: boolean;
+                            } | null;
+                            call_phone: string | null;
+                            pos_wanted: boolean;
+                            from_site: boolean;
+                            contacted: boolean;
+                            due_on: string | null;
+                            events: {
+                                kind: components["schemas"]["AgentPlaceEventKind"];
+                                label: string;
+                                at: string;
+                            }[];
+                            created_at: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description not_editable, reservation_over */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description incomplete */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "agentOpening.testOrder": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            state: components["schemas"]["AgentTestState"];
+                            expires_at: string | null;
+                            passed_at: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description not_approved, already_open, test_running, no_dish, store_closed_now */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "agentPeople.session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    init_data: string;
+                    accept?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            token: string | null;
+                            expires_at: string | null;
+                            agent: {
+                                id: number;
+                                name: string;
+                                area: string;
+                            } | null;
+                            needs_consent: {
+                                version: string;
+                                text: string;
+                            } | null;
+                        };
+                    };
+                };
+            };
+            /** @description not_invited, invite_used, invite_expired, blocked */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description launch_invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "agentDraft.similar": {
+        parameters: {
+            query: {
+                name: string;
+                lat?: number | null;
+                lng?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            places: {
+                                name: string;
+                                address: string | null;
+                                badge: components["schemas"]["AgentSimilarBadge"];
+                                until: string | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description name_short */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "agentPeople.today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            date: string;
+                            go: {
+                                place: {
+                                    uuid: string;
+                                    name: string;
+                                    kind: components["schemas"]["StoreFormat"];
+                                    kind_label: string;
+                                    address: string | null;
+                                    district: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    lat: number | null;
+                                    lng: number | null;
+                                    step: components["schemas"]["AgentPlaceStep"];
+                                    step_label: string;
+                                    reserved_until: string | null;
+                                    submitted_at: string | null;
+                                    returned_at: string | null;
+                                    return_reason: string | null;
+                                    updated_at: string | null;
+                                };
+                                why: components["schemas"]["AgentTodayWhy"];
+                                due_on: string | null;
+                            }[];
+                            done_today: {
+                                uuid: string;
+                                name: string;
+                                kind: components["schemas"]["AgentPlaceEventKind"];
+                                label: string;
+                                at: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
         };
     };
     "event.store": {
@@ -91262,6 +94448,38 @@ export interface operations {
                     };
                 };
             };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "agentWebhook.handle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: string[];
+                    };
+                };
+            };
+            /** @description not_found: switched off */
             404: {
                 headers: {
                     [name: string]: unknown;

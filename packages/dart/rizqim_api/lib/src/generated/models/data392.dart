@@ -4,43 +4,49 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'rows10.dart';
+import 'stop_list_subject.dart';
+import 'closes2.dart';
 
 part 'data392.g.dart';
 
 @JsonSerializable()
 class Data392 {
   const Data392({
-    required this.daysBefore,
-    required this.rulePercent,
-    required this.paid,
-    required this.computedRetained,
-    required this.retained,
-    required this.refund,
-    required this.overridden,
-    required this.cashRefund,
-    required this.transferRefund,
-    required this.rows,
+    required this.id,
+    required this.branchId,
+    required this.type,
+    required this.subjectId,
+    required this.subjectUuid,
+    required this.name,
+    required this.reason,
+    required this.until,
+    required this.createdBy,
+    required this.createdByName,
+    required this.createdAt,
+    this.closes,
   });
 
   factory Data392.fromJson(Map<String, Object?> json) =>
       _$Data392FromJson(json);
 
-  @JsonKey(name: 'days_before')
-  final int daysBefore;
-  @JsonKey(name: 'rule_percent')
-  final String rulePercent;
-  final String paid;
-  @JsonKey(name: 'computed_retained')
-  final String computedRetained;
-  final String retained;
-  final String refund;
-  final bool overridden;
-  @JsonKey(name: 'cash_refund')
-  final String cashRefund;
-  @JsonKey(name: 'transfer_refund')
-  final String transferRefund;
-  final List<Rows10> rows;
+  final int id;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final StopListSubject type;
+  @JsonKey(name: 'subject_id')
+  final int subjectId;
+  @JsonKey(name: 'subject_uuid')
+  final String? subjectUuid;
+  final String? name;
+  final String? reason;
+  final String? until;
+  @JsonKey(name: 'created_by')
+  final int? createdBy;
+  @JsonKey(name: 'created_by_name')
+  final String? createdByName;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
+  final Closes2? closes;
 
   Map<String, Object?> toJson() => _$Data392ToJson(this);
 }

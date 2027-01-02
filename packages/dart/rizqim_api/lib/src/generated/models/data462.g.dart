@@ -7,27 +7,25 @@ part of 'data462.dart';
 // **************************************************************************
 
 Data462 _$Data462FromJson(Map<String, dynamic> json) => Data462(
-  account: Account6.fromJson(json['account'] as Map<String, dynamic>),
-  from: json['from'] as String,
-  to: json['to'] as String,
-  openingBalance: json['opening_balance'] as String,
-  closingBalance: json['closing_balance'] as String,
-  chargesTotal: json['charges_total'] as String,
-  repaymentsTotal: json['repayments_total'] as String,
-  adjustmentsTotal: json['adjustments_total'] as String,
-  entries: (json['entries'] as List<dynamic>)
-      .map((e) => Entries13.fromJson(e as Map<String, dynamic>))
+  courier: Courier10.fromJson(json['courier'] as Map<String, dynamic>),
+  balance: json['balance'] as String,
+  held: json['held'] as String,
+  limit: json['limit'] as String,
+  limitOwn: json['limit_own'] as bool,
+  maxReceivable: json['max_receivable'] as String,
+  maxPayout: json['max_payout'] as String,
+  dueOrders: (json['due_orders'] as List<dynamic>)
+      .map((e) => DueOrders2.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data462ToJson(Data462 instance) => <String, dynamic>{
-  'account': instance.account,
-  'from': instance.from,
-  'to': instance.to,
-  'opening_balance': instance.openingBalance,
-  'closing_balance': instance.closingBalance,
-  'charges_total': instance.chargesTotal,
-  'repayments_total': instance.repaymentsTotal,
-  'adjustments_total': instance.adjustmentsTotal,
-  'entries': instance.entries,
+  'courier': instance.courier,
+  'balance': instance.balance,
+  'held': instance.held,
+  'limit': instance.limit,
+  'limit_own': instance.limitOwn,
+  'max_receivable': instance.maxReceivable,
+  'max_payout': instance.maxPayout,
+  'due_orders': instance.dueOrders,
 };

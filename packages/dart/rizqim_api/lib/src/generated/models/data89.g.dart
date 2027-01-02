@@ -7,13 +7,17 @@ part of 'data89.dart';
 // **************************************************************************
 
 Data89 _$Data89FromJson(Map<String, dynamic> json) => Data89(
-  paymentUrl: json['payment_url'] as String,
-  paymentMethod: json['payment_method'] as String,
-  expiresAt: json['expires_at'] as String?,
+  address: json['address'] as String,
+  lat: json['lat'] as num,
+  lng: json['lng'] as num,
+  district: json['district'] as String?,
+  region: json['region'] as String?,
 );
 
 Map<String, dynamic> _$Data89ToJson(Data89 instance) => <String, dynamic>{
-  'payment_url': instance.paymentUrl,
-  'payment_method': instance.paymentMethod,
-  'expires_at': instance.expiresAt,
+  'address': instance.address,
+  'lat': instance.lat,
+  'lng': instance.lng,
+  'district': instance.district,
+  'region': instance.region,
 };

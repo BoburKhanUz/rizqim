@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data15.dart';
+import 'data33.dart';
 
 part 'get_v1_checkout_attempts_key_response.g.dart';
 
@@ -22,7 +22,7 @@ class GetV1CheckoutAttemptsKeyResponse {
 
   final bool success;
   final String message;
-  final Data15 data;
+  final Data33 data;
 
   Map<String, Object?> toJson() =>
       _$GetV1CheckoutAttemptsKeyResponseToJson(this);

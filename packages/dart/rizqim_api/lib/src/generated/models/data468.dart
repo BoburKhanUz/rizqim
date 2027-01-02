@@ -4,20 +4,26 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'requests2.dart';
-import 'missed.dart';
+import 'account.dart';
+import 'member.dart';
+import 'usage.dart';
 
 part 'data468.g.dart';
 
 @JsonSerializable()
 class Data468 {
-  const Data468({required this.requests, required this.missed});
+  const Data468({
+    required this.account,
+    required this.member,
+    required this.usage,
+  });
 
   factory Data468.fromJson(Map<String, Object?> json) =>
       _$Data468FromJson(json);
 
-  final List<Requests2> requests;
-  final List<Missed> missed;
+  final Account account;
+  final Member member;
+  final Usage usage;
 
   Map<String, Object?> toJson() => _$Data468ToJson(this);
 }

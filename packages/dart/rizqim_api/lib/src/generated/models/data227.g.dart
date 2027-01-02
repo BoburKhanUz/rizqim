@@ -7,25 +7,23 @@ part of 'data227.dart';
 // **************************************************************************
 
 Data227 _$Data227FromJson(Map<String, dynamic> json) => Data227(
-  id: (json['id'] as num).toInt(),
-  status: MenuImportStatus.fromJson(json['status'] as String),
-  createdAt: json['created_at'] as String,
-  photos: (json['photos'] as List<dynamic>)
-      .map((e) => Photos.fromJson(e as Map<String, dynamic>))
+  branchId: (json['branch_id'] as num).toInt(),
+  enabled: json['enabled'] as bool,
+  expoScope: json['expo_scope'] as String,
+  limits: Limits.fromJson(json['limits'] as Map<String, dynamic>),
+  stations: (json['stations'] as List<dynamic>)
+      .map((e) => Stations3.fromJson(e as Map<String, dynamic>))
       .toList(),
-  items: (json['items'] as List<dynamic>)
-      .map((e) => Items12.fromJson(e as Map<String, dynamic>))
+  products: (json['products'] as List<dynamic>)
+      .map((e) => Products5.fromJson(e as Map<String, dynamic>))
       .toList(),
-  result: json['result'] == null
-      ? null
-      : Result.fromJson(json['result'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data227ToJson(Data227 instance) => <String, dynamic>{
-  'id': instance.id,
-  'status': instance.status,
-  'created_at': instance.createdAt,
-  'photos': instance.photos,
-  'items': instance.items,
-  'result': instance.result,
+  'branch_id': instance.branchId,
+  'enabled': instance.enabled,
+  'expo_scope': instance.expoScope,
+  'limits': instance.limits,
+  'stations': instance.stations,
+  'products': instance.products,
 };

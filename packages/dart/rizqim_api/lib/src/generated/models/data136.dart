@@ -4,38 +4,45 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'parts.dart';
-import 'combo_fiscal_mode.dart';
-import 'fiscal.dart';
+import 'card_mode.dart';
+import 'checklist.dart';
 
 part 'data136.g.dart';
 
 @JsonSerializable()
 class Data136 {
   const Data136({
-    required this.name,
-    required this.quantity,
-    required this.basePrice,
-    required this.delta,
-    required this.price,
-    required this.parts,
-    required this.fiscalMode,
-    required this.fiscal,
+    required this.branchId,
+    required this.cardMode,
+    required this.cardModeLabel,
+    required this.checklist,
+    required this.checklistComplete,
+    required this.differenceThreshold,
+    required this.askBankTotal,
+    required this.sharedTerminal,
+    required this.updatedAt,
   });
 
   factory Data136.fromJson(Map<String, Object?> json) =>
       _$Data136FromJson(json);
 
-  final String name;
-  final int quantity;
-  @JsonKey(name: 'base_price')
-  final String basePrice;
-  final String delta;
-  final String price;
-  final List<Parts> parts;
-  @JsonKey(name: 'fiscal_mode')
-  final ComboFiscalMode fiscalMode;
-  final Fiscal fiscal;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'card_mode')
+  final CardMode? cardMode;
+  @JsonKey(name: 'card_mode_label')
+  final String? cardModeLabel;
+  final List<Checklist> checklist;
+  @JsonKey(name: 'checklist_complete')
+  final bool checklistComplete;
+  @JsonKey(name: 'difference_threshold')
+  final String differenceThreshold;
+  @JsonKey(name: 'ask_bank_total')
+  final bool askBankTotal;
+  @JsonKey(name: 'shared_terminal')
+  final bool sharedTerminal;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
 
   Map<String, Object?> toJson() => _$Data136ToJson(this);
 }

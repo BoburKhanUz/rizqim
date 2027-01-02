@@ -7,17 +7,23 @@ part of 'data198.dart';
 // **************************************************************************
 
 Data198 _$Data198FromJson(Map<String, dynamic> json) => Data198(
-  driver: json['driver'] as String?,
-  tin: json['tin'] as String?,
-  tinSet: json['tin_set'] as bool,
-  tills: (json['tills'] as List<dynamic>)
-      .map((e) => Tills.fromJson(e as Map<String, dynamic>))
+  store: Store6.fromJson(json['store'] as Map<String, dynamic>),
+  period: Period2.fromJson(json['period'] as Map<String, dynamic>),
+  accounts: Accounts.fromJson(json['accounts'] as Map<String, dynamic>),
+  summary: (json['summary'] as List<dynamic>)
+      .map((e) => Summary4.fromJson(e as Map<String, dynamic>))
       .toList(),
+  net: Net.fromJson(json['net'] as Map<String, dynamic>),
+  info: Info.fromJson(json['info'] as Map<String, dynamic>),
+  checks: Checks11.fromJson(json['checks'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data198ToJson(Data198 instance) => <String, dynamic>{
-  'driver': instance.driver,
-  'tin': instance.tin,
-  'tin_set': instance.tinSet,
-  'tills': instance.tills,
+  'store': instance.store,
+  'period': instance.period,
+  'accounts': instance.accounts,
+  'summary': instance.summary,
+  'net': instance.net,
+  'info': instance.info,
+  'checks': instance.checks,
 };

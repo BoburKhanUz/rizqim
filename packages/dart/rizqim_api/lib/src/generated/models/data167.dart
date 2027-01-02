@@ -4,49 +4,47 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'user12.dart';
+import 'lines2.dart';
 
 part 'data167.g.dart';
 
 @JsonSerializable()
 class Data167 {
   const Data167({
-    required this.uuid,
-    required this.type,
-    required this.name,
-    required this.platform,
-    required this.appVersion,
-    required this.storeId,
-    required this.branchId,
-    required this.user,
-    required this.hasPushToken,
-    required this.lastSeenAt,
-    required this.revokedAt,
-    required this.createdAt,
+    required this.productId,
+    required this.productName,
+    required this.inCalculator,
+    required this.personsPerKg,
+    required this.yieldQuantity,
+    required this.yieldUnit,
+    required this.yieldMissing,
+    required this.portionGrams,
+    required this.currentVersion,
+    required this.lines,
   });
 
   factory Data167.fromJson(Map<String, Object?> json) =>
       _$Data167FromJson(json);
 
-  final String uuid;
-  final String type;
-  final String name;
-  final String? platform;
-  @JsonKey(name: 'app_version')
-  final String? appVersion;
-  @JsonKey(name: 'store_id')
-  final int? storeId;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final User12? user;
-  @JsonKey(name: 'has_push_token')
-  final bool hasPushToken;
-  @JsonKey(name: 'last_seen_at')
-  final String? lastSeenAt;
-  @JsonKey(name: 'revoked_at')
-  final String? revokedAt;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  @JsonKey(name: 'product_id')
+  final int productId;
+  @JsonKey(name: 'product_name')
+  final String productName;
+  @JsonKey(name: 'in_calculator')
+  final bool inCalculator;
+  @JsonKey(name: 'persons_per_kg')
+  final String personsPerKg;
+  @JsonKey(name: 'yield_quantity')
+  final String? yieldQuantity;
+  @JsonKey(name: 'yield_unit')
+  final String yieldUnit;
+  @JsonKey(name: 'yield_missing')
+  final bool yieldMissing;
+  @JsonKey(name: 'portion_grams')
+  final int? portionGrams;
+  @JsonKey(name: 'current_version')
+  final int currentVersion;
+  final List<Lines2> lines;
 
   Map<String, Object?> toJson() => _$Data167ToJson(this);
 }

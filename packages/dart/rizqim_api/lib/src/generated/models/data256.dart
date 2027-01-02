@@ -4,33 +4,35 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'schedule_template.dart';
-import 'cancellation_rules.dart';
+import 'data255.dart';
 
 part 'data256.g.dart';
 
 @JsonSerializable()
 class Data256 {
   const Data256({
-    required this.scheduleTemplate,
-    required this.cancellationRules,
-    required this.reminderDays,
-    required this.overdueReminders,
-    required this.version,
+    required this.data,
+    required this.currentPage,
+    required this.lastPage,
+    required this.perPage,
+    required this.total,
+    required this.from,
+    required this.to,
   });
 
   factory Data256.fromJson(Map<String, Object?> json) =>
       _$Data256FromJson(json);
 
-  @JsonKey(name: 'schedule_template')
-  final List<ScheduleTemplate> scheduleTemplate;
-  @JsonKey(name: 'cancellation_rules')
-  final List<CancellationRules> cancellationRules;
-  @JsonKey(name: 'reminder_days')
-  final List<int> reminderDays;
-  @JsonKey(name: 'overdue_reminders')
-  final bool overdueReminders;
-  final int version;
+  final List<Data255> data;
+  @JsonKey(name: 'current_page')
+  final int currentPage;
+  @JsonKey(name: 'last_page')
+  final int lastPage;
+  @JsonKey(name: 'per_page')
+  final int perPage;
+  final int total;
+  final int? from;
+  final int? to;
 
   Map<String, Object?> toJson() => _$Data256ToJson(this);
 }

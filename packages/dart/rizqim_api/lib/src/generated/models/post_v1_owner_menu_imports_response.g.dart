@@ -11,7 +11,7 @@ PostV1OwnerMenuImportsResponse _$PostV1OwnerMenuImportsResponseFromJson(
 ) => PostV1OwnerMenuImportsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data227.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data245.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1OwnerMenuImportsResponseToJson(

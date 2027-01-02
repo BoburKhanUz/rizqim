@@ -7,43 +7,41 @@ part of 'data109.dart';
 // **************************************************************************
 
 Data109 _$Data109FromJson(Map<String, dynamic> json) => Data109(
-  id: (json['id'] as num).toInt(),
-  name: json['name'] as String,
-  phone: json['phone'] as String?,
-  address: json['address'] as String?,
-  regionId: (json['region_id'] as num?)?.toInt(),
-  districtId: (json['district_id'] as num?)?.toInt(),
-  latitude: json['latitude'] as num?,
-  longitude: json['longitude'] as num?,
-  radiusKm: json['radius_km'] as num,
-  status: json['status'] as String,
-  isActive: json['is_active'] as bool,
-  workingHours: WorkingHours.fromJson(
-    json['working_hours'] as Map<String, dynamic>,
-  ),
-  isOpenNow: json['is_open_now'] as bool,
-  createdAt: json['created_at'] as String?,
-  updatedAt: json['updated_at'] as String?,
-  pause: json['pause'] == null
-      ? null
-      : Pause.fromJson(json['pause'] as Map<String, dynamic>),
+  period: Period.fromJson(json['period'] as String?),
+  summary: Summary.fromJson(json['summary'] as Map<String, dynamic>),
+  byStatus: Map<String, int>.from(json['by_status'] as Map),
+  byPaymentMethod: (json['by_payment_method'] as List<dynamic>)
+      .map((e) => ByPaymentMethod.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  byOrderType: (json['by_order_type'] as List<dynamic>)
+      .map((e) => ByOrderType.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  byChannel: (json['by_channel'] as List<dynamic>)
+      .map((e) => ByChannel.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  topProducts: (json['top_products'] as List<dynamic>)
+      .map((e) => TopProducts.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  couriers: (json['couriers'] as List<dynamic>)
+      .map((e) => Couriers2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  times: Times8.fromJson(json['times'] as Map<String, dynamic>),
+  daily: (json['daily'] as List<dynamic>)
+      .map((e) => Daily.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  generatedAt: json['generated_at'] as String,
 );
 
 Map<String, dynamic> _$Data109ToJson(Data109 instance) => <String, dynamic>{
-  'id': instance.id,
-  'name': instance.name,
-  'phone': instance.phone,
-  'address': instance.address,
-  'region_id': instance.regionId,
-  'district_id': instance.districtId,
-  'latitude': instance.latitude,
-  'longitude': instance.longitude,
-  'radius_km': instance.radiusKm,
-  'status': instance.status,
-  'is_active': instance.isActive,
-  'working_hours': instance.workingHours,
-  'is_open_now': instance.isOpenNow,
-  'created_at': instance.createdAt,
-  'updated_at': instance.updatedAt,
-  'pause': instance.pause,
+  'period': instance.period,
+  'summary': instance.summary,
+  'by_status': instance.byStatus,
+  'by_payment_method': instance.byPaymentMethod,
+  'by_order_type': instance.byOrderType,
+  'by_channel': instance.byChannel,
+  'top_products': instance.topProducts,
+  'couriers': instance.couriers,
+  'times': instance.times,
+  'daily': instance.daily,
+  'generated_at': instance.generatedAt,
 };

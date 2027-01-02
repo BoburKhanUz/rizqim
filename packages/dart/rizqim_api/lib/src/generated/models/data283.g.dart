@@ -7,13 +7,23 @@ part of 'data283.dart';
 // **************************************************************************
 
 Data283 _$Data283FromJson(Map<String, dynamic> json) => Data283(
-  vouchers: (json['vouchers'] as List<dynamic>)
-      .map((e) => Vouchers.fromJson(e as Map<String, dynamic>))
+  branchId: (json['branch_id'] as num).toInt(),
+  keyId: (json['key_id'] as num).toInt(),
+  rotatedAt: json['rotated_at'] as String?,
+  port: (json['port'] as num).toInt(),
+  hub: json['hub'] == null
+      ? null
+      : Hub2.fromJson(json['hub'] as Map<String, dynamic>),
+  candidates: (json['candidates'] as List<dynamic>)
+      .map((e) => Candidates2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  meta: Meta.fromJson(json['meta'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data283ToJson(Data283 instance) => <String, dynamic>{
-  'vouchers': instance.vouchers,
-  'meta': instance.meta,
+  'branch_id': instance.branchId,
+  'key_id': instance.keyId,
+  'rotated_at': instance.rotatedAt,
+  'port': instance.port,
+  'hub': instance.hub,
+  'candidates': instance.candidates,
 };

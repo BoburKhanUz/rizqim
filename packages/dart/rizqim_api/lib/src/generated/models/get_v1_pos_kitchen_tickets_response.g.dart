@@ -11,7 +11,7 @@ GetV1PosKitchenTicketsResponse _$GetV1PosKitchenTicketsResponseFromJson(
 ) => GetV1PosKitchenTicketsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data468.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data486.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1PosKitchenTicketsResponseToJson(

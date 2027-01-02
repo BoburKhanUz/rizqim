@@ -7,19 +7,11 @@ part of 'data538.dart';
 // **************************************************************************
 
 Data538 _$Data538FromJson(Map<String, dynamic> json) => Data538(
-  shiftUuid: json['shift_uuid'] as String?,
-  businessDate: json['business_date'] as String,
-  ownOnly: json['own_only'] as bool,
-  summary: Summary19.fromJson(json['summary'] as Map<String, dynamic>),
-  tips: (json['tips'] as List<dynamic>)
-      .map((e) => Tips18.fromJson(e as Map<String, dynamic>))
+  releases: (json['releases'] as List<dynamic>)
+      .map((e) => Releases.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data538ToJson(Data538 instance) => <String, dynamic>{
-  'shift_uuid': instance.shiftUuid,
-  'business_date': instance.businessDate,
-  'own_only': instance.ownOnly,
-  'summary': instance.summary,
-  'tips': instance.tips,
+  'releases': instance.releases,
 };

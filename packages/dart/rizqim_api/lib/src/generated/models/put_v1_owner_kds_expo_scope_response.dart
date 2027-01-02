@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data209.dart';
+import 'data227.dart';
 
 part 'put_v1_owner_kds_expo_scope_response.g.dart';
 
@@ -21,7 +21,7 @@ class PutV1OwnerKdsExpoScopeResponse {
 
   final bool success;
   final String message;
-  final Data209 data;
+  final Data227 data;
 
   Map<String, Object?> toJson() => _$PutV1OwnerKdsExpoScopeResponseToJson(this);
 }

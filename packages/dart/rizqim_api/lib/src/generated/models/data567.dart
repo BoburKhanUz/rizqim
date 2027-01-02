@@ -4,28 +4,34 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'slots11.dart';
+import 'poll_seconds.dart';
+import 'reverb.dart';
 
 part 'data567.g.dart';
 
 @JsonSerializable()
 class Data567 {
   const Data567({
-    required this.enabled,
-    required this.minLeadMinutes,
-    required this.slotMinutes,
-    required this.slots,
+    required this.status,
+    required this.live,
+    required this.heartbeatSeconds,
+    required this.silenceSeconds,
+    required this.pollSeconds,
+    required this.reverb,
   });
 
   factory Data567.fromJson(Map<String, Object?> json) =>
       _$Data567FromJson(json);
 
-  final bool enabled;
-  @JsonKey(name: 'min_lead_minutes')
-  final int minLeadMinutes;
-  @JsonKey(name: 'slot_minutes')
-  final int slotMinutes;
-  final List<Slots11> slots;
+  final String status;
+  final bool live;
+  @JsonKey(name: 'heartbeat_seconds')
+  final int heartbeatSeconds;
+  @JsonKey(name: 'silence_seconds')
+  final int silenceSeconds;
+  @JsonKey(name: 'poll_seconds')
+  final PollSeconds pollSeconds;
+  final Reverb? reverb;
 
   Map<String, Object?> toJson() => _$Data567ToJson(this);
 }

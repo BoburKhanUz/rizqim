@@ -7,8 +7,8 @@ part of 'data78.dart';
 // **************************************************************************
 
 Data78 _$Data78FromJson(Map<String, dynamic> json) =>
-    Data78(awayUntil: json['away_until'] as String?);
+    Data78(features: Map<String, bool>.from(json['features'] as Map));
 
 Map<String, dynamic> _$Data78ToJson(Data78 instance) => <String, dynamic>{
-  'away_until': instance.awayUntil,
+  'features': instance.features,
 };

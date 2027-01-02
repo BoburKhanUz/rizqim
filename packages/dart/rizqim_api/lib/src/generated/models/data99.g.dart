@@ -7,19 +7,23 @@ part of 'data99.dart';
 // **************************************************************************
 
 Data99 _$Data99FromJson(Map<String, dynamic> json) => Data99(
-  branchId: (json['branch_id'] as num).toInt(),
-  from: json['from'] as String,
-  to: json['to'] as String,
-  reasons: json['reasons'] as List<dynamic>,
-  writeOffs: (json['write_offs'] as List<dynamic>)
-      .map((e) => WriteOffs.fromJson(e as Map<String, dynamic>))
+  role: json['role'] as String,
+  storeId: (json['store_id'] as num?)?.toInt(),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  branchScoped: json['branch_scoped'] as bool,
+  permissions: (json['permissions'] as List<dynamic>)
+      .map((e) => e as String)
       .toList(),
+  deviceUuid: json['device_uuid'] as String?,
+  timezone: json['timezone'] as String?,
 );
 
 Map<String, dynamic> _$Data99ToJson(Data99 instance) => <String, dynamic>{
+  'role': instance.role,
+  'store_id': instance.storeId,
   'branch_id': instance.branchId,
-  'from': instance.from,
-  'to': instance.to,
-  'reasons': instance.reasons,
-  'write_offs': instance.writeOffs,
+  'branch_scoped': instance.branchScoped,
+  'permissions': instance.permissions,
+  'device_uuid': instance.deviceUuid,
+  'timezone': instance.timezone,
 };

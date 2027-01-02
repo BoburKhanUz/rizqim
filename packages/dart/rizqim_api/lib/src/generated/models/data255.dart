@@ -4,42 +4,43 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'items22.dart';
+import 'order3.dart';
+import 'fiscal3.dart';
 
 part 'data255.g.dart';
 
 @JsonSerializable()
 class Data255 {
   const Data255({
-    required this.id,
     required this.uuid,
-    required this.name,
-    required this.perPersonPrice,
-    required this.minimumGuests,
-    required this.included,
-    required this.description,
-    required this.isActive,
-    required this.sortOrder,
-    required this.items,
+    required this.provider,
+    required this.providerTransactionId,
+    required this.status,
+    required this.amount,
+    required this.paidAt,
+    required this.cancelledAt,
+    required this.createdAt,
+    required this.order,
+    required this.fiscal,
   });
 
   factory Data255.fromJson(Map<String, Object?> json) =>
       _$Data255FromJson(json);
 
-  final int id;
   final String uuid;
-  final String name;
-  @JsonKey(name: 'per_person_price')
-  final String perPersonPrice;
-  @JsonKey(name: 'minimum_guests')
-  final int minimumGuests;
-  final List<String> included;
-  final String? description;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
-  @JsonKey(name: 'sort_order')
-  final int sortOrder;
-  final List<Items22> items;
+  final String provider;
+  @JsonKey(name: 'provider_transaction_id')
+  final String? providerTransactionId;
+  final String status;
+  final String amount;
+  @JsonKey(name: 'paid_at')
+  final String? paidAt;
+  @JsonKey(name: 'cancelled_at')
+  final String? cancelledAt;
+  @JsonKey(name: 'created_at')
+  final String createdAt;
+  final Order3 order;
+  final Fiscal3? fiscal;
 
   Map<String, Object?> toJson() => _$Data255ToJson(this);
 }

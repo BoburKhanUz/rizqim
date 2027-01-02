@@ -4,30 +4,56 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'store_format.dart';
+import 'district2.dart';
+import 'agent_place_step.dart';
+
 part 'places.g.dart';
 
 @JsonSerializable()
 class Places {
   const Places({
-    required this.tableId,
-    required this.hallId,
-    required this.roomFee,
-    required this.minSpend,
-    required this.minSpendMode,
+    required this.uuid,
+    required this.name,
+    required this.kind,
+    required this.kindLabel,
+    required this.address,
+    required this.district,
+    required this.lat,
+    required this.lng,
+    required this.step,
+    required this.stepLabel,
+    required this.reservedUntil,
+    required this.submittedAt,
+    required this.returnedAt,
+    required this.returnReason,
+    required this.updatedAt,
   });
 
   factory Places.fromJson(Map<String, Object?> json) => _$PlacesFromJson(json);
 
-  @JsonKey(name: 'table_id')
-  final int tableId;
-  @JsonKey(name: 'hall_id')
-  final int hallId;
-  @JsonKey(name: 'room_fee')
-  final String roomFee;
-  @JsonKey(name: 'min_spend')
-  final String minSpend;
-  @JsonKey(name: 'min_spend_mode')
-  final String minSpendMode;
+  final String uuid;
+  final String name;
+  final StoreFormat kind;
+  @JsonKey(name: 'kind_label')
+  final String kindLabel;
+  final String? address;
+  final District2? district;
+  final num? lat;
+  final num? lng;
+  final AgentPlaceStep step;
+  @JsonKey(name: 'step_label')
+  final String stepLabel;
+  @JsonKey(name: 'reserved_until')
+  final String? reservedUntil;
+  @JsonKey(name: 'submitted_at')
+  final String? submittedAt;
+  @JsonKey(name: 'returned_at')
+  final String? returnedAt;
+  @JsonKey(name: 'return_reason')
+  final String? returnReason;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
 
   Map<String, Object?> toJson() => _$PlacesToJson(this);
 }

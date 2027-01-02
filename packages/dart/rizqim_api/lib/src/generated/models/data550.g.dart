@@ -7,13 +7,13 @@ part of 'data550.dart';
 // **************************************************************************
 
 Data550 _$Data550FromJson(Map<String, dynamic> json) => Data550(
-  alerts: (json['alerts'] as List<dynamic>)
-      .map((e) => Alerts5.fromJson(e as Map<String, dynamic>))
+  errors: (json['errors'] as List<dynamic>)
+      .map((e) => Errors.fromJson(e as Map<String, dynamic>))
       .toList(),
-  serverTime: json['server_time'] as String,
+  meta: Meta8.fromJson(json['meta'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data550ToJson(Data550 instance) => <String, dynamic>{
-  'alerts': instance.alerts,
-  'server_time': instance.serverTime,
+  'errors': instance.errors,
+  'meta': instance.meta,
 };

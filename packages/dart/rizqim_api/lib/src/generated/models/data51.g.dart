@@ -7,13 +7,17 @@ part of 'data51.dart';
 // **************************************************************************
 
 Data51 _$Data51FromJson(Map<String, dynamic> json) => Data51(
-  uuid: json['uuid'] as String,
-  state: DeliveryState.fromJson(json['state'] as String),
-  version: (json['version'] as num).toInt(),
+  token: json['token'] as String,
+  expiresAt: json['expires_at'] as String,
+  user: User8.fromJson(json['user'] as Map<String, dynamic>),
+  permissions: (json['permissions'] as List<dynamic>)
+      .map((e) => e as String)
+      .toList(),
 );
 
 Map<String, dynamic> _$Data51ToJson(Data51 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'state': instance.state,
-  'version': instance.version,
+  'token': instance.token,
+  'expires_at': instance.expiresAt,
+  'user': instance.user,
+  'permissions': instance.permissions,
 };

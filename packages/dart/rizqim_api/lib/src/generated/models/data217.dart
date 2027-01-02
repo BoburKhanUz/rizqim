@@ -4,51 +4,36 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'links3.dart';
-import 'counts.dart';
-
 part 'data217.g.dart';
 
 @JsonSerializable()
 class Data217 {
   const Data217({
-    required this.id,
-    required this.code,
+    required this.uuid,
     required this.name,
-    required this.channel,
-    required this.channelLabel,
-    required this.startsAt,
-    required this.endsAt,
-    required this.isActive,
-    required this.status,
-    required this.statusLabel,
-    required this.links,
-    required this.counts,
-    required this.createdAt,
+    required this.branchId,
+    required this.hasApiKey,
+    required this.apiKeyLast4,
+    required this.apiKeySetAt,
+    required this.ready,
+    required this.message,
   });
 
   factory Data217.fromJson(Map<String, Object?> json) =>
       _$Data217FromJson(json);
 
-  final int id;
-  final String code;
-  final String name;
-  final dynamic channel;
-  @JsonKey(name: 'channel_label')
-  final String channelLabel;
-  @JsonKey(name: 'starts_at')
-  final String? startsAt;
-  @JsonKey(name: 'ends_at')
-  final String? endsAt;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
-  final String status;
-  @JsonKey(name: 'status_label')
-  final String statusLabel;
-  final Links3 links;
-  final Counts counts;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  final String uuid;
+  final String? name;
+  @JsonKey(name: 'branch_id')
+  final int? branchId;
+  @JsonKey(name: 'has_api_key')
+  final bool hasApiKey;
+  @JsonKey(name: 'api_key_last4')
+  final String? apiKeyLast4;
+  @JsonKey(name: 'api_key_set_at')
+  final String? apiKeySetAt;
+  final bool ready;
+  final String? message;
 
   Map<String, Object?> toJson() => _$Data217ToJson(this);
 }

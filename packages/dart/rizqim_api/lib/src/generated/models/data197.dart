@@ -4,31 +4,38 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'fiscal2.dart';
-import 'card_modes.dart';
-import 'checklist_items.dart';
-import 'branches6.dart';
+import 'data196.dart';
 
 part 'data197.g.dart';
 
 @JsonSerializable()
 class Data197 {
   const Data197({
-    required this.fiscal,
-    required this.cardModes,
-    required this.checklistItems,
-    required this.branches,
+    required this.data,
+    required this.currentPage,
+    required this.lastPage,
+    required this.perPage,
+    required this.total,
+    required this.from,
+    required this.to,
+    this.rizqimDelivery,
   });
 
   factory Data197.fromJson(Map<String, Object?> json) =>
       _$Data197FromJson(json);
 
-  final Fiscal2 fiscal;
-  @JsonKey(name: 'card_modes')
-  final List<CardModes> cardModes;
-  @JsonKey(name: 'checklist_items')
-  final List<ChecklistItems> checklistItems;
-  final List<Branches6> branches;
+  final List<Data196> data;
+  @JsonKey(name: 'current_page')
+  final int currentPage;
+  @JsonKey(name: 'last_page')
+  final int lastPage;
+  @JsonKey(name: 'per_page')
+  final int perPage;
+  final int total;
+  final int? from;
+  final int? to;
+  @JsonKey(name: 'rizqim_delivery')
+  final bool? rizqimDelivery;
 
   Map<String, Object?> toJson() => _$Data197ToJson(this);
 }

@@ -4,32 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'agent_place_event_kind.dart';
+
 part 'events.g.dart';
 
 @JsonSerializable()
 class Events {
-  const Events({
-    required this.uid,
-    required this.name,
-    required this.at,
-    this.storeId,
-    this.productId,
-    this.categoryId,
-    this.props,
-  });
+  const Events({required this.kind, required this.label, required this.at});
 
   factory Events.fromJson(Map<String, Object?> json) => _$EventsFromJson(json);
 
-  final String uid;
-  final String name;
-  final int at;
-  @JsonKey(name: 'store_id')
-  final int? storeId;
-  @JsonKey(name: 'product_id')
-  final int? productId;
-  @JsonKey(name: 'category_id')
-  final int? categoryId;
-  final Map<String, dynamic>? props;
+  final AgentPlaceEventKind kind;
+  final String label;
+  final String at;
 
   Map<String, Object?> toJson() => _$EventsToJson(this);
 }

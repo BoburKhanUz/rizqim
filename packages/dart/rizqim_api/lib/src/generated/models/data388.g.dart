@@ -7,23 +7,17 @@ part of 'data388.dart';
 // **************************************************************************
 
 Data388 _$Data388FromJson(Map<String, dynamic> json) => Data388(
-  persons: (json['persons'] as num).toInt(),
-  personsPerKg: json['persons_per_kg'] as String,
-  oshKg: json['osh_kg'] as String,
-  ingredients: (json['ingredients'] as List<dynamic>)
-      .map((e) => Ingredients7.fromJson(e as Map<String, dynamic>))
+  branchId: (json['branch_id'] as num).toInt(),
+  seesMoney: json['sees_money'] as bool,
+  writeoffs: (json['writeoffs'] as List<dynamic>)
+      .map((e) => Writeoffs2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  kazans: (json['kazans'] as List<dynamic>)
-      .map((e) => Kazans.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  kazanCapacityKg: json['kazan_capacity_kg'] as String,
+  nextCursor: json['next_cursor'] as String?,
 );
 
 Map<String, dynamic> _$Data388ToJson(Data388 instance) => <String, dynamic>{
-  'persons': instance.persons,
-  'persons_per_kg': instance.personsPerKg,
-  'osh_kg': instance.oshKg,
-  'ingredients': instance.ingredients,
-  'kazans': instance.kazans,
-  'kazan_capacity_kg': instance.kazanCapacityKg,
+  'branch_id': instance.branchId,
+  'sees_money': instance.seesMoney,
+  'writeoffs': instance.writeoffs,
+  'next_cursor': instance.nextCursor,
 };

@@ -7,11 +7,13 @@ part of 'data85.dart';
 // **************************************************************************
 
 Data85 _$Data85FromJson(Map<String, dynamic> json) => Data85(
-  notice: json['notice'] == null
-      ? null
-      : Notice.fromJson(json['notice'] as Map<String, dynamic>),
+  shift: Shift7.fromJson(json['shift'] as Map<String, dynamic>),
+  ingest: json['ingest'],
+  gps: json['gps'],
 );
 
 Map<String, dynamic> _$Data85ToJson(Data85 instance) => <String, dynamic>{
-  'notice': instance.notice,
+  'shift': instance.shift,
+  'ingest': instance.ingest,
+  'gps': instance.gps,
 };

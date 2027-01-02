@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data502.dart';
+import 'data520.dart';
 
 part 'put_v1_pos_orders_uuid_pickup_time_response.g.dart';
 
@@ -22,7 +22,7 @@ class PutV1PosOrdersUuidPickupTimeResponse {
 
   final bool success;
   final String message;
-  final Data502 data;
+  final Data520 data;
 
   Map<String, Object?> toJson() =>
       _$PutV1PosOrdersUuidPickupTimeResponseToJson(this);

@@ -4,18 +4,64 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'count3.dart';
+import 'warnings2.dart';
 
 part 'data347.g.dart';
 
 @JsonSerializable()
 class Data347 {
-  const Data347({required this.count});
+  const Data347({
+    required this.uuid,
+    required this.branchId,
+    required this.period,
+    required this.periodLabel,
+    required this.periodFrom,
+    required this.periodTo,
+    required this.status,
+    required this.statusLabel,
+    required this.grossTotal,
+    required this.payableTotal,
+    required this.paidTotal,
+    required this.linesCount,
+    required this.warnings,
+    required this.computedAt,
+    required this.closedAt,
+    required this.version,
+    required this.createdAt,
+  });
 
   factory Data347.fromJson(Map<String, Object?> json) =>
       _$Data347FromJson(json);
 
-  final Count3 count;
+  final String uuid;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final String period;
+  @JsonKey(name: 'period_label')
+  final String periodLabel;
+  @JsonKey(name: 'period_from')
+  final String periodFrom;
+  @JsonKey(name: 'period_to')
+  final String periodTo;
+  final String status;
+  @JsonKey(name: 'status_label')
+  final String statusLabel;
+  @JsonKey(name: 'gross_total')
+  final String grossTotal;
+  @JsonKey(name: 'payable_total')
+  final String payableTotal;
+  @JsonKey(name: 'paid_total')
+  final String paidTotal;
+  @JsonKey(name: 'lines_count')
+  final int linesCount;
+  final List<Warnings2> warnings;
+  @JsonKey(name: 'computed_at')
+  final String? computedAt;
+  @JsonKey(name: 'closed_at')
+  final String? closedAt;
+  final int version;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
 
   Map<String, Object?> toJson() => _$Data347ToJson(this);
 }

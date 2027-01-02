@@ -7,11 +7,17 @@ part of 'data552.dart';
 // **************************************************************************
 
 Data552 _$Data552FromJson(Map<String, dynamic> json) => Data552(
-  sendAt: json['send_at'] as String,
-  devices: (json['devices'] as num).toInt(),
+  payment: Payment13.fromJson(json['payment'] as Map<String, dynamic>),
+  bill: Bill8.fromJson(json['bill'] as Map<String, dynamic>),
+  order: Order19.fromJson(json['order'] as Map<String, dynamic>),
+  remainder: json['remainder'] == null
+      ? null
+      : Remainder.fromJson(json['remainder'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data552ToJson(Data552 instance) => <String, dynamic>{
-  'send_at': instance.sendAt,
-  'devices': instance.devices,
+  'payment': instance.payment,
+  'bill': instance.bill,
+  'order': instance.order,
+  'remainder': instance.remainder,
 };

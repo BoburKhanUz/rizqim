@@ -7,21 +7,29 @@ part of 'data492.dart';
 // **************************************************************************
 
 Data492 _$Data492FromJson(Map<String, dynamic> json) => Data492(
-  source: Source.fromJson(json['source'] as String),
-  target: Target.fromJson(json['target'] as Map<String, dynamic>),
-  itemId: (json['item_id'] as num).toInt(),
-  sourceClosed: json['source_closed'] as bool,
-  lostDiscount: json['lost_discount'] as String?,
-  lostWaived: (json['lost_waived'] as List<dynamic>)
-      .map((e) => LostWaived.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  id: (json['id'] as num).toInt(),
+  orderUuid: json['order_uuid'] as String,
+  state: OrderAlertState.fromJson(json['state'] as String),
+  ackedAt: json['acked_at'] as String?,
+  ackedBy: json['acked_by'] == null
+      ? null
+      : AckedBy.fromJson(json['acked_by'] as Map<String, dynamic>),
+  ackVia: json['ack_via'] == null
+      ? null
+      : OrderAlertAckVia.fromJson(json['ack_via'] as String),
+  ackReason: json['ack_reason'] == null
+      ? null
+      : OrderAlertAckReason.fromJson(json['ack_reason'] as String),
+  version: (json['version'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data492ToJson(Data492 instance) => <String, dynamic>{
-  'source': instance.source,
-  'target': instance.target,
-  'item_id': instance.itemId,
-  'source_closed': instance.sourceClosed,
-  'lost_discount': instance.lostDiscount,
-  'lost_waived': instance.lostWaived,
+  'id': instance.id,
+  'order_uuid': instance.orderUuid,
+  'state': instance.state,
+  'acked_at': instance.ackedAt,
+  'acked_by': instance.ackedBy,
+  'ack_via': instance.ackVia,
+  'ack_reason': instance.ackReason,
+  'version': instance.version,
 };

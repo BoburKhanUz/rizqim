@@ -7,49 +7,15 @@ part of 'data286.dart';
 // **************************************************************************
 
 Data286 _$Data286FromJson(Map<String, dynamic> json) => Data286(
-  uuid: json['uuid'] as String,
-  code: json['code'] as String,
-  kind: json['kind'] as String,
-  faceValue: json['face_value'] as String,
-  balance: json['balance'] as String,
-  currency: json['currency'] as String,
-  validFrom: json['valid_from'] as String,
-  validUntil: json['valid_until'] as String?,
-  status: json['status'] as String,
-  statusLabel: json['status_label'] as String,
-  branch: json['branch'] == null
-      ? null
-      : Branch12.fromJson(json['branch'] as Map<String, dynamic>),
-  sale: Sale3.fromJson(json['sale'] as Map<String, dynamic>),
-  buyer: Buyer3.fromJson(json['buyer'] as Map<String, dynamic>),
-  note: json['note'] as String?,
-  fiscal: Fiscal6.fromJson(json['fiscal'] as Map<String, dynamic>),
-  blocked: json['blocked'] == null
-      ? null
-      : Blocked4.fromJson(json['blocked'] as Map<String, dynamic>),
-  print: json['print'] == null
-      ? null
-      : Print3.fromJson(json['print'] as Map<String, dynamic>),
-  createdAt: json['created_at'] as String?,
+  settings: Settings4.fromJson(json['settings'] as Map<String, dynamic>),
+  merchants: (json['merchants'] as List<dynamic>)
+      .map((e) => Merchants2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  options: Options5.fromJson(json['options'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data286ToJson(Data286 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'code': instance.code,
-  'kind': instance.kind,
-  'face_value': instance.faceValue,
-  'balance': instance.balance,
-  'currency': instance.currency,
-  'valid_from': instance.validFrom,
-  'valid_until': instance.validUntil,
-  'status': instance.status,
-  'status_label': instance.statusLabel,
-  'branch': instance.branch,
-  'sale': instance.sale,
-  'buyer': instance.buyer,
-  'note': instance.note,
-  'fiscal': instance.fiscal,
-  'blocked': instance.blocked,
-  'print': instance.print,
-  'created_at': instance.createdAt,
+  'settings': instance.settings,
+  'merchants': instance.merchants,
+  'options': instance.options,
 };

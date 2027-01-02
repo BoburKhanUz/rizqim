@@ -7,23 +7,27 @@ part of 'data134.dart';
 // **************************************************************************
 
 Data134 _$Data134FromJson(Map<String, dynamic> json) => Data134(
-  id: (json['id'] as num).toInt(),
-  uuid: json['uuid'] as String,
-  productId: (json['product_id'] as num).toInt(),
-  productName: json['product_name'] as String?,
-  prices: (json['prices'] as List<dynamic>).map((e) => e as String).toList(),
-  isActive: json['is_active'] as bool,
-  slots: (json['slots'] as List<dynamic>)
-      .map((e) => Slots2.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  branchId: (json['branch_id'] as num).toInt(),
+  configured: json['configured'] as bool,
+  pickupMinLeadMinutes: (json['pickup_min_lead_minutes'] as num).toInt(),
+  pickupSlotMinutes: (json['pickup_slot_minutes'] as num).toInt(),
+  pickupMaxDaysAhead: (json['pickup_max_days_ahead'] as num).toInt(),
+  pickupPrepMinutes: (json['pickup_prep_minutes'] as num).toInt(),
+  roundTheClock: json['round_the_clock'] as bool,
+  openingHours: OpeningHours.fromJson(
+    json['opening_hours'] as Map<String, dynamic>,
+  ),
+  updatedAt: json['updated_at'] as String?,
 );
 
 Map<String, dynamic> _$Data134ToJson(Data134 instance) => <String, dynamic>{
-  'id': instance.id,
-  'uuid': instance.uuid,
-  'product_id': instance.productId,
-  'product_name': instance.productName,
-  'prices': instance.prices,
-  'is_active': instance.isActive,
-  'slots': instance.slots,
+  'branch_id': instance.branchId,
+  'configured': instance.configured,
+  'pickup_min_lead_minutes': instance.pickupMinLeadMinutes,
+  'pickup_slot_minutes': instance.pickupSlotMinutes,
+  'pickup_max_days_ahead': instance.pickupMaxDaysAhead,
+  'pickup_prep_minutes': instance.pickupPrepMinutes,
+  'round_the_clock': instance.roundTheClock,
+  'opening_hours': instance.openingHours,
+  'updated_at': instance.updatedAt,
 };

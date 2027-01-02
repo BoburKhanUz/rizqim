@@ -4,53 +4,33 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'event11.dart';
-import 'guests4.dart';
-import 'lines56.dart';
-import 'orders4.dart';
-import 'advances3.dart';
-import 'settlement5.dart';
-import 'warnings19.dart';
+import 'packages2.dart';
+import 'extras3.dart';
+import 'halls6.dart';
+import 'settings8.dart';
+import 'event_types2.dart';
 
 part 'data405.g.dart';
 
 @JsonSerializable()
 class Data405 {
   const Data405({
-    required this.event,
-    required this.guests,
-    required this.lines,
-    required this.packageTotal,
-    required this.hallTotal,
-    required this.extrasTotal,
-    required this.orders,
-    required this.total,
-    required this.advances,
-    required this.due,
-    required this.excess,
-    required this.settlement,
-    required this.warnings,
+    required this.packages,
+    required this.extras,
+    required this.halls,
+    required this.settings,
+    required this.eventTypes,
   });
 
   factory Data405.fromJson(Map<String, Object?> json) =>
       _$Data405FromJson(json);
 
-  final Event11 event;
-  final Guests4 guests;
-  final List<Lines56> lines;
-  @JsonKey(name: 'package_total')
-  final String packageTotal;
-  @JsonKey(name: 'hall_total')
-  final String hallTotal;
-  @JsonKey(name: 'extras_total')
-  final String extrasTotal;
-  final Orders4 orders;
-  final String total;
-  final Advances3 advances;
-  final String due;
-  final String excess;
-  final Settlement5? settlement;
-  final List<Warnings19> warnings;
+  final List<Packages2> packages;
+  final List<Extras3> extras;
+  final List<Halls6> halls;
+  final Settings8 settings;
+  @JsonKey(name: 'event_types')
+  final List<EventTypes2> eventTypes;
 
   Map<String, Object?> toJson() => _$Data405ToJson(this);
 }

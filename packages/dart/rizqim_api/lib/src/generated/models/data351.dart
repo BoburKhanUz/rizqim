@@ -4,27 +4,71 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'count7.dart';
-import 'lines28.dart';
-import 'after_count.dart';
+import 'warnings6.dart';
+import 'lines21.dart';
+import 'open_shifts4.dart';
 
 part 'data351.g.dart';
 
 @JsonSerializable()
 class Data351 {
   const Data351({
-    required this.count,
+    required this.uuid,
+    required this.branchId,
+    required this.period,
+    required this.periodLabel,
+    required this.periodFrom,
+    required this.periodTo,
+    required this.status,
+    required this.statusLabel,
+    required this.grossTotal,
+    required this.payableTotal,
+    required this.paidTotal,
+    required this.linesCount,
+    required this.warnings,
+    required this.computedAt,
+    required this.closedAt,
+    required this.version,
+    required this.createdAt,
     required this.lines,
-    required this.afterCount,
+    required this.openShifts,
   });
 
   factory Data351.fromJson(Map<String, Object?> json) =>
       _$Data351FromJson(json);
 
-  final Count7 count;
-  final List<Lines28> lines;
-  @JsonKey(name: 'after_count')
-  final AfterCount afterCount;
+  final String uuid;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final String period;
+  @JsonKey(name: 'period_label')
+  final String periodLabel;
+  @JsonKey(name: 'period_from')
+  final String periodFrom;
+  @JsonKey(name: 'period_to')
+  final String periodTo;
+  final String status;
+  @JsonKey(name: 'status_label')
+  final String statusLabel;
+  @JsonKey(name: 'gross_total')
+  final String grossTotal;
+  @JsonKey(name: 'payable_total')
+  final String payableTotal;
+  @JsonKey(name: 'paid_total')
+  final String paidTotal;
+  @JsonKey(name: 'lines_count')
+  final int linesCount;
+  final List<Warnings6> warnings;
+  @JsonKey(name: 'computed_at')
+  final String? computedAt;
+  @JsonKey(name: 'closed_at')
+  final String? closedAt;
+  final int version;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
+  final List<Lines21> lines;
+  @JsonKey(name: 'open_shifts')
+  final List<OpenShifts4> openShifts;
 
   Map<String, Object?> toJson() => _$Data351ToJson(this);
 }

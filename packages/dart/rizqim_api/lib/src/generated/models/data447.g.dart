@@ -7,13 +7,19 @@ part of 'data447.dart';
 // **************************************************************************
 
 Data447 _$Data447FromJson(Map<String, dynamic> json) => Data447(
-  accounts: (json['accounts'] as List<dynamic>)
-      .map((e) => Accounts2.fromJson(e as Map<String, dynamic>))
+  text: json['text'] as String,
+  lines: (json['lines'] as List<dynamic>)
+      .map((e) => Lines65.fromJson(e as Map<String, dynamic>))
       .toList(),
-  meta: Meta7.fromJson(json['meta'] as Map<String, dynamic>),
+  roomFee: json['room_fee'] == null
+      ? null
+      : RoomFee4.fromJson(json['room_fee'] as Map<String, dynamic>),
+  channels: Channels4.fromJson(json['channels'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data447ToJson(Data447 instance) => <String, dynamic>{
-  'accounts': instance.accounts,
-  'meta': instance.meta,
+  'text': instance.text,
+  'lines': instance.lines,
+  'room_fee': instance.roomFee,
+  'channels': instance.channels,
 };

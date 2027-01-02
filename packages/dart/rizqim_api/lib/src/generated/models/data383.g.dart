@@ -7,15 +7,11 @@ part of 'data383.dart';
 // **************************************************************************
 
 Data383 _$Data383FromJson(Map<String, dynamic> json) => Data383(
-  token: json['token'] as String,
-  permission: json['permission'] as String,
-  expiresAt: json['expires_at'] as String,
-  approvedBy: ApprovedBy6.fromJson(json['approved_by'] as Map<String, dynamic>),
+  replayed: json['replayed'] as bool,
+  receipt: Receipt2.fromJson(json['receipt'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data383ToJson(Data383 instance) => <String, dynamic>{
-  'token': instance.token,
-  'permission': instance.permission,
-  'expires_at': instance.expiresAt,
-  'approved_by': instance.approvedBy,
+  'replayed': instance.replayed,
+  'receipt': instance.receipt,
 };

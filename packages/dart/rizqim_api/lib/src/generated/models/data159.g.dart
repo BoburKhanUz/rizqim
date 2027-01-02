@@ -7,19 +7,33 @@ part of 'data159.dart';
 // **************************************************************************
 
 Data159 _$Data159FromJson(Map<String, dynamic> json) => Data159(
-  mode: Mode2.fromJson(json['mode'] as String),
-  chosen: json['chosen'] == null
-      ? null
-      : Chosen.fromJson(json['chosen'] as String?),
-  minOrderAmount: json['min_order_amount'] as String,
-  branches: (json['branches'] as List<dynamic>)
-      .map((e) => Branches4.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  id: (json['id'] as num).toInt(),
+  uuid: json['uuid'] as String,
+  name: json['name'] as String,
+  baseUnit: json['base_unit'] as String?,
+  kind: json['kind'] as String,
+  supplierNote: json['supplier_note'] as String?,
+  archived: json['archived'] as bool,
+  price: json['price'] as String?,
+  priceSince: json['price_since'] as String?,
+  priceMissing: json['price_missing'] as bool,
+  hasRecipe: json['has_recipe'] as bool,
+  usedIn: (json['used_in'] as num).toInt(),
+  locked: json['locked'] as bool,
 );
 
 Map<String, dynamic> _$Data159ToJson(Data159 instance) => <String, dynamic>{
-  'mode': instance.mode,
-  'chosen': instance.chosen,
-  'min_order_amount': instance.minOrderAmount,
-  'branches': instance.branches,
+  'id': instance.id,
+  'uuid': instance.uuid,
+  'name': instance.name,
+  'base_unit': instance.baseUnit,
+  'kind': instance.kind,
+  'supplier_note': instance.supplierNote,
+  'archived': instance.archived,
+  'price': instance.price,
+  'price_since': instance.priceSince,
+  'price_missing': instance.priceMissing,
+  'has_recipe': instance.hasRecipe,
+  'used_in': instance.usedIn,
+  'locked': instance.locked,
 };

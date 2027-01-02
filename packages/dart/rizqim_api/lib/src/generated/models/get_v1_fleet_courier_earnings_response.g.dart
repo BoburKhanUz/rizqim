@@ -11,7 +11,7 @@ GetV1FleetCourierEarningsResponse _$GetV1FleetCourierEarningsResponseFromJson(
 ) => GetV1FleetCourierEarningsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data64.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data82.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1FleetCourierEarningsResponseToJson(

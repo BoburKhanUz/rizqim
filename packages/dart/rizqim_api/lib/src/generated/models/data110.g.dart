@@ -8,42 +8,34 @@ part of 'data110.dart';
 
 Data110 _$Data110FromJson(Map<String, dynamic> json) => Data110(
   id: (json['id'] as num).toInt(),
-  name: json['name'] as String,
-  phone: json['phone'] as String?,
-  address: json['address'] as String?,
-  regionId: (json['region_id'] as num?)?.toInt(),
-  districtId: (json['district_id'] as num?)?.toInt(),
-  latitude: json['latitude'] as num?,
-  longitude: json['longitude'] as num?,
-  radiusKm: json['radius_km'] as num,
-  status: json['status'] as String,
-  isActive: json['is_active'] as bool,
-  workingHours: WorkingHours2.fromJson(
-    json['working_hours'] as Map<String, dynamic>,
-  ),
-  isOpenNow: json['is_open_now'] as bool,
-  createdAt: json['created_at'] as String?,
-  updatedAt: json['updated_at'] as String?,
-  pause: json['pause'] == null
+  action: json['action'] as String,
+  actor: json['actor'] == null
       ? null
-      : Pause2.fromJson(json['pause'] as Map<String, dynamic>),
+      : Actor.fromJson(json['actor'] as Map<String, dynamic>),
+  device: json['device'] == null
+      ? null
+      : Device11.fromJson(json['device'] as Map<String, dynamic>),
+  subjectType: json['subject_type'] as String?,
+  subjectId: (json['subject_id'] as num?)?.toInt(),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  before: json['before'] as Map<String, dynamic>?,
+  after: json['after'] as Map<String, dynamic>?,
+  meta: json['meta'] as Map<String, dynamic>?,
+  ip: json['ip'] as String?,
+  createdAt: json['created_at'] as String,
 );
 
 Map<String, dynamic> _$Data110ToJson(Data110 instance) => <String, dynamic>{
   'id': instance.id,
-  'name': instance.name,
-  'phone': instance.phone,
-  'address': instance.address,
-  'region_id': instance.regionId,
-  'district_id': instance.districtId,
-  'latitude': instance.latitude,
-  'longitude': instance.longitude,
-  'radius_km': instance.radiusKm,
-  'status': instance.status,
-  'is_active': instance.isActive,
-  'working_hours': instance.workingHours,
-  'is_open_now': instance.isOpenNow,
+  'action': instance.action,
+  'actor': instance.actor,
+  'device': instance.device,
+  'subject_type': instance.subjectType,
+  'subject_id': instance.subjectId,
+  'branch_id': instance.branchId,
+  'before': instance.before,
+  'after': instance.after,
+  'meta': instance.meta,
+  'ip': instance.ip,
   'created_at': instance.createdAt,
-  'updated_at': instance.updatedAt,
-  'pause': instance.pause,
 };

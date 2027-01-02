@@ -5,7 +5,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'fees.dart';
-import 'places.dart';
+import 'places3.dart';
 import 'guest_items.dart';
 import 'limits4.dart';
 
@@ -39,7 +39,7 @@ class Offline3 {
   @JsonKey(name: 'service_charge_locked')
   final bool serviceChargeLocked;
   final List<Fees> fees;
-  final List<Places> places;
+  final List<Places3> places;
   @JsonKey(name: 'guest_items')
   final List<GuestItems> guestItems;
   final Limits4 limits;

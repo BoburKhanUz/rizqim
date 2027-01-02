@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data23.dart';
+import 'data41.dart';
 
 part 'get_v1_courier_me_response.g.dart';
 
@@ -21,7 +21,7 @@ class GetV1CourierMeResponse {
 
   final bool success;
   final String message;
-  final Data23 data;
+  final Data41 data;
 
   Map<String, Object?> toJson() => _$GetV1CourierMeResponseToJson(this);
 }

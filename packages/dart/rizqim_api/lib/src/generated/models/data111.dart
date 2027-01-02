@@ -4,27 +4,31 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'business_day.dart';
-import 'days4.dart';
+import 'data110.dart';
 
 part 'data111.g.dart';
 
 @JsonSerializable()
 class Data111 {
   const Data111({
-    required this.branchId,
-    required this.businessDay,
-    required this.days,
+    required this.data,
+    required this.currentPage,
+    required this.lastPage,
+    required this.perPage,
+    required this.total,
   });
 
   factory Data111.fromJson(Map<String, Object?> json) =>
       _$Data111FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'business_day')
-  final BusinessDay businessDay;
-  final List<Days4> days;
+  final List<Data110> data;
+  @JsonKey(name: 'current_page')
+  final int currentPage;
+  @JsonKey(name: 'last_page')
+  final int lastPage;
+  @JsonKey(name: 'per_page')
+  final int perPage;
+  final int total;
 
   Map<String, Object?> toJson() => _$Data111ToJson(this);
 }

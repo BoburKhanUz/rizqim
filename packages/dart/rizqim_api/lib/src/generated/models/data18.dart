@@ -4,24 +4,21 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'deliveries.dart';
+import 'go.dart';
+import 'done_today.dart';
 
 part 'data18.g.dart';
 
 @JsonSerializable()
 class Data18 {
-  const Data18({
-    required this.deliveries,
-    required this.rev,
-    required this.nextCursor,
-  });
+  const Data18({required this.date, required this.go, required this.doneToday});
 
   factory Data18.fromJson(Map<String, Object?> json) => _$Data18FromJson(json);
 
-  final List<Deliveries> deliveries;
-  final String? rev;
-  @JsonKey(name: 'next_cursor')
-  final String? nextCursor;
+  final String date;
+  final List<Go> go;
+  @JsonKey(name: 'done_today')
+  final List<DoneToday> doneToday;
 
   Map<String, Object?> toJson() => _$Data18ToJson(this);
 }

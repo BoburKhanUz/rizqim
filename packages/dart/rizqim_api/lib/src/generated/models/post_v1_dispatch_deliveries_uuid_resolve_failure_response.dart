@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data51.dart';
+import 'data69.dart';
 
 part 'post_v1_dispatch_deliveries_uuid_resolve_failure_response.g.dart';
 
@@ -22,7 +22,7 @@ class PostV1DispatchDeliveriesUuidResolveFailureResponse {
 
   final bool success;
   final String message;
-  final Data51 data;
+  final Data69 data;
 
   Map<String, Object?> toJson() =>
       _$PostV1DispatchDeliveriesUuidResolveFailureResponseToJson(this);

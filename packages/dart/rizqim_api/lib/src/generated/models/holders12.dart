@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'staff30.dart';
+import 'staff40.dart';
 
 part 'holders12.g.dart';
 
@@ -20,7 +20,7 @@ class Holders12 {
       _$Holders12FromJson(json);
 
   final String mode;
-  final Staff30? staff;
+  final Staff40? staff;
   final String amount;
 
   Map<String, Object?> toJson() => _$Holders12ToJson(this);

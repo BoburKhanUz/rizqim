@@ -4,33 +4,51 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'packages2.dart';
-import 'extras3.dart';
-import 'halls6.dart';
-import 'settings8.dart';
-import 'event_types2.dart';
+import 'ingredients6.dart';
+import 'dishes5.dart';
 
 part 'data387.g.dart';
 
 @JsonSerializable()
 class Data387 {
   const Data387({
-    required this.packages,
-    required this.extras,
-    required this.halls,
-    required this.settings,
-    required this.eventTypes,
+    required this.branchId,
+    required this.seesMoney,
+    required this.from,
+    required this.to,
+    required this.ingredients,
+    required this.dishes,
+    this.ingredientsAmount,
+    this.ingredientsAmountPartial,
+    this.dishesAmount,
+    this.dishesAmountPartial,
+    this.unsoldAmount,
+    this.unsoldAmountPartial,
   });
 
   factory Data387.fromJson(Map<String, Object?> json) =>
       _$Data387FromJson(json);
 
-  final List<Packages2> packages;
-  final List<Extras3> extras;
-  final List<Halls6> halls;
-  final Settings8 settings;
-  @JsonKey(name: 'event_types')
-  final List<EventTypes2> eventTypes;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'sees_money')
+  final bool seesMoney;
+  final String from;
+  final String to;
+  final List<Ingredients6> ingredients;
+  final List<Dishes5> dishes;
+  @JsonKey(name: 'ingredients_amount')
+  final String? ingredientsAmount;
+  @JsonKey(name: 'ingredients_amount_partial')
+  final bool? ingredientsAmountPartial;
+  @JsonKey(name: 'dishes_amount')
+  final String? dishesAmount;
+  @JsonKey(name: 'dishes_amount_partial')
+  final bool? dishesAmountPartial;
+  @JsonKey(name: 'unsold_amount')
+  final String? unsoldAmount;
+  @JsonKey(name: 'unsold_amount_partial')
+  final bool? unsoldAmountPartial;
 
   Map<String, Object?> toJson() => _$Data387ToJson(this);
 }

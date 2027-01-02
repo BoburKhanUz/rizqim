@@ -11,7 +11,7 @@ _$PutV1OwnerCostingRecipesTargetIdResponseFromJson(Map<String, dynamic> json) =>
     PutV1OwnerCostingRecipesTargetIdResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data151.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data169.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$PutV1OwnerCostingRecipesTargetIdResponseToJson(

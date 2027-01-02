@@ -13,7 +13,7 @@ GetV1OwnerStockImportsOpenResponse _$GetV1OwnerStockImportsOpenResponseFromJson(
   message: json['message'] as String,
   data: json['data'] == null
       ? null
-      : Data355.fromJson(json['data'] as Map<String, dynamic>),
+      : Data373.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OwnerStockImportsOpenResponseToJson(

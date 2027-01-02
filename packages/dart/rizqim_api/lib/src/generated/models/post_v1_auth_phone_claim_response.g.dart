@@ -11,7 +11,7 @@ PostV1AuthPhoneClaimResponse _$PostV1AuthPhoneClaimResponseFromJson(
 ) => PostV1AuthPhoneClaimResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data8.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data26.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1AuthPhoneClaimResponseToJson(

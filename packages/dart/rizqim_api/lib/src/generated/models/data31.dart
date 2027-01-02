@@ -4,48 +4,44 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'user6.dart';
+import 'store.dart';
+import 'start.dart';
+import 'deletion5.dart';
+import 'device8.dart';
 
 part 'data31.g.dart';
 
 @JsonSerializable()
 class Data31 {
   const Data31({
-    required this.uuid,
-    required this.type,
-    required this.name,
-    required this.platform,
-    required this.appVersion,
-    required this.storeId,
-    required this.branchId,
+    required this.token,
     required this.user,
-    required this.hasPushToken,
-    required this.lastSeenAt,
-    required this.revokedAt,
-    required this.createdAt,
+    required this.store,
+    required this.smsVerificationRequired,
+    required this.start,
+    this.deletion,
+    this.tokenExpiresAt,
+    this.refreshToken,
+    this.refreshTokenExpiresAt,
+    this.device,
   });
 
   factory Data31.fromJson(Map<String, Object?> json) => _$Data31FromJson(json);
 
-  final String uuid;
-  final String type;
-  final String name;
-  final String? platform;
-  @JsonKey(name: 'app_version')
-  final String? appVersion;
-  @JsonKey(name: 'store_id')
-  final int? storeId;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final User6? user;
-  @JsonKey(name: 'has_push_token')
-  final bool hasPushToken;
-  @JsonKey(name: 'last_seen_at')
-  final String? lastSeenAt;
-  @JsonKey(name: 'revoked_at')
-  final String? revokedAt;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  final String token;
+  final dynamic user;
+  final Store? store;
+  @JsonKey(name: 'sms_verification_required')
+  final bool smsVerificationRequired;
+  final Start start;
+  final Deletion5? deletion;
+  @JsonKey(name: 'token_expires_at')
+  final String? tokenExpiresAt;
+  @JsonKey(name: 'refresh_token')
+  final String? refreshToken;
+  @JsonKey(name: 'refresh_token_expires_at')
+  final String? refreshTokenExpiresAt;
+  final Device8? device;
 
   Map<String, Object?> toJson() => _$Data31ToJson(this);
 }

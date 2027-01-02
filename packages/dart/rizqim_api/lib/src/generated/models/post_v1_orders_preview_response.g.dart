@@ -11,7 +11,7 @@ PostV1OrdersPreviewResponse _$PostV1OrdersPreviewResponseFromJson(
 ) => PostV1OrdersPreviewResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data88.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data106.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1OrdersPreviewResponseToJson(

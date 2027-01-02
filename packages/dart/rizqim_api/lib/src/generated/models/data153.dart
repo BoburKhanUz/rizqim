@@ -4,18 +4,35 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'targets.dart';
+import 'slots3.dart';
 
 part 'data153.g.dart';
 
 @JsonSerializable()
 class Data153 {
-  const Data153({required this.targets});
+  const Data153({
+    required this.id,
+    required this.uuid,
+    required this.productId,
+    required this.productName,
+    required this.prices,
+    required this.isActive,
+    required this.slots,
+  });
 
   factory Data153.fromJson(Map<String, Object?> json) =>
       _$Data153FromJson(json);
 
-  final List<Targets> targets;
+  final int id;
+  final String uuid;
+  @JsonKey(name: 'product_id')
+  final int productId;
+  @JsonKey(name: 'product_name')
+  final String? productName;
+  final List<String> prices;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  final List<Slots3> slots;
 
   Map<String, Object?> toJson() => _$Data153ToJson(this);
 }

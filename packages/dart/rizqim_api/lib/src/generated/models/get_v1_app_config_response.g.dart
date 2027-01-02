@@ -11,7 +11,7 @@ GetV1AppConfigResponse _$GetV1AppConfigResponseFromJson(
 ) => GetV1AppConfigResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data2.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data20.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1AppConfigResponseToJson(

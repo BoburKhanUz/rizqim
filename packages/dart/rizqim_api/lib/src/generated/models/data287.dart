@@ -4,64 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'branch13.dart';
-import 'sale4.dart';
-import 'buyer4.dart';
-import 'fiscal7.dart';
-import 'blocked5.dart';
-import 'print4.dart';
+import 'items24.dart';
 
 part 'data287.g.dart';
 
 @JsonSerializable()
 class Data287 {
-  const Data287({
-    required this.uuid,
-    required this.code,
-    required this.kind,
-    required this.faceValue,
-    required this.balance,
-    required this.currency,
-    required this.validFrom,
-    required this.validUntil,
-    required this.status,
-    required this.statusLabel,
-    required this.branch,
-    required this.sale,
-    required this.buyer,
-    required this.note,
-    required this.fiscal,
-    required this.blocked,
-    required this.print,
-    required this.createdAt,
-  });
+  const Data287({required this.items, required this.total});
 
   factory Data287.fromJson(Map<String, Object?> json) =>
       _$Data287FromJson(json);
 
-  final String uuid;
-  final String code;
-  final String kind;
-  @JsonKey(name: 'face_value')
-  final String faceValue;
-  final String balance;
-  final String currency;
-  @JsonKey(name: 'valid_from')
-  final String validFrom;
-  @JsonKey(name: 'valid_until')
-  final String? validUntil;
-  final String status;
-  @JsonKey(name: 'status_label')
-  final String statusLabel;
-  final Branch13? branch;
-  final Sale4 sale;
-  final Buyer4 buyer;
-  final String? note;
-  final Fiscal7 fiscal;
-  final Blocked5? blocked;
-  final Print4? print;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  final List<Items24> items;
+  final String total;
 
   Map<String, Object?> toJson() => _$Data287ToJson(this);
 }

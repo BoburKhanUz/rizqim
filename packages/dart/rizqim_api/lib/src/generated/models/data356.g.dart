@@ -7,41 +7,31 @@ part of 'data356.dart';
 // **************************************************************************
 
 Data356 _$Data356FromJson(Map<String, dynamic> json) => Data356(
-  id: (json['id'] as num).toInt(),
-  status: MenuImportStatus.fromJson(json['status'] as String),
+  uuid: json['uuid'] as String,
   branchId: (json['branch_id'] as num).toInt(),
-  createdAt: json['created_at'] as String,
-  seesMoney: json['sees_money'] as bool,
-  photos: (json['photos'] as List<dynamic>)
-      .map((e) => Photos9.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  paper: Paper3.fromJson(json['paper'] as Map<String, dynamic>),
-  total: json['total'] as String,
-  sameAs: json['same_as'] == null
-      ? null
-      : SameAs3.fromJson(json['same_as'] as Map<String, dynamic>),
-  lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines33.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  linesMax: (json['lines_max'] as num).toInt(),
-  linesCut: (json['lines_cut'] as num).toInt(),
-  result: json['result'] == null
-      ? null
-      : Result9.fromJson(json['result'] as Map<String, dynamic>),
+  userId: (json['user_id'] as num).toInt(),
+  userName: json['user_name'] as String?,
+  businessDate: json['business_date'] as String,
+  clockInAt: json['clock_in_at'] as String,
+  clockOutAt: json['clock_out_at'] as String?,
+  abandoned: json['abandoned'] as bool,
+  open: json['open'] as bool,
+  minutes: (json['minutes'] as num).toInt(),
+  source: json['source'] as String,
+  note: json['note'] as String?,
 );
 
 Map<String, dynamic> _$Data356ToJson(Data356 instance) => <String, dynamic>{
-  'id': instance.id,
-  'status': instance.status,
+  'uuid': instance.uuid,
   'branch_id': instance.branchId,
-  'created_at': instance.createdAt,
-  'sees_money': instance.seesMoney,
-  'photos': instance.photos,
-  'paper': instance.paper,
-  'total': instance.total,
-  'same_as': instance.sameAs,
-  'lines': instance.lines,
-  'lines_max': instance.linesMax,
-  'lines_cut': instance.linesCut,
-  'result': instance.result,
+  'user_id': instance.userId,
+  'user_name': instance.userName,
+  'business_date': instance.businessDate,
+  'clock_in_at': instance.clockInAt,
+  'clock_out_at': instance.clockOutAt,
+  'abandoned': instance.abandoned,
+  'open': instance.open,
+  'minutes': instance.minutes,
+  'source': instance.source,
+  'note': instance.note,
 };

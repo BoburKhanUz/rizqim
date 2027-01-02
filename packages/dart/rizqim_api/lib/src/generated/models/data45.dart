@@ -4,17 +4,24 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'shift4.dart';
+import 'results.dart';
 
 part 'data45.g.dart';
 
 @JsonSerializable()
 class Data45 {
-  const Data45({required this.shift});
+  const Data45({
+    required this.results,
+    required this.rev,
+    required this.serverTime,
+  });
 
   factory Data45.fromJson(Map<String, Object?> json) => _$Data45FromJson(json);
 
-  final Shift4 shift;
+  final List<Results> results;
+  final String rev;
+  @JsonKey(name: 'server_time')
+  final String serverTime;
 
   Map<String, Object?> toJson() => _$Data45ToJson(this);
 }

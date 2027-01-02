@@ -11,7 +11,7 @@ PostV1AreaDemandResponse _$PostV1AreaDemandResponseFromJson(
 ) => PostV1AreaDemandResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data4.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data22.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1AreaDemandResponseToJson(

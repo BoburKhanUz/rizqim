@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'staff14.dart';
+import 'staff24.dart';
 import 'holders5.dart';
 import 'recorded_by5.dart';
 import 'corrections6.dart';
@@ -42,7 +42,7 @@ class Tips4 {
   @JsonKey(name: 'original_amount')
   final String originalAmount;
   final String mode;
-  final Staff14? staff;
+  final Staff24? staff;
   final List<Holders5> holders;
   @JsonKey(name: 'business_date')
   final String businessDate;

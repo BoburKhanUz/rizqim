@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 
 import 'broadcast/broadcast_api.dart';
 import 'addresses/addresses_api.dart';
+import 'rizqim_agent/rizqim_agent_api.dart';
 import 'analytics/analytics_api.dart';
 import 'customer_app/customer_app_api.dart';
 import 'stores/stores_api.dart';
@@ -125,6 +126,7 @@ class RizqimApi {
 
   BroadcastApi? _broadcast;
   AddressesApi? _addresses;
+  RizqimAgentApi? _rizqimAgent;
   AnalyticsApi? _analytics;
   CustomerAppApi? _customerApp;
   StoresApi? _stores;
@@ -229,6 +231,9 @@ class RizqimApi {
 
   AddressesApi get addresses =>
       _addresses ??= AddressesApi(_dio, baseUrl: _baseUrl);
+
+  RizqimAgentApi get rizqimAgent =>
+      _rizqimAgent ??= RizqimAgentApi(_dio, baseUrl: _baseUrl);
 
   AnalyticsApi get analytics =>
       _analytics ??= AnalyticsApi(_dio, baseUrl: _baseUrl);

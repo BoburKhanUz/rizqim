@@ -15,7 +15,7 @@ Tips10 _$Tips10FromJson(Map<String, dynamic> json) => Tips10(
   mode: json['mode'] as String,
   staff: json['staff'] == null
       ? null
-      : Staff25.fromJson(json['staff'] as Map<String, dynamic>),
+      : Staff35.fromJson(json['staff'] as Map<String, dynamic>),
   holders: (json['holders'] as List<dynamic>)
       .map((e) => Holders10.fromJson(e as Map<String, dynamic>))
       .toList(),

@@ -6,10 +6,16 @@ part of 'staff32.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Staff32 _$Staff32FromJson(Map<String, dynamic> json) =>
-    Staff32(id: (json['id'] as num).toInt(), name: json['name'] as String?);
+Staff32 _$Staff32FromJson(Map<String, dynamic> json) => Staff32(
+  id: (json['id'] as num).toInt(),
+  name: json['name'] as String,
+  role: json['role'] as String,
+  photoUrl: json['photo_url'] as String?,
+);
 
 Map<String, dynamic> _$Staff32ToJson(Staff32 instance) => <String, dynamic>{
   'id': instance.id,
   'name': instance.name,
+  'role': instance.role,
+  'photo_url': instance.photoUrl,
 };

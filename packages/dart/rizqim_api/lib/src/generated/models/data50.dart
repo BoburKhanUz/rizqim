@@ -4,23 +4,31 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'delivery_state.dart';
+import 'sync_key.dart';
+import 'device10.dart';
+import 'store2.dart';
+import 'branch3.dart';
 
 part 'data50.g.dart';
 
 @JsonSerializable()
 class Data50 {
   const Data50({
-    required this.uuid,
-    required this.state,
-    required this.version,
+    required this.token,
+    required this.syncKey,
+    required this.device,
+    required this.store,
+    required this.branch,
   });
 
   factory Data50.fromJson(Map<String, Object?> json) => _$Data50FromJson(json);
 
-  final String uuid;
-  final DeliveryState state;
-  final int version;
+  final String token;
+  @JsonKey(name: 'sync_key')
+  final SyncKey? syncKey;
+  final Device10 device;
+  final Store2? store;
+  final Branch3? branch;
 
   Map<String, Object?> toJson() => _$Data50ToJson(this);
 }

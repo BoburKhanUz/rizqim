@@ -4,36 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'channel.dart';
+
 part 'data28.g.dart';
 
 @JsonSerializable()
 class Data28 {
-  const Data28({
-    required this.id,
-    required this.name,
-    required this.phone,
-    required this.telegramUsername,
-    required this.role,
-    required this.branchId,
-    required this.courierType,
-  });
+  const Data28({required this.code, this.channel, this.botUrl});
 
   factory Data28.fromJson(Map<String, Object?> json) => _$Data28FromJson(json);
 
-  final int id;
-  final String name;
-  final String? phone;
-  @JsonKey(name: 'telegram_username')
-  final String? telegramUsername;
-
-  /// Their role in this store: courier, manager or owner (the label in `name` is for reading)
-  final String role;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-
-  /// P1-24: the restaurant's own courier or the Rizqim fleet
-  @JsonKey(name: 'courier_type')
-  final String courierType;
+  final String? code;
+  final Channel? channel;
+  @JsonKey(name: 'bot_url')
+  final String? botUrl;
 
   Map<String, Object?> toJson() => _$Data28ToJson(this);
 }

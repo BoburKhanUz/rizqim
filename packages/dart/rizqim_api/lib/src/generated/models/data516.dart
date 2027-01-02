@@ -4,18 +4,29 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'qr6.dart';
+import 'lost.dart';
+import 'discount.dart';
 
 part 'data516.g.dart';
 
 @JsonSerializable()
 class Data516 {
-  const Data516({required this.qr});
+  const Data516({
+    required this.totalBefore,
+    required this.totalAfter,
+    required this.lost,
+    required this.discount,
+  });
 
   factory Data516.fromJson(Map<String, Object?> json) =>
       _$Data516FromJson(json);
 
-  final Qr6 qr;
+  @JsonKey(name: 'total_before')
+  final String totalBefore;
+  @JsonKey(name: 'total_after')
+  final String totalAfter;
+  final Lost lost;
+  final Discount discount;
 
   Map<String, Object?> toJson() => _$Data516ToJson(this);
 }

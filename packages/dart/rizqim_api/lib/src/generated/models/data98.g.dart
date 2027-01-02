@@ -7,15 +7,13 @@ part of 'data98.dart';
 // **************************************************************************
 
 Data98 _$Data98FromJson(Map<String, dynamic> json) => Data98(
-  branchId: (json['branch_id'] as num).toInt(),
-  modules: Modules.fromJson(json['modules'] as Map<String, dynamic>),
-  plans: (json['plans'] as List<dynamic>)
-      .map((e) => e as List<dynamic>)
+  subscriptions: (json['subscriptions'] as List<dynamic>)
+      .map((e) => Subscriptions2.fromJson(e as Map<String, dynamic>))
       .toList(),
+  awayUntil: json['away_until'] as String?,
 );
 
 Map<String, dynamic> _$Data98ToJson(Data98 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'modules': instance.modules,
-  'plans': instance.plans,
+  'subscriptions': instance.subscriptions,
+  'away_until': instance.awayUntil,
 };

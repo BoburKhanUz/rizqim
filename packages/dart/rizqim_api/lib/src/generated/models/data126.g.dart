@@ -7,19 +7,21 @@ part of 'data126.dart';
 // **************************************************************************
 
 Data126 _$Data126FromJson(Map<String, dynamic> json) => Data126(
-  branchId: (json['branch_id'] as num).toInt(),
-  status: BranchStatus.fromJson(json['status'] as String),
-  isOpenNow: json['is_open_now'] as bool,
-  pause: json['pause'] == null
-      ? null
-      : Pause5.fromJson(json['pause'] as Map<String, dynamic>),
-  serverTime: json['server_time'] as String,
+  productId: (json['product_id'] as num).toInt(),
+  name: json['name'] as String,
+  description: json['description'] as String?,
+  imageUrl: json['image_url'] as String?,
+  batchTracked: json['batch_tracked'] as bool,
+  variants: (json['variants'] as List<dynamic>)
+      .map((e) => Variants.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data126ToJson(Data126 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'status': instance.status,
-  'is_open_now': instance.isOpenNow,
-  'pause': instance.pause,
-  'server_time': instance.serverTime,
+  'product_id': instance.productId,
+  'name': instance.name,
+  'description': instance.description,
+  'image_url': instance.imageUrl,
+  'batch_tracked': instance.batchTracked,
+  'variants': instance.variants,
 };

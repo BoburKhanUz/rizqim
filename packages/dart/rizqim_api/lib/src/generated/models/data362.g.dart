@@ -8,24 +8,14 @@ part of 'data362.dart';
 
 Data362 _$Data362FromJson(Map<String, dynamic> json) => Data362(
   branchId: (json['branch_id'] as num).toInt(),
-  seesMoney: json['sees_money'] as bool,
-  from: json['from'] as String,
-  to: json['to'] as String,
-  storeHasRecipes: json['store_has_recipes'] as bool,
-  dishes: (json['dishes'] as List<dynamic>)
-      .map((e) => Dishes4.fromJson(e as Map<String, dynamic>))
+  counts: (json['counts'] as List<dynamic>)
+      .map((e) => Counts7.fromJson(e as Map<String, dynamic>))
       .toList(),
-  batches: (json['batches'] as List<dynamic>)
-      .map((e) => Batches4.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  nextCursor: json['next_cursor'] as String?,
 );
 
 Map<String, dynamic> _$Data362ToJson(Data362 instance) => <String, dynamic>{
   'branch_id': instance.branchId,
-  'sees_money': instance.seesMoney,
-  'from': instance.from,
-  'to': instance.to,
-  'store_has_recipes': instance.storeHasRecipes,
-  'dishes': instance.dishes,
-  'batches': instance.batches,
+  'counts': instance.counts,
+  'next_cursor': instance.nextCursor,
 };

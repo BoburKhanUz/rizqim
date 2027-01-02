@@ -7,13 +7,19 @@ part of 'data176.dart';
 // **************************************************************************
 
 Data176 _$Data176FromJson(Map<String, dynamic> json) => Data176(
-  statements: json['statements'] as String,
-  notCountedFrom: json['not_counted_from'] as String?,
-  courierEarnings: json['courier_earnings'] as String,
+  mode: Mode2.fromJson(json['mode'] as String),
+  chosen: json['chosen'] == null
+      ? null
+      : Chosen.fromJson(json['chosen'] as String?),
+  minOrderAmount: json['min_order_amount'] as String,
+  branches: (json['branches'] as List<dynamic>)
+      .map((e) => Branches3.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data176ToJson(Data176 instance) => <String, dynamic>{
-  'statements': instance.statements,
-  'not_counted_from': instance.notCountedFrom,
-  'courier_earnings': instance.courierEarnings,
+  'mode': instance.mode,
+  'chosen': instance.chosen,
+  'min_order_amount': instance.minOrderAmount,
+  'branches': instance.branches,
 };

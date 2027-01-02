@@ -7,13 +7,13 @@ part of 'data74.dart';
 // **************************************************************************
 
 Data74 _$Data74FromJson(Map<String, dynamic> json) => Data74(
-  state: json['state'] as String,
-  executeAfter: json['execute_after'] as String?,
-  heldReason: json['held_reason'] as String?,
+  issues: (json['issues'] as List<dynamic>)
+      .map((e) => Issues.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  nextCursor: json['next_cursor'] as String?,
 );
 
 Map<String, dynamic> _$Data74ToJson(Data74 instance) => <String, dynamic>{
-  'state': instance.state,
-  'execute_after': instance.executeAfter,
-  'held_reason': instance.heldReason,
+  'issues': instance.issues,
+  'next_cursor': instance.nextCursor,
 };

@@ -11,7 +11,7 @@ PostV1OwnerBranchesIdPauseResponse _$PostV1OwnerBranchesIdPauseResponseFromJson(
 ) => PostV1OwnerBranchesIdPauseResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data126.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data144.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1OwnerBranchesIdPauseResponseToJson(

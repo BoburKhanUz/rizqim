@@ -7,15 +7,31 @@ part of 'data166.dart';
 // **************************************************************************
 
 Data166 _$Data166FromJson(Map<String, dynamic> json) => Data166(
-  code: json['code'] as String,
-  expiresAt: json['expires_at'] as String,
-  type: json['type'] as String,
-  branchId: (json['branch_id'] as num?)?.toInt(),
+  saved: json['saved'] as bool,
+  target: json['target'] as String,
+  targetId: (json['target_id'] as num).toInt(),
+  name: json['name'] as String,
+  yieldUnit: json['yield_unit'] as String,
+  yieldInBatchUnits: json['yield_in_batch_units'] as bool,
+  recipe: json['recipe'] == null
+      ? null
+      : Recipe.fromJson(json['recipe'] as Map<String, dynamic>),
+  inherited: json['inherited'] == null
+      ? null
+      : Inherited.fromJson(json['inherited'] as Map<String, dynamic>),
+  versions: (json['versions'] as List<dynamic>)
+      .map((e) => Versions.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data166ToJson(Data166 instance) => <String, dynamic>{
-  'code': instance.code,
-  'expires_at': instance.expiresAt,
-  'type': instance.type,
-  'branch_id': instance.branchId,
+  'saved': instance.saved,
+  'target': instance.target,
+  'target_id': instance.targetId,
+  'name': instance.name,
+  'yield_unit': instance.yieldUnit,
+  'yield_in_batch_units': instance.yieldInBatchUnits,
+  'recipe': instance.recipe,
+  'inherited': instance.inherited,
+  'versions': instance.versions,
 };

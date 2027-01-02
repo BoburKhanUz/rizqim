@@ -8,13 +8,13 @@ part 'staff.g.dart';
 
 @JsonSerializable()
 class Staff {
-  const Staff({required this.id, required this.name, required this.role});
+  const Staff({required this.self, required this.name, required this.phone});
 
   factory Staff.fromJson(Map<String, Object?> json) => _$StaffFromJson(json);
 
-  final int id;
-  final String name;
-  final String role;
+  final bool self;
+  final String? name;
+  final String? phone;
 
   Map<String, Object?> toJson() => _$StaffToJson(this);
 }

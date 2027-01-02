@@ -7,17 +7,29 @@ part of 'data25.dart';
 // **************************************************************************
 
 Data25 _$Data25FromJson(Map<String, dynamic> json) => Data25(
-  shift: Shift3.fromJson(json['shift'] as Map<String, dynamic>),
-  ingest: json['ingest'] == null
+  token: json['token'] as String,
+  tokenExpiresAt: json['token_expires_at'] as String,
+  refreshToken: json['refresh_token'] as String,
+  refreshTokenExpiresAt: json['refresh_token_expires_at'] as String,
+  user: User.fromJson(json['user'] as Map<String, dynamic>),
+  store: json['store'],
+  smsVerificationRequired: json['sms_verification_required'] as bool,
+  isNewUser: json['is_new_user'] as bool,
+  device: Device.fromJson(json['device'] as Map<String, dynamic>),
+  deletion: json['deletion'] == null
       ? null
-      : Ingest2.fromJson(json['ingest'] as Map<String, dynamic>),
-  gps: json['gps'] == null
-      ? null
-      : Gps2.fromJson(json['gps'] as Map<String, dynamic>),
+      : Deletion.fromJson(json['deletion'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data25ToJson(Data25 instance) => <String, dynamic>{
-  'shift': instance.shift,
-  'ingest': instance.ingest,
-  'gps': instance.gps,
+  'token': instance.token,
+  'token_expires_at': instance.tokenExpiresAt,
+  'refresh_token': instance.refreshToken,
+  'refresh_token_expires_at': instance.refreshTokenExpiresAt,
+  'user': instance.user,
+  'store': instance.store,
+  'sms_verification_required': instance.smsVerificationRequired,
+  'is_new_user': instance.isNewUser,
+  'device': instance.device,
+  'deletion': instance.deletion,
 };

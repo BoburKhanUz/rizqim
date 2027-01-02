@@ -4,55 +4,71 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'menu_import_status.dart';
-import 'photos7.dart';
-import 'paper.dart';
-import 'same_as.dart';
-import 'lines31.dart';
-import 'result7.dart';
+import 'warnings9.dart';
+import 'lines24.dart';
+import 'open_shifts7.dart';
 
 part 'data354.g.dart';
 
 @JsonSerializable()
 class Data354 {
   const Data354({
-    required this.id,
-    required this.status,
+    required this.uuid,
     required this.branchId,
+    required this.period,
+    required this.periodLabel,
+    required this.periodFrom,
+    required this.periodTo,
+    required this.status,
+    required this.statusLabel,
+    required this.grossTotal,
+    required this.payableTotal,
+    required this.paidTotal,
+    required this.linesCount,
+    required this.warnings,
+    required this.computedAt,
+    required this.closedAt,
+    required this.version,
     required this.createdAt,
-    required this.seesMoney,
-    required this.photos,
-    required this.paper,
-    required this.total,
-    required this.sameAs,
     required this.lines,
-    required this.linesMax,
-    required this.linesCut,
-    required this.result,
+    required this.openShifts,
   });
 
   factory Data354.fromJson(Map<String, Object?> json) =>
       _$Data354FromJson(json);
 
-  final int id;
-  final MenuImportStatus status;
+  final String uuid;
   @JsonKey(name: 'branch_id')
   final int branchId;
+  final String period;
+  @JsonKey(name: 'period_label')
+  final String periodLabel;
+  @JsonKey(name: 'period_from')
+  final String periodFrom;
+  @JsonKey(name: 'period_to')
+  final String periodTo;
+  final String status;
+  @JsonKey(name: 'status_label')
+  final String statusLabel;
+  @JsonKey(name: 'gross_total')
+  final String grossTotal;
+  @JsonKey(name: 'payable_total')
+  final String payableTotal;
+  @JsonKey(name: 'paid_total')
+  final String paidTotal;
+  @JsonKey(name: 'lines_count')
+  final int linesCount;
+  final List<Warnings9> warnings;
+  @JsonKey(name: 'computed_at')
+  final String? computedAt;
+  @JsonKey(name: 'closed_at')
+  final String? closedAt;
+  final int version;
   @JsonKey(name: 'created_at')
-  final String createdAt;
-  @JsonKey(name: 'sees_money')
-  final bool seesMoney;
-  final List<Photos7> photos;
-  final Paper paper;
-  final String total;
-  @JsonKey(name: 'same_as')
-  final SameAs? sameAs;
-  final List<Lines31> lines;
-  @JsonKey(name: 'lines_max')
-  final int linesMax;
-  @JsonKey(name: 'lines_cut')
-  final int linesCut;
-  final Result7? result;
+  final String? createdAt;
+  final List<Lines24> lines;
+  @JsonKey(name: 'open_shifts')
+  final List<OpenShifts7> openShifts;
 
   Map<String, Object?> toJson() => _$Data354ToJson(this);
 }
