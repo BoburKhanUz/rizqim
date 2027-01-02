@@ -6,6 +6,7 @@ import { BottomDock } from '../components/ui/BottomDock';
 import { useKeyboard } from '../platform/hooks';
 import { useBack } from './back';
 import { Icon, TabIcon, type IconName } from './icons';
+import { useDrafts } from './drafts/store';
 import { useNet } from './net';
 import type { Tone } from './words';
 
@@ -229,6 +230,10 @@ export const Sun = ({ title, children, side }: { title?: ReactNode; children?: R
     {side}
   </section>
 );
+
+/** The place went to the office while it was still being changed (drafts/store.ts). */
+export const Late = ({ uuid }: { uuid: string }) =>
+  useDrafts((state) => state.news[uuid]?.what === 'late') ? <Sun title="Oxirgi o'zgarish yuborilmadi">Joy undan oldin tekshiruvga ketgan. Kerak bo'lsa, ofisga xabar bering.</Sun> : null;
 
 export const Wrong = ({ children }: { children: ReactNode }) => (
   <p role="alert" className="rounded-field bg-danger-soft px-3.5 py-3 text-lead font-semibold text-danger-soft-fg">

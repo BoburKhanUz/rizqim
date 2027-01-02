@@ -7,7 +7,7 @@ import { usePlace } from '../data';
 import { useDrafts } from '../drafts/store';
 import { Icon } from '../icons';
 import { useMe } from '../session';
-import { Failed, MainButton, Screen } from '../ui';
+import { Failed, Late, MainButton, Screen } from '../ui';
 
 function Mark({ title, note, state, last }: { title: string; note: ReactNode; state: 'done' | 'now' | 'later'; last?: boolean }) {
   return (
@@ -62,6 +62,7 @@ export function Sent() {
         <h2 role="status" className="mt-5.5 text-[26px] leading-8 font-extrabold break-words">{waits ? `${name} saqlandi` : `${name} yuborildi`}</h2>
         <p className="mt-1.5 text-item text-fg-muted">{waits ? 'Internet kelganda yuboriladi.' : 'Javob shu yerga va Telegramga keladi.'}</p>
       </div>
+      <Late uuid={uuid} />
       <ol className="px-3 pt-4">
         <Mark state="done" title="Ma'lumot kiritildi" note="Rozilik, menyu, ish vaqti" />
         <Mark state={waits ? 'later' : 'now'} title={waits ? 'RIZQIM tekshiradi' : 'RIZQIM tekshiryapti'} note="Restoran egasiga qo'ng'iroq qiladi" />

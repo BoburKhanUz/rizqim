@@ -1,8 +1,8 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { platform } from '../../platform';
 import type { Place } from '../api';
-import { useDrafts } from '../drafts/store';
+import { edit, useDrafts } from '../drafts/store';
 import { answer } from '../test/fixtures';
 import { at, fill, openApp, press } from '../test/open';
 import { placeWith, Server } from '../test/server';
@@ -30,6 +30,8 @@ function serve(place: object): void {
 }
 
 beforeEach(() => {
+  window.dispatchEvent(new Event('pagehide'));
+  localStorage.clear();
   server = new Server();
   vi.spyOn(platform, 'haptic').mockImplementation(() => {});
 });
@@ -137,6 +139,32 @@ describe('4: how it works', () => {
     expect(server.to('POST', '/submit')).toHaveLength(0);
   });
 
+  it('invents nothing about the delivery, and keeps nothing for having been looked at', async () => {
+    serve(placeWith('agents.place.draft', { work: null }));
+    openApp(`/joylar/${uuid}/4`);
+    await screen.findByText('Ish tartibi');
+    expect(fields().work).toBeNull();
+    const own = screen.getByRole('button', { name: /O'zi yetkazadi/ });
+    expect(own).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: /Olib ketish/ })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByText('Yetkazish narxi')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Ish vaqti/ })).toHaveTextContent('09:00 – 22:00');
+
+    press('Tekshirishga yuborish');
+    expect(screen.getByText('Kamida bittasini tanlang.')).toBeInTheDocument();
+    expect(screen.getByText('Buyurtma kimga kelishini belgilang.')).toBeInTheDocument();
+    expect(screen.queryByText('Ish vaqtini yozing.')).not.toBeInTheDocument();
+
+    press(/O'zi yetkazadi/);
+    expect(fields().work).toEqual({ delivery: true, pickup: false, delivery_fee: null, open: '09:00', close: '22:00', staff: null });
+    expect(screen.getByText("Yetkazish narxini yozing. Bepul bo'lsa, 0 yozing.")).toBeInTheDocument();
+    press(/Yetkazish narxi/);
+    expect(screen.getByLabelText("So'mda, bepul bo'lsa 0")).toHaveValue('');
+    fill("So'mda, bepul bo'lsa 0", '0');
+    press('Tayyor');
+    expect(screen.getByRole('button', { name: /Yetkazish narxi/ })).toHaveTextContent('Bepul');
+  });
+
   it('sends a whole place, and says it is sent', async () => {
     const agreed = answer<Place>('agents.place.agreed');
     const menu = [1, 2, 3].map((n) => ({ key: `d${n}`, name: `Taom ${n}`, price: '10000', category_id: 1 }));
@@ -150,5 +178,55 @@ describe('4: how it works', () => {
     expect(await screen.findByText(`${agreed.name} yuborildi`)).toBeInTheDocument();
     expect(server.to('PUT', uuid).at(-1)!.body).toMatchObject({ work: { staff: { self: true } } });
     expect(useDrafts.getState().drafts[uuid]).toBeUndefined();
+  });
+
+  it('leads to the step of what the server would not take', async () => {
+    const agreed = answer<Place>('agents.place.agreed');
+    const menu = [1, 2, 3].map((n) => ({ key: `d${n}`, name: `Taom ${n}`, price: '10000', category_id: 1 }));
+    server.answers[`GET /places/${uuid}`] = { ...agreed, uuid, menu, photo_at: agreed.created_at, work: { delivery: false, pickup: true, delivery_fee: null, open: '09:00', close: '22:00', staff: { self: true, name: null, phone: null } } };
+    server.answers[`PUT /places/${uuid}`] = { status: 422, response: { success: false, message: 'menu.1.price...', data: { reason: 'validation', errors: { 'menu.1.price': ['...'] } } } };
+    openApp(`/joylar/${uuid}/4`);
+    await screen.findByText('Ish tartibi');
+    edit(uuid, { menu });
+    press('Tekshirishga yuborish');
+    await waitFor(() => expect(at()).toBe(`/joylar/${uuid}/3`));
+    expect(screen.getByRole('alert')).toHaveTextContent('"Taom 2" taomining narxi qabul qilinmadi.');
+    expect(server.to('POST', '/submit')).toHaveLength(0);
+  });
+
+  it('who has gone elsewhere while it was being sent is not pulled back', async () => {
+    const menu = [1, 2, 3].map((n) => ({ key: `d${n}`, name: `Taom ${n}`, price: '10000', category_id: 1 }));
+    const whole = placeWith('agents.place.returned', { uuid, menu });
+    server.answers[`GET /places/${uuid}`] = whole;
+    server.answers['GET /today'] = 'agents.today';
+    openApp(`/joylar/${uuid}/4`);
+    await screen.findByText('Ish tartibi');
+    // The answer comes once the agent is on another screen
+    const answered = vi.mocked(fetch).getMockImplementation()!;
+    let arrive = () => {};
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      if (String(url).endsWith('/submit')) await new Promise<void>((done) => (arrive = done));
+      return answered(url, init);
+    });
+    server.answers['POST /places/:uuid/submit'] = placeWith('agents.place.in_review', { uuid });
+    press('Tekshirishga yuborish');
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/submit'), expect.anything()));
+    act(() => screen.getAllByRole('button', { name: 'Orqaga' })[0].click());
+    await waitFor(() => expect(at()).toBe(`/joylar/${uuid}/3`));
+    press('Orqaga');
+    press('Orqaga');
+    press('Orqaga');
+    await screen.findByText('Borish kerak');
+    arrive();
+    await waitFor(() => expect(useDrafts.getState().drafts[uuid]).toBeUndefined());
+    expect(screen.getByText('Borish kerak')).toBeInTheDocument();
+  });
+
+  it('a change that came too late is told of', async () => {
+    serve(placeWith('agents.place.in_review'));
+    openApp(`/joylar/${uuid}/yuborildi`);
+    await screen.findByText(/yuborildi$/);
+    act(() => useDrafts.setState({ news: { [uuid]: { what: 'late', name: 'Namuna' } } }));
+    expect(screen.getByText("Oxirgi o'zgarish yuborilmadi")).toBeInTheDocument();
   });
 });

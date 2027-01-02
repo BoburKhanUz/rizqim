@@ -205,4 +205,28 @@ describe('the drafts on the phone', () => {
     await vi.advanceTimersByTimeAsync(1_000);
     expect(server.to('POST', '/photo')).toHaveLength(1);
   });
+
+  it('a change made while the place was being sent is not lost in silence', async () => {
+    const place = answer<Place>('agents.place.agreed');
+    const sent = placeWith('agents.place.in_review', { uuid: place.uuid });
+
+    // Before the server had it: it is not sent, and that is said
+    const first = await load();
+    first.adopt(place);
+    first.edit(place.uuid, { owner_name: 'Karim' });
+    Object.defineProperty(server.answers, 'PUT /places/:uuid', { configurable: true, get: () => (first.edit(place.uuid, { owner_name: 'Karim aka' }), place) });
+    server.answers['POST /places/:uuid/submit'] = sent;
+    expect(await first.sendForChecking(place.uuid)).toBe(false);
+    expect(server.to('POST', '/submit')).toHaveLength(0);
+    expect(first.draft(place.uuid).refused).toBe("Yuborish paytida joy o'zgartirildi. Qayta yuboring.");
+    first.drop(place.uuid);
+
+    // After it: the office has the place without it
+    const again = await load(8);
+    again.adopt(place);
+    Object.defineProperty(server.answers, 'POST /places/:uuid/submit', { get: () => (again.edit(place.uuid, { address: 'Kech' }), sent) });
+    expect(await again.sendForChecking(place.uuid)).toBe(true);
+    expect(again.draft(place.uuid)).toBeUndefined();
+    expect(again.useDrafts.getState().news[place.uuid]).toMatchObject({ what: 'late' });
+  });
 });

@@ -65,4 +65,11 @@ describe('the draft of a place', () => {
     expect(nextStep(draftOf(returned), rule)).toBe(4);
     expect(nextStep(change(draftOf(returned), { menu: [] }), rule)).toBe(3);
   });
+
+  it('delivery without a price is not whole; a price of nothing is', () => {
+    const work = (delivery_fee: string | null, delivery = true) => change(draftOf(returned), { work: { ...returned.work!, delivery, pickup: true, delivery_fee } });
+    expect(missingIn(work(null), rule)).toEqual(['fee']);
+    expect(missingIn(work('0'), rule)).toEqual([]);
+    expect(missingIn(work(null, false), rule)).toEqual([]);
+  });
 });

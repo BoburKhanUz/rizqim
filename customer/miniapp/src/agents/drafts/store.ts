@@ -17,13 +17,21 @@ export interface Photo {
   refused?: string;
 }
 
+/** late: changed here when the office already had it; the change stayed out. */
+interface News {
+  what: 'late';
+  name: string;
+}
+
 interface Drafts {
   agent: number | null;
   drafts: Record<string, Draft>;
   photos: Record<string, Photo>;
+  /** What the agent has to be told of a place whose draft is no more, by its uuid. */
+  news: Record<string, News>;
 }
 
-export const useDrafts = create<Drafts>(() => ({ agent: null, drafts: {}, photos: {} }));
+export const useDrafts = create<Drafts>(() => ({ agent: null, drafts: {}, photos: {}, news: {} }));
 
 const WRITE_MS = 300;
 const PUSH_MS = 800;
@@ -81,6 +89,20 @@ export function drop(uuid: string): void {
   void forgetPhoto(storedPhotoKey(uuid, 'outside'));
 }
 
+const tellOf = (uuid: string, what: News['what'] | null): void =>
+  useDrafts.setState(({ drafts, news }) => {
+    const rest = { ...news };
+    if (what) rest[uuid] = { what, name: drafts[uuid]?.fields.name ?? '' };
+    else delete rest[uuid];
+    return { news: rest };
+  });
+
+/** It may not be written in any more: the office has it. */
+function close(uuid: string): void {
+  if (Object.keys(get(uuid)?.dirty ?? {}).length > 0) tellOf(uuid, 'late');
+  drop(uuid);
+}
+
 /** Any small text of a screen that must outlive a reload (a name being looked for, numbers of the sum). */
 export const notes = {
   read<T>(name: string, otherwise: T): T {
@@ -129,7 +151,7 @@ async function send(uuid: string): Promise<void> {
         const place = await call<Place>('GET', `/places/${uuid}`);
         tell(place);
         if (!place.editable) {
-          drop(uuid);
+          close(uuid);
           throw error;
         }
         alter(uuid, (now) => receive(now, place));
@@ -200,8 +222,8 @@ async function submit(uuid: string): Promise<void> {
   if (left) throw new Refusal(422, 'stuck', left.why || "Yozganlaringizning bir qismi yuborilmadi. Tekshirib, qayta yuboring.");
   try {
     const place = await call<Place>('POST', `/places/${uuid}/submit`, { key: draft.submit });
+    close(uuid);
     tell(place);
-    drop(uuid);
   } catch (error) {
     if (error instanceof Refusal && error.status < 500 && error.status !== 429 && error.status !== 401) {
       const missing = (error.data.missing as { label: string }[] | undefined)?.map(({ label }) => label).join(', ');
@@ -271,13 +293,15 @@ export const keep = (uuid: string, changes: Pick<Draft, 'dish'> | Pick<Draft, 'a
 /** A place the server told of. */
 export function adopt(place: Place): void {
   const draft = get(place.uuid);
+  if (place.editable && useDrafts.getState().news[place.uuid]) tellOf(place.uuid, null);
   if (!place.editable) {
-    if (draft) drop(place.uuid);
+    if (draft) close(place.uuid);
   } else if (!draft) useDrafts.setState(({ drafts }) => ({ drafts: { ...drafts, [place.uuid]: draftOf(place) } }));
   else if (place.version >= (draft.version ?? 0)) put(place.uuid, receive(draft, place));
 }
 
-export async function sendForChecking(uuid: string): Promise<void> {
+/** false: it was changed on the way, and is not sent. */
+export async function sendForChecking(uuid: string): Promise<boolean> {
   alter(uuid, (draft) => ({ ...draft, submit: draft.submit ?? newIdempotencyKey(), refused: undefined }));
   write(uuid);
   try {
@@ -286,6 +310,8 @@ export async function sendForChecking(uuid: string): Promise<void> {
     if (!(error instanceof NoAnswer)) stop(uuid, error);
     throw error;
   }
+  alter(uuid, (draft) => ({ ...draft, refused: "Yuborish paytida joy o'zgartirildi. Qayta yuboring." }));
+  return !get(uuid);
 }
 
 const setPhoto = (key: string, photo: Photo | null): void =>
@@ -326,7 +352,7 @@ export function openDrafts(agent: number): void {
   if (useDrafts.getState().agent === agent) return;
   const drafts: Record<string, Draft> = {};
   const start = `${prefix(agent)}draft:`;
-  useDrafts.setState({ agent, drafts, photos: {} });
+  useDrafts.setState({ agent, drafts, photos: {}, news: {} });
   for (const key of storedKeys(start)) {
     try {
       const draft = JSON.parse(localStorage.getItem(key) ?? 'null') as Draft | null;

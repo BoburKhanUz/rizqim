@@ -8,7 +8,7 @@ import { told, usePlace } from '../data';
 import { drop, useDrafts } from '../drafts/store';
 import { Icon, type IconName } from '../icons';
 import { useMe } from '../session';
-import { Failed, ListRow, MainButton, Part, Picture, Screen, Sheet, SmallButton, Sun, Tag, TextButton, TextField, Wrong } from '../ui';
+import { Failed, Late, ListRow, MainButton, Part, Picture, Screen, Sheet, SmallButton, Sun, Tag, TextButton, TextField, Wrong } from '../ui';
 import { dayText, pictureOf, STEP_TONE, untilText } from '../words';
 
 const TILE = 'flex min-h-18 flex-1 flex-col items-center justify-center gap-1.5 rounded-button bg-soft px-2 py-2 text-center text-note leading-[1.29] font-bold';
@@ -103,6 +103,7 @@ export function PlacePage() {
         </div>
       )}
       {wrong && !leaving && <Wrong>{wrong}</Wrong>}
+      <Late uuid={uuid} />
       <Said place={place} minDishes={texts.min_dishes} opened={state?.opened === true} />
       <Part title="Tarix" />
       <div className="-mt-1.5">

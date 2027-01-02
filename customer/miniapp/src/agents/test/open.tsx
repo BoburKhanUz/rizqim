@@ -10,7 +10,7 @@ export function openApp(path: string): void {
   writeAll();
   queries.clear();
   useSession.setState({ phase: 'starting', me: null, consent: null, message: '', busy: false });
-  useDrafts.setState({ agent: null, drafts: {}, photos: {} });
+  useDrafts.setState({ agent: null, drafts: {}, photos: {}, news: {} });
   useNet.setState({ online: true });
   window.history.replaceState(null, '', `/agents${path}`);
   render(<App />);

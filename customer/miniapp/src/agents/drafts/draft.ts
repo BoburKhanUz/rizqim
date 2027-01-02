@@ -177,18 +177,19 @@ export function stuck(draft: Draft): { step: 1 | 2 | 3 | 4; why: string } | null
 /** Everything typed is on the server (or there is nothing the server would take). */
 export const isSent = (draft: Draft): boolean => toSend(draft) === null;
 
-export type MissingKey = 'name' | 'kind' | 'point' | 'address' | 'district' | 'photo' | 'phone' | 'consent' | 'dishes' | 'dish_price' | 'dish_category' | 'hours' | 'way' | 'staff' | 'tin';
+export type MissingKey = 'name' | 'kind' | 'point' | 'address' | 'district' | 'photo' | 'phone' | 'consent' | 'dishes' | 'dish_price' | 'dish_category' | 'way' | 'fee' | 'hours' | 'staff' | 'tin';
 
 export const STEP_OF: Record<MissingKey, 1 | 2 | 3 | 4> = {
   name: 1, kind: 1, point: 1, address: 1, district: 1, photo: 1,
   phone: 2, consent: 2,
   dishes: 3, dish_price: 3, dish_category: 3,
-  hours: 4, way: 4, staff: 4, tin: 4,
+  way: 4, fee: 4, hours: 4, staff: 4, tin: 4,
 };
 
 const STEP_OF_FIELD: Record<FieldName, 1 | 2 | 3 | 4> = { name: 1, kind: 1, point: 1, address: 1, district_id: 1, owner_name: 1, owner_phone: 2, menu: 3, work: 4, tin: 4 };
 
-/** What the office would send the place back for, counted here: the same list as the server's, and it works without internet. */
+/** What the office would send the place back for, counted here: the same list as the server's
+ *  (and the price of the delivery, which the server lets go), and it works without internet. */
 export function missingIn(draft: Draft, { minDishes, photo }: { minDishes: number | null; photo: boolean }): MissingKey[] {
   const { fields, place } = draft;
   const { menu, work } = fields;
@@ -205,6 +206,7 @@ export function missingIn(draft: Draft, { minDishes, photo }: { minDishes: numbe
     dish_price: menu.some((dish) => dish.price === null),
     dish_category: menu.some((dish) => dish.category_id === null),
     way: !work?.delivery && !work?.pickup,
+    fee: work?.delivery === true && work.delivery_fee === null,
     hours: !work?.open || !work.close,
     staff: !staff || (!staff.self && (!staff.name?.trim() || !isPhone(staff.phone ?? ''))),
     tin: !isTin(fields.tin),
