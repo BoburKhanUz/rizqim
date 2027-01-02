@@ -5,6 +5,7 @@ namespace App\Domain\Agents\Places;
 use App\Domain\Agents\AgentSettings;
 use App\Domain\Agents\Enums\AgentPlaceMissing;
 use App\Domain\Agents\Models\AgentPlace;
+use App\Services\Admin\Stores\ApplicationPipeline;
 
 /** What a place still needs before it can be sent to the office: for the app's page and for the sending itself alike. */
 final class PlaceReadiness
@@ -28,7 +29,8 @@ final class PlaceReadiness
             AgentPlaceMissing::DISH_CATEGORY->value => in_array(null, array_column($menu, 'category_id'), true),
             AgentPlaceMissing::HOURS->value => blank($work['open'] ?? null) || blank($work['close'] ?? null),
             AgentPlaceMissing::WAY->value => !($work['delivery'] ?? false) && !($work['pickup'] ?? false),
-            AgentPlaceMissing::STAFF->value => $staff === null || (!$staff['self'] && (blank($staff['name'] ?? null) || blank($staff['phone'] ?? null))),
+            // The office makes an account of this phone: one that is no phone is as good as none
+            AgentPlaceMissing::STAFF->value => $staff === null || (!$staff['self'] && (blank($staff['name'] ?? null) || ApplicationPipeline::normalizePhone((string) ($staff['phone'] ?? '')) === null)),
         ];
 
         return array_map(AgentPlaceMissing::from(...), array_keys(array_filter($without)));

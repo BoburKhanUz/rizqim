@@ -74,6 +74,8 @@ class PlaceStepsTest extends TestCase
         $answer = $this->act($place, 'submit');
         AgentContract::assertAnswers('agents.submit.422.incomplete', $answer);
         $this->assertSame(['dishes', 'hours', 'way', 'staff'], array_column($answer->json('data.missing'), 'key'));
+        // The app's page names the same before anything is sent
+        $this->assertSame($answer->json('data.missing'), $this->agentJson($this->agent, 'GET', "places/{$place->uuid}")->json('data.missing'));
         $this->assertSame(StoreApplicationStage::APPLICATION, $place->application->refresh()->stage);
 
         $this->assertContains('consent', array_column($this->act($this->makePlace($this->agent), 'submit')->assertStatus(422)->json('data.missing'), 'key'));

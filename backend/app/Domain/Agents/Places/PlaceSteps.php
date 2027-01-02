@@ -64,11 +64,6 @@ class PlaceSteps
                 throw new AgentRefusal(AgentReason::RESERVATION_OVER);
             }
             $missing = PlaceReadiness::missing($place);
-            // The office makes an account of this phone: one that is no phone is as good as none
-            $staff = $place->work['staff'] ?? null;
-            if ($staff !== null && !$staff['self'] && ApplicationPipeline::normalizePhone((string) $staff['phone']) === null && !in_array(AgentPlaceMissing::STAFF, $missing, true)) {
-                $missing[] = AgentPlaceMissing::STAFF;
-            }
             if ($missing !== []) {
                 throw new AgentRefusal(AgentReason::INCOMPLETE, ['missing' => array_map(fn (AgentPlaceMissing $one) => ['key' => $one->value, 'label' => $one->label()], $missing)]);
             }
