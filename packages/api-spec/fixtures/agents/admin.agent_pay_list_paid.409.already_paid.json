@@ -1,0 +1,26 @@
+{
+    "name": "admin.agent_pay_list_paid.409.already_paid",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/admin/agent-pay/lists/88/paid",
+        "query": null,
+        "headers": {
+            "Idempotency-Key": "0198c0de-0000-7000-8000-00000000b001"
+        },
+        "body": {
+            "payout_id": 901,
+            "way": "card",
+            "ref": "NAMUNA-700"
+        }
+    },
+    "status": 409,
+    "response": {
+        "success": false,
+        "message": "Bu agentga to'langan deb belgilangan.",
+        "code": "already_paid",
+        "data": {
+            "reason": "already_paid"
+        }
+    },
+    "note": null
+}

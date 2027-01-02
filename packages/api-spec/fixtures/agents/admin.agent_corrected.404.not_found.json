@@ -1,0 +1,27 @@
+{
+    "name": "admin.agent_corrected.404.not_found",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/admin/agents/7/pay/corrections",
+        "query": null,
+        "headers": {
+            "Idempotency-Key": "0198c0de-0000-7000-8000-00000000b001"
+        },
+        "body": {
+            "amount": "2500",
+            "place_uuid": "0198c0de-0000-4000-8000-000000000404",
+            "dispute_uuid": null,
+            "reason": "Namuna sabab"
+        }
+    },
+    "status": 404,
+    "response": {
+        "success": false,
+        "message": "Topilmadi.",
+        "code": "not_found",
+        "data": {
+            "reason": "not_found"
+        }
+    },
+    "note": null
+}

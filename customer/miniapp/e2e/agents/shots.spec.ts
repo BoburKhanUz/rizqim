@@ -57,6 +57,55 @@ for (const { mark, width, scheme } of LOOKS) {
       await shoot(page, 'Bugun-tugadi-offline')
     })
 
+    test('the pay', async ({ page, api }) => {
+      const shot = async (name: string, path: string, words: string | RegExp) => {
+        await page.goto(`/agents${path}`)
+        await expect(page.getByText(words).first()).toBeVisible()
+        await shoot(page, `${name}${mark}`)
+      }
+      const long = async (name: string) => {
+        const { width: wide, height } = page.viewportSize()!
+        const whole = await page.evaluate(() => document.documentElement.scrollHeight)
+        await page.setViewportSize({ width: wide, height: whole })
+        await shoot(page, `${name}${mark}`)
+        await page.setViewportSize({ width: wide, height })
+      }
+      await shot('Haqim', '/haqim', 'Shu oy kamida')
+      await long('Haqim-butun')
+      await shot('Haqim-joylar', '/haqim/joylar', 'Qanday hisoblanadi?')
+      await shot('Joy-haq', `/joylar/${uuidOf(7)}`, 'Ochilgan joy haqi')
+      await page.goto('/agents/haqim/xato')
+      await page.getByLabel(/Qaysi joy/).selectOption({ label: 'Namuna somsaxonasi' })
+      await button(page, 'Buyurtma kam yozilgan').click()
+      await page.getByLabel('Izoh, shart emas').fill("12-fevralda 6 ta buyurtma bo'lgan, 4 tasi ko'rinyapti")
+      await shoot(page, `Etiroz${mark}`)
+      if (!all) return
+      await press(page, 'Yuborish')
+      await expect(page.getByText('Ofisga yuborildi')).toBeVisible()
+      await shoot(page, 'Etiroz-yuborildi')
+      await page.goto('/agents/haqim/xato')
+      await press(page, 'Yuborish')
+      await shoot(page, 'Etiroz-kamchilik')
+      await page.getByLabel(/Qaysi joy/).selectOption({ label: 'Namuna kafesi' })
+      await button(page, 'Buyurtma kam yozilgan').click()
+      await shoot(page, 'Etiroz-yozilgan')
+      await shot('Haqim-otgan-oy', '/haqim?oy=2027-01', 'Yanvar kamida')
+      for (const state of ['counting', 'earned', 'missed', 'no_contract']) {
+        api.places.get(uuidOf(7)).pay = fixture(`agents.place.open.${state}`).response.data.pay
+        await shot(`Joy-haq-${state}`, `/joylar/${uuidOf(7)}`, 'Ochilgan joy haqi')
+      }
+      for (const state of ['debt', 'empty', 'ended', 'late', 'negative', 'no_contract', 'share_unset', 'tax_unset', 'unset', 'yatt']) {
+        api.pay = fixture(`agents.pay.${state}`).response.data
+        await shot(`Haqim-${state}`, '/haqim', /\d+–?\d* fevral|Shartnoma|belgilanmagan/)
+      }
+      await shot('Haqim-joylar-unset', '/haqim/joylar', /Buyurtmalardan haq/)
+      api.pay = fixture('agents.pay').response.data
+      await shot('Haqim', '/haqim', 'Shu oy kamida')
+      await internet(page, api, false)
+      await expect(page.getByText("Internet yo'q.")).toBeVisible()
+      await shoot(page, 'Haqim-offline')
+    })
+
     test('a new place', async ({ page }) => {
       await page.goto('/agents/yangi')
       await page.getByLabel('Joyning nomi').fill('Choyxona Na')

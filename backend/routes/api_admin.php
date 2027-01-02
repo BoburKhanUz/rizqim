@@ -76,6 +76,7 @@ Route::prefix('admin')->name('admin.')->middleware('admin.audit')->group(functio
         require __DIR__ . '/api_admin_finance.php';     // P4-23 Moliya (finance.*, payouts.approve)
         require __DIR__ . '/api_admin_delivery.php';    // Yetkazish: RIZQIM's own couriers (delivery.view, couriers.manage, payouts.approve)
         require __DIR__ . '/api_admin_agents.php';      // Agentlar: RIZQIM's field agents (agents.view, agents.manage)
+        require __DIR__ . '/api_admin_agent_pay.php';   // Agentlar: what they earn and are paid (finance.view, payouts.approve, agents.*)
         require __DIR__ . '/api_admin_pos.php';         // P4-24 POS va obunalar (invoices, devices, shifts, fiscal, sync errors)
         require __DIR__ . '/api_admin_customers.php';   // P4-31 Mijozlar va yordam (users.view, support.*)
         require __DIR__ . '/api_admin_metrics.php';     // P4-31 Ko'rsatkichlar (MRR, churn, funnel) and Excel exports

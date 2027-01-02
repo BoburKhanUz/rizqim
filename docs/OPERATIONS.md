@@ -4370,6 +4370,13 @@ Agentlarning alohida boti kerak (mijozlar boti emas). Ilova manzili server sozla
 7. Kim yangi joylarni tekshirishini belgilang. U xodimda `admin.agents.manage`, `admin.stores.manage` va restoran egasiga qo'ng'iroq
    qilish uchun to'liq telefonni ko'rish ruxsati bo'lsin («Sotuv» rolida telefon yashirin; standartda faqat Superadmin ko'radi).
 8. Avval bitta agent (o'zingiz) va bitta sinov restorani bilan boshidan oxirigacha o'ting.
+9. Haq qiymatlari va shartnomalar birinchi marta kiritilgach, birinchi to'liq hisobni qo'lda, ko'proq xotira bilan ishga tushiring
+   (oldingi hamma buyurtmalar yoziladi, bir necha daqiqa olishi mumkin). Birinchi ro'yxatni shundan keyin tuzing:
+   `docker compose exec backend php -d memory_limit=768M artisan agents:pay --all`
+
+Agentlar yoqilishidan oldin `2027_01_27_100100_store_application_moments_in_utc` migratsiyasi yangi kod bilan birga chiqqan bo'lsin: u arizalarning
+bosqich, yaratish, faollashtirish va rad etish vaqtlarini 5 soat orqaga suradi (ilgari UTC o'rniga Toshkent soati yozilgan). Chiqargandan
+keyin tekshiring, natija 0 bo'lishi kerak: `SELECT count(*) FROM store_applications WHERE stage_changed_at > now() AT TIME ZONE 'UTC';`
 
 ### 59.3. O'chirish
 
@@ -4388,6 +4395,8 @@ bloklash yoki `AGENTS_ENABLED=0` buni o'zgartirmaydi, hisob bazada qoladi. Agent
 Agentlar bilan bog'liq bo'lmagan nosozlikda ham agentlarni taniydigan oxirgi yaxshi versiyaga qayting. Hali hech kim taklif qilinmagan
 bo'lsa, kodni odatdagidek qaytarish mumkin ([DEPLOY.md](DEPLOY.md), 7-bo'lim).
 
+Agentlar haqi yozilgan bo'lsa va ular butunlay to'xtatilayotgan bo'lsa, avval 59.9 ni bajaring.
+
 ### 59.4. Agentning telefoni yo'qolsa
 
 1. **Agentlar → agent → Bloklash** (sabab). Hamma kirishlari darhol yopiladi.
@@ -4402,8 +4411,8 @@ bo'lsa, kodni odatdagidek qaytarish mumkin ([DEPLOY.md](DEPLOY.md), 7-bo'lim).
 
 ### 59.5. Bloklangan agent va qotib qolgan joy
 
-- Bloklangan agentning ochilmagan joylari **Yangi joylar → Agentsiz qolgan** da turadi: **Boshqa agentga berish**, yoki agent kartasida
-  **Joylarini ko'chirish**. Ochilgan restoranlarga ta'sir yo'q.
+- Bloklangan agentning ochilmagan joylari **Yangi joylar → Agentsiz qolgan** da turadi: **Boshqa agentga berish**. Agent kartasidagi
+  **Joylarini ko'chirish** esa ochilgan joylarini ham o'tkazadi: ularning buyurtmalaridan foiz shu paytdan yangi agentga yoziladi.
 - **«Tekshirilmoqda»** da turgan joy: **Tasdiqlash** yoki **Agentga qaytarish**. Butunlay rad etish: **Arizasini ochish → Rad etish**.
 - **«Ochishga tayyor», lekin ochilmayapti:** agent ilovasidagi to'rt belgidan qaysi biri yo'qligini so'rang (o'qitish, signal, QR stend
   surati, sinov buyurtma). Sinov buyurtma faqat restoran ish vaqtida yuboriladi va restoran xodimi qabul qilishi kerak; ishlamayotgan
@@ -4423,3 +4432,48 @@ docker compose exec backend php artisan telegram:set-webhook --bot=agents
 Javob: `Agentlar boti tayyor. Webhook: …/api/v1/telegram/agents/webhook, ilova: …/agents/`. Xato bo'lsa matni sababini aytadi
 (token, maxfiy kalit, HTTPS manzil). Keyin botga `/start` yuboring: agentga «Ilovani ochish» tugmasi, boshqalarga «faqat RIZQIM
 agentlari uchun» javobi keladi. Javob bo'lmasa: `docker compose logs backend | grep "Agents' bot"` (yozuv bo'lmasa Telegram'dan so'rov kelmayapti).
+
+### 59.7. Haq hisobi (`agents:pay`)
+
+`scheduler` uni o'zi ishga tushiradi: har 10 daqiqada (yaqinda pul harakati bo'lgan buyurtmalar) va kechasi `--all` (hamma buyurtma va
+tugagan oylarning kafolat farqi). «Ro'yxat tuzish» ham avval to'liq hisoblaydi. Hisob do'kon ledger'idan o'qiydi va faqat yetmaganini
+yozadi, shuning uchun uni istalgan paytda qo'lda ishga tushirsa bo'ladi:
+
+```bash
+docker compose exec backend php artisan agents:pay --all
+```
+
+Birinchi to'liq hisob 59.2 dagi 9-qadam bilan qilinadi. «Ro'yxat tuzish» 280 soniyagacha kutadi; shu paytda yana bosilsa «Ro'yxat tuzilyapti,
+bir daqiqadan keyin qarang» deb javob beradi. Server o'rtada to'xtab qolgan bo'lsa bu javob ko'pi bilan 280 soniyadan keyin yo'qoladi.
+
+`AGENTS_ENABLED=0` bo'lsa hech narsa qilmaydi. Yoqilgach keyingi `--all` oraliqni to'ldiradi. Xato bersa boshqa joylar hisoblanadi, lekin
+ro'yxat tuzilmaydi: `docker compose logs scheduler backend` ni tekshiring.
+
+### 59.8. Agent «haqim yozilmadi» desa
+
+Avval `agents:pay --all` ni ishga tushiring (kech kiritilgan shartnoma va eski buyurtmalar 10 daqiqalik hisobga kirmaydi), keyin
+**Agentlar → agent → Haqi** dan oyni oching va tekshiring:
+
+1. **Shartnoma** o'sha kunni qamrab oladimi. Ochilgan joy haqi uchun joy ochilgan kun ham, oxirgi kerakli mijozning kuni ham.
+2. **Qiymatlar** kiritilganmi (Tizim sozlamalari → Agentlar). Bir turning bitta qiymati bo'sh bo'lsa, o'sha tur yozilmaydi. Bunday haq
+   hali hech kimga yozilmagan bo'lsa, qiymat boshidan beri hisoblanadi, yozilgan bo'lsa, keyingi oydan.
+3. **Buyurtma** yetkazilganmi va komissiyasi bormi: komissiyasiz kanal, to'liq qaytarilgan va joy ochilishidan
+   oldin yetkazilgan buyurtmadan foiz yo'q.
+4. **Yetkazilgan paytda joy kimda edi**: ko'chirilgan joyning oldingi buyurtmalari eski agentniki.
+5. **Ochilgan joy haqi:** joyni kim ochgan (ofis restoran egasining roziligisiz ochgan joy uchun haq yo'q), nechta mijoz sanalgan, muddat
+   tugaganmi. Takror mijoz va manzil hamda o'ziniki bo'lganlar sanalmaydi ([AGENTS.md](AGENTS.md)).
+6. **Kafolat farqi:** oy tugaganmi, kafolat oylari o'tmaganmi, kerakli joy ochilganmi, agent shu oy tugamasidan bloklanmaganmi.
+7. Yozuv bor, lekin ro'yxatda yo'q: davr tugamagan yoki agentning jami summasi noldan katta emas; keyingi ro'yxatga o'tadi.
+   Kim qarzdorligi **To'lov** yorlig'ida yoziladi. Eski shartnoma bo'yicha qarz o'zi ushlanmaydi: kerak bo'lsa **Tuzatish** yozing.
+
+Haqiqatan xato bo'lsa, bazaga tegmang: **Tuzatish** yozing.
+
+### 59.9. Agentlarni butunlay to'xtatish
+
+Tartib muhim: `AGENTS_ENABLED=0` bo'lsa haq hisoblanmaydi va ro'yxat sahifasi yopiladi.
+
+1. Kafolat farqi tegishi mumkin bo'lsa, oy tugashini kuting: oy tugamasdan bloklangan agentga shu oy uchun u yozilmaydi.
+2. Har bir agentni **bloklang** (shartnomasi shu kuni tugaydi, undan keyingi buyurtmalardan haq yozilmaydi).
+3. Davr tugagach **oxirgi ro'yxatni** tuzing, tasdiqlang, pulni o'tkazing va hamma qatorni «To'landi» deb belgilang.
+4. Kerakli Excel fayllarni yuklab oling.
+5. Keyin o'chiring (59.3).

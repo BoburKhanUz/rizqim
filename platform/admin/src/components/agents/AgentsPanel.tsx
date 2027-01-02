@@ -7,14 +7,19 @@ import { useBlockAgent, useInviteAgain, useUnblockAgent, type Agent, type AgentI
 import { errorText, fieldError } from '@/lib/errors';
 import { when } from '@/lib/format';
 import { LoadState } from '../delivery/LoadState';
+import { uzs } from '../finance/financeModel';
 import { ReasonDialog, Row } from '../finance/ReasonDialog';
 import { useT } from '../I18nProvider';
 import { MovePlacesDialog } from './AgentDialogs';
 import { AGENT_TONE } from './agentsModel';
+import { ContractDialog } from './ContractDialog';
+import { MonthDialog } from './MonthDialog';
 import { Phone } from './Phone';
 
 // One grid for the head, the rows and the sum; on a phone a row is a card of its own: each number says what it is
-const COLUMNS = 'md:grid md:grid-cols-[minmax(0,1.5fr)_minmax(0,1.2fr)_repeat(4,minmax(0,0.8fr))_9.5rem_1.25rem] md:items-center md:gap-3';
+const COLUMNS = 'md:grid md:grid-cols-[minmax(0,1.5fr)_minmax(0,1.2fr)_repeat(4,minmax(0,0.8fr))_minmax(0,1.1fr)_9.5rem_1.25rem] md:items-center md:gap-3';
+// Nothing earned, or nothing set yet: no number
+const paid = (sum: string | number): string => (Number(sum) === 0 ? '—' : uzs(sum));
 const NUMBERS = [
   ['opened_this_month', 'agents_colMonth'],
   ['all', 'agents_colAll'],
@@ -23,7 +28,7 @@ const NUMBERS = [
 ] as const;
 
 // Umumiy: what the agents have brought together, then each of them. A press opens the agent: phone, dates and what can be done
-export function AgentsPanel({ agents, canManage, invite, onInvited, onDone }: { agents: ReturnType<typeof useAgents>; canManage: boolean; invite: ReactNode; onInvited: (answer: AgentInvited) => void; onDone: (message: string) => void }) {
+export function AgentsPanel({ agents, canManage, canPay, invite, onInvited, onDone }: { agents: ReturnType<typeof useAgents>; canManage: boolean; canPay: boolean; invite: ReactNode; onInvited: (answer: AgentInvited) => void; onDone: (message: string) => void }) {
   const t = useT();
   const [open, setOpen] = useState<number | null>(null);
   if (!agents.data) return <LoadState query={agents} />;
@@ -61,6 +66,7 @@ export function AgentsPanel({ agents, canManage, invite, onInvited, onDone }: { 
               {t(label)}
             </span>
           ))}
+          <span className="text-right">{t('agents_colPay')}</span>
           <span className="pl-4">{t('agents_colState')}</span>
         </div>
         <ul aria-label={t('agents_list')} className="divide-y divide-line">
@@ -75,6 +81,9 @@ export function AgentsPanel({ agents, canManage, invite, onInvited, onDone }: { 
                       <span className="text-fg-muted md:sr-only">{t(label)}</span> <span className="font-bold tabular-nums text-fg md:font-normal">{row.places[key]}</span>
                     </span>
                   ))}
+                  <span className="flex items-baseline justify-between gap-2 text-footnote max-md:col-span-2 md:block md:text-right md:text-body">
+                    <span className="text-fg-muted md:sr-only">{t('agents_colPay')}</span> <span className="font-bold tabular-nums text-fg md:font-normal">{paid(row.pay_this_month)}</span>
+                  </span>
                 </span>
                 <span className="max-md:absolute max-md:right-4 max-md:top-3 md:pl-4">
                   <Pill tone={AGENT_TONE[row.state]}>{row.state_label}</Pill>
@@ -92,6 +101,7 @@ export function AgentsPanel({ agents, canManage, invite, onInvited, onDone }: { 
                 {sum(key)}
               </span>
             ))}
+            <span className="text-right tabular-nums">{paid(rows.reduce((total, row) => total + Number(row.pay_this_month), 0))}</span>
           </div>
         )}
       </Card>
@@ -101,6 +111,7 @@ export function AgentsPanel({ agents, canManage, invite, onInvited, onDone }: { 
           key={shown.id}
           agent={shown}
           canManage={canManage}
+          canPay={canPay}
           onClose={() => setOpen(null)}
           onDone={(message) => {
             setOpen(null);
@@ -116,14 +127,17 @@ export function AgentsPanel({ agents, canManage, invite, onInvited, onDone }: { 
   );
 }
 
-function AgentDialog({ agent, canManage, onClose, onDone, onInvited }: { agent: Agent; canManage: boolean; onClose: () => void; onDone: (message: string) => void; onInvited: (answer: AgentInvited) => void }) {
+function AgentDialog({ agent, canManage, canPay, onClose, onDone, onInvited }: { agent: Agent; canManage: boolean; canPay: boolean; onClose: () => void; onDone: (message: string) => void; onInvited: (answer: AgentInvited) => void }) {
   const t = useT();
-  const [doing, setDoing] = useState<'block' | 'unblock' | 'move' | null>(null);
+  const [doing, setDoing] = useState<'block' | 'unblock' | 'move' | 'contract' | 'month' | null>(null);
   const again = useInviteAgain();
   const block = useBlockAgent();
   const unblock = useUnblockAgent();
 
-  if (doing === 'move') return <MovePlacesDialog agent={agent} count={agent.places.in_progress} onClose={() => setDoing(null)} onDone={onDone} />;
+  const { in_progress: inProgress, open } = agent.places;
+  if (doing === 'contract') return <ContractDialog agent={agent} canManage={canManage} onClose={() => setDoing(null)} onDone={onDone} />;
+  if (doing === 'month') return <MonthDialog agent={agent} canPay={canPay} onClose={() => setDoing(null)} onDone={onDone} />;
+  if (doing === 'move') return <MovePlacesDialog agent={agent} count={inProgress + open} open={open} onClose={() => setDoing(null)} onDone={onDone} />;
   if (doing) {
     const change = doing === 'block' ? block : unblock;
     return (
@@ -168,6 +182,14 @@ function AgentDialog({ agent, canManage, onClose, onDone, onInvited }: { agent: 
           ))}
         </dl>
         <FormError message={again.error ? errorText(again.error, t) : null} />
+        <div className="flex gap-2 [&>*]:flex-1">
+          <Button variant="secondary" disabled={again.isPending} onClick={() => setDoing('month')}>
+            {t('agents_pay')}
+          </Button>
+          <Button variant="secondary" disabled={again.isPending} onClick={() => setDoing('contract')}>
+            {t('agents_contract')}
+          </Button>
+        </div>
         {canManage && (
           <div className="flex flex-wrap gap-2 [&>*]:flex-1">
             {agent.state === 'invited' && (
@@ -175,7 +197,7 @@ function AgentDialog({ agent, canManage, onClose, onDone, onInvited }: { agent: 
                 {t('agents_inviteAgain')}
               </Button>
             )}
-            {agent.places.in_progress > 0 && (
+            {inProgress + open > 0 && (
               <Button variant={agent.state === 'blocked' ? 'primary' : 'secondary'} disabled={again.isPending} onClick={() => setDoing('move')}>
                 {t('agents_move')}
               </Button>

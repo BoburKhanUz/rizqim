@@ -62,6 +62,7 @@ const SOLID = {
     />
   ),
   places: <path d="M5 3h14l2.5 5.5a3 3 0 0 1-2.5 3.5V19a2 2 0 0 1-2 2h-3v-5h-4v5H7a2 2 0 0 1-2-2v-7a3 3 0 0 1-2.5-3.5z" />,
+  pay: <path fillRule="evenodd" d="M5 5h12a2 2 0 0 1 2 2v1h.5A1.5 1.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5V7a2 2 0 0 1 2-2zm11.5 7a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z" />,
   help: (
     <path
       fillRule="evenodd"

@@ -29,6 +29,7 @@ return [
         // Each may say whether a staff's number is an agent's
         'submits_per_day' => 40,
         'test_orders_per_day' => 10,
+        'disputes_per_day' => 20,
         // The owner's code: for one phone all agents together, for one agent, for one place
         'consent' => [
             'phone' => ['minute' => 1, 'hour' => 3, 'day' => 5, 'month' => 10],

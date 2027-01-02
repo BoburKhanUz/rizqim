@@ -59,7 +59,7 @@ export interface NavItem {
   built: boolean;
 }
 
-// Who sees what RIZQIM's couriers are paid
+// Who sees what RIZQIM's couriers and agents are paid
 export const SEE_PAY = ['finance.view', 'payouts.approve'] as const;
 
 export const NAV_ITEMS: readonly NavItem[] = [
@@ -71,7 +71,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: 'delivery', href: '/delivery', label: 'nav_delivery', anyOf: ['delivery.view', ...SEE_PAY], icon: Bike, built: true },
   { key: 'stores', href: '/stores', label: 'nav_stores', anyOf: ['stores.view'], icon: Store, built: true },
   // RIZQIM's field agents; also by whether the server has them switched on (canOpen)
-  { key: 'agents', href: '/agents', label: 'nav_agents', anyOf: ['agents.view'], icon: MapPinned, built: true },
+  { key: 'agents', href: '/agents', label: 'nav_agents', anyOf: ['agents.view', ...SEE_PAY], icon: MapPinned, built: true },
   { key: 'pos', href: '/pos', label: 'nav_pos', anyOf: ['subscriptions.manage', 'finance.view', 'devices.view'], icon: MonitorSmartphone, built: true },
   { key: 'finance', href: '/finance', label: 'nav_finance', anyOf: ['finance.view'], icon: HandCoins, built: true },
   { key: 'customers', href: '/customers', label: 'nav_customers', anyOf: ['users.view', 'support.view'], icon: UsersRound, alsoPaths: ['/users'], built: true },

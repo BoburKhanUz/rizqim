@@ -64,13 +64,36 @@ enum AgentReason: string
     case HAS_AGENT = 'has_agent';
     case APPLICATION_CLOSED = 'application_closed';
 
+    // The pay: contracts, lists, corrections, disputes
+    case CONTRACT_OVERLAP = 'contract_overlap';
+    case CONTRACT_EARNED = 'contract_earned';
+    case NO_CONTRACT = 'no_contract';
+    case PAYDAY_UNSET = 'payday_unset';
+    case TAX_UNSET = 'tax_unset';
+    case PERIOD_OPEN = 'period_open';
+    case NOTHING_TO_PAY = 'nothing_to_pay';
+    case LIST_EXISTS = 'list_exists';
+    case LIST_BEING_MADE = 'list_being_made';
+    case LIST_DECIDED = 'list_decided';
+    case LIST_NOT_APPROVED = 'list_not_approved';
+    case ALREADY_PAID = 'already_paid';
+    case FOUR_EYES = 'four_eyes';
+    case OWN_CORRECTION = 'own_correction';
+    case OWN_PAY = 'own_pay';
+    case SUPERADMIN_ONLY = 'superadmin_only';
+    case ONLY_SUPERADMIN = 'only_superadmin';
+    case DISPUTE_OPEN = 'dispute_open';
+    case DISPUTE_ANSWERED = 'dispute_answered';
+
     public function status(): int
     {
         return match ($this) {
             self::NOT_FOUND => 404,
-            self::NOT_AGENT, self::NOT_INVITED, self::INVITE_USED, self::INVITE_EXPIRED, self::BLOCKED => 403,
+            self::NOT_AGENT, self::NOT_INVITED, self::INVITE_USED, self::INVITE_EXPIRED, self::BLOCKED,
+            self::FOUR_EYES, self::OWN_CORRECTION, self::OWN_PAY, self::SUPERADMIN_ONLY, self::ONLY_SUPERADMIN => 403,
             self::LAUNCH_INVALID, self::NAME_SHORT, self::PICTURE_UNREADABLE, self::PHONE_INVALID, self::OWN_PHONE, self::CODE_INVALID,
-            self::CODE_EXPIRED, self::INCOMPLETE, self::CHECKS_MISSING, self::NOT_CALLED, self::TIN_INVALID => 422,
+            self::CODE_EXPIRED, self::INCOMPLETE, self::CHECKS_MISSING, self::NOT_CALLED, self::TIN_INVALID,
+            self::PAYDAY_UNSET, self::TAX_UNSET, self::PERIOD_OPEN, self::NOTHING_TO_PAY => 422,
             self::TOO_MANY_PLACES, self::TOO_MANY_CODES => 429,
             self::SMS_UNAVAILABLE => 503,
             default => 409,
@@ -130,6 +153,26 @@ enum AgentReason: string
             self::AGENT_PHONE => 'Bu joydagi telefon raqam RIZQIM agentiniki. Joyni agentga qaytaring.',
             self::HAS_AGENT => 'Bu ariza boshqa agentga berilgan.',
             self::APPLICATION_CLOSED => 'Bu ariza yopilgan.',
+
+            self::CONTRACT_OVERLAP => "Bu kunlarda agentning boshqa shartnomasi bor. Sanalarni tekshiring.",
+            self::CONTRACT_EARNED => "Bu shartnoma bo'yicha haq yozilgan, uni bunday o'zgartirib bo'lmaydi.",
+            self::NO_CONTRACT => 'Bu agentning shartnomasi kiritilmagan. Avval shartnomani kiriting.',
+            self::PAYDAY_UNSET => "To'lov kuni belgilanmagan. Uni Tizim sozlamalarida, Agentlar bo'limida kiriting.",
+            self::TAX_UNSET => "Soliq foizlari belgilanmagan. Ularni Tizim sozlamalarida, Agentlar bo'limida kiriting.",
+            self::PERIOD_OPEN => "Bu davr hali tugamagan. Ro'yxat davr tugagandan keyin tuziladi.",
+            self::NOTHING_TO_PAY => "Bu davr uchun to'lanadigan haq yo'q.",
+            self::LIST_EXISTS => "Bu davr uchun ro'yxat tuzilgan.",
+            self::LIST_BEING_MADE => "Ro'yxat tuzilyapti, bir daqiqadan keyin qarang.",
+            self::LIST_DECIDED => "Bu ro'yxat bo'yicha qaror qilingan.",
+            self::LIST_NOT_APPROVED => "Ro'yxat hali tasdiqlanmagan.",
+            self::ALREADY_PAID => "Bu agentga to'langan deb belgilangan.",
+            self::FOUR_EYES => "Ro'yxatni siz tuzgansiz. Uni boshqa odam tasdiqlashi kerak.",
+            self::OWN_CORRECTION => "Bu ro'yxatda siz yozgan tuzatish bor. Uni boshqa odam tasdiqlashi kerak.",
+            self::OWN_PAY => "Bu ro'yxatda o'zingizning haqingiz ham bor. Uni boshqa superadmin tasdiqlashi kerak.",
+            self::SUPERADMIN_ONLY => "Ro'yxatni faqat superadmin tasdiqlaydi.",
+            self::ONLY_SUPERADMIN => "Hozir superadmin faqat siz: ro'yxatni siz tasdiqlaysiz, shuning uchun tuzatishni boshqa xodim yozishi kerak.",
+            self::DISPUTE_OPEN => 'Bu haqda yozgansiz. Ofis javobini kuting.',
+            self::DISPUTE_ANSWERED => "Bu e'tirozga javob berilgan.",
         };
     }
 }

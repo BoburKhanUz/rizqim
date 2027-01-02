@@ -2,10 +2,10 @@
 
 import { useId, useState, type ReactNode } from 'react';
 import { CheckCircle2, CircleAlert, KeyRound } from 'lucide-react';
-import { Button, Field, fieldClass, Pill } from '@rizqim/ui';
+import { Button, Field, fieldClass, formatNumber, Pill } from '@rizqim/ui';
 import { clearSecret, replaceSecret, updateSettings, useSettingsAction, type SettingItem } from '@/lib/api/system';
 import { errorText, fieldError } from '@/lib/errors';
-import { when } from '@/lib/format';
+import { dayMonth, when } from '@/lib/format';
 import { useT } from '../I18nProvider';
 import { ReasonDialog } from './parts';
 import { SecretDialog } from './secrets';
@@ -40,8 +40,12 @@ export function useSettingsSave() {
 
 type SaveMutation = ReturnType<typeof useSettingsSave>;
 
-// Settings that are a whole number: a phone opens its digits
-const NUMBERS = new Set(['agents_reserve_days', 'agents_min_dishes', 'agents_point_radius_m']);
+// Settings that are a number: a phone opens its digits
+const NUMBERS = new Set([
+  'agents_reserve_days', 'agents_min_dishes', 'agents_point_radius_m', 'agents_opening_sum', 'agents_opening_orders', 'agents_opening_days', 'agents_share_first_months', 'agents_floor_sum', 'agents_floor_months', 'agents_floor_places',
+  'agents_payday_mid', 'agents_payday_end', 'agents_dispute_days',
+]);
+const PERCENTS = new Set(['agents_share_first', 'agents_share_later', 'agents_tax_percent', 'agents_social_percent']);
 
 export function SettingField({ item, value, hint, error, onChange }: { item: SettingItem; value: string; hint?: ReactNode; error?: string; onChange: (value: string) => void }) {
   const t = useT();
@@ -64,7 +68,7 @@ export function SettingField({ item, value, hint, error, onChange }: { item: Set
           <input
             {...control}
             type={item.type === 'email' ? 'email' : 'text'}
-            inputMode={NUMBERS.has(item.key) ? 'numeric' : undefined}
+            inputMode={NUMBERS.has(item.key) ? 'numeric' : PERCENTS.has(item.key) ? 'decimal' : undefined}
             autoComplete="off"
             className={fieldClass}
             value={value}
@@ -77,9 +81,12 @@ export function SettingField({ item, value, hint, error, onChange }: { item: Set
   );
 }
 
-// The hint of a plain field when the card has no text of its own for it: the backend's description, plus the .env value it falls back to
+// The hint of a plain field when the card has no text of its own for it: a value that does not count yet, the backend's description,
+// and the .env value it falls back to
 export function defaultHint(item: SettingItem, t: ReturnType<typeof useT>): string {
-  return [item.description, item.source === 'env' && item.value ? t('system_envValue', { value: item.value }) : ''].filter(Boolean).join(' ');
+  const said = (value: string | null) => (value === null ? t('system_waitsUnset') : /^\d+$/.test(value) ? formatNumber(value, 'uz') : value);
+  const waits = item.waits && t('system_waits', { day: dayMonth(item.waits.from), value: said(item.value), now: said(item.waits.now) });
+  return [waits, item.description, item.source === 'env' && item.value ? t('system_envValue', { value: item.value }) : ''].filter(Boolean).join(' ');
 }
 
 // The bottom of a settings form: "Saqlash" (asks for a reason), "Bekor qilish" while something changed, and when it last changed

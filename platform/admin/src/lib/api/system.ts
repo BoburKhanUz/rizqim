@@ -28,6 +28,8 @@ export interface SettingItem {
   default: string | null;
   options: Array<{ value: string; label: string }> | null;
   updated_at: string | null;
+  // `value` counts from that day on, `now` until then (what decides the agents' pay)
+  waits?: { from: string; now: string | null } | null;
 }
 
 export interface SettingGroup {

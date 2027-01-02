@@ -1,0 +1,52 @@
+{
+    "name": "admin.agent_pay.nothing_to_pay",
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/admin/agent-pay",
+        "query": null,
+        "headers": null,
+        "body": null
+    },
+    "status": 200,
+    "response": {
+        "success": true,
+        "message": "",
+        "data": {
+            "next": {
+                "period_from": "2027-02-01",
+                "period_to": "2027-02-15",
+                "pays_on": "2027-02-27",
+                "totals": {
+                    "agents": 0,
+                    "openings": 0,
+                    "opening_sum": "0.00",
+                    "share_sum": "0.00",
+                    "floor_sum": "0.00",
+                    "correction_sum": "0.00",
+                    "gross": "0.00",
+                    "tax": "0.00",
+                    "net": "0.00",
+                    "social": "0.00",
+                    "cost": "0.00"
+                },
+                "payouts": []
+            },
+            "why_not": {
+                "reason": "nothing_to_pay",
+                "text": "Bu davr uchun to'lanadigan haq yo'q."
+            },
+            "unset": {
+                "payday": false,
+                "tax": false
+            },
+            "no_contract": [],
+            "ending_soon": [],
+            "debts": [],
+            "openings_given_back": [],
+            "open_disputes": 0,
+            "lists": [],
+            "next_cursor": null
+        }
+    },
+    "note": null
+}

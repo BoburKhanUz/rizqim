@@ -41,7 +41,7 @@ class AgentContractTest extends TestCase
 
             if ($fixture['status'] >= 400) {
                 $reason = AgentContract::reason($fixture['response']['data']['reason']);
-                $this->assertSame([$reason->status(), $reason->text()], [$fixture['status'], $fixture['response']['message']], $name);
+                $this->assertSame([$reason->status(), $reason->text()], [$fixture['status'], AgentContract::sentence($fixture['response']['message'])], $name);
                 $this->assertStringEndsWith(".{$reason->status()}.{$reason->value}", $name);
                 $seen[$reason->value] = true;
             } else {

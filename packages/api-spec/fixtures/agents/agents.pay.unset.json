@@ -1,0 +1,69 @@
+{
+    "name": "agents.pay.unset",
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/agents/pay",
+        "query": null,
+        "headers": null,
+        "body": null
+    },
+    "status": 200,
+    "response": {
+        "success": true,
+        "message": "",
+        "data": {
+            "month": "2027-02",
+            "months": [
+                "2027-02"
+            ],
+            "today": "2027-02-20",
+            "total": "0.00",
+            "contract": {
+                "kind": "gpx",
+                "state": "running",
+                "starts_on": "2027-01-04",
+                "ends_on": "2027-04-30"
+            },
+            "opening": {
+                "set": false,
+                "sum_each": null,
+                "orders": null,
+                "days": null,
+                "count": 0,
+                "sum": "0.00"
+            },
+            "share": {
+                "set": false,
+                "percent": null,
+                "first_months": null,
+                "later_percent": null,
+                "sum": "0.00",
+                "places": 0
+            },
+            "floor": null,
+            "corrections": [],
+            "next": null,
+            "debt": null,
+            "paid": [],
+            "places": [
+                {
+                    "uuid": "0198c0de-0000-4000-8000-000000000033",
+                    "name": "Namuna kafesi",
+                    "kind": "cafe",
+                    "orders": 0,
+                    "sum": "0.00",
+                    "opening": {
+                        "state": "unset",
+                        "counted": null,
+                        "need": null,
+                        "left_days": null,
+                        "sum": null
+                    }
+                }
+            ],
+            "disputes": [],
+            "dispute_days": null
+        }
+    },
+    "note": "The office has typed nothing: `set` is false and no number stands beside it, no floor, no pay-day, no days for an answer."
+}

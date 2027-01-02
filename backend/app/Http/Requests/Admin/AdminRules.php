@@ -17,6 +17,16 @@ final class AdminRules
     }
 
     /**
+     * The number of a transfer made by hand in the bank. 16 digits, whatever stands between them: a card, which has no business here.
+     *
+     * @return list<string>
+     */
+    public static function transferRef(): array
+    {
+        return ['required', 'string', 'max:40', 'not_regex:/(?:\d\D*){16}/'];
+    }
+
+    /**
      * A 6-digit TOTP code.
      *
      * @return list<string>

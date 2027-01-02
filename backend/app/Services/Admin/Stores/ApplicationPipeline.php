@@ -33,6 +33,8 @@ use Illuminate\Support\Facades\DB;
  *    the application's name, owner and phone; the stage does not move by itself;
  *  - reject: with a reason; a converted application's store becomes `rejected` and hidden, and the place of the field agent
  *    who brought it (App\Domain\Agents) is released.
+ *
+ * Moments are written in UTC, as every other: PlatformStats::now() is only for the days of Tashkent.
  */
 class ApplicationPipeline
 {
@@ -80,7 +82,7 @@ class ApplicationPipeline
             'utm_medium' => ($data['utm_medium'] ?? null) ?: null,
             'utm_campaign' => ($data['utm_campaign'] ?? null) ?: null,
             'stage' => StoreApplicationStage::APPLICATION->value,
-            'stage_changed_at' => $now,
+            'stage_changed_at' => $now->utc(),
             'assignee_id' => $data['assignee_id'] ?? null,
             'due_on' => $data['due_on'] ?? self::dueOn(StoreApplicationStage::APPLICATION, $now),
             'created_by' => $member?->id,
@@ -172,7 +174,7 @@ class ApplicationPipeline
             $now = PlatformStats::now();
             $update = [
                 'stage' => $to->value,
-                'stage_changed_at' => $now,
+                'stage_changed_at' => $now->utc(),
                 'due_on' => $dueOn ?? self::dueOn($to, $now),
             ];
             if ($from === StoreApplicationStage::REJECTED) {
@@ -184,7 +186,7 @@ class ApplicationPipeline
                 /** @var Store $store */
                 $store = $application->store;
                 $this->actions->activate($store, $member, 'Ulash jarayoni yakunlandi' . ($note !== null && trim($note) !== '' ? ': ' . trim($note) : ''), true);
-                $update['activated_at'] = $now;
+                $update['activated_at'] = $now->utc();
                 $update['due_on'] = null;
             }
 
@@ -270,7 +272,7 @@ class ApplicationPipeline
                 'format' => $application->format,
             ], "Boshqaruv markazi, ariza #{$application->id}");
 
-            $application->forceFill(['store_id' => $created['store']->id, 'converted_at' => PlatformStats::now()])->save();
+            $application->forceFill(['store_id' => $created['store']->id, 'converted_at' => now()])->save();
 
             return ['application' => $application->refresh(), 'store' => $created['store'], 'invite_link' => $created['invite_link']];
         });
@@ -302,10 +304,10 @@ class ApplicationPipeline
 
             $application->forceFill([
                 'stage' => StoreApplicationStage::REJECTED->value,
-                'stage_changed_at' => PlatformStats::now(),
+                'stage_changed_at' => now(),
                 'due_on' => null,
                 'rejected_reason' => trim($reason),
-                'rejected_at' => PlatformStats::now(),
+                'rejected_at' => now(),
             ])->save();
             if ($place !== null) {
                 AgentApplications::rejected($place, $member);

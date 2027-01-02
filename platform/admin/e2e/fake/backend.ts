@@ -466,7 +466,7 @@ export class FakeBackend {
     if (orders) return orders
 
     // --- Agentlar (agents.view, agents.manage; before the stores: an application is given to an agent under their path)
-    const agents = this.agents.route(req, path, body, can, needsRecent)
+    const agents = this.agents.route(req, path, body, can, needsRecent, { id: member.id, name: member.name, superadmin: member.platform_roles.includes('superadmin') })
     if (agents) return agents
 
     // --- Ovqatxonalar (stores.*; actions on a store, convert, reject, activation and broadcasts need the step-up and a reason)

@@ -1,0 +1,38 @@
+{
+    "name": "agents.pay_dispute",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/agents/pay/disputes",
+        "query": null,
+        "headers": null,
+        "body": {
+            "uuid": "0198c0de-0000-4000-8000-000000000061",
+            "month": "2027-02",
+            "place_uuid": "0198c0de-0000-4000-8000-000000000033",
+            "kind": "orders",
+            "text": null
+        }
+    },
+    "status": 201,
+    "response": {
+        "success": true,
+        "message": "Xabaringiz ofisga yuborildi.",
+        "data": {
+            "uuid": "0198c0de-0000-4000-8000-000000000061",
+            "kind": "orders",
+            "kind_label": "Buyurtma kam yozilgan",
+            "place": {
+                "uuid": "0198c0de-0000-4000-8000-000000000033",
+                "name": "Namuna kafesi"
+            },
+            "month": "2027-02",
+            "text": null,
+            "state": "open",
+            "answer": null,
+            "created_at": "2027-02-18T09:30:00+00:00",
+            "answered_at": null,
+            "due_on": "2027-02-27"
+        }
+    },
+    "note": "The same `uuid` again: the same answer."
+}

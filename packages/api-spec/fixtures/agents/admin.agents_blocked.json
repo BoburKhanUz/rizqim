@@ -39,7 +39,8 @@
                 "in_progress": 1,
                 "open": 1,
                 "opened_this_month": 0
-            }
+            },
+            "pay_this_month": "4321.00"
         }
     },
     "note": null

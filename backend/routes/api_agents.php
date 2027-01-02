@@ -11,8 +11,10 @@
 */
 
 use App\Domain\Agents\Http\Controllers\AgentConsentController;
+use App\Domain\Agents\Http\Controllers\AgentDisputeController;
 use App\Domain\Agents\Http\Controllers\AgentDraftController;
 use App\Domain\Agents\Http\Controllers\AgentOpeningController;
+use App\Domain\Agents\Http\Controllers\AgentPayController;
 use App\Domain\Agents\Http\Controllers\AgentPeopleController;
 use App\Domain\Agents\Http\Controllers\AgentWebhookController;
 use App\Http\Middleware\EnsureIdempotency;
@@ -28,6 +30,8 @@ Route::prefix('agents')->middleware(['agents.enter', 'courier.envelope'])->group
     Route::middleware(['auth:sanctum', 'agents.agent', 'throttle:agents'])->group(function () {
         Route::get('/me', [AgentPeopleController::class, 'me']);
         Route::get('/today', [AgentPeopleController::class, 'today']);
+        Route::get('/pay', [AgentPayController::class, 'show']);
+        Route::post('/pay/disputes', [AgentDisputeController::class, 'store'])->middleware('throttle:agents-dispute');
         Route::get('/places', [AgentPeopleController::class, 'places']);
         Route::get('/similar', [AgentDraftController::class, 'similar'])->middleware('throttle:agents-similar');
         Route::get('/geocode/reverse', [AgentPeopleController::class, 'address'])->middleware('throttle:geocode');

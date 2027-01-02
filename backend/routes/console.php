@@ -426,3 +426,6 @@ Schedule::command('redis:catch-up')->everyMinute()->withoutOverlapping(5);
 // the personal data once a day, at an hour a message may come ---
 Schedule::command('agents:sweep')->everyMinute()->withoutOverlapping(5);
 Schedule::command('agents:sweep --daily')->dailyAt('09:17')->timezone('Asia/Tashkent')->withoutOverlapping(60);
+// What they earned: every ten minutes from the orders whose money moved lately, at night from all of them
+Schedule::command('agents:pay')->everyTenMinutes()->withoutOverlapping(30);
+Schedule::command('agents:pay --all')->dailyAt('02:41')->timezone('Asia/Tashkent')->withoutOverlapping(120);

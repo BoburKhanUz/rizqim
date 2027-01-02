@@ -1,0 +1,26 @@
+{
+    "name": "admin.agent_contract_added.409.contract_overlap",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/admin/agents/7/contracts",
+        "query": null,
+        "headers": null,
+        "body": {
+            "kind": "yatt",
+            "number": "NAMUNA-7/2",
+            "starts_on": "2027-04-01",
+            "ends_on": null,
+            "cancel": null
+        }
+    },
+    "status": 409,
+    "response": {
+        "success": false,
+        "message": "Bu kunlarda agentning boshqa shartnomasi bor. Sanalarni tekshiring.",
+        "code": "contract_overlap",
+        "data": {
+            "reason": "contract_overlap"
+        }
+    },
+    "note": null
+}

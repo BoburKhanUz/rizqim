@@ -195,9 +195,9 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO :"app", :
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO :"app", :"tenant";
 -- But for the platform's own tables (TenantRls::PLATFORM_ONLY: RIZQIM couriers and field agents): they say which other stores a courier
 -- works for and who brings which store, so a store's transaction has no right on them at all
-SELECT format('REVOKE ALL ON TABLE %I FROM %I', t, :'tenant') FROM unnest(ARRAY['fleet_couriers', 'fleet_shifts', 'fleet_assignments', 'fleet_ops', 'fleet_zones', 'fleet_tariffs', 'fleet_entries', 'fleet_payout_lists', 'fleet_payouts', 'fleet_payout_entries', 'agents', 'agent_places', 'agent_place_events']) t
+SELECT format('REVOKE ALL ON TABLE %I FROM %I', t, :'tenant') FROM unnest(ARRAY['fleet_couriers', 'fleet_shifts', 'fleet_assignments', 'fleet_ops', 'fleet_zones', 'fleet_tariffs', 'fleet_entries', 'fleet_payout_lists', 'fleet_payouts', 'fleet_payout_entries', 'agents', 'agent_places', 'agent_place_events', 'agent_contracts', 'agent_pay_terms', 'agent_payout_lists', 'agent_payouts', 'agent_disputes', 'agent_entries']) t
  WHERE to_regclass('public.' || t) IS NOT NULL \gexec
-SELECT format('REVOKE ALL ON SEQUENCE %I FROM %I', t || '_id_seq', :'tenant') FROM unnest(ARRAY['fleet_couriers', 'fleet_shifts', 'fleet_assignments', 'fleet_ops', 'fleet_zones', 'fleet_tariffs', 'fleet_entries', 'fleet_payout_lists', 'fleet_payouts', 'fleet_payout_entries', 'agents', 'agent_places', 'agent_place_events']) t
+SELECT format('REVOKE ALL ON SEQUENCE %I FROM %I', t || '_id_seq', :'tenant') FROM unnest(ARRAY['fleet_couriers', 'fleet_shifts', 'fleet_assignments', 'fleet_ops', 'fleet_zones', 'fleet_tariffs', 'fleet_entries', 'fleet_payout_lists', 'fleet_payouts', 'fleet_payout_entries', 'agents', 'agent_places', 'agent_place_events', 'agent_contracts', 'agent_pay_terms', 'agent_payout_lists', 'agent_payouts', 'agent_disputes', 'agent_entries']) t
  WHERE to_regclass('public.' || t || '_id_seq') IS NOT NULL \gexec
 COMMIT;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO :"app", :"tenant";

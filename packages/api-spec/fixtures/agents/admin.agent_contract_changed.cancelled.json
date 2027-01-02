@@ -1,0 +1,60 @@
+{
+    "name": "admin.agent_contract_changed.cancelled",
+    "request": {
+        "method": "PUT",
+        "path": "/api/v1/admin/agents/7/contracts/305",
+        "query": null,
+        "headers": null,
+        "body": {
+            "kind": "yatt",
+            "number": "NAMUNA-7/2",
+            "starts_on": "2027-05-01",
+            "ends_on": null,
+            "cancel": true
+        }
+    },
+    "status": 200,
+    "response": {
+        "success": true,
+        "message": "Shartnoma bekor qilindi.",
+        "data": {
+            "contracts": [
+                {
+                    "id": 305,
+                    "kind": "yatt",
+                    "kind_label": "YaTT shartnomasi",
+                    "number": "NAMUNA-7/2",
+                    "starts_on": "2027-05-01",
+                    "ends_on": "2027-04-30",
+                    "state": "cancelled",
+                    "state_label": "Bekor qilingan",
+                    "locked": false,
+                    "earned_from": null,
+                    "created_by": {
+                        "id": 503,
+                        "name": "Ofis Namunayeva"
+                    },
+                    "created_at": "2027-02-01T08:20:00+00:00"
+                },
+                {
+                    "id": 302,
+                    "kind": "gpx",
+                    "kind_label": "Fuqarolik-huquqiy shartnoma",
+                    "number": "NAMUNA-7",
+                    "starts_on": "2027-01-04",
+                    "ends_on": "2027-04-30",
+                    "state": "running",
+                    "state_label": "Amalda",
+                    "locked": true,
+                    "earned_from": "2027-01-20",
+                    "created_by": {
+                        "id": 503,
+                        "name": "Ofis Namunayeva"
+                    },
+                    "created_at": "2027-02-01T08:20:00+00:00"
+                }
+            ]
+        }
+    },
+    "note": "It ends on the day before it begins: not one day of it counts."
+}

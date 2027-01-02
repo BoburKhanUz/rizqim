@@ -4,6 +4,7 @@
 // looked at; an agent who is not active is given nothing. Off (as AGENTS_ENABLED is by default) until a test sets `enabled`.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { FakeAgentPay, type Who } from './agentPay'
 import { fail, ok, validation, type FakeRequest, type Reply } from './types'
 
 const example = <T>(name: string): T => JSON.parse(readFileSync(join(__dirname, `../../../../packages/api-spec/fixtures/agents/admin.${name}.json`), 'utf8')).response.data as T
@@ -24,6 +25,7 @@ export interface FakeAgent {
   blocked_at: string | null
   block_reason: string | null
   places: { all: number; in_progress: number; open: number; opened_this_month: number }
+  pay_this_month: string
 }
 interface Person {
   id: number
@@ -61,6 +63,8 @@ export class FakeAgents {
   given = new Map<string, { id: number; name: string; place_uuid: string; step: string; step_label: string }>()
   approved: Array<{ uuid: string; tin: string; legal_name: string }> = []
   photo = PIXEL
+  /** To'lov: e2e/fake/agentPay.ts */
+  pay = new FakeAgentPay()
   private areas = example<Areas>('agents').areas
   private nextId = 40
 
@@ -80,10 +84,12 @@ export class FakeAgents {
     return { status, body: { success: true, message, data: { agent, invite_link: `https://t.me/NamunaAgentBot?startapp=i_e2e-${++this.nextId}`, sms_sent: true } } }
   }
 
-  route(req: FakeRequest, path: string, body: Record<string, unknown>, can: (permission: string) => boolean, needsRecent: () => Reply | null): Reply | null {
+  route(req: FakeRequest, path: string, body: Record<string, unknown>, can: (permission: string) => boolean, needsRecent: () => Reply | null, me: Who): Reply | null {
     const application = /^\/store-applications\/([0-9a-f-]{36})\/agent$/.exec(path)
-    if (!/^\/agent(s|-places)(\/|$)/.test(path) && !application) return null
+    if (!/^\/agent(s|-places|-pay|-disputes)(\/|$)/.test(path) && !application) return null
     if (!this.enabled) return fail(404, 'Topilmadi.')
+    const pay = this.pay.route(req, path, body, can, needsRecent, me)
+    if (pay) return pay
     const forbidden = fail(403, "Bu amal uchun ruxsatingiz yo'q.", { reason: 'forbidden' })
     const change = req.method !== 'GET'
     if (!can('admin.agents.view') || (change && !can('admin.agents.manage'))) return forbidden
@@ -147,7 +153,7 @@ export class FakeAgents {
       const district = region.districts.find((row) => row.id === body.district_id) ?? null
       const agent: FakeAgent = {
         id: ++this.nextId, name: String(body.name), phone: String(body.phone), telegram_username: null, area: (district ?? region).name, region: { id: region.id, name: region.name }, district, state: 'invited', state_label: STATE.invited,
-        invite_expires_at: null, joined_at: null, last_seen_at: null, blocked_at: null, block_reason: null, places: { all: 0, in_progress: 0, open: 0, opened_this_month: 0 },
+        invite_expires_at: null, joined_at: null, last_seen_at: null, blocked_at: null, block_reason: null, places: { all: 0, in_progress: 0, open: 0, opened_this_month: 0 }, pay_this_month: '0.00',
       }
       this.agents.push(agent)
       return this.invited(agent, 'Taklif yuborildi.', 201)
@@ -162,7 +168,8 @@ export class FakeAgents {
       const moved = this.places.filter((place) => place.agent.id === agent.id && (body.all === true || (body.place_uuids as string[]).includes(place.uuid)))
       for (const place of moved) place.agent = { id: to.id, name: to.name, state: to.state }
       to.places.in_progress += agent.places.in_progress
-      agent.places.in_progress = 0
+      to.places.open += agent.places.open
+      Object.assign(agent.places, { in_progress: 0, open: 0 })
       return say("Joylar boshqa agentga o'tkazildi.", { moved: moved.length })
     }
     const unexplained = reason()

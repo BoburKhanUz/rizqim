@@ -1,0 +1,245 @@
+{
+    "name": "agents.pay",
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/agents/pay",
+        "query": null,
+        "headers": null,
+        "body": null
+    },
+    "status": 200,
+    "response": {
+        "success": true,
+        "message": "",
+        "data": {
+            "month": "2027-02",
+            "months": [
+                "2027-02",
+                "2027-01"
+            ],
+            "today": "2027-02-20",
+            "total": "50531.00",
+            "contract": {
+                "kind": "gpx",
+                "state": "running",
+                "starts_on": "2027-01-04",
+                "ends_on": "2027-04-30"
+            },
+            "opening": {
+                "set": true,
+                "sum_each": "7777.00",
+                "orders": 44,
+                "days": 99,
+                "count": 1,
+                "sum": "7777.00"
+            },
+            "share": {
+                "set": true,
+                "percent": "33.33",
+                "first_months": 7,
+                "later_percent": "22.22",
+                "sum": "41454.00",
+                "places": 6
+            },
+            "floor": {
+                "sum": "99999.00",
+                "filled": null,
+                "needs": [
+                    {
+                        "key": "places",
+                        "label": "Joy ochish",
+                        "have": 2,
+                        "need": 8
+                    }
+                ],
+                "month_no": 2,
+                "months": 9
+            },
+            "corrections": [
+                {
+                    "on": "2027-02-13",
+                    "amount": "-1200.00",
+                    "reason": "Ikki marta yozilgan haq qaytarib olindi.",
+                    "place": {
+                        "uuid": "0198c0de-0000-4000-8000-000000000034",
+                        "name": "Namuna somsaxonasi"
+                    }
+                },
+                {
+                    "on": "2027-02-11",
+                    "amount": "2500.00",
+                    "reason": "Yanvarda bitta buyurtma hisobga olinmagan edi.",
+                    "place": null
+                }
+            ],
+            "next": {
+                "pays_on": "2027-02-27",
+                "late": false,
+                "from": "2027-02-01",
+                "to": "2027-02-15",
+                "gross": "35619.00",
+                "tax": "2768.00",
+                "net": "32851.00"
+            },
+            "debt": null,
+            "paid": [
+                {
+                    "from": "2027-01-16",
+                    "to": "2027-01-31",
+                    "net": "92229.00",
+                    "tax": "7770.00",
+                    "paid_on": "2027-02-06"
+                }
+            ],
+            "places": [
+                {
+                    "uuid": "0198c0de-0000-4000-8000-000000000032",
+                    "name": "Namuna choyxonasi",
+                    "kind": "teahouse",
+                    "orders": 63,
+                    "sum": "23456.00",
+                    "opening": {
+                        "state": "earned",
+                        "counted": 44,
+                        "need": 44,
+                        "left_days": null,
+                        "sum": "7777.00"
+                    }
+                },
+                {
+                    "uuid": "0198c0de-0000-4000-8000-000000000031",
+                    "name": "Namuna oshxonasi",
+                    "kind": "canteen",
+                    "orders": 41,
+                    "sum": "12345.00",
+                    "opening": {
+                        "state": "earned",
+                        "counted": 44,
+                        "need": 44,
+                        "left_days": null,
+                        "sum": "7777.00"
+                    }
+                },
+                {
+                    "uuid": "0198c0de-0000-4000-8000-000000000033",
+                    "name": "Namuna kafesi",
+                    "kind": "cafe",
+                    "orders": 19,
+                    "sum": "3210.00",
+                    "opening": {
+                        "state": "counting",
+                        "counted": 17,
+                        "need": 44,
+                        "left_days": 31,
+                        "sum": null
+                    }
+                },
+                {
+                    "uuid": "0198c0de-0000-4000-8000-000000000034",
+                    "name": "Namuna somsaxonasi",
+                    "kind": "bakery",
+                    "orders": 11,
+                    "sum": "1111.00",
+                    "opening": {
+                        "state": "missed",
+                        "counted": 9,
+                        "need": 44,
+                        "left_days": null,
+                        "sum": null
+                    }
+                },
+                {
+                    "uuid": "0198c0de-0000-4000-8000-000000000036",
+                    "name": "Namuna bufeti",
+                    "kind": "other",
+                    "orders": 7,
+                    "sum": "777.00",
+                    "opening": {
+                        "state": "other_agent",
+                        "counted": null,
+                        "need": null,
+                        "left_days": null,
+                        "sum": null
+                    }
+                },
+                {
+                    "uuid": "0198c0de-0000-4000-8000-000000000035",
+                    "name": "Namuna fast food",
+                    "kind": "fast_food",
+                    "orders": 5,
+                    "sum": "555.00",
+                    "opening": {
+                        "state": "office",
+                        "counted": null,
+                        "need": null,
+                        "left_days": null,
+                        "sum": null
+                    }
+                },
+                {
+                    "uuid": "0198c0de-0000-4000-8000-000000000037",
+                    "name": "Namuna milliy taomlar",
+                    "kind": "restaurant",
+                    "orders": 0,
+                    "sum": "0.00",
+                    "opening": {
+                        "state": "no_contract",
+                        "counted": null,
+                        "need": null,
+                        "left_days": null,
+                        "sum": null
+                    }
+                }
+            ],
+            "disputes": [
+                {
+                    "uuid": "0198c0de-0000-4000-8000-000000000061",
+                    "kind": "orders",
+                    "kind_label": "Buyurtma kam yozilgan",
+                    "place": {
+                        "uuid": "0198c0de-0000-4000-8000-000000000033",
+                        "name": "Namuna kafesi"
+                    },
+                    "month": "2027-02",
+                    "text": null,
+                    "state": "open",
+                    "answer": null,
+                    "created_at": "2027-02-18T09:30:00+00:00",
+                    "answered_at": null,
+                    "due_on": "2027-02-27"
+                },
+                {
+                    "uuid": "0198c0de-0000-4000-8000-000000000062",
+                    "kind": "opening",
+                    "kind_label": "Ochilgan joy haqi yozilmagan",
+                    "place": {
+                        "uuid": "0198c0de-0000-4000-8000-000000000034",
+                        "name": "Namuna somsaxonasi"
+                    },
+                    "month": "2027-02",
+                    "text": null,
+                    "state": "answered",
+                    "answer": "Bu joyda muddat ichida to'qqizta mijoz buyurtma bergan, shuning uchun ochilgan joy haqi yozilmagan.",
+                    "created_at": "2027-02-14T09:30:00+00:00",
+                    "answered_at": "2027-02-16T11:00:00+00:00",
+                    "due_on": "2027-02-23"
+                },
+                {
+                    "uuid": "0198c0de-0000-4000-8000-000000000063",
+                    "kind": "other",
+                    "kind_label": "Boshqa",
+                    "place": null,
+                    "month": "2027-01",
+                    "text": "Yanvardagi bitta buyurtma haqimda yo'q.",
+                    "state": "answered",
+                    "answer": "To'g'ri, tuzatish yozdik. U haqingizda ko'rinadi.",
+                    "created_at": "2027-02-10T09:30:00+00:00",
+                    "answered_at": "2027-02-16T11:00:00+00:00",
+                    "due_on": "2027-02-19"
+                }
+            ],
+            "dispute_days": 9
+        }
+    },
+    "note": "This month, still running: floor.filled is null. A civil-law contract: `next.tax` is withheld. Every number here is made up."
+}

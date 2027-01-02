@@ -40,12 +40,46 @@ final class AgentShapes
     /**
      * The whole place. `missing`: what it needs before it can be sent. `checks`: only between the office's approval and the opening.
      * `call_phone`: the owner's until the opening, the restaurant's own after it. `from_site`: the office gave it from the site's
-     * applications; `contacted` (in the lists too) is about those.
+     * applications; `contacted` (in the lists too) is about those. `pay`: of an open place, for the month of today.
      */
     public const PLACE = 'array{' . self::ROW . ', version: int, editable: bool, owner_name: string|null, owner_phone: string|null, tin: string|null, menu: list<' . self::DISH . '>, work: ' . self::WORK . '|null,'
         . ' photo_at: string|null, stand_photo_at: string|null, consent: array{asked_at: string|null, given_at: string|null},'
         . ' missing: list<array{key: \App\Domain\Agents\Enums\AgentPlaceMissing, label: string}>, checks: ' . self::CHECKS . '|null, call_phone: string|null,'
-        . ' pos_wanted: bool, from_site: bool, due_on: string|null, events: list<array{kind: \App\Domain\Agents\Enums\AgentPlaceEventKind, label: string, at: string}>, created_at: string|null}';
+        . ' pos_wanted: bool, from_site: bool, due_on: string|null, events: list<array{kind: \App\Domain\Agents\Enums\AgentPlaceEventKind, label: string, at: string}>, pay: ' . self::PAY_PLACE . '|null, created_at: string|null}';
+
+    public const PLACE_NAME = 'array{uuid: string, name: string}';
+
+    /**
+     * What one place brought its agent in a month: never per order, so that no customer's can be read from it. `orders` and `sum`: those a share
+     * was written for, and the shares; the pay for its opening is not in them. `opening`: as it stands today, whatever the month; `counted` of `need` people, `left_days` only while they are
+     * counted, `sum` only once it is earned.
+     */
+    public const PAY_PLACE = 'array{uuid: string, name: string, kind: \App\Enums\StoreFormat, orders: int, sum: string,'
+        . ' opening: array{state: \App\Domain\Agents\Enums\AgentOpeningState, counted: int|null, need: int|null, left_days: int|null, sum: string|null}}';
+
+    public const DISPUTE = 'array{uuid: string, kind: \App\Domain\Agents\Enums\AgentDisputeKind, kind_label: string, place: ' . self::PLACE_NAME . '|null, month: string, text: string|null,'
+        . ' state: \App\Domain\Agents\Enums\AgentDisputeState, answer: string|null, created_at: string, answered_at: string|null, due_on: string|null}';
+
+    /**
+     * "Haqim": one month of an agent's pay. Months are YYYY-MM, sums may be below zero. `total` is opening.sum + share.sum + floor.filled +
+     * the corrections. `set` false: the office has not typed the terms, so nothing is said of them. `opening.sum_each`, `orders`, `days`
+     * and the percents are the month's terms: a place opened earlier may have had others, so `count` times `sum_each` need not be
+     * `sum`. `contract`: the one of today, or the last one; null: none was ever typed. `floor.filled` null: the month is not over, or
+     * it was not earned. `next`: null while the pay-days are not typed or nothing above zero is owed;
+     * its `tax` and `net` null: a tax there is, of how much the office has not typed; `tax` 0.00: nothing is withheld; `late`: `pays_on` has
+     * passed and it is not paid. `debt`: by how much what the earlier months left unpaid is below zero; it is taken from the next payment.
+     * Null: nothing, or no contract runs to take it from. `next`, `debt` and `disputes` are of today, whatever the month. `paid`, the latest
+     * first: under this month every payment, under one that is over those with something of it inside, whole.
+     */
+    public const PAY = 'array{month: string, months: list<string>, today: string, total: string,'
+        . ' contract: array{kind: \App\Domain\Agents\Enums\AgentContractKind, state: \App\Domain\Agents\Enums\AgentContractState, starts_on: string, ends_on: string|null}|null,'
+        . ' opening: array{set: bool, sum_each: string|null, orders: int|null, days: int|null, count: int, sum: string},'
+        . ' share: array{set: bool, percent: string|null, first_months: int|null, later_percent: string|null, sum: string, places: int},'
+        . ' floor: array{sum: string, filled: string|null, needs: list<array{key: \App\Domain\Agents\Enums\AgentFloorNeed, label: string, have: int, need: int}>, month_no: int, months: int}|null,'
+        . ' corrections: list<array{on: string, amount: string, reason: string, place: ' . self::PLACE_NAME . '|null}>,'
+        . ' next: array{pays_on: string, late: bool, from: string, to: string, gross: string, tax: string|null, net: string|null}|null, debt: string|null,'
+        . ' paid: list<array{from: string, to: string, net: string, tax: string, paid_on: string}>,'
+        . ' places: list<' . self::PAY_PLACE . '>, disputes: list<' . self::DISPUTE . '>, dispute_days: int|null}';
 
     public const SIMILAR = 'array{places: list<array{name: string, address: string|null, badge: \App\Domain\Agents\Enums\AgentSimilarBadge, until: string|null}>}';
 

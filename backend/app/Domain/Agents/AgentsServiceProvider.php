@@ -33,6 +33,7 @@ class AgentsServiceProvider extends ServiceProvider
         ]);
         RateLimiter::for('agents-photo', fn (Request $request) => Limit::perHour($limit('photos_per_hour'))->by($caller($request, 'agents-photo')));
         RateLimiter::for('agents-submit', fn (Request $request) => Limit::perDay($limit('submits_per_day'))->by($caller($request, 'agents-submit')));
+        RateLimiter::for('agents-dispute', fn (Request $request) => Limit::perDay($limit('disputes_per_day'))->by($caller($request, 'agents-dispute')));
         // Per place, whoever holds it: it rings at the restaurant
         RateLimiter::for('agents-test-order', fn (Request $request) => Limit::perDay($limit('test_orders_per_day'))->by('agents-test-order:' . strtolower((string) $request->route('uuid'))));
 

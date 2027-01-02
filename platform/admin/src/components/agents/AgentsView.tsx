@@ -4,35 +4,42 @@ import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { Plus, ShieldAlert } from 'lucide-react';
 import { Button, EmptyState, Notice, PageHeader, Tabs } from '@rizqim/ui';
-import { useAgents, type AgentInvited } from '@/lib/api/agents';
+import { useAgentDisputes, useAgents, type AgentInvited } from '@/lib/api/agents';
 import { when } from '@/lib/format';
 import type { MapConfig } from '@/lib/map';
+import { SEE_PAY } from '@/lib/nav';
 import { useCan, useMe } from '../AuthProvider';
 import { useT } from '../I18nProvider';
 import { TabStrip } from '../TabStrip';
 import { InviteLinkDialog } from '../team/InviteLinkDialog';
 import { InviteAgentDialog } from './AgentDialogs';
 import { AgentsPanel } from './AgentsPanel';
+import { DisputesPanel } from './DisputesPanel';
+import { PayPanel } from './PayPanel';
 import { PlacesPanel } from './PlacesPanel';
 
-const TABS = ['all', 'places'] as const;
+const TABS = ['all', 'places', 'pay'] as const;
 type Tab = (typeof TABS)[number];
 
-// Agentlar (docs/AGENTS.md): who connects new places for RIZQIM, and what they have sent to be checked. What is open stands in the
+// Agentlar (docs/AGENTS.md): who connects new places for RIZQIM, what they have sent to be checked, and what they are paid. Who only
+// pays sees the pay alone; who does not see it has what the agents say of it in its place. What is open stands in the
 // address, so on a phone "back" leaves a place for the list, and a place has a link of its own.
 export function AgentsView({ tiles }: { tiles: MapConfig }) {
   const t = useT();
   const me = useMe();
   const { ready, can } = useCan();
-  const allowed = me?.agents === true && can('agents.view');
-  const agents = useAgents(allowed);
+  const on = me?.agents === true;
+  const seesAgents = on && can('agents.view');
+  const seesPay = on && can(...SEE_PAY);
+  const agents = useAgents(seesAgents);
+  const disputes = useAgentDisputes(seesAgents);
   const address = useSearchParams();
   const [notice, setNotice] = useState<string | null>(null);
   const [inviting, setInviting] = useState(false);
   const [invited, setInvited] = useState<AgentInvited | null>(null);
 
   if (!ready) return null;
-  if (!allowed) {
+  if (!seesAgents && !seesPay) {
     return (
       <>
         <PageHeader title={t('agents_title')} />
@@ -41,9 +48,13 @@ export function AgentsView({ tiles }: { tiles: MapConfig }) {
     );
   }
 
-  const tab: Tab = address.get('tab') === 'places' ? 'places' : 'all';
+  const tabs = seesAgents ? TABS : (['pay'] as const);
+  const tab: Tab = tabs.find((id) => id === address.get('tab')) ?? tabs[0];
   const canManage = can('agents.manage');
-  const waiting = agents.data?.totals.waiting ?? 0;
+  const canPay = can('payouts.approve');
+  const label: Record<Tab, string> = { all: t('agents_tab_all'), places: t('agents_tab_places'), pay: t(seesPay ? 'agents_tab_pay' : 'agents_tab_disputes') };
+  const waiting: Record<Tab, number> = { all: 0, places: agents.data?.totals.waiting ?? 0, pay: disputes.data?.pages[0]?.open ?? 0 };
+  const disputesPanel = seesAgents && <DisputesPanel disputes={disputes} canManage={canManage} canPay={canPay} onDone={setNotice} />;
   const invite = canManage && agents.data && (
     <Button icon={Plus} onClick={() => setInviting(true)}>
       {t('agents_invite')}
@@ -61,13 +72,24 @@ export function AgentsView({ tiles }: { tiles: MapConfig }) {
           value={tab}
           onChange={(next) => {
             setNotice(null);
-            window.history.replaceState(null, '', next === 'all' ? '/agents' : '/agents?tab=places');
+            window.history.replaceState(null, '', next === 'all' ? '/agents' : `/agents?tab=${next}`);
           }}
-          tabs={TABS.map((id) => ({ id, label: id === 'places' && waiting > 0 ? t('agents_count', { label: t('agents_tab_places'), count: waiting }) : t(`agents_tab_${id}`) }))}
+          tabs={tabs.map((id) => ({ id, label: waiting[id] > 0 ? t('agents_count', { label: label[id], count: waiting[id] }) : label[id] }))}
         />
       </TabStrip>
       <div role="tabpanel" id={`agents-panel-${tab}`} aria-labelledby={`agents-tab-${tab}`}>
-        {tab === 'all' ? <AgentsPanel agents={agents} canManage={canManage} invite={invite} onInvited={setInvited} onDone={setNotice} /> : <PlacesPanel canManage={canManage} tiles={tiles} onDone={setNotice} />}
+        {tab === 'all' && <AgentsPanel agents={agents} canManage={canManage} canPay={canPay} invite={invite} onInvited={setInvited} onDone={setNotice} />}
+        {tab === 'places' && <PlacesPanel canManage={canManage} tiles={tiles} onDone={setNotice} />}
+        {tab === 'pay' &&
+          (seesPay ? (
+            <div className="flex flex-col gap-6">
+              <PayPanel canPay={canPay} canManage={canManage && seesAgents} onDone={setNotice}>
+                {disputesPanel}
+              </PayPanel>
+            </div>
+          ) : (
+            disputesPanel
+          ))}
       </div>
       {inviting && agents.data && (
         <InviteAgentDialog

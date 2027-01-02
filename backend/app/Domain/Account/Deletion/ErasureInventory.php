@@ -298,6 +298,8 @@ final class ErasureInventory
      * @var list<string>
      */
     public const STAFF_ACTORS = [
+        'agent_contracts.created_by', 'agent_contracts.start_changed_by', 'agent_disputes.answered_by', 'agent_entries.created_by', 'agent_pay_terms.created_by',
+        'agent_payout_lists.created_by', 'agent_payout_lists.decided_by', 'agent_payouts.paid_by',
         'agent_place_events.user_id', 'agents.blocked_by', 'agents.invited_by', 'agents.user_id',
         'alert_rules.updated_by', 'alerts.acknowledged_by', 'alerts.resolved_by', 'bank_terminal_reports.entered_by',
         'banquet_cancellations.approved_by', 'banquet_cancellations.cancelled_by', 'banquet_event_staff.user_id',

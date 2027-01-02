@@ -1,0 +1,47 @@
+{
+    "name": "admin.agent_corrected",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/admin/agents/7/pay/corrections",
+        "query": null,
+        "headers": {
+            "Idempotency-Key": "0198c0de-0000-7000-8000-00000000b001"
+        },
+        "body": {
+            "amount": "2500",
+            "place_uuid": "0198c0de-0000-4000-8000-000000000033",
+            "dispute_uuid": "0198c0de-0000-4000-8000-000000000061",
+            "reason": "Uchta buyurtma hisobga olinmagan edi."
+        }
+    },
+    "status": 201,
+    "response": {
+        "success": true,
+        "message": "Tuzatish yozildi.",
+        "data": {
+            "entry": {
+                "id": 7032,
+                "kind": "correction",
+                "kind_label": "Tuzatish",
+                "amount": "2500.00",
+                "earned_on": "2027-02-20",
+                "month": "2027-02",
+                "place": {
+                    "uuid": "0198c0de-0000-4000-8000-000000000033",
+                    "name": "Namuna kafesi"
+                },
+                "reason": "Uchta buyurtma hisobga olinmagan edi.",
+                "by": {
+                    "id": 503,
+                    "name": "Ofis Namunayeva"
+                },
+                "marks": null,
+                "counted_now": null,
+                "floor": null,
+                "list_id": null,
+                "created_at": "2027-02-20T22:10:00+00:00"
+            }
+        }
+    },
+    "note": null
+}

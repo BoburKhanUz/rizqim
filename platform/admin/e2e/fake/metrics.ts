@@ -16,6 +16,7 @@ const EXPORTS: Record<string, { name: string; views: string[] }> = {
   'finance/balances': { name: 'finance_balances', views: ['admin.finance.view'] },
   'pos/invoices': { name: 'pos_invoices', views: ['admin.subscriptions.manage', 'admin.finance.view'] },
   'pos/devices': { name: 'pos_devices', views: ['admin.devices.view'] },
+  'agent-pay': { name: 'agent_pay', views: ['admin.finance.view'] },
   'audit-logs': { name: 'audit_logs', views: ['admin.audit.view'] },
   cohorts: { name: 'cohorts', views: ['admin.finance.view', 'admin.stores.view'] },
 }

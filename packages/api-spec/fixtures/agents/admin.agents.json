@@ -39,7 +39,8 @@
                         "in_progress": 5,
                         "open": 1,
                         "opened_this_month": 1
-                    }
+                    },
+                    "pay_this_month": "50531.00"
                 },
                 {
                     "id": 8,
@@ -64,7 +65,8 @@
                         "in_progress": 0,
                         "open": 0,
                         "opened_this_month": 0
-                    }
+                    },
+                    "pay_this_month": "0.00"
                 },
                 {
                     "id": 9,
@@ -92,7 +94,8 @@
                         "in_progress": 1,
                         "open": 1,
                         "opened_this_month": 0
-                    }
+                    },
+                    "pay_this_month": "4321.00"
                 }
             ],
             "totals": {

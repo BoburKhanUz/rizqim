@@ -11,28 +11,7 @@ import { AgentsView } from './AgentsView';
 // Leaflet's own part is tested with the partner panel
 vi.mock('./PlaceMap', () => ({ PlaceMap: ({ lat, lng }: { lat: number; lng: number }) => <div data-testid="map">{`${lat},${lng}`}</div> }));
 
-// Next renders again when the address is changed by history.pushState; so does this
-vi.mock('next/navigation', async () => {
-  const { useSyncExternalStore } = await import('react');
-  const listeners = new Set<() => void>();
-  for (const name of ['pushState', 'replaceState'] as const) {
-    const original = window.history[name].bind(window.history);
-    window.history[name] = (...args: Parameters<History['pushState']>) => {
-      original(...args);
-      listeners.forEach((listener) => listener());
-    };
-  }
-  window.addEventListener('popstate', () => listeners.forEach((listener) => listener()));
-  return {
-    useSearchParams: () =>
-      new URLSearchParams(
-        useSyncExternalStore(
-          (listener) => (listeners.add(listener), () => listeners.delete(listener)),
-          () => window.location.search,
-        ),
-      ),
-  };
-});
+vi.mock('next/navigation', () => import('@/test/navigation'));
 
 // The server's own answers: backend tests hold the fixtures to it
 const fixture = (name: string): { status: number; response: { data: unknown; message: string } } => JSON.parse(readFileSync(join(process.cwd(), `../../packages/api-spec/fixtures/agents/admin.${name}.json`), 'utf8'));
@@ -53,6 +32,7 @@ function setup(routes: Parameters<typeof mockFetch>[0] = {}, { permissions = SAL
     'GET /auth/me': () => json(meBody({ permissions, ...(on && { agents: true }) })),
     'GET /agents': say('agents'),
     'GET /agent-places': say('agent_places.check'),
+    'GET /agent-disputes': say('agent_disputes'),
     [`GET /agent-places/${UUID}`]: say('agent_place'),
     [`GET /agent-places/${WARNED}`]: say('agent_place.warnings'),
     [`GET /agent-places/${UUID}/photo/outside`]: photo,
@@ -82,7 +62,7 @@ describe('AgentsView', () => {
     const list = await screen.findByRole('list', { name: 'Agentlar' });
     const rows = within(list).getAllByRole('button');
     expect(rows.map((row) => row.textContent)).toEqual([
-      expect.stringMatching(/^Sardor NamunayevChilonzor tumaniShu oyda ochgan 1Jami joy 8Ulanmoqda 5Ochilgan 1Ishlayapti$/),
+      expect.stringMatching(/^Sardor NamunayevChilonzor tumaniShu oyda ochgan 1Jami joy 8Ulanmoqda 5Ochilgan 1Shu oydagi haqi 50\s531\sso'mIshlayapti$/),
       expect.stringContaining('Taklif yuborilgan'),
       expect.stringContaining('Bloklangan'),
     ]);
@@ -94,7 +74,7 @@ describe('AgentsView', () => {
   it('changes nothing for who may only look', async () => {
     const { user } = setup({}, { permissions: ['admin.agents.view'] });
     await user.click(await screen.findByRole('button', { name: /^Sardor/ }));
-    expect(within(screen.getByRole('dialog')).getAllByRole('button').map((button) => button.getAttribute('aria-label') ?? button.textContent)).toEqual(['Yopish']);
+    expect(within(screen.getByRole('dialog')).getAllByRole('button').map((button) => button.getAttribute('aria-label') ?? button.textContent)).toEqual(['Yopish', 'Haqi', 'Shartnoma']);
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Yopish' }));
     expect(screen.queryByRole('button', { name: 'Agent taklif qilish' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: /Yangi joylar/ }));
@@ -171,6 +151,7 @@ describe('AgentsView', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent('Ishdan ketdi');
     await user.click(screen.getByRole('button', { name: "Joylarini ko'chirish" }));
     const move = screen.getByRole('dialog', { name: "Joylarini ko'chirish: Jasur Namunayev" });
+    expect(move).toHaveTextContent(/2 ta joy.*1 ta/);
     await user.selectOptions(within(move).getByLabelText('Qaysi agentga'), '7');
     await user.click(within(move).getByRole('button', { name: "O'tkazish" }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());

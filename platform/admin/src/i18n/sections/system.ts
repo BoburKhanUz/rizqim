@@ -46,6 +46,9 @@ export const system = defineSection({
     system_group_paymentsText: "Payme, Click va boshqa to'lov tizimlarining kalitlari alohida bo'limda.",
     system_serverConfig: 'Server sozlamasi',
     system_serverConfigHint: "Serverdagi .env faylidan olinadi va bu yerda faqat ko'rsatiladi. O'zgartirish uchun serverni qayta sozlash kerak.",
+    // Keyingi oydan kuchga kiradigan qiymat
+    system_waits: "{{day}}dan: {{value}}. Hozir: {{now}}.",
+    system_waitsUnset: 'hali belgilanmagan',
     system_envValue: 'Server sozlamasida (.env): {{value}}.',
     system_defaultOption: 'Standart: {{value}}',
     system_envOption: 'Server sozlamasidagi: {{value}}',

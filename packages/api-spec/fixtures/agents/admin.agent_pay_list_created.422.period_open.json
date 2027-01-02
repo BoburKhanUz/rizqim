@@ -1,0 +1,22 @@
+{
+    "name": "admin.agent_pay_list_created.422.period_open",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/admin/agent-pay/lists",
+        "query": null,
+        "headers": {
+            "Idempotency-Key": "0198c0de-0000-7000-8000-00000000b001"
+        },
+        "body": null
+    },
+    "status": 422,
+    "response": {
+        "success": false,
+        "message": "Bu davr hali tugamagan. Ro'yxat davr tugagandan keyin tuziladi.",
+        "code": "period_open",
+        "data": {
+            "reason": "period_open"
+        }
+    },
+    "note": null
+}

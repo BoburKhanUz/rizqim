@@ -1,0 +1,22 @@
+{
+    "name": "admin.agent_pay_list_approved.403.own_correction",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/admin/agent-pay/lists/88/approve",
+        "query": null,
+        "headers": {
+            "Idempotency-Key": "0198c0de-0000-7000-8000-00000000b001"
+        },
+        "body": null
+    },
+    "status": 403,
+    "response": {
+        "success": false,
+        "message": "Bu ro'yxatda siz yozgan tuzatish bor. Uni boshqa odam tasdiqlashi kerak.",
+        "code": "own_correction",
+        "data": {
+            "reason": "own_correction"
+        }
+    },
+    "note": null
+}

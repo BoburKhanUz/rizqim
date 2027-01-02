@@ -25,7 +25,7 @@ use Illuminate\Validation\ValidationException;
 #[Group('Admin')]
 class AdminSystemSettingController extends AdminController
 {
-    private const ITEM = 'array{key: string, label: string, description: string, type: string, editable: bool, secret: bool, value: string|null, configured: bool, last4: string|null, source: string|null, default: string|null, options: list<array{value: string, label: string}>|null, updated_at: string|null}';
+    private const ITEM = 'array{key: string, label: string, description: string, type: string, editable: bool, secret: bool, value: string|null, configured: bool, last4: string|null, source: string|null, default: string|null, options: list<array{value: string, label: string}>|null, updated_at: string|null, waits?: array{from: string, now: string|null}|null}';
 
     private const GROUPS = 'array{groups: list<array{key: string, label: string, items: list<' . self::ITEM . '>}>}';
 
@@ -40,7 +40,8 @@ class AdminSystemSettingController extends AdminController
      *
      * Groups `sms`, `telegram`, `general`, and `agents` while RIZQIM's field agents are switched on. `editable=false` items come from the server's configuration (.env) and only
      * show. `source`: `settings` (stored here), `env`, `default` (the code's own) or null (not set). A secret
-     * (`secret=true`) has `value: null`, `configured` and `last4` (null for a value under 16 characters).
+     * (`secret=true`) has `value: null`, `configured` and `last4` (null for a value under 16 characters). `waits`, only of what
+     * the agents' pay is worked out by: `value` counts from the day `from`, and `now` until then; null: `value` counts already.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::GROUPS . '}')]
     public function index(): JsonResponse
@@ -70,7 +71,7 @@ class AdminSystemSettingController extends AdminController
         $values = $request->input('values', []);
 
         try {
-            $change = $this->settings->update(array_map(fn ($value) => is_scalar($value) ? (string) $value : null, $values));
+            $change = $this->settings->update(array_map(fn ($value) => is_scalar($value) ? (string) $value : null, $values), (int) $this->member($request)->id);
         } catch (SystemAdminException $e) {
             return $this->refuse($e->getMessage(), $e->reason, $e->status, $e->data);
         }

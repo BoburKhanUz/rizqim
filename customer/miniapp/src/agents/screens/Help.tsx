@@ -5,10 +5,8 @@ import { platform } from '../../platform';
 import { notes } from '../drafts/store';
 import { Icon, type IconName } from '../icons';
 import { useMe } from '../session';
-import { IconButton, MainButton, Part, Screen } from '../ui';
+import { IconButton, MainButton, NIGHT, Part, Screen } from '../ui';
 import { number, percent, sum } from '../words';
-
-const NIGHT = 'rounded-photo border border-night-line bg-night text-on-night';
 
 const Big = ({ to, icon, title, note, look }: { to: string; icon: IconName; title: string; note: string; look: string }) => (
   <Link to={to} className={cx('flex min-h-37 flex-1 flex-col rounded-photo p-4', look)}>

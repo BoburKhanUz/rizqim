@@ -76,6 +76,9 @@ describe('nav', () => {
     expect(canOpen(agents, ['admin.agents.view'])).toBe(false);
     expect(canOpen(agents, ['admin.agents.view'], { agents: true })).toBe(true);
     expect(canOpen(agents, ['admin.stores.view'], { agents: true })).toBe(false);
+    // Who pays them
+    expect(canOpen(agents, ['admin.finance.view'], { agents: true })).toBe(true);
+    expect(canOpen(agents, ['admin.finance.view'])).toBe(false);
     expect(visibleNav(['admin.agents.view', 'admin.stores.view'], { agents: true }).map((item) => item.key)).toEqual(['metrics', 'stores', 'agents', 'sessions']);
     expect(sectionOf('/agents')?.key).toBe('agents');
   });

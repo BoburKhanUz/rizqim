@@ -1,0 +1,47 @@
+{
+    "name": "admin.agent_pay.payday_unset",
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/admin/agent-pay",
+        "query": null,
+        "headers": null,
+        "body": null
+    },
+    "status": 200,
+    "response": {
+        "success": true,
+        "message": "",
+        "data": {
+            "next": null,
+            "why_not": {
+                "reason": "payday_unset",
+                "text": "To'lov kuni belgilanmagan. Uni Tizim sozlamalarida, Agentlar bo'limida kiriting."
+            },
+            "unset": {
+                "payday": true,
+                "tax": true
+            },
+            "no_contract": [
+                {
+                    "id": 11,
+                    "name": "Kamola Namunayeva",
+                    "ended_on": null,
+                    "starts_on": null
+                },
+                {
+                    "id": 12,
+                    "name": "Bekzod Namunayev",
+                    "ended_on": "2027-02-12",
+                    "starts_on": null
+                }
+            ],
+            "ending_soon": [],
+            "debts": [],
+            "openings_given_back": [],
+            "open_disputes": 0,
+            "lists": [],
+            "next_cursor": null
+        }
+    },
+    "note": "The day one switches it on."
+}

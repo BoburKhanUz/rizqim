@@ -66,8 +66,6 @@ function utcDay(value: string): number | null {
   return check.getUTCFullYear() === year && check.getUTCMonth() === month - 1 && check.getUTCDate() === date ? time : null;
 }
 
-export const MONTH_NAMES = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'] as const;
-
 const pad = (value: number) => String(value).padStart(2, '0');
 
 export interface PeriodPreset {

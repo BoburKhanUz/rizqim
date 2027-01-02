@@ -214,7 +214,7 @@ class FleetPayoutsTest extends TestCase
         $this->entry($this->ali, '3000', '2027-01-26 12:00');
         $list = $this->make()->json('data.id');
         $this->adminJson('POST', "/delivery/payouts/{$list}/approve", $this->approverToken)->assertOk();
-        foreach ([['way' => 'cash', 'ref' => '1'], ['way' => 'card'], ['way' => 'card', 'ref' => '8600 1234 5678 9012'], ['way' => 'bank', 'ref' => str_repeat('1', 41)]] as $body) {
+        foreach ([['way' => 'cash', 'ref' => '1'], ['way' => 'card'], ['way' => 'card', 'ref' => '8600 1234 5678 9012'], ['way' => 'card', 'ref' => '8600.1234/5678_9012'], ['way' => 'bank', 'ref' => str_repeat('1', 41)]] as $body) {
             $this->adminJson('POST', "/delivery/payouts/{$list}/paid", $this->makerToken, $body + ['courier_id' => $this->ali->id])->assertStatus(422);
         }
         $this->pay($list, $this->vali)->assertStatus(404);

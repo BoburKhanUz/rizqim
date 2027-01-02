@@ -268,6 +268,7 @@ export const EXPORT_PATHS = {
   audit: 'audit-logs',
   cohorts: 'cohorts',
   courierPayouts: 'delivery/payouts',
+  agentPay: 'agent-pay',
 } as const;
 
 export type ExportList = keyof typeof EXPORT_PATHS;

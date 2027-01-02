@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, type ComponentProps, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { cx, keepTabInside, Skeleton, Spinner } from '@rizqim/ui';
+import { useLabelScale } from '../components/navigation/useLabelScale';
 import { BottomDock } from '../components/ui/BottomDock';
 import { useKeyboard } from '../platform/hooks';
 import { useBack } from './back';
@@ -14,20 +15,24 @@ import type { Tone } from './words';
 
 type PressProps = Omit<ComponentProps<'button'>, 'className'> & { icon?: IconName; busy?: boolean; to?: string; href?: string };
 
-const MAIN = 'flex min-h-14 w-full items-center justify-center gap-2.5 rounded-button bg-action px-4 py-2 text-center text-press font-extrabold text-on-action active:scale-[0.98] transition-transform disabled:opacity-60';
+/** The ground of a black card. */
+export const NIGHT = 'rounded-photo border border-night-line bg-night text-on-night';
 
-/** The one orange button of a screen: it stands in the dock, above the keyboard. */
-export function MainButton({ icon, busy, children, to, href, ...button }: PressProps) {
+const MAIN = 'flex min-h-14 w-full items-center justify-center gap-2.5 rounded-button px-4 py-2 text-center text-press font-extrabold active:scale-[0.98] transition-transform disabled:opacity-60';
+
+/** The main button of a screen: it stands in the dock, above the keyboard. `ink`: it is not the work of that screen, and is black. */
+export function MainButton({ icon, busy, children, to, href, ink, ...button }: PressProps & { ink?: boolean }) {
+  const look = cx(MAIN, ink ? 'bg-ink text-on-ink' : 'bg-action text-on-action');
   const inside = (
     <>
       {busy ? <Spinner className="size-5" /> : icon && <Icon name={icon} size={20} width={2.4} />}
       {children}
     </>
   );
-  if (to) return <Link to={to} className={MAIN}>{inside}</Link>;
-  if (href) return <a href={href} className={MAIN}>{inside}</a>;
+  if (to) return <Link to={to} className={look}>{inside}</Link>;
+  if (href) return <a href={href} className={look}>{inside}</a>;
   return (
-    <button type="button" {...button} disabled={button.disabled || busy} className={MAIN}>
+    <button type="button" {...button} disabled={button.disabled || busy} className={look}>
       {inside}
     </button>
   );
@@ -76,19 +81,24 @@ export const Chip = ({ on, children, ...button }: { on: boolean } & Omit<Compone
 const TABS = [
   { to: '/', icon: 'today', label: 'Bugun' },
   { to: '/joylar', icon: 'places', label: 'Joylarim' },
+  { to: '/haqim', icon: 'pay', label: 'Haqim' },
   { to: '/yordam', icon: 'help', label: 'Yordam' },
 ] as const;
 
-const Tabs = () => (
-  <nav aria-label="Bo'limlar" className="flex min-h-18 border-t border-line bg-page pb-[var(--rz-inset-bottom)]">
-    {TABS.map(({ to, icon, label }) => (
-      <NavLink key={to} to={to} end replace className={({ isActive }) => cx('flex flex-1 flex-col items-center gap-1 pt-2.25 pb-3.5 text-footnote leading-[1.23]', isActive ? 'font-extrabold text-tab-on' : 'font-semibold text-fg-muted [&>svg]:text-tab-off')}>
-        <TabIcon name={icon} />
-        {label}
-      </NavLink>
-    ))}
-  </nav>
-);
+const Tabs = () => {
+  const bar = useRef<HTMLElement>(null);
+  useLabelScale(bar, useLocation().pathname);
+  return (
+    <nav ref={bar} aria-label="Bo'limlar" className="flex min-h-18 border-t border-line bg-page pb-[var(--rz-inset-bottom)]">
+      {TABS.map(({ to, icon, label }) => (
+        <NavLink key={to} to={to} end replace className={({ isActive }) => cx('flex min-w-0 flex-1 flex-col items-center gap-1 pt-2.25 pb-3.5', isActive ? 'font-extrabold text-tab-on' : 'font-semibold text-fg-muted [&>svg]:text-tab-off')}>
+          <TabIcon name={icon} />
+          <span data-tab-label className="max-w-full text-[length:calc(var(--text-footnote)*var(--rz-tab-scale,1))] leading-[1.23]">{label}</span>
+        </NavLink>
+      ))}
+    </nav>
+  );
+};
 
 /** Yellow: the connection is gone, and what is typed is safe. */
 export function Offline({ words = 'Yozganlaringiz telefonda saqlandi.' }: { words?: string }) {
@@ -178,6 +188,13 @@ export const Picture = ({ src, size = 48, ground = 'bg-soft' }: { src: string; s
   <span className={cx('grid shrink-0 place-items-center overflow-hidden rounded-box', ground)} style={{ width: size, height: size }}>
     <img src={src} alt="" className="size-4/5 object-contain" />
   </span>
+);
+
+/** How much of what is needed there is. */
+export const Bar = ({ label, have, need, look, track }: { label: string; have: number; need: number; look: string; track: string }) => (
+  <div role="progressbar" aria-label={label} aria-valuenow={have} aria-valuemin={0} aria-valuemax={need} aria-valuetext={`${have} / ${need}`} className={cx('h-1.75 overflow-hidden rounded-full', track)}>
+    <div className={cx('h-full rounded-full', look)} style={{ width: `${need > 0 ? Math.min(100, Math.max(0, (have / need) * 100)) : 100}%` }} />
+  </div>
 );
 
 const TONES: Record<Tone, string> = { sun: 'bg-sun text-on-sun', bad: 'bg-danger-soft text-danger-soft-fg', good: 'bg-success-soft text-success-soft-fg', quiet: 'bg-quiet text-fg' };
@@ -298,12 +315,31 @@ export function TextField({ label, wrong, prefix, side, ...input }: TypedProps) 
   );
 }
 
-export function SelectField({ label, wrong, children, ...select }: Omit<ComponentProps<'select'>, 'className' | 'id'> & { label: string; wrong?: string | null }) {
+export function TextArea({ label, wrong, ...area }: Omit<ComponentProps<'textarea'>, 'className' | 'id'> & { label: string; wrong?: string | null }) {
   const id = useId();
   return (
     <div>
       <Label htmlFor={id}>{label}</Label>
-      <div className={cx(FIELD, 'relative', wrong ? 'border-danger' : 'border-transparent focus-within:border-action')}>
+      <textarea
+        id={id}
+        rows={3}
+        aria-invalid={wrong ? true : undefined}
+        aria-describedby={wrong ? `${id}-wrong` : undefined}
+        {...area}
+        className={cx('block min-h-26 w-full resize-none rounded-button border-2 bg-soft px-3 py-2.5 text-item leading-[1.44] text-fg outline-none', wrong ? 'border-danger' : 'border-transparent focus:border-action')}
+      />
+      {wrong && <p id={`${id}-wrong`} role="alert" className="mt-1.5 text-note font-semibold text-danger">{wrong}</p>}
+    </div>
+  );
+}
+
+export function SelectField({ label, wrong, picture, children, ...select }: Omit<ComponentProps<'select'>, 'className' | 'id'> & { label: string; wrong?: string | null; picture?: string }) {
+  const id = useId();
+  return (
+    <div>
+      <Label htmlFor={id}>{label}</Label>
+      <div className={cx(FIELD, 'relative', picture && 'py-1.5 pl-1.5', wrong ? 'border-danger' : 'border-transparent focus-within:border-action')}>
+        {picture && <Picture src={picture} size={46} ground="bg-surface" />}
         <select id={id} aria-invalid={wrong ? true : undefined} {...select} className="min-h-12 min-w-0 flex-1 appearance-none bg-transparent pr-7 text-press font-bold text-fg outline-none">
           {children}
         </select>

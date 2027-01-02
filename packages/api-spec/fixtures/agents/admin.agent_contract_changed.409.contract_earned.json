@@ -1,0 +1,26 @@
+{
+    "name": "admin.agent_contract_changed.409.contract_earned",
+    "request": {
+        "method": "PUT",
+        "path": "/api/v1/admin/agents/7/contracts/302",
+        "query": null,
+        "headers": null,
+        "body": {
+            "kind": "gpx",
+            "number": "NAMUNA-7",
+            "starts_on": "2027-02-01",
+            "ends_on": "2027-04-30",
+            "cancel": null
+        }
+    },
+    "status": 409,
+    "response": {
+        "success": false,
+        "message": "Bu shartnoma bo'yicha haq yozilgan, uni bunday o'zgartirib bo'lmaydi.",
+        "code": "contract_earned",
+        "data": {
+            "reason": "contract_earned"
+        }
+    },
+    "note": null
+}

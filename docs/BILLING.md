@@ -107,6 +107,17 @@ price_lock = migratsiyadan keyingi birinchi oy eski narxdan qimmat bo'lmasin (fa
   Aynan 1 000 000 — chegirma yo'q, 1 000 000,01 — bor. Faqat asosiy narxga (qo'shimcha qurilmalarga emas).
 - Sinov = hisob-faktura yo'q; summa 0 bo'lsa ham chiqmaydi.
 
+### RIZQIM agentlarining ulushi
+
+RIZQIM agenti ulagan restoranda yetkazilgan buyurtmaning komissiyasidan agentga foiz yoziladi (`AGENTS_ENABLED` yoqilgan bo'lsa,
+[AGENTS.md](AGENTS.md)). Bu **RIZQIM'ning o'z xarajati**: restoranning komissiyasi, qarzi, hamyoni va hisob-fakturasi o'zgarmaydi,
+restoran ledger'iga hech narsa yozilmaydi.
+
+- Asos: RIZQIM'da qolgan komissiya, ya'ni yozilgani minus qaytarilgani. Restoran qarzini hali to'lamagan bo'lsa ham hisoblanadi.
+- Komissiyasi 0 bo'lgan kanal va buyurtmadan ulush yo'q. Keshbek, taklif mukofoti, obuna va yetkazib berish daromadi kirmaydi.
+- Keyin qaytarilgan komissiyaning ulushi agentdan keyingi to'lovda ayiriladi. To'langan oy o'zgarmaydi.
+- Foiz va boshqa qiymatlar boshqaruv markazida kiritiladi, kodda va hujjatlarda yozilmaydi.
+
 ### Komissiya kanal bo'yicha
 
 | Kanal (`orders.commission_channel`) | Standart |

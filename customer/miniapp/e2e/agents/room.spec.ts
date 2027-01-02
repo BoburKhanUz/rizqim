@@ -7,6 +7,7 @@ const SCREENS: [string, string][] = [
   ['Borish kerak', '/'], ["O'xshash|Yangi joy", '/yangi'], ['Joylarim', '/joylar'], ['Tarix', `/joylar/${uuidOf(7)}`], ['Tarix', `/joylar/${uuidOf(2)}`],
   ['Joy haqida', `/joylar/${uuidOf(5)}/1`], ['roziligi', `/joylar/${uuidOf(5)}/2`], ['roziligi', `/joylar/${uuidOf(1)}/2`], ['taom', `/joylar/${uuidOf(5)}/3`], ['Ish tartibi', `/joylar/${uuidOf(5)}/4`],
   ['yuborildi', `/joylar/${uuidOf(4)}/yuborildi`], ['Joyni ochamiz', `/joylar/${uuidOf(6)}/ochish`],
+  ["Shu oy kamida", '/haqim'], ['Yanvar kamida', '/haqim?oy=2027-01'], ['Qanday hisoblanadi', '/haqim/joylar'], ["Nima noto'g'ri", '/haqim/xato'],
   ["Ko'p so'raladi", '/yordam'], ["E'tirozga javob", '/yordam/gap'], ['Sizga bir oyda', '/yordam/hisob'],
 ]
 
@@ -40,6 +41,14 @@ for (const scheme of ['light', 'dark'] as const) {
 
 test.describe('with the keyboard open', () => {
   test.use({ viewport: PHONE })
+
+  test('a word to the office about the pay and its button are above it', async ({ page }) => {
+    await page.goto('/agents/haqim/xato')
+    await button(page, 'Boshqa').click()
+    const note = page.getByLabel('Izoh')
+    await type(page, note)
+    await aboveKeyboard(page, 'agents-wrong', { field: note, button: page.getByTestId('bottom-dock').getByRole('button', { name: 'Yuborish' }), out: button(page, 'Orqaga') })
+  })
 
   test('what is typed in and the main button are above it', async ({ page }) => {
     const dock = (name: string | RegExp) => page.getByTestId('bottom-dock').getByRole('button', { name })

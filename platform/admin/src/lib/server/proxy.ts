@@ -27,6 +27,10 @@ const IMPORT_TIMEOUT_MS = 60_000;
 // own answer (sms_provider_unavailable); cutting it at 20 s would say "unreachable" while the SMS may still go out
 const SMS_TEST_PATH = 'v1/admin/system/settings/sms-test';
 const SMS_TEST_TIMEOUT_MS = 60_000;
+// A list of the agents' pay: every order of their places is worked out once more before it (AgentPayouts::TIME_LIMIT_SECONDS of the
+// backend). Cut earlier it would say "unreachable" while the list is being made
+const AGENT_LIST_PATH = 'v1/admin/agent-pay/lists';
+const AGENT_LIST_TIMEOUT_MS = 285_000;
 // P4-23: the only answers passed on as a file (the monthly report's Excel, an adjustment's document), and their types
 // The photo of a fiscal receipt marked by hand, and of a place an agent brought
 // P4-31: the Excel exports of the lists (/exports/<list>); their X-Export-Rows / X-Export-Truncated headers are passed on too
@@ -185,7 +189,7 @@ async function forwardCall(request: NextRequest, segments: string[]): Promise<Ne
       body,
       cache: 'no-store',
       redirect: 'manual',
-      signal: AbortSignal.timeout(request.method === 'GET' && DOWNLOAD_PATHS.test(path) ? DOWNLOAD_TIMEOUT_MS : path === IMPORT_PATH ? IMPORT_TIMEOUT_MS : path === SMS_TEST_PATH ? SMS_TEST_TIMEOUT_MS : BACKEND_TIMEOUT_MS),
+      signal: AbortSignal.timeout(request.method === 'GET' && DOWNLOAD_PATHS.test(path) ? DOWNLOAD_TIMEOUT_MS : path === IMPORT_PATH ? IMPORT_TIMEOUT_MS : path === SMS_TEST_PATH ? SMS_TEST_TIMEOUT_MS : request.method === 'POST' && path === AGENT_LIST_PATH ? AGENT_LIST_TIMEOUT_MS : BACKEND_TIMEOUT_MS),
     });
   } catch {
     return jsonError(502, 'Serverga ulanib bo\'lmadi.', 'unreachable');

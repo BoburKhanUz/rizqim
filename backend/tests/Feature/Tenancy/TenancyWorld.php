@@ -722,6 +722,18 @@ trait TenancyWorld
                 'reserved_until' => null, 'submitted_at' => null, 'returned_at' => null, 'return_reason' => null, 'test_order_id' => null, 'test_passed_at' => null, 'released_at' => null, 'release_reason' => null,
             ],
             'agent_place_events' => fn (array $w, string $p) => ['kind' => 'created', 'data' => null],
+            // What the agents earn: a contract without an end, a share nobody has paid yet, and a list nobody has decided on (one a period)
+            'agent_contracts' => fn (array $w, string $p) => ['kind' => 'yatt', 'starts_on' => '2026-06-01', 'ends_on' => null],
+            'agent_pay_terms' => fn (array $w, string $p) => ['key' => 'opening_sum', 'value' => '1111', 'from_month' => '2026-06-01'],
+            'agent_payout_lists' => fn (array $w, string $p) => ['period_from' => $p === 'A-' ? '2026-06-01' : '2026-07-01', 'period_to' => '2026-07-31', 'state' => 'pending', 'decided_by' => null, 'decided_at' => null, 'reject_reason' => null],
+            'agent_payouts' => fn (array $w, string $p) => [
+                'openings' => 0, 'opening_sum' => 0, 'share_sum' => 1111, 'floor_sum' => 0, 'correction_sum' => 0, 'gross' => 1111, 'tax_percent' => null, 'tax' => 0, 'net' => 1111, 'social_percent' => null, 'social' => 0,
+                'paid_at' => null, 'paid_by' => null, 'way' => null, 'ref' => null,
+            ],
+            'agent_disputes' => fn (array $w, string $p) => ['month' => '2026-06-01', 'kind' => 'orders', 'answer' => null, 'answered_by' => null, 'answered_at' => null],
+            'agent_entries' => fn (array $w, string $p) => [
+                'order_id' => $w['delivery_order']->id, 'kind' => 'share', 'amount' => 1111, 'counts_to' => '2026-06-01', 'percent' => 1, 'facts' => null, 'reason' => null, 'created_by' => null, 'dispute_id' => null, 'payout_id' => null,
+            ],
             'fleet_zones' => fn (array $w, string $p) => ['geometry' => null, 'center_lat' => 41.3, 'center_lng' => 69.2, 'radius_m' => 1000],
             'fleet_tariffs' => fn (array $w, string $p) => ['base_fee' => 13500, 'max_fee' => 31500, 'included_km' => 2, 'busy_factor' => 1, 'busy_hours' => null, 'courier_share' => 85],
             // What a RIZQIM courier is paid: a list nobody has decided on, not paid yet; one a week, so each side has its own

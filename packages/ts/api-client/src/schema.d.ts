@@ -63,6 +63,170 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/agent-disputes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Agents' disputes
+         * @description `state` open (the oldest first) or answered (the newest first); without it the open ones and then the others. 50 a page, `cursor`.
+         */
+        get: operations["admin.agents.disputes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/agent-disputes/{uuid}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer a dispute
+         * @description The agent reads `answer` and is told of it by their bot. Once: 409 dispute_answered, the same answer again from the same person but for that.
+         */
+        post: operations["admin.agents.dispute_answered"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/agent-pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Agents' pay
+         * @description What the next list would hold and why it cannot be made yet, the lists (newest first, 20 a page, `cursor`), and what the office has still
+         *     to do before everybody can be paid.
+         */
+        get: operations["admin.agents.payouts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/agent-pay/lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make the list
+         * @description Of the last period that is over, with what earlier ones left unpaid. An agent who is owed nothing is not on it. What was earned is
+         *     worked out once more first, which may take minutes: list_being_made is said to whoever asks meanwhile.
+         */
+        post: operations["admin.agents.payouts.created"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/agent-pay/lists/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Agents' pay: one list
+         * @description With what each payout is made of: openings, floors and corrections line by line, shares by place. `approve_why_not`: why whoever asks
+         *     cannot approve it.
+         */
+        get: operations["admin.agents.payouts.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/agent-pay/lists/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a list
+         * @description A superadmin who neither made it nor wrote a correction in it, and whose own pay is not in it. The same person repeating it gets the same answer.
+         */
+        post: operations["admin.agents.payouts.approved"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/agent-pay/lists/{id}/paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark an agent as paid
+         * @description After the transfer was made by hand in the bank: `payout_id` of the list, `ref` the number of the transfer (never a card number). A mark is
+         *     not changed; the same one again from the same person is answered the same.
+         */
+        post: operations["admin.agents.payouts.paid"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/agent-pay/lists/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a list
+         * @description `reason` required. What is in it is free for the next list. Whoever made it may take it back this way.
+         */
+        post: operations["admin.agents.payouts.rejected"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/agent-places": {
         parameters: {
             query?: never;
@@ -202,9 +366,51 @@ export interface paths {
         put?: never;
         /**
          * Block an agent
-         * @description They are signed out everywhere at once; their places stay theirs until moved. Step-up required.
+         * @description They are signed out everywhere at once; their places stay theirs until moved, their contract ends with this day. Step-up required.
          */
         post: operations["admin.agents.blocked"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/agents/{id}/contracts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Type an agent's contract
+         * @description From the signed paper: an agent earns on the days it covers, `starts_on` and `ends_on` with them, also on days gone by. `ends_on` null: no
+         *     end. Step-up required. Answers all their contracts, the newest first.
+         */
+        post: operations["admin.agents.contract_added"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/agents/{id}/contracts/{contract}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a contract
+         * @description All of it is sent. `cancel` true: not one day of it counts, whatever `ends_on` says. Kind and number stay once something was paid by it,
+         *     and nothing may be left outside its days that was earned in them: 409 contract_earned. Step-up required.
+         */
+        put: operations["admin.agents.contract_changed"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -242,9 +448,51 @@ export interface paths {
         put?: never;
         /**
          * Move an agent's places to another agent
-         * @description `place_uuids`, or `all`: every place that is not open or given up. Step-up required; an Idempotency-Key is honoured.
+         * @description `place_uuids`, or `all`: every place that is not given up. Of an open one the orders from now on are the other agent's. Step-up required; an Idempotency-Key is honoured.
          */
         post: operations["admin.agents.places_moved"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/agents/{id}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An agent's month
+         * @description `pay`: what GET /agents/pay answers them, `month` YYYY-MM (this one when it is not sent); beside it their contracts and the openings,
+         *     floors and corrections of the month, with what is worth a look. Without admin.agents.view the `text` and the `answer` of each dispute are null.
+         */
+        get: operations["admin.agents.month"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/agents/{id}/pay/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Correct an agent's pay
+         * @description `amount`: whole so'm, below zero to take away. The agent reads `reason`. `place_uuid`: a place of theirs it is about; `dispute_uuid`: a
+         *     dispute of theirs it answers. Goes into the next list. Step-up required.
+         */
+        post: operations["admin.agents.pay_corrected"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1156,6 +1404,27 @@ export interface paths {
          *     of the fee (85 when left out). A new version, in force from the next order on.
          */
         post: operations["admin.delivery.zones.tariff_saved"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/exports/agent-pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the field agents' payouts
+         * @description `list_id` of GET /admin/agent-pay, or `month` YYYY-MM: every list whose period is in it. A row an agent and contract, with the taxes.
+         *     Needs admin.export and admin.finance.view or admin.payouts.approve.
+         */
+        get: operations["admin.exports.agent_pay"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5533,7 +5802,8 @@ export interface paths {
          * Settings
          * @description Groups `sms`, `telegram`, `general`, and `agents` while RIZQIM's field agents are switched on. `editable=false` items come from the server's configuration (.env) and only
          *     show. `source`: `settings` (stored here), `env`, `default` (the code's own) or null (not set). A secret
-         *     (`secret=true`) has `value: null`, `configured` and `last4` (null for a value under 16 characters).
+         *     (`secret=true`) has `value: null`, `configured` and `last4` (null for a value under 16 characters). `waits`, only of what
+         *     the agents' pay is worked out by: `value` counts from the day `from`, and `now` until then; null: `value` counts already.
          */
         get: operations["admin.system.settings"];
         put?: never;
@@ -5931,6 +6201,47 @@ export interface paths {
         get: operations["agentPeople.me"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Haqim: a month of the agent's pay
+         * @description `month` YYYY-MM, this one when it is not sent; `months`: those to choose from. By place, never by order. What the office has not
+         *     typed yet is said with `set` false, never with a number.
+         */
+        get: operations["agentPay.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/pay/disputes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say that the pay is wrong
+         * @description `uuid` is made on the phone: sent again, it is answered the same. `text` is needed for `other`. Stops no payment.
+         */
+        post: operations["agentDispute.store"];
         delete?: never;
         options?: never;
         head?: never;
@@ -19816,6 +20127,95 @@ export interface components {
          */
         AgentConsentChannel: "auto" | "sms";
         /**
+         * AgentContractKind
+         * @description How an agent works for RIZQIM (agent_contracts.kind), and so who pays the taxes of what they earn.
+         *     | |
+         *     |---|
+         *     | `gpx` <br/> A civil-law contract: RIZQIM withholds the income tax and pays the social tax on top |
+         *     | `yatt` <br/> A sole trader: pays their own taxes, nothing is withheld |
+         * @enum {string}
+         */
+        AgentContractKind: "gpx" | "yatt";
+        /**
+         * AgentContractState
+         * @description Where a contract stands on a day. Never stored: App\Domain\Agents\Pay\Models\AgentContract::state() reads it from its dates.
+         *     | |
+         *     |---|
+         *     | `ahead` <br/>  |
+         *     | `running` <br/>  |
+         *     | `ended` <br/>  |
+         *     | `cancelled` <br/> Ended before it began: not one day of it counts |
+         * @enum {string}
+         */
+        AgentContractState: "ahead" | "running" | "ended" | "cancelled";
+        /**
+         * AgentDisputeKind
+         * @description What an agent says is wrong with their pay (agent_disputes.kind).
+         *     | |
+         *     |---|
+         *     | `orders` <br/>  |
+         *     | `opening` <br/>  |
+         *     | `other` <br/> Said in their own words, which are needed then |
+         * @enum {string}
+         */
+        AgentDisputeKind: "orders" | "opening" | "other";
+        /**
+         * AgentDisputeState
+         * @description Never stored: whether the office has answered (agent_disputes.answered_at).
+         * @enum {string}
+         */
+        AgentDisputeState: "open" | "answered";
+        /**
+         * AgentEntryKind
+         * @description What a line of an agent's pay is for (agent_entries.kind).
+         *     | |
+         *     |---|
+         *     | `opening` <br/> A place of theirs is open and its first customers have come |
+         *     | `share` <br/> A part of what RIZQIM kept of an order's commission |
+         *     | `floor` <br/> What a month lacked up to the least an agent gets |
+         *     | `correction` <br/> Written by a person of the office, with a reason the agent reads |
+         * @enum {string}
+         */
+        AgentEntryKind: "opening" | "share" | "floor" | "correction";
+        /**
+         * AgentFloorNeed
+         * @description What a month takes for its least pay to be filled up. Each is one bar in the agents' app.
+         * @enum {string}
+         */
+        AgentFloorNeed: "places";
+        /**
+         * AgentOpeningState
+         * @description How far the pay for opening a place is, as its agent is told. Never stored.
+         *     | |
+         *     |---|
+         *     | `unset` <br/> The office has not typed what an opening is worth, or what it takes |
+         *     | `no_contract` <br/> The day of the opening is covered by no contract |
+         *     | `counting` <br/> Customers are still counted |
+         *     | `earned` <br/>  |
+         *     | `missed` <br/> The days are over and there were too few customers |
+         *     | `office` <br/> The office opened it by hand, the owner's consent was not taken by the agent |
+         *     | `other_agent` <br/> Another agent opened it: the opening is theirs, the orders are this agent's |
+         * @enum {string}
+         */
+        AgentOpeningState: "unset" | "no_contract" | "counting" | "earned" | "missed" | "office" | "other_agent";
+        /**
+         * AgentPayWay
+         * @description How an agent was paid (agent_payouts.way): by hand in the bank, never by this program and never in cash.
+         * @enum {string}
+         */
+        AgentPayWay: "card" | "bank";
+        /**
+         * AgentPayoutState
+         * @description Where a list of agents' payouts stands (agent_payout_lists.state).
+         *     | |
+         *     |---|
+         *     | `pending` <br/> Made, and waiting for a superadmin who is another person |
+         *     | `approved` <br/>  |
+         *     | `rejected` <br/> Its entries are free again for the next list |
+         * @enum {string}
+         */
+        AgentPayoutState: "pending" | "approved" | "rejected";
+        /**
          * AgentPhoto
          * @description The two pictures of a place, each with its two columns.
          * @enum {string}
@@ -19864,7 +20264,7 @@ export interface components {
          * @description Every refusal of the agents' app and of its part of the control centre: the word the clients read (`data.reason`), its HTTP status and the sentence people see. One place for all of them; thrown as App\Domain\Agents\AgentRefusal.
          * @enum {string}
          */
-        AgentReason: "not_found" | "not_agent" | "not_invited" | "invite_used" | "invite_expired" | "blocked" | "launch_invalid" | "name_short" | "version_changed" | "not_editable" | "place_exists" | "too_many_places" | "picture_unreadable" | "phone_connected" | "phone_reserved" | "already_agreed" | "phone_invalid" | "own_phone" | "too_many_codes" | "sms_unavailable" | "code_invalid" | "code_expired" | "incomplete" | "reservation_over" | "not_approved" | "test_running" | "no_dish" | "store_closed_now" | "checks_missing" | "already_open" | "sent" | "not_lead" | "agent_exists" | "already_joined" | "target_not_active" | "own_place" | "not_called" | "tin_invalid" | "not_in_review" | "duplicate" | "owner_phone_taken" | "owner_phone_employee" | "agent_phone" | "has_agent" | "application_closed";
+        AgentReason: "not_found" | "not_agent" | "not_invited" | "invite_used" | "invite_expired" | "blocked" | "launch_invalid" | "name_short" | "version_changed" | "not_editable" | "place_exists" | "too_many_places" | "picture_unreadable" | "phone_connected" | "phone_reserved" | "already_agreed" | "phone_invalid" | "own_phone" | "too_many_codes" | "sms_unavailable" | "code_invalid" | "code_expired" | "incomplete" | "reservation_over" | "not_approved" | "test_running" | "no_dish" | "store_closed_now" | "checks_missing" | "already_open" | "sent" | "not_lead" | "agent_exists" | "already_joined" | "target_not_active" | "own_place" | "not_called" | "tin_invalid" | "not_in_review" | "duplicate" | "owner_phone_taken" | "owner_phone_employee" | "agent_phone" | "has_agent" | "application_closed" | "contract_overlap" | "contract_earned" | "no_contract" | "payday_unset" | "tax_unset" | "period_open" | "nothing_to_pay" | "list_exists" | "list_being_made" | "list_decided" | "list_not_approved" | "already_paid" | "four_eyes" | "own_correction" | "own_pay" | "superadmin_only" | "only_superadmin" | "dispute_open" | "dispute_answered";
         /**
          * AgentSimilarBadge
          * @description What an agent is told about a restaurant like the one they type: no agent, phone or id.
@@ -23367,6 +23767,1239 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
         };
     };
+    "admin.agents.disputes": {
+        parameters: {
+            query?: {
+                state?: components["schemas"]["AgentDisputeState"] | null;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            disputes: {
+                                uuid: string;
+                                agent: {
+                                    id: number;
+                                    name: string;
+                                    state: components["schemas"]["AgentState"];
+                                };
+                                place: {
+                                    uuid: string;
+                                    name: string;
+                                } | null;
+                                month: string;
+                                kind: components["schemas"]["AgentDisputeKind"];
+                                kind_label: string;
+                                text: string | null;
+                                created_at: string;
+                                due_on: string | null;
+                                late: boolean;
+                                state: components["schemas"]["AgentDisputeState"];
+                                answer: string | null;
+                                answered_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                answered_at: string | null;
+                                corrected: string | null;
+                            }[];
+                            open: number;
+                            next_cursor: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.agents.dispute_answered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    answer: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                            agent: {
+                                id: number;
+                                name: string;
+                                state: components["schemas"]["AgentState"];
+                            };
+                            place: {
+                                uuid: string;
+                                name: string;
+                            } | null;
+                            month: string;
+                            kind: components["schemas"]["AgentDisputeKind"];
+                            kind_label: string;
+                            text: string | null;
+                            created_at: string;
+                            due_on: string | null;
+                            late: boolean;
+                            state: components["schemas"]["AgentDisputeState"];
+                            answer: string | null;
+                            answered_by: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            answered_at: string | null;
+                            corrected: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description dispute_answered */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.agents.payouts": {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            next: {
+                                period_from: string;
+                                period_to: string;
+                                pays_on: string;
+                                totals: {
+                                    agents: number;
+                                    openings: number;
+                                    opening_sum: string;
+                                    share_sum: string;
+                                    floor_sum: string;
+                                    correction_sum: string;
+                                    gross: string;
+                                    tax: string | null;
+                                    net: string | null;
+                                    social: string | null;
+                                    cost: string | null;
+                                };
+                                payouts: {
+                                    id: number | null;
+                                    agent: {
+                                        id: number;
+                                        name: string;
+                                    };
+                                    contract: {
+                                        id: number;
+                                        kind: components["schemas"]["AgentContractKind"];
+                                        number: string;
+                                        starts_on: string;
+                                        typed_at: string | null;
+                                        typed_by: {
+                                            id: number;
+                                            name: string;
+                                        } | null;
+                                        typed_late: boolean;
+                                    };
+                                    openings: number;
+                                    opening_sum: string;
+                                    share_sum: string;
+                                    floor_sum: string;
+                                    correction_sum: string;
+                                    gross: string;
+                                    tax_percent: string | null;
+                                    tax: string | null;
+                                    net: string | null;
+                                    social_percent: string | null;
+                                    social: string | null;
+                                    paid: {
+                                        at: string;
+                                        by: {
+                                            id: number;
+                                            name: string;
+                                        } | null;
+                                        way: components["schemas"]["AgentPayWay"];
+                                        way_label: string;
+                                        ref: string;
+                                    } | null;
+                                }[];
+                            } | null;
+                            why_not: {
+                                reason: components["schemas"]["AgentReason"];
+                                text: string;
+                            } | null;
+                            unset: {
+                                payday: boolean;
+                                tax: boolean;
+                            };
+                            no_contract: {
+                                id: number;
+                                name: string;
+                                ended_on: string | null;
+                                starts_on: string | null;
+                            }[];
+                            ending_soon: {
+                                id: number;
+                                name: string;
+                                ends_on: string;
+                            }[];
+                            debts: {
+                                agent: {
+                                    id: number;
+                                    name: string;
+                                };
+                                contract: {
+                                    id: number;
+                                    number: string;
+                                };
+                                sum: string;
+                                old: boolean;
+                            }[];
+                            openings_given_back: {
+                                agent: {
+                                    id: number;
+                                    name: string;
+                                };
+                                place: {
+                                    uuid: string;
+                                    name: string;
+                                };
+                                list_id: number;
+                                counted: number;
+                                counted_now: number;
+                            }[];
+                            open_disputes: number;
+                            lists: {
+                                id: number;
+                                period_from: string;
+                                period_to: string;
+                                pays_on: string | null;
+                                state: components["schemas"]["AgentPayoutState"];
+                                state_label: string;
+                                totals: {
+                                    agents: number;
+                                    openings: number;
+                                    opening_sum: string;
+                                    share_sum: string;
+                                    floor_sum: string;
+                                    correction_sum: string;
+                                    gross: string;
+                                    tax: string | null;
+                                    net: string | null;
+                                    social: string | null;
+                                    cost: string | null;
+                                };
+                                paid: {
+                                    payouts: number;
+                                    of: number;
+                                    net: string;
+                                };
+                                created_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                created_at: string;
+                                decided_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                decided_at: string | null;
+                                reject_reason: string | null;
+                            }[];
+                            next_cursor: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.agents.payouts.created": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            period_from: string;
+                            period_to: string;
+                            pays_on: string | null;
+                            state: components["schemas"]["AgentPayoutState"];
+                            state_label: string;
+                            totals: {
+                                agents: number;
+                                openings: number;
+                                opening_sum: string;
+                                share_sum: string;
+                                floor_sum: string;
+                                correction_sum: string;
+                                gross: string;
+                                tax: string | null;
+                                net: string | null;
+                                social: string | null;
+                                cost: string | null;
+                            };
+                            paid: {
+                                payouts: number;
+                                of: number;
+                                net: string;
+                            };
+                            created_by: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            created_at: string;
+                            decided_by: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            decided_at: string | null;
+                            reject_reason: string | null;
+                            approve_why_not: {
+                                reason: components["schemas"]["AgentReason"];
+                                text: string;
+                            } | null;
+                            payouts: {
+                                id: number | null;
+                                agent: {
+                                    id: number;
+                                    name: string;
+                                };
+                                contract: {
+                                    id: number;
+                                    kind: components["schemas"]["AgentContractKind"];
+                                    number: string;
+                                    starts_on: string;
+                                    typed_at: string | null;
+                                    typed_by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    typed_late: boolean;
+                                };
+                                openings: number;
+                                opening_sum: string;
+                                share_sum: string;
+                                floor_sum: string;
+                                correction_sum: string;
+                                gross: string;
+                                tax_percent: string | null;
+                                tax: string | null;
+                                net: string | null;
+                                social_percent: string | null;
+                                social: string | null;
+                                paid: {
+                                    at: string;
+                                    by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    way: components["schemas"]["AgentPayWay"];
+                                    way_label: string;
+                                    ref: string;
+                                } | null;
+                                entries: {
+                                    id: number;
+                                    kind: components["schemas"]["AgentEntryKind"];
+                                    kind_label: string;
+                                    amount: string;
+                                    earned_on: string;
+                                    month: string;
+                                    place: {
+                                        uuid: string;
+                                        name: string;
+                                    } | null;
+                                    reason: string | null;
+                                    by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    marks: {
+                                        counted: number;
+                                        joined: number;
+                                        left_out: number;
+                                        near: number;
+                                        elsewhere: number;
+                                        new_accounts: number;
+                                        cash_pickup: number;
+                                        first_at: string | null;
+                                        last_at: string | null;
+                                        debt_over_limit: boolean;
+                                    } | null;
+                                    counted_now: number | null;
+                                    floor: {
+                                        opened: number;
+                                        without_orders: number;
+                                    } | null;
+                                    list_id: number | null;
+                                    created_at: string;
+                                }[];
+                                shares: {
+                                    place: {
+                                        uuid: string;
+                                        name: string;
+                                    };
+                                    orders: number;
+                                    customers: number;
+                                    amount: string;
+                                    debt: string;
+                                    debt_over_limit: boolean;
+                                }[];
+                                moved_in: {
+                                    place: {
+                                        uuid: string;
+                                        name: string;
+                                    };
+                                    from: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    at: string;
+                                    by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description list_exists, with its `list_id`; list_being_made */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description payday_unset, period_open, nothing_to_pay, tax_unset */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.agents.payouts.list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            period_from: string;
+                            period_to: string;
+                            pays_on: string | null;
+                            state: components["schemas"]["AgentPayoutState"];
+                            state_label: string;
+                            totals: {
+                                agents: number;
+                                openings: number;
+                                opening_sum: string;
+                                share_sum: string;
+                                floor_sum: string;
+                                correction_sum: string;
+                                gross: string;
+                                tax: string | null;
+                                net: string | null;
+                                social: string | null;
+                                cost: string | null;
+                            };
+                            paid: {
+                                payouts: number;
+                                of: number;
+                                net: string;
+                            };
+                            created_by: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            created_at: string;
+                            decided_by: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            decided_at: string | null;
+                            reject_reason: string | null;
+                            approve_why_not: {
+                                reason: components["schemas"]["AgentReason"];
+                                text: string;
+                            } | null;
+                            payouts: {
+                                id: number | null;
+                                agent: {
+                                    id: number;
+                                    name: string;
+                                };
+                                contract: {
+                                    id: number;
+                                    kind: components["schemas"]["AgentContractKind"];
+                                    number: string;
+                                    starts_on: string;
+                                    typed_at: string | null;
+                                    typed_by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    typed_late: boolean;
+                                };
+                                openings: number;
+                                opening_sum: string;
+                                share_sum: string;
+                                floor_sum: string;
+                                correction_sum: string;
+                                gross: string;
+                                tax_percent: string | null;
+                                tax: string | null;
+                                net: string | null;
+                                social_percent: string | null;
+                                social: string | null;
+                                paid: {
+                                    at: string;
+                                    by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    way: components["schemas"]["AgentPayWay"];
+                                    way_label: string;
+                                    ref: string;
+                                } | null;
+                                entries: {
+                                    id: number;
+                                    kind: components["schemas"]["AgentEntryKind"];
+                                    kind_label: string;
+                                    amount: string;
+                                    earned_on: string;
+                                    month: string;
+                                    place: {
+                                        uuid: string;
+                                        name: string;
+                                    } | null;
+                                    reason: string | null;
+                                    by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    marks: {
+                                        counted: number;
+                                        joined: number;
+                                        left_out: number;
+                                        near: number;
+                                        elsewhere: number;
+                                        new_accounts: number;
+                                        cash_pickup: number;
+                                        first_at: string | null;
+                                        last_at: string | null;
+                                        debt_over_limit: boolean;
+                                    } | null;
+                                    counted_now: number | null;
+                                    floor: {
+                                        opened: number;
+                                        without_orders: number;
+                                    } | null;
+                                    list_id: number | null;
+                                    created_at: string;
+                                }[];
+                                shares: {
+                                    place: {
+                                        uuid: string;
+                                        name: string;
+                                    };
+                                    orders: number;
+                                    customers: number;
+                                    amount: string;
+                                    debt: string;
+                                    debt_over_limit: boolean;
+                                }[];
+                                moved_in: {
+                                    place: {
+                                        uuid: string;
+                                        name: string;
+                                    };
+                                    from: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    at: string;
+                                    by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.agents.payouts.approved": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            period_from: string;
+                            period_to: string;
+                            pays_on: string | null;
+                            state: components["schemas"]["AgentPayoutState"];
+                            state_label: string;
+                            totals: {
+                                agents: number;
+                                openings: number;
+                                opening_sum: string;
+                                share_sum: string;
+                                floor_sum: string;
+                                correction_sum: string;
+                                gross: string;
+                                tax: string | null;
+                                net: string | null;
+                                social: string | null;
+                                cost: string | null;
+                            };
+                            paid: {
+                                payouts: number;
+                                of: number;
+                                net: string;
+                            };
+                            created_by: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            created_at: string;
+                            decided_by: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            decided_at: string | null;
+                            reject_reason: string | null;
+                            approve_why_not: {
+                                reason: components["schemas"]["AgentReason"];
+                                text: string;
+                            } | null;
+                            payouts: {
+                                id: number | null;
+                                agent: {
+                                    id: number;
+                                    name: string;
+                                };
+                                contract: {
+                                    id: number;
+                                    kind: components["schemas"]["AgentContractKind"];
+                                    number: string;
+                                    starts_on: string;
+                                    typed_at: string | null;
+                                    typed_by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    typed_late: boolean;
+                                };
+                                openings: number;
+                                opening_sum: string;
+                                share_sum: string;
+                                floor_sum: string;
+                                correction_sum: string;
+                                gross: string;
+                                tax_percent: string | null;
+                                tax: string | null;
+                                net: string | null;
+                                social_percent: string | null;
+                                social: string | null;
+                                paid: {
+                                    at: string;
+                                    by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    way: components["schemas"]["AgentPayWay"];
+                                    way_label: string;
+                                    ref: string;
+                                } | null;
+                                entries: {
+                                    id: number;
+                                    kind: components["schemas"]["AgentEntryKind"];
+                                    kind_label: string;
+                                    amount: string;
+                                    earned_on: string;
+                                    month: string;
+                                    place: {
+                                        uuid: string;
+                                        name: string;
+                                    } | null;
+                                    reason: string | null;
+                                    by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    marks: {
+                                        counted: number;
+                                        joined: number;
+                                        left_out: number;
+                                        near: number;
+                                        elsewhere: number;
+                                        new_accounts: number;
+                                        cash_pickup: number;
+                                        first_at: string | null;
+                                        last_at: string | null;
+                                        debt_over_limit: boolean;
+                                    } | null;
+                                    counted_now: number | null;
+                                    floor: {
+                                        opened: number;
+                                        without_orders: number;
+                                    } | null;
+                                    list_id: number | null;
+                                    created_at: string;
+                                }[];
+                                shares: {
+                                    place: {
+                                        uuid: string;
+                                        name: string;
+                                    };
+                                    orders: number;
+                                    customers: number;
+                                    amount: string;
+                                    debt: string;
+                                    debt_over_limit: boolean;
+                                }[];
+                                moved_in: {
+                                    place: {
+                                        uuid: string;
+                                        name: string;
+                                    };
+                                    from: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    at: string;
+                                    by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description superadmin_only, four_eyes, own_correction, own_pay */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description list_decided */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.agents.payouts.paid": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    payout_id: number;
+                    way: components["schemas"]["AgentPayWay"];
+                    ref: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            period_from: string;
+                            period_to: string;
+                            pays_on: string | null;
+                            state: components["schemas"]["AgentPayoutState"];
+                            state_label: string;
+                            totals: {
+                                agents: number;
+                                openings: number;
+                                opening_sum: string;
+                                share_sum: string;
+                                floor_sum: string;
+                                correction_sum: string;
+                                gross: string;
+                                tax: string | null;
+                                net: string | null;
+                                social: string | null;
+                                cost: string | null;
+                            };
+                            paid: {
+                                payouts: number;
+                                of: number;
+                                net: string;
+                            };
+                            created_by: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            created_at: string;
+                            decided_by: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            decided_at: string | null;
+                            reject_reason: string | null;
+                            approve_why_not: {
+                                reason: components["schemas"]["AgentReason"];
+                                text: string;
+                            } | null;
+                            payouts: {
+                                id: number | null;
+                                agent: {
+                                    id: number;
+                                    name: string;
+                                };
+                                contract: {
+                                    id: number;
+                                    kind: components["schemas"]["AgentContractKind"];
+                                    number: string;
+                                    starts_on: string;
+                                    typed_at: string | null;
+                                    typed_by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    typed_late: boolean;
+                                };
+                                openings: number;
+                                opening_sum: string;
+                                share_sum: string;
+                                floor_sum: string;
+                                correction_sum: string;
+                                gross: string;
+                                tax_percent: string | null;
+                                tax: string | null;
+                                net: string | null;
+                                social_percent: string | null;
+                                social: string | null;
+                                paid: {
+                                    at: string;
+                                    by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    way: components["schemas"]["AgentPayWay"];
+                                    way_label: string;
+                                    ref: string;
+                                } | null;
+                                entries: {
+                                    id: number;
+                                    kind: components["schemas"]["AgentEntryKind"];
+                                    kind_label: string;
+                                    amount: string;
+                                    earned_on: string;
+                                    month: string;
+                                    place: {
+                                        uuid: string;
+                                        name: string;
+                                    } | null;
+                                    reason: string | null;
+                                    by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    marks: {
+                                        counted: number;
+                                        joined: number;
+                                        left_out: number;
+                                        near: number;
+                                        elsewhere: number;
+                                        new_accounts: number;
+                                        cash_pickup: number;
+                                        first_at: string | null;
+                                        last_at: string | null;
+                                        debt_over_limit: boolean;
+                                    } | null;
+                                    counted_now: number | null;
+                                    floor: {
+                                        opened: number;
+                                        without_orders: number;
+                                    } | null;
+                                    list_id: number | null;
+                                    created_at: string;
+                                }[];
+                                shares: {
+                                    place: {
+                                        uuid: string;
+                                        name: string;
+                                    };
+                                    orders: number;
+                                    customers: number;
+                                    amount: string;
+                                    debt: string;
+                                    debt_over_limit: boolean;
+                                }[];
+                                moved_in: {
+                                    place: {
+                                        uuid: string;
+                                        name: string;
+                                    };
+                                    from: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    at: string;
+                                    by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description list_not_approved, already_paid */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.agents.payouts.rejected": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            period_from: string;
+                            period_to: string;
+                            pays_on: string | null;
+                            state: components["schemas"]["AgentPayoutState"];
+                            state_label: string;
+                            totals: {
+                                agents: number;
+                                openings: number;
+                                opening_sum: string;
+                                share_sum: string;
+                                floor_sum: string;
+                                correction_sum: string;
+                                gross: string;
+                                tax: string | null;
+                                net: string | null;
+                                social: string | null;
+                                cost: string | null;
+                            };
+                            paid: {
+                                payouts: number;
+                                of: number;
+                                net: string;
+                            };
+                            created_by: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            created_at: string;
+                            decided_by: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            decided_at: string | null;
+                            reject_reason: string | null;
+                            approve_why_not: {
+                                reason: components["schemas"]["AgentReason"];
+                                text: string;
+                            } | null;
+                            payouts: {
+                                id: number | null;
+                                agent: {
+                                    id: number;
+                                    name: string;
+                                };
+                                contract: {
+                                    id: number;
+                                    kind: components["schemas"]["AgentContractKind"];
+                                    number: string;
+                                    starts_on: string;
+                                    typed_at: string | null;
+                                    typed_by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    typed_late: boolean;
+                                };
+                                openings: number;
+                                opening_sum: string;
+                                share_sum: string;
+                                floor_sum: string;
+                                correction_sum: string;
+                                gross: string;
+                                tax_percent: string | null;
+                                tax: string | null;
+                                net: string | null;
+                                social_percent: string | null;
+                                social: string | null;
+                                paid: {
+                                    at: string;
+                                    by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    way: components["schemas"]["AgentPayWay"];
+                                    way_label: string;
+                                    ref: string;
+                                } | null;
+                                entries: {
+                                    id: number;
+                                    kind: components["schemas"]["AgentEntryKind"];
+                                    kind_label: string;
+                                    amount: string;
+                                    earned_on: string;
+                                    month: string;
+                                    place: {
+                                        uuid: string;
+                                        name: string;
+                                    } | null;
+                                    reason: string | null;
+                                    by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    marks: {
+                                        counted: number;
+                                        joined: number;
+                                        left_out: number;
+                                        near: number;
+                                        elsewhere: number;
+                                        new_accounts: number;
+                                        cash_pickup: number;
+                                        first_at: string | null;
+                                        last_at: string | null;
+                                        debt_over_limit: boolean;
+                                    } | null;
+                                    counted_now: number | null;
+                                    floor: {
+                                        opened: number;
+                                        without_orders: number;
+                                    } | null;
+                                    list_id: number | null;
+                                    created_at: string;
+                                }[];
+                                shares: {
+                                    place: {
+                                        uuid: string;
+                                        name: string;
+                                    };
+                                    orders: number;
+                                    customers: number;
+                                    amount: string;
+                                    debt: string;
+                                    debt_over_limit: boolean;
+                                }[];
+                                moved_in: {
+                                    place: {
+                                        uuid: string;
+                                        name: string;
+                                    };
+                                    from: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    at: string;
+                                    by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description list_decided */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "admin.agents.places": {
         parameters: {
             query?: {
@@ -23734,6 +25367,7 @@ export interface operations {
                                     open: number;
                                     opened_this_month: number;
                                 };
+                                pay_this_month: string;
                             }[];
                             totals: {
                                 active: number;
@@ -23812,6 +25446,7 @@ export interface operations {
                                     open: number;
                                     opened_this_month: number;
                                 };
+                                pay_this_month: string;
                             };
                             invite_link: string;
                             sms_sent: boolean;
@@ -23885,12 +25520,120 @@ export interface operations {
                                 open: number;
                                 opened_this_month: number;
                             };
+                            pay_this_month: string;
                         };
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.agents.contract_added": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            contracts: {
+                                id: number;
+                                kind: components["schemas"]["AgentContractKind"];
+                                kind_label: string;
+                                number: string;
+                                starts_on: string;
+                                ends_on: string | null;
+                                state: components["schemas"]["AgentContractState"];
+                                state_label: string;
+                                locked: boolean;
+                                earned_from: string | null;
+                                created_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                created_at: string | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description contract_overlap; blocked: days after the one the agent was blocked on */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.agents.contract_changed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                contract: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            contracts: {
+                                id: number;
+                                kind: components["schemas"]["AgentContractKind"];
+                                kind_label: string;
+                                number: string;
+                                starts_on: string;
+                                ends_on: string | null;
+                                state: components["schemas"]["AgentContractState"];
+                                state_label: string;
+                                locked: boolean;
+                                earned_from: string | null;
+                                created_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                created_at: string | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description contract_overlap, contract_earned, blocked */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     "admin.agents.invited_again": {
@@ -23940,6 +25683,7 @@ export interface operations {
                                     open: number;
                                     opened_this_month: number;
                                 };
+                                pay_this_month: string;
                             };
                             invite_link: string;
                             sms_sent: boolean;
@@ -24009,6 +25753,305 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "admin.agents.month": {
+        parameters: {
+            query?: {
+                month?: string | null;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            agent: {
+                                id: number;
+                                name: string;
+                                state: components["schemas"]["AgentState"];
+                            };
+                            pay: {
+                                month: string;
+                                months: string[];
+                                today: string;
+                                total: string;
+                                contract: {
+                                    kind: components["schemas"]["AgentContractKind"];
+                                    state: components["schemas"]["AgentContractState"];
+                                    starts_on: string;
+                                    ends_on: string | null;
+                                } | null;
+                                opening: {
+                                    set: boolean;
+                                    sum_each: string | null;
+                                    orders: number | null;
+                                    days: number | null;
+                                    count: number;
+                                    sum: string;
+                                };
+                                share: {
+                                    set: boolean;
+                                    percent: string | null;
+                                    first_months: number | null;
+                                    later_percent: string | null;
+                                    sum: string;
+                                    places: number;
+                                };
+                                floor: {
+                                    sum: string;
+                                    filled: string | null;
+                                    needs: {
+                                        key: components["schemas"]["AgentFloorNeed"];
+                                        label: string;
+                                        have: number;
+                                        need: number;
+                                    }[];
+                                    month_no: number;
+                                    months: number;
+                                } | null;
+                                corrections: {
+                                    on: string;
+                                    amount: string;
+                                    reason: string;
+                                    place: {
+                                        uuid: string;
+                                        name: string;
+                                    } | null;
+                                }[];
+                                next: {
+                                    pays_on: string;
+                                    late: boolean;
+                                    from: string;
+                                    to: string;
+                                    gross: string;
+                                    tax: string | null;
+                                    net: string | null;
+                                } | null;
+                                debt: string | null;
+                                paid: {
+                                    from: string;
+                                    to: string;
+                                    net: string;
+                                    tax: string;
+                                    paid_on: string;
+                                }[];
+                                places: {
+                                    uuid: string;
+                                    name: string;
+                                    kind: components["schemas"]["StoreFormat"];
+                                    orders: number;
+                                    sum: string;
+                                    opening: {
+                                        state: components["schemas"]["AgentOpeningState"];
+                                        counted: number | null;
+                                        need: number | null;
+                                        left_days: number | null;
+                                        sum: string | null;
+                                    };
+                                }[];
+                                disputes: {
+                                    uuid: string;
+                                    kind: components["schemas"]["AgentDisputeKind"];
+                                    kind_label: string;
+                                    place: {
+                                        uuid: string;
+                                        name: string;
+                                    } | null;
+                                    month: string;
+                                    text: string | null;
+                                    state: components["schemas"]["AgentDisputeState"];
+                                    answer: string | null;
+                                    created_at: string;
+                                    answered_at: string | null;
+                                    due_on: string | null;
+                                }[];
+                                dispute_days: number | null;
+                            };
+                            contracts: {
+                                id: number;
+                                kind: components["schemas"]["AgentContractKind"];
+                                kind_label: string;
+                                number: string;
+                                starts_on: string;
+                                ends_on: string | null;
+                                state: components["schemas"]["AgentContractState"];
+                                state_label: string;
+                                locked: boolean;
+                                earned_from: string | null;
+                                created_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                created_at: string | null;
+                            }[];
+                            entries: {
+                                id: number;
+                                kind: components["schemas"]["AgentEntryKind"];
+                                kind_label: string;
+                                amount: string;
+                                earned_on: string;
+                                month: string;
+                                place: {
+                                    uuid: string;
+                                    name: string;
+                                } | null;
+                                reason: string | null;
+                                by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                marks: {
+                                    counted: number;
+                                    joined: number;
+                                    left_out: number;
+                                    near: number;
+                                    elsewhere: number;
+                                    new_accounts: number;
+                                    cash_pickup: number;
+                                    first_at: string | null;
+                                    last_at: string | null;
+                                    debt_over_limit: boolean;
+                                } | null;
+                                counted_now: number | null;
+                                floor: {
+                                    opened: number;
+                                    without_orders: number;
+                                } | null;
+                                list_id: number | null;
+                                created_at: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.agents.pay_corrected": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    amount: string;
+                    /** Format: uuid */
+                    place_uuid?: string | null;
+                    /** Format: uuid */
+                    dispute_uuid?: string | null;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            entry: {
+                                id: number;
+                                kind: components["schemas"]["AgentEntryKind"];
+                                kind_label: string;
+                                amount: string;
+                                earned_on: string;
+                                month: string;
+                                place: {
+                                    uuid: string;
+                                    name: string;
+                                } | null;
+                                reason: string | null;
+                                by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                marks: {
+                                    counted: number;
+                                    joined: number;
+                                    left_out: number;
+                                    near: number;
+                                    elsewhere: number;
+                                    new_accounts: number;
+                                    cash_pickup: number;
+                                    first_at: string | null;
+                                    last_at: string | null;
+                                    debt_over_limit: boolean;
+                                } | null;
+                                counted_now: number | null;
+                                floor: {
+                                    opened: number;
+                                    without_orders: number;
+                                } | null;
+                                list_id: number | null;
+                                created_at: string;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description only_superadmin: with no other superadmin nobody could approve a list with it */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found: the agent, a place they never held, a dispute of another */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description no_contract */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "admin.agents.unblocked": {
         parameters: {
             query?: never;
@@ -24062,6 +26105,7 @@ export interface operations {
                                     open: number;
                                     opened_this_month: number;
                                 };
+                                pay_this_month: string;
                             };
                             invite_link: string;
                             sms_sent: boolean;
@@ -26389,7 +28433,6 @@ export interface operations {
                     courier_id: number;
                     /** @enum {string} */
                     way: "card" | "bank";
-                    /** @description 16 digits in a row, with or without blanks: a card, which has no business here */
                     ref: string;
                 };
             };
@@ -26901,6 +28944,33 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+        };
+    };
+    "admin.exports.agent_pay": {
+        parameters: {
+            query?: {
+                list_id?: number | null;
+                month?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An .xlsx file: sheet "To'lovlar" and the info sheet */
+            200: {
+                headers: {
+                    /** @example attachment; filename=.xlsx */
+                    "Content-Disposition": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                    "application/json": string;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
         };
     };
     "admin.exports.audit_logs": {
@@ -39823,6 +41893,10 @@ export interface operations {
                                         label: string;
                                     }[] | null;
                                     updated_at: string | null;
+                                    waits?: {
+                                        from: string;
+                                        now: string | null;
+                                    } | null;
                                 }[];
                             }[];
                         };
@@ -39883,6 +41957,10 @@ export interface operations {
                                         label: string;
                                     }[] | null;
                                     updated_at: string | null;
+                                    waits?: {
+                                        from: string;
+                                        now: string | null;
+                                    } | null;
                                 }[];
                             }[];
                         };
@@ -39948,6 +42026,10 @@ export interface operations {
                                         label: string;
                                     }[] | null;
                                     updated_at: string | null;
+                                    waits?: {
+                                        from: string;
+                                        now: string | null;
+                                    } | null;
                                 }[];
                             }[];
                         };
@@ -40009,6 +42091,10 @@ export interface operations {
                                         label: string;
                                     }[] | null;
                                     updated_at: string | null;
+                                    waits?: {
+                                        from: string;
+                                        now: string | null;
+                                    } | null;
                                 }[];
                             }[];
                         };
@@ -41013,6 +43099,199 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
         };
     };
+    "agentPay.show": {
+        parameters: {
+            query?: {
+                month?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            month: string;
+                            months: string[];
+                            today: string;
+                            total: string;
+                            contract: {
+                                kind: components["schemas"]["AgentContractKind"];
+                                state: components["schemas"]["AgentContractState"];
+                                starts_on: string;
+                                ends_on: string | null;
+                            } | null;
+                            opening: {
+                                set: boolean;
+                                sum_each: string | null;
+                                orders: number | null;
+                                days: number | null;
+                                count: number;
+                                sum: string;
+                            };
+                            share: {
+                                set: boolean;
+                                percent: string | null;
+                                first_months: number | null;
+                                later_percent: string | null;
+                                sum: string;
+                                places: number;
+                            };
+                            floor: {
+                                sum: string;
+                                filled: string | null;
+                                needs: {
+                                    key: components["schemas"]["AgentFloorNeed"];
+                                    label: string;
+                                    have: number;
+                                    need: number;
+                                }[];
+                                month_no: number;
+                                months: number;
+                            } | null;
+                            corrections: {
+                                on: string;
+                                amount: string;
+                                reason: string;
+                                place: {
+                                    uuid: string;
+                                    name: string;
+                                } | null;
+                            }[];
+                            next: {
+                                pays_on: string;
+                                late: boolean;
+                                from: string;
+                                to: string;
+                                gross: string;
+                                tax: string | null;
+                                net: string | null;
+                            } | null;
+                            debt: string | null;
+                            paid: {
+                                from: string;
+                                to: string;
+                                net: string;
+                                tax: string;
+                                paid_on: string;
+                            }[];
+                            places: {
+                                uuid: string;
+                                name: string;
+                                kind: components["schemas"]["StoreFormat"];
+                                orders: number;
+                                sum: string;
+                                opening: {
+                                    state: components["schemas"]["AgentOpeningState"];
+                                    counted: number | null;
+                                    need: number | null;
+                                    left_days: number | null;
+                                    sum: string | null;
+                                };
+                            }[];
+                            disputes: {
+                                uuid: string;
+                                kind: components["schemas"]["AgentDisputeKind"];
+                                kind_label: string;
+                                place: {
+                                    uuid: string;
+                                    name: string;
+                                } | null;
+                                month: string;
+                                text: string | null;
+                                state: components["schemas"]["AgentDisputeState"];
+                                answer: string | null;
+                                created_at: string;
+                                answered_at: string | null;
+                                due_on: string | null;
+                            }[];
+                            dispute_days: number | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "agentDispute.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    uuid: string;
+                    month: string;
+                    /** Format: uuid */
+                    place_uuid?: string | null;
+                    kind: components["schemas"]["AgentDisputeKind"];
+                    text?: string | null;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                            kind: components["schemas"]["AgentDisputeKind"];
+                            kind_label: string;
+                            place: {
+                                uuid: string;
+                                name: string;
+                            } | null;
+                            month: string;
+                            text: string | null;
+                            state: components["schemas"]["AgentDisputeState"];
+                            answer: string | null;
+                            created_at: string;
+                            answered_at: string | null;
+                            due_on: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description not_found: a place they never held */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description dispute_open: the same thing waits for its answer */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "agentPeople.places": {
         parameters: {
             query?: {
@@ -41178,6 +43457,20 @@ export interface operations {
                                 label: string;
                                 at: string;
                             }[];
+                            pay: {
+                                uuid: string;
+                                name: string;
+                                kind: components["schemas"]["StoreFormat"];
+                                orders: number;
+                                sum: string;
+                                opening: {
+                                    state: components["schemas"]["AgentOpeningState"];
+                                    counted: number | null;
+                                    need: number | null;
+                                    left_days: number | null;
+                                    sum: string | null;
+                                };
+                            } | null;
                             created_at: string | null;
                         };
                     };
@@ -41335,6 +43628,20 @@ export interface operations {
                                 label: string;
                                 at: string;
                             }[];
+                            pay: {
+                                uuid: string;
+                                name: string;
+                                kind: components["schemas"]["StoreFormat"];
+                                orders: number;
+                                sum: string;
+                                opening: {
+                                    state: components["schemas"]["AgentOpeningState"];
+                                    counted: number | null;
+                                    need: number | null;
+                                    left_days: number | null;
+                                    sum: string | null;
+                                };
+                            } | null;
                             created_at: string | null;
                         };
                     };
@@ -41533,6 +43840,20 @@ export interface operations {
                                 label: string;
                                 at: string;
                             }[];
+                            pay: {
+                                uuid: string;
+                                name: string;
+                                kind: components["schemas"]["StoreFormat"];
+                                orders: number;
+                                sum: string;
+                                opening: {
+                                    state: components["schemas"]["AgentOpeningState"];
+                                    counted: number | null;
+                                    need: number | null;
+                                    left_days: number | null;
+                                    sum: string | null;
+                                };
+                            } | null;
                             created_at: string | null;
                         };
                     };
@@ -41731,6 +44052,20 @@ export interface operations {
                                 label: string;
                                 at: string;
                             }[];
+                            pay: {
+                                uuid: string;
+                                name: string;
+                                kind: components["schemas"]["StoreFormat"];
+                                orders: number;
+                                sum: string;
+                                opening: {
+                                    state: components["schemas"]["AgentOpeningState"];
+                                    counted: number | null;
+                                    need: number | null;
+                                    left_days: number | null;
+                                    sum: string | null;
+                                };
+                            } | null;
                             created_at: string | null;
                         };
                     };
@@ -41855,6 +44190,20 @@ export interface operations {
                                 label: string;
                                 at: string;
                             }[];
+                            pay: {
+                                uuid: string;
+                                name: string;
+                                kind: components["schemas"]["StoreFormat"];
+                                orders: number;
+                                sum: string;
+                                opening: {
+                                    state: components["schemas"]["AgentOpeningState"];
+                                    counted: number | null;
+                                    need: number | null;
+                                    left_days: number | null;
+                                    sum: string | null;
+                                };
+                            } | null;
                             created_at: string | null;
                         };
                     };
@@ -41977,6 +44326,20 @@ export interface operations {
                                 label: string;
                                 at: string;
                             }[];
+                            pay: {
+                                uuid: string;
+                                name: string;
+                                kind: components["schemas"]["StoreFormat"];
+                                orders: number;
+                                sum: string;
+                                opening: {
+                                    state: components["schemas"]["AgentOpeningState"];
+                                    counted: number | null;
+                                    need: number | null;
+                                    left_days: number | null;
+                                    sum: string | null;
+                                };
+                            } | null;
                             created_at: string | null;
                         };
                     };
@@ -42115,6 +44478,20 @@ export interface operations {
                                 label: string;
                                 at: string;
                             }[];
+                            pay: {
+                                uuid: string;
+                                name: string;
+                                kind: components["schemas"]["StoreFormat"];
+                                orders: number;
+                                sum: string;
+                                opening: {
+                                    state: components["schemas"]["AgentOpeningState"];
+                                    counted: number | null;
+                                    need: number | null;
+                                    left_days: number | null;
+                                    sum: string | null;
+                                };
+                            } | null;
                             created_at: string | null;
                         };
                     };
@@ -42278,6 +44655,20 @@ export interface operations {
                                 label: string;
                                 at: string;
                             }[];
+                            pay: {
+                                uuid: string;
+                                name: string;
+                                kind: components["schemas"]["StoreFormat"];
+                                orders: number;
+                                sum: string;
+                                opening: {
+                                    state: components["schemas"]["AgentOpeningState"];
+                                    counted: number | null;
+                                    need: number | null;
+                                    left_days: number | null;
+                                    sum: string | null;
+                                };
+                            } | null;
                             created_at: string | null;
                         };
                     };
@@ -42390,6 +44781,20 @@ export interface operations {
                                 label: string;
                                 at: string;
                             }[];
+                            pay: {
+                                uuid: string;
+                                name: string;
+                                kind: components["schemas"]["StoreFormat"];
+                                orders: number;
+                                sum: string;
+                                opening: {
+                                    state: components["schemas"]["AgentOpeningState"];
+                                    counted: number | null;
+                                    need: number | null;
+                                    left_days: number | null;
+                                    sum: string | null;
+                                };
+                            } | null;
                             created_at: string | null;
                         };
                     };

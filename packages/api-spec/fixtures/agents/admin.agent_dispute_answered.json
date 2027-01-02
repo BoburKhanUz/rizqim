@@ -1,0 +1,45 @@
+{
+    "name": "admin.agent_dispute_answered",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/admin/agent-disputes/0198c0de-0000-4000-8000-000000000061/answer",
+        "query": null,
+        "headers": null,
+        "body": {
+            "answer": "Tekshirdik: uchta buyurtma hisobga olinmagan ekan, tuzatish yozdik."
+        }
+    },
+    "status": 200,
+    "response": {
+        "success": true,
+        "message": "Javob yuborildi.",
+        "data": {
+            "uuid": "0198c0de-0000-4000-8000-000000000061",
+            "agent": {
+                "id": 7,
+                "name": "Sardor Namunayev",
+                "state": "active"
+            },
+            "place": {
+                "uuid": "0198c0de-0000-4000-8000-000000000033",
+                "name": "Namuna kafesi"
+            },
+            "month": "2027-02",
+            "kind": "orders",
+            "kind_label": "Buyurtma kam yozilgan",
+            "text": null,
+            "created_at": "2027-02-18T09:30:00+00:00",
+            "due_on": "2027-02-27",
+            "late": false,
+            "state": "answered",
+            "answer": "Tekshirdik: uchta buyurtma hisobga olinmagan ekan, tuzatish yozdik.",
+            "answered_by": {
+                "id": 503,
+                "name": "Ofis Namunayeva"
+            },
+            "answered_at": "2027-02-20T10:15:00+00:00",
+            "corrected": "2500.00"
+        }
+    },
+    "note": null
+}

@@ -1,0 +1,27 @@
+{
+    "name": "admin.agent_corrected.409.no_contract",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/admin/agents/11/pay/corrections",
+        "query": null,
+        "headers": {
+            "Idempotency-Key": "0198c0de-0000-7000-8000-00000000b001"
+        },
+        "body": {
+            "amount": "2500",
+            "place_uuid": null,
+            "dispute_uuid": null,
+            "reason": "Namuna sabab"
+        }
+    },
+    "status": 409,
+    "response": {
+        "success": false,
+        "message": "Bu agentning shartnomasi kiritilmagan. Avval shartnomani kiriting.",
+        "code": "no_contract",
+        "data": {
+            "reason": "no_contract"
+        }
+    },
+    "note": null
+}

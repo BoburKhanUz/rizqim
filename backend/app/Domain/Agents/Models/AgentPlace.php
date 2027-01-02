@@ -59,6 +59,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property \Illuminate\Support\Carbon|null $released_at
  * @property AgentPlaceRelease|null $release_reason
  * @property int $version
+ * @property int|null $pay_counted customers that count for its opening so far (App\Domain\Agents\Pay\AgentPayRun)
+ * @property \Illuminate\Support\Carbon|null $pay_counted_at
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
  * @property-read Agent $agent
@@ -114,6 +116,8 @@ class AgentPlace extends Model
             'released_at' => 'datetime',
             'release_reason' => AgentPlaceRelease::class,
             'version' => 'integer',
+            'pay_counted' => 'integer',
+            'pay_counted_at' => 'datetime',
         ];
     }
 

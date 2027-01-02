@@ -5,7 +5,7 @@ import plate from '../pictures/plate.webp';
 import storefront from '../pictures/storefront.webp';
 import { formatKm, formatMoney, formatNumber } from '@rizqim/ui';
 import { groupPhone, phoneDigits } from '../features/signin/words';
-import type { Row, Step } from './api';
+import type { Pay, PayPlace, Row, Step } from './api';
 import type { FieldName, MissingKey } from './drafts/draft';
 
 /* ------------------------------------------------------------------------ kinds */
@@ -42,6 +42,24 @@ export function dayText(value: string): string {
 /** "18-mart, payshanba" */
 export const dayAndWeekday = (value: string): string => `${dayText(value)}, ${DAYS[dateOf(value).getUTCDay()]}`;
 
+/** Today in Tashkent, whatever the phone's clock is set to: "2027-03-18". */
+export const today = (): string => new Date(Date.now() + TASHKENT_MS).toISOString().slice(0, 10);
+
+/** "2027-03" -> "Mart", with the year when it is not this one. */
+export function monthText(month: string, now: string): string {
+  const name = MONTHS[Number(month.slice(5)) - 1];
+  return `${name[0].toUpperCase()}${name.slice(1)}${month.slice(0, 4) === now.slice(0, 4) ? '' : ` ${month.slice(0, 4)}`}`;
+}
+
+/** Days of one month: "1–15 mart", "1-mart". */
+export const daysText = (from: string, to: string): string => (from === to ? dayText(from) : `${dateOf(from).getUTCDate()}–${dateOf(to).getUTCDate()} ${MONTHS[dateOf(to).getUTCMonth()]}`);
+
+/** The days of a month that have begun. */
+export function monthDays(month: string, now: string): string {
+  const last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).toISOString().slice(0, 10);
+  return daysText(`${month}-01`, now < last ? now : last);
+}
+
 /** "14:05" */
 export const timeText = (value: string): string => dateOf(value).toISOString().slice(11, 16);
 
@@ -52,6 +70,9 @@ export const untilText = (value: string): string => `${dayText(value)}gacha`;
 
 export const sum = (value: string | number | null | undefined): string => formatMoney(value, 'uz');
 export const number = (value: string | number | null | undefined): string => formatNumber(value, 'uz');
+
+/** A sum added or taken away: "+2 500 so'm", "-1 200 so'm". */
+export const signedSum = (value: string): string => `${Number(value) > 0 ? '+' : ''}${sum(value)}`;
 
 /** "12.34" -> "12,34%", "10.00" -> "10%" */
 export const percent = (value: string): string => `${String(Number(value)).replace('.', ',')}%`;
@@ -77,6 +98,25 @@ export function wayText(from: Spot | null, to: { lat: number | null; lng: number
   const y = (to.lat - from.lat) * rad;
   const km = Math.hypot(x, y) * 6371;
   return km < 1 ? `${Math.max(50, Math.round((km * 1000) / 50) * 50)} m` : formatKm(Math.round(km * 10) / 10, 'uz');
+}
+
+/* --------------------------------------------------------------------------- pay */
+
+/** Without the internet the last numbers stay, with the time they were true at. */
+export const asOf = (at: number): string => (at > 0 ? `Hisob soat ${timeText(new Date(at).toISOString())} dagi.` : 'Hisob internet kelganda ochiladi.');
+
+/** Whether the office has said how any of the pay is counted: before that no number of it is shown. */
+export const payIsSet = ({ opening, share, floor }: Pay): boolean => opening.set || share.set || floor !== null;
+
+/** How far the pay for opening a place is: [what, more of it]. */
+export function openingText({ state, counted, need, left_days, sum: earned }: PayPlace['opening']): [string, string | null] {
+  if (state === 'counting') return [`${counted} / ${need} mijoz, ${left_days === 0 ? 'bugun oxirgi kun' : `yana ${left_days} kun`}`, 'Bitta mijoz yoki bitta manzil bir marta sanaladi.'];
+  if (state === 'earned') return [`Haq yozildi${earned === null ? '' : `: ${sum(earned)}`}`, null];
+  if (state === 'missed') return [`Muddat tugadi: ${need! - counted!} ta mijoz yetmadi`, null];
+  if (state === 'other_agent') return ['Bu joyni boshqa agent ochgan', null];
+  if (state === 'office') return ['Bu joyni ofis ochgan', null];
+  if (state === 'no_contract') return ['Shartnoma kiritilmagan', 'Joy ochilgan kun uchun shartnoma kerak. Ofisga yozing.'];
+  return ['Hali belgilanmagan', null];
 }
 
 /* ------------------------------------------------------------------------- steps */

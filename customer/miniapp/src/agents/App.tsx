@@ -12,6 +12,9 @@ import { watchNet } from './net';
 import { Entry } from './screens/Entry';
 import { Help, Pitch, Sum } from './screens/Help';
 import { Opening } from './screens/Opening';
+import { Pay } from './screens/Pay';
+import { PayPlaces } from './screens/PayPlaces';
+import { PayWrong } from './screens/PayWrong';
 import { PlacePage } from './screens/PlacePage';
 import { Places } from './screens/Places';
 import { Search } from './screens/Search';
@@ -54,6 +57,9 @@ export function App() {
           <Route path="/joylar/:uuid/yuborildi" element={<Sent />} />
           <Route path="/joylar/:uuid/ochish" element={<Opening />} />
           <Route path="/joylar/:uuid/:step" element={<Wizard />} />
+          <Route path="/haqim" element={<Pay />} />
+          <Route path="/haqim/joylar" element={<PayPlaces />} />
+          <Route path="/haqim/xato" element={<PayWrong />} />
           <Route path="/yordam" element={<Help />} />
           <Route path="/yordam/gap" element={<Pitch />} />
           <Route path="/yordam/hisob" element={<Sum />} />

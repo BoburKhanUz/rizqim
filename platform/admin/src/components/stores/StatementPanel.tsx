@@ -6,8 +6,9 @@ import { Button, Card, CardSkeletons, EmptyState, Field, fieldClass, FormError, 
 import { ApiError, saveFile } from '@/lib/api/client';
 import { downloadStoreStatement, useStoreStatement, type StatementAccountBlock, type StatementDiagnostic, type StatementFormat, type StoreStatement } from '@/lib/api/finance';
 import { errorText } from '@/lib/errors';
+import { MONTH_NAMES } from '@/lib/format';
 import { useT } from '../I18nProvider';
-import { ACCOUNT_LABEL, DEFAULT_TIMEZONE, diagnosticsOf, INVARIANT_LABEL, momentInZone, MONTH_NAMES, monthPresets, periodProblem, statementMoney as money, todayIn, type PeriodProblem } from './statementModel';
+import { ACCOUNT_LABEL, DEFAULT_TIMEZONE, diagnosticsOf, INVARIANT_LABEL, momentInZone, monthPresets, periodProblem, statementMoney as money, todayIn, type PeriodProblem } from './statementModel';
 import { day, statusTone } from './storesModel';
 
 const PROBLEM_TEXT = {

@@ -1,0 +1,72 @@
+{
+    "name": "admin.agent_disputes.open",
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/admin/agent-disputes",
+        "query": {
+            "state": "open"
+        },
+        "headers": null,
+        "body": null
+    },
+    "status": 200,
+    "response": {
+        "success": true,
+        "message": "",
+        "data": {
+            "disputes": [
+                {
+                    "uuid": "0198c0de-0000-4000-8000-000000000067",
+                    "agent": {
+                        "id": 10,
+                        "name": "Dilshod Namunayev",
+                        "state": "active"
+                    },
+                    "place": {
+                        "uuid": "0198c0de-0000-4000-8000-000000000042",
+                        "name": "Namuna lavashxonasi"
+                    },
+                    "month": "2027-02",
+                    "kind": "opening",
+                    "kind_label": "Ochilgan joy haqi yozilmagan",
+                    "text": "Joy ochilganiga ko'p bo'ldi, haqi ko'rinmayapti.",
+                    "created_at": "2027-02-08T09:30:00+00:00",
+                    "due_on": "2027-02-17",
+                    "late": true,
+                    "state": "open",
+                    "answer": null,
+                    "answered_by": null,
+                    "answered_at": null,
+                    "corrected": null
+                },
+                {
+                    "uuid": "0198c0de-0000-4000-8000-000000000061",
+                    "agent": {
+                        "id": 7,
+                        "name": "Sardor Namunayev",
+                        "state": "active"
+                    },
+                    "place": {
+                        "uuid": "0198c0de-0000-4000-8000-000000000033",
+                        "name": "Namuna kafesi"
+                    },
+                    "month": "2027-02",
+                    "kind": "orders",
+                    "kind_label": "Buyurtma kam yozilgan",
+                    "text": null,
+                    "created_at": "2027-02-18T09:30:00+00:00",
+                    "due_on": "2027-02-27",
+                    "late": false,
+                    "state": "open",
+                    "answer": null,
+                    "answered_by": null,
+                    "answered_at": null,
+                    "corrected": null
+                }
+            ],
+            "open": 2,
+            "next_cursor": null
+        }
+    },
+    "note": null
+}
