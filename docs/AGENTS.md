@@ -1,0 +1,118 @@
+# RIZQIM Agents: implementation notes (stage 1)
+
+RIZQIM's field agents connect new restaurants from a Telegram Mini App of their own bot. An agent walks up to a place, types it in,
+gets the owner's consent, sends it to the office, and after the office's approval opens it. The restaurant does not exist until the
+office approves. Off by default (`AGENTS_ENABLED`); this is stage 1 (connecting places), no pay and no visits.
+
+Switching on and off, a lost phone, a blocked agent: [OPERATIONS.md](OPERATIONS.md), 59. Deploy: [DEPLOY.md](DEPLOY.md), 2.
+Routes: [API.md](API.md), "RIZQIM agentlari". Token: [AUTH.md](AUTH.md). Office screens: [the guide](guides/boshqaruv-markazi.md#agentlar).
+
+## Parts
+
+| Part | Place |
+|---|---|
+| Server | `backend/app/Domain/Agents`, routes `routes/api_agents.php` (agent), `routes/api_admin_agents.php` (office) |
+| Mini App | `customer/miniapp/src/agents`, built with `vite build --mode agents`, served at `https://<app address>/agents/` |
+| Office | control centre, **Agentlar** (`platform/admin`) |
+| Bot | a bot of its own (`services.agent_telegram`), webhook `POST /api/v1/telegram/agents/webhook` |
+| Contract | `packages/api-spec/fixtures/agents/*.json`, checked by `AgentContractTest` |
+| Settings | `config/agents.php` (technical), control centre group `agents` (business) |
+
+## Identity and the wall
+
+- An agent is a `users` row with role `agent` and a name only (no phone, Telegram id, store or PIN: `User` refuses to save one), plus a
+  row in `agents` (phone, Telegram id, area, invitation, block). So no customer, staff or courier lookup can find one.
+- Every launch of the Mini App: `POST /agents/session` with Telegram's signed `init_data`, verified with the agents' bot token. The
+  token lives 12 hours, in memory only, with no refresh token. The first launch uses up the invitation and ties the Telegram account.
+- `AgentWall`: an agent's token opens `api/v1/agents/*` and `auth/logout`, nothing else, whatever a route's own middleware asks. A new
+  route refuses them without anybody remembering it.
+- Agent requests run with every store shut (`TenantContext::closed()`). The tables `agents`, `agent_places`, `agent_place_events` are
+  the platform's: reached only through `Agents::rows()`, from code under `Domain/Agents`.
+- Another agent's place is 404. The owner's phone and name are masked in the office without the full-phone permission.
+
+## States of a place
+
+The step is never stored: `AgentPlace::step()` computes it from the application's stage and the place's own dates.
+
+| Step | Means | Application stage |
+|---|---|---|
+| `draft` | begun, no consent yet | none |
+| `lead` | an application from the site, given to the agent | application or review |
+| `agreed` | the owner gave the code | application |
+| `in_review` | sent to the office | review (and `submitted_at`) |
+| `returned` | sent back with a reason | application |
+| `approved` | the store exists, hidden | menu, devices, training, trial |
+| `open` | customers see it | active |
+| `released` | nobody's | rejected, or `released_at` |
+
+- The agent edits a place in `draft`, `lead`, `agreed`, `returned`. Writes carry `version`: a stale one is 409 `version_changed`.
+- `released` reasons: given up, reservation over, "not me", refused by the office.
+- `agent_place_events` is the append-only history, with the holder at that moment (what stage 2 will hang on).
+- Approve (office): one transaction makes the store through `ApplicationPipeline::convert`: **cash only**, menu, manager account (if the
+  owner is not the one taking orders), `partner_app` (and `self_delivery` if the place delivers). The store is hidden; the owner gets
+  their Telegram link by SMS. The office types TIN and legal name and must tick that it has called.
+- The office's other answer is "return". Refusing for good is the application's own "reject", which releases the place.
+
+## The owner's consent
+
+- `consent/send` sends a 6-digit code with the terms (`ConsentText`): by the customers' bot when the phone has one account there, else by
+  SMS. The agent may ask for SMS; they are never told which way it went.
+- The agent types the code (`consent`). The first verified consent for a phone wins (a unique index). The exact words, the commission and
+  the agent's name are kept in `consent_terms`.
+- "Bu men emasman" under the code in the customers' bot releases the place, makes an office task and stops codes to that phone for a while.
+  It works until the office has approved.
+- A phone that already has a restaurant, or an agent's phone, cannot be used. A changed phone ends the consent.
+- Limits per phone, agent and place: `config/agents.php`.
+
+## Test order and opening
+
+Four checks before `open`: staff trained (the agent's word), QR stand photo (the agent's), the alarm (the server sees a staff phone
+that rings; where nobody has the app, that the test order was accepted in Telegram), test order accepted (the server).
+
+- The test order is a real pickup, cash order of the cheapest dish by `CreateOrderAction`, through `OpeningDoor` (the only way into a
+  hidden store). It carries the note `SINOV BUYURTMA`; only a member of that store's staff counts as accepting it.
+- Then the server cancels it and soft-deletes it with its alarm and notification rows. It can never be marked delivered, so there is no
+  commission, ledger, keshbek or receipt. The office's order lists and "unaccepted" alerts leave it out.
+- It waits `agents.test_order_minutes`; `FinishTestOrder` (queue) and the sweep both take it back.
+- `open` moves the application to active. After that the agent writes nothing to the store except the "POS wanted" mark.
+
+## Sweep and data
+
+`agents:sweep` every minute: ends reservations that are over (`agreed`, `returned`) and takes back test orders. `--daily` (morning,
+Tashkent): reminds of reservations that end tomorrow, and clears the owner's phone and name, the staff's, the agent's position and the
+photos of places nobody agreed to or that were released (`agents.retention`). Account erasure clears owner data even when switched off.
+
+## Settings (control centre → Tizim sozlamalari → Agentlar)
+
+Superadmin types them; there is no default anywhere. Empty means no such limit, and the app shows its text without a number.
+
+| Key | What |
+|---|---|
+| `agents_reserve_days` | how long a place stays the agent's after consent |
+| `agents_min_dishes` | dishes needed to send a place (empty: one) |
+| `agents_point_radius_m` | from what distance the office is warned that the agent stood away; never told to the agent |
+| `agents_pay_text` | the sentence about pay in the app |
+| `agents_office_contact` | phone `+998…` or `@name` the agent writes to |
+
+Environment: `AGENTS_ENABLED`, `AGENTS_CONSENT_VERSION` (the agent's own data agreement: change it when the text changes),
+`AGENT_TELEGRAM_BOT_TOKEN`, `AGENT_TELEGRAM_BOT_USERNAME`, `AGENT_TELEGRAM_WEBHOOK_SECRET`. The app address comes from
+`TELEGRAM_WEBAPP_URL` (`Agents::appUrl()`).
+
+## Switch
+
+Off: every agents' route (agent, office, webhook) is 404 `not_found`, the menu item and settings group are hidden, nothing is swept, no
+message is sent, and agents' applications follow the ordinary checklists again. Data stays. Hidden stores stay hidden.
+
+## The second bot
+
+Its own token, username and webhook secret, so a launch of one bot is never good in the other. It has one job: a button that opens the
+app (anyone else is told it is for agents). `telegram:set-webhook --bot=agents` sets the webhook, the menu button "Ilova" and the
+short description; the backend container runs it at every start. Messages to an agent (`AgentMessages`: joined, application given,
+approved, returned, reservation ending, places moved) are queued, sent after commit, and carry no owner's phone or name.
+
+## Not built yet
+
+- Stage 2: agents' pay (entries, totals, payouts). Only the text the office types is shown.
+- Stage 3: visits to connected restaurants.
+- Also not here: menu from a photo, a weekly day off, automatic sharing of the site's applications, editing an agent's name, phone or
+  area, connecting a second restaurant of an owner who already has one (the office does that by hand).
