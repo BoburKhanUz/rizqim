@@ -51,7 +51,8 @@ The step is never stored: `AgentPlace::step()` computes it from the application'
 - Approve (office): one transaction makes the store through `ApplicationPipeline::convert`: **cash only**, menu, manager account (if the
   owner is not the one taking orders), `partner_app` (and `self_delivery` if the place delivers). The store is hidden; the owner gets
   their Telegram link by SMS. The office types TIN and legal name and must tick that it has called.
-- The office's other answer is "return". Refusing for good is the application's own "reject", which releases the place.
+- The office's other answer is "return": with the days the place lay there given back, so the stage board refuses to move an application
+  with a living place backwards (`use_return`). Refusing for good is the application's own "reject", which releases the place.
 
 ## The owner's consent
 

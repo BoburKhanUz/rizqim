@@ -191,11 +191,12 @@ class AdminStoreApplicationController extends AdminController
      * `stage` (not `rejected`: use reject), `note` (optional), `due_on` (optional; default today + the stage's days).
      * Forward needs the required checklist items of every stage passed (422 `checklist_incomplete` with `stage` and
      * `missing`); `menu` and later need the store (422 `store_required`); `active` activates the store and needs a
-     * step-up (403 `reauth_required`) and a `reason`. Backward is free (not from `active`, 422 `already_active`); a
-     * rejected application reopens at `application` or `review` (422 `reopen_only`). Answers the card.
+     * step-up (403 `reauth_required`) and a `reason`. Backward is free (not from `active`, 422 `already_active`, nor
+     * with a field agent's place, 422 `use_return`: the office returns it in Agentlar); a rejected application reopens at
+     * `application` or `review` (422 `reopen_only`). Answers the card.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array<string, mixed>}')]
-    #[ApiDocResponse(422, 'Not allowed (checklist_incomplete, store_required, already_active, reopen_only, use_reject)', type: self::ERROR)]
+    #[ApiDocResponse(422, 'Not allowed (checklist_incomplete, store_required, already_active, reopen_only, use_reject, use_return)', type: self::ERROR)]
     public function stage(Request $request, string $uuid): JsonResponse
     {
         $data = $request->validate([

@@ -121,4 +121,44 @@ class AgentPipelineTest extends TestCase
         $this->assertSame([AgentPlaceRelease::GIVEN_UP, 0], [$gone->refresh()->release_reason, $gone->events()->count()]);
         Http::assertSentCount(1);
     }
+
+    /** Moved back by hand it would be the agent's again with its days long over, and the next sweep would refuse the application. */
+    public function test_an_application_with_an_agents_place_is_not_moved_back_by_hand(): void
+    {
+        $this->setUpAgents();
+        $pipeline = app(ApplicationPipeline::class);
+        $with = function (StoreApplicationStage $stage) {
+            $application = $this->makeApplication($stage, 'website');
+            $application->forceFill(['store_id' => $stage->needsStore() ? Store::create(['name' => 'Yashirin', 'status' => 'pending', 'is_active' => false])->id : null])->save();
+
+            return $application;
+        };
+        $back = [[StoreApplicationStage::REVIEW, StoreApplicationStage::APPLICATION], [StoreApplicationStage::TRAINING, StoreApplicationStage::APPLICATION], [StoreApplicationStage::TRAINING, StoreApplicationStage::MENU]];
+        foreach ($back as $n => [$from, $to]) {
+            $application = $with($from);
+            $place = $this->makePlace($this->makeAgent(), ['application_id' => $application->id, 'owner_phone' => "+99893555010{$n}", 'consent_at' => now(), 'submitted_at' => now(), 'reserved_until' => now()->subDay()]);
+            try {
+                $pipeline->move($application, $to, $this->office);
+                $this->fail("{$from->value} to {$to->value}");
+            } catch (StoreAdminException $e) {
+                $this->assertSame(['use_return', 422], [$e->reason, $e->status]);
+                $this->assertStringContainsString('«Agentga qaytarish»', $e->getMessage());
+            }
+            $this->artisan('agents:sweep')->assertSuccessful();
+            $this->assertSame([$from, null], [$application->refresh()->stage, $place->refresh()->released_at]);
+
+            // Switched off, and once the place is nobody's, it is an application as any other
+            config(['agents.enabled' => false]);
+            $this->assertSame($to, $pipeline->move($application, $to, $this->office)->stage);
+            config(['agents.enabled' => true]);
+            $application->refresh()->forceFill(['stage' => $from])->save();
+            $place->update(['released_at' => now(), 'release_reason' => AgentPlaceRelease::GIVEN_UP]);
+            $this->assertSame($to, $pipeline->move($application, $to, $this->office)->stage);
+        }
+
+        // Forward as ever
+        $application = $with(StoreApplicationStage::DEVICES);
+        $this->makePlace($this->makeAgent(), ['application_id' => $application->id, 'owner_phone' => '+998935550199', 'consent_at' => now(), 'submitted_at' => now()]);
+        $this->assertSame(StoreApplicationStage::TRAINING, $pipeline->move($application, StoreApplicationStage::TRAINING, $this->office)->stage);
+    }
 }

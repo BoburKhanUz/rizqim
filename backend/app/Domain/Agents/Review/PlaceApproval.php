@@ -108,7 +108,7 @@ class PlaceApproval
                 'return_reason' => trim($reason),
                 'reserved_until' => $place->reserved_until?->addSeconds((int) $place->submitted_at->diffInSeconds(now())),
             ])->save();
-            $place->setRelation('application', $this->pipeline->move($place->application, StoreApplicationStage::APPLICATION, $member, trim($reason)));
+            $place->setRelation('application', $this->pipeline->move($place->application, StoreApplicationStage::APPLICATION, $member, trim($reason), returned: true));
             $place->record(AgentPlaceEventKind::RETURNED, $member);
             $this->messages->returned($place);
 

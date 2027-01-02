@@ -26,7 +26,7 @@ use Illuminate\Support\Facades\DB;
  *  - stages: forward only with the required checklist items of every stage passed done (ticked by hand, or detected
  *    from the store: products, a paired till or KDS, fiscal mode, the owner signed in, a first order); `menu` and
  *    later need the store (convert); `active` activates the store (status active, visible); backward is free except
- *    from `active`; a rejected application reopens at `application` or `review` only;
+ *    from `active` and with a field agent's place (the office returns that one in Agentlar); a rejected application reopens at `application` or `review` only;
  *  - entering a stage sets its due date (today + the stage's default days, or what the member gives); an open
  *    application past its due date is overdue ("Diqqat talab qiladi");
  *  - convert: creates the store through StoreProvisioner as `pending` and hidden, with
@@ -117,11 +117,13 @@ class ApplicationPipeline
     }
 
     /**
+     * @param  bool  $returned  the office gives the place back to its field agent, with the days it had (PlaceApproval::giveBack)
+     *
      * @throws StoreAdminException
      */
-    public function move(StoreApplication $application, StoreApplicationStage $to, User $member, ?string $note = null, ?string $dueOn = null): StoreApplication
+    public function move(StoreApplication $application, StoreApplicationStage $to, User $member, ?string $note = null, ?string $dueOn = null, bool $returned = false): StoreApplication
     {
-        return DB::transaction(function () use ($application, $to, $member, $note, $dueOn) {
+        return DB::transaction(function () use ($application, $to, $member, $note, $dueOn, $returned) {
             $application = StoreApplication::query()->whereKey($application->id)->lockForUpdate()->firstOrFail();
             $from = $application->stage;
 
@@ -136,6 +138,12 @@ class ApplicationPipeline
             }
             if ($from === StoreApplicationStage::REJECTED && !in_array($to, [StoreApplicationStage::APPLICATION, StoreApplicationStage::REVIEW], true)) {
                 throw new StoreAdminException("Rad etilgan ariza faqat «Ariza» yoki «Tekshiruv» bosqichida qayta ochiladi.", 'reopen_only');
+            }
+            if ($from !== StoreApplicationStage::REJECTED && $to->position() < $from->position() && !$returned && AgentApplications::hasPlace($application)) {
+                throw new StoreAdminException(
+                    "Bu joyni agent olib kelgan, arizasini bu yerdan orqaga qaytarib bo'lmaydi. Tekshiruvdagi joyni «Agentlar» bo'limida «Agentga qaytarish» bilan qaytaring; joy kerak bo'lmasa, arizani rad eting.",
+                    'use_return',
+                );
             }
             if ($to->needsStore() && $application->store_id === null) {
                 throw new StoreAdminException("«{$to->label()}» bosqichi uchun avval restoranni yarating (arizadan restoran yaratish).", 'store_required');

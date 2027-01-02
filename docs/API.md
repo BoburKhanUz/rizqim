@@ -4757,7 +4757,8 @@ Bosqichlar (`App\Enums\StoreApplicationStage`): `application` (Ariza) → `revie
 - `POST .../stage {stage, note?, due_on?, reason?}`: oldinga — o'tilayotgan har bosqichning majburiy bandlari bajarilgan
   bo'lsin (422 `checklist_incomplete`, `data.stage`, `data.missing`); `menu` va keyingilar uchun ovqatxona yaratilgan
   bo'lsin (422 `store_required`); `active` — step-up (403 `reauth_required`) va `reason`, ovqatxona `active` va
-  marketpleysda ko'rinadigan bo'ladi. Orqaga — erkin (`active` dan emas: 422 `already_active`). Rad etilgan ariza faqat
+  marketpleysda ko'rinadigan bo'ladi. Orqaga — erkin (`active` dan emas: 422 `already_active`; agentning joyi
+  bo'lsa ham emas: 422 `use_return`, uni ofis **Agentlar** bo'limida qaytaradi). Rad etilgan ariza faqat
   `application` yoki `review` da qayta ochiladi (422 `reopen_only`). `rejected` ga — faqat `reject` orqali (`use_reject`).
 - Bosqichga kirganda muddat = bugun (Toshkent) + standart kun (yoki `due_on`). Ochiq, muddati o'tgan ariza — `overdue`.
 - `POST .../convert` (step-up, `reason`): ovqatxona yagona yaratish yo'lidan yaratiladi
