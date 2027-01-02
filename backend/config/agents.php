@@ -29,9 +29,11 @@ return [
         'test_orders_per_day' => 10,
         // The owner's code: for one phone all agents together, for one agent, for one place
         'consent' => [
-            'phone' => ['minute' => 1, 'hour' => 3, 'day' => 5],
+            'phone' => ['minute' => 1, 'hour' => 3, 'day' => 5, 'month' => 10],
             'agent' => ['hour' => 10, 'day' => 30],
             'place' => 6,
+            // Every "Kod yuborish" of a day, sent or refused: what is said of a phone is no directory of phones
+            'tries' => ['agent' => 60, 'place' => 20],
             'resend_seconds' => 30,
             // After "Bu men emasman" no message of any agent goes to the phone
             'denied_days' => 30,

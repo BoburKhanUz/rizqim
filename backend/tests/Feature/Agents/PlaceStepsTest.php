@@ -81,6 +81,22 @@ class PlaceStepsTest extends TestCase
         $this->assertContains('consent', array_column($this->act($this->makePlace($this->agent), 'submit')->assertStatus(422)->json('data.missing'), 'key'));
     }
 
+    /** An agent at a restaurant's till takes its test order and its customers' orders: nobody's, a former agent's neither */
+    public function test_no_agent_is_a_restaurants_staff(): void
+    {
+        $former = $this->makeAgent(['blocked_at' => now(), 'blocked_by' => $this->office->id, 'block_reason' => 'x']);
+        foreach ([$this->agent, $former] as $one) {
+            $with = fn (string $phone) => ['work' => ['delivery' => true, 'pickup' => false, 'delivery_fee' => null, 'open' => '09:00', 'close' => '21:00', 'staff' => ['self' => false, 'name' => 'Dilnoza', 'phone' => $phone]]];
+            $place = $this->ready($with((string) preg_replace('/^(\+998)(\d\d)/', '$1 $2 ', $one->phone)) + ['owner_phone' => '+99893555' . (1000 + $one->id)]);
+            $answer = $this->act($place, 'submit');
+            AgentContract::assertAnswers('agents.submit.422.incomplete', $answer);
+            $this->assertSame([['key' => 'staff_phone', 'label' => 'Xodimning raqami RIZQIM agentiniki']], $answer->json('data.missing'));
+            $this->assertSame($answer->json('data.missing'), $this->agentJson($this->agent, 'GET', "places/{$place->uuid}")->json('data.missing'));
+            $place->update($with('+998937000001'));
+            $this->act($place, 'submit')->assertOk();
+        }
+    }
+
     public function test_a_returned_place_is_sent_again(): void
     {
         $place = $this->ready(['submitted_at' => now()->subDay(), 'returned_at' => now(), 'return_reason' => "Narxni to'g'rilang"]);
@@ -96,10 +112,11 @@ class PlaceStepsTest extends TestCase
 
     public function test_giving_up_frees_the_phone_and_closes_the_agents_application(): void
     {
-        $place = $this->ready(['reserved_until' => now()->addDay()]);
+        $place = $this->ready(['reserved_until' => now()->addDay(), 'work' => ['delivery' => true, 'pickup' => false, 'delivery_fee' => null, 'open' => '09:00', 'close' => '21:00', 'staff' => ['self' => false, 'name' => 'Dilnoza', 'phone' => '+998935550022']]]);
         $answer = $this->act($place, 'give-up', ['reason' => 'Fikridan qaytdi, +998935550077']);
         AgentContract::assertAnswers('agents.give_up', $answer);
         $answer->assertJsonPath('data.owner_phone', null)->assertJsonPath('data.reserved_until', null);
+        $this->assertEquals(['self' => false, 'name' => null, 'phone' => null], $answer->json('data.work.staff'));
         $this->assertSame(AgentPlaceRelease::GIVEN_UP, $place->refresh()->release_reason);
         $application = StoreApplication::query()->sole();
         $this->assertSame(StoreApplicationStage::REJECTED, $application->stage);

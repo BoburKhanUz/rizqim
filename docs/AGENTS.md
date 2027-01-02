@@ -57,13 +57,20 @@ The step is never stored: `AgentPlace::step()` computes it from the application'
 ## The owner's consent
 
 - `consent/send` sends a 6-digit code with the terms (`ConsentText`): by the customers' bot when the phone has one account there, else by
-  SMS. The agent may ask for SMS; they are never told which way it went.
+  SMS. The agent may ask for SMS; they are never told which way it went; that the SMS is down is
+  said to who asked for the SMS alone.
 - The agent types the code (`consent`). The first verified consent for a phone wins (a unique index). The exact words, the commission and
-  the agent's name are kept in `consent_terms`.
-- "Bu men emasman" under the code in the customers' bot releases the place, makes an office task and stops codes to that phone for a while.
-  It works until the office has approved.
+  the agent's and the place's names are kept in `consent_terms`; the office is shown a place renamed since.
+- An application of the site keeps the phone, name and TIN of whoever wrote it, whatever phone the agent got the consent on. When the two
+  differ, the office's page shows both with a warning, and a released place leaves the application as it was written.
+- "Bu men emasman" under the code in the customers' bot makes an office task and stops codes to that phone for a while, and releases the
+  place if it still has the phone (not once the office has approved it). It counts for the phone the message went to: another phone typed
+  since, or the place given up, does not silence it. Kept as the place's event `denied`, with a keyed hash of the phone.
 - A phone that already has a restaurant, or an agent's phone, cannot be used. A changed phone ends the consent.
-- Limits per phone, agent and place: `config/agents.php`.
+- Nor can any agent's phone, a former one's too, be the phone of the staff who take the orders: the draft names it (`staff_phone`) and the
+  approval refuses it (`agent_phone`). Somebody who works at a restaurant can still be invited: two accounts, each as it was.
+- Limits per phone, agent and place: `config/agents.php`. Tries of `consent/send` have their own, counted before anything is said of the
+  phone, and a phone that said no answers as one whose codes of the day are used up: an agent learns little about numbers this way.
 
 ## Test order and opening
 
@@ -81,7 +88,8 @@ that rings; where nobody has the app, that the test order was accepted in Telegr
 
 `agents:sweep` every minute: ends reservations that are over (`agreed`, `returned`) and takes back test orders. `--daily` (morning,
 Tashkent): reminds of reservations that end tomorrow, and clears the owner's phone and name, the staff's, the agent's position and the
-photos of places nobody agreed to or that were released (`agents.retention`). Account erasure clears owner data even when switched off.
+photos of places nobody agreed to or that were released (`agents.retention`), the last even when
+switched off. Account erasure clears the owner's and the staff's, switched off too. The staff's name and phone leave the place with the approval: the manager's account has them.
 
 ## Settings (control centre → Tizim sozlamalari → Agentlar)
 

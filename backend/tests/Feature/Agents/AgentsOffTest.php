@@ -3,6 +3,7 @@
 namespace Tests\Feature\Agents;
 
 use App\Domain\Agents\Agents;
+use App\Enums\PlatformRole;
 use App\Models\StoreApplication;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -88,6 +89,10 @@ class AgentsOffTest extends TestCase
         $this->assertNull($this->agentOf($root, $path));
         $place = $this->makePlace($agent = $this->makeAgent(), ['application_id' => $application->id]);
         $this->assertSame(['id' => $agent->id, 'name' => 'Sardor Agent', 'place_uuid' => $place->uuid, 'step' => 'lead', 'step_label' => 'Saytdan ariza'], $this->agentOf($root, $path));
+        // Who may see the stores and not the agents sees none here either
+        $card = $this->adminJson('GET', $path, $this->signIn($this->makeMember(PlatformRole::SUPPORT)))->assertOk();
+        $this->assertStringNotContainsString('"agent":', (string) $card->getContent());
+        $this->assertStringNotContainsString('Sardor Agent', (string) $card->getContent());
         $place->update(['released_at' => now(), 'release_reason' => 'given_up']);
         $this->assertNull($this->agentOf($root, $path));
     }

@@ -157,6 +157,13 @@ function Facts({ place, checking }: { place: PlaceReview; checking: boolean }) {
       <Fact mark={mark(consent.ok)} title={t(consent.ok ? 'agents_consentOk' : 'agents_consentLook')}>
         <p>{consent.at ? t(consent.via === 'bot' ? 'agents_consent_bot' : 'agents_consent_sms', { time: when(consent.at) }) : t('agents_consentNone')}</p>
         {consent.phone_had_consent_before && <p className="text-fg">{t('agents_consentBefore')}</p>}
+        {consent.asked_name && <p className="text-fg">{t('agents_consentName', { name: consent.asked_name })}</p>}
+        {consent.applicant && (
+          <p className="flex flex-wrap items-center gap-x-2 text-fg">
+            {t('agents_consentApplicant', { name: consent.applicant.name })}
+            <Phone phone={consent.applicant.phone} />
+          </p>
+        )}
         {consent.words && (
           <Unfold title={t('agents_consentWords')}>
             <p className="whitespace-pre-wrap break-words">{consent.words}</p>
@@ -199,6 +206,7 @@ function Facts({ place, checking }: { place: PlaceReview; checking: boolean }) {
           {!staff.self && staff.phone && <Phone phone={staff.phone} />}
         </p>
         {staff.employee_elsewhere && <p className="text-fg">{t('agents_staffElsewhere')}</p>}
+        {staff.is_agent && <p className="text-fg">{t('agents_staffAgent')}</p>}
       </Fact>
       {checking && (
         <Fact mark="todo" title={t('agents_call')}>
@@ -207,6 +215,7 @@ function Facts({ place, checking }: { place: PlaceReview; checking: boolean }) {
             <Phone phone={place.owner_phone} />
           </p>
           <p>{t('agents_callText')}</p>
+          {!staff.self && staff.name && staff.phone && <p>{t('agents_callStaff', { name: staff.name, phone: staff.phone })}</p>}
           {place.owner_phone && !isWhole(place.owner_phone) && <p className="text-fg">{t('agents_callMasked')}</p>}
         </Fact>
       )}

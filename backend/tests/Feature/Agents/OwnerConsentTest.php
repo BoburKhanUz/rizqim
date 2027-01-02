@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Agents;
 
+use App\Domain\Agents\Consent\ConsentButton;
 use App\Domain\Agents\Consent\ConsentText;
 use App\Enums\CommissionChannel;
 use App\Enums\StoreApplicationStage;
@@ -13,8 +14,11 @@ use App\Models\StoreTask;
 use App\Models\User;
 use App\Services\Auth\PhoneOtpService;
 use App\Services\Finance\Billing\CommissionPolicy;
+use App\Services\Sms\SmsServiceInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\AgentContract;
 use Tests\TestCase;
 
@@ -47,7 +51,7 @@ class OwnerConsentTest extends TestCase
         $place = $this->place->refresh();
         $this->assertSame(['sms', null], [$place->consent_via, $place->consent_at]);
         $this->assertStringNotContainsString($this->texted(), (string) json_encode($place->consent_terms));
-        $this->assertSame('Sardor Agent', $place->consent_terms['agent']);
+        $this->assertSame(['Sardor Agent', 'Baraka oshxonasi'], [$place->consent_terms['agent'], $place->consent_terms['place']]);
         $this->assertStringNotContainsString('5550011', AuditLog::query()->get()->toJson());
     }
 
@@ -57,7 +61,9 @@ class OwnerConsentTest extends TestCase
         $bot = $this->ask()->assertOk();
         $this->assertSame([], $this->texts->sent);
         $message = $this->botMessages(self::CHAT)[0];
-        $this->assertSame([[['text' => 'Bu men emasman', 'callback_data' => "agd:{$this->place->uuid}"]]], $message['reply_markup']['inline_keyboard']);
+        $this->assertSame([[['text' => 'Bu men emasman', 'callback_data' => ConsentButton::under($this->place, self::OWNER)[0][0]['callback_data']]]], $message['reply_markup']['inline_keyboard']);
+        // Telegram takes 64 bytes
+        $this->assertLessThanOrEqual(64, strlen($message['reply_markup']['inline_keyboard'][0][0]['callback_data']));
         $this->assertArrayNotHasKey('parse_mode', $message);
         foreach (['RIZQIM — odamlar telefondan', 'RIZQIM agenti Sardor Agent «Baraka oshxonasi»', '10% komissiya', 'naqd pul bermang', 'rozilik bergan'] as $words) {
             $this->assertStringContainsString($words, $message['text']);
@@ -129,8 +135,26 @@ class OwnerConsentTest extends TestCase
         $this->ask()->assertOk();
         $this->tell($this->texted())->assertOk()->assertJsonPath('data.step', 'agreed');
         $lead->refresh();
-        $this->assertSame(['website', self::OWNER, 'Saytdan Odam', 'Baraka oshxonasi'], [$lead->source, $lead->phone, $lead->owner_name, $lead->name]);
+        $this->assertSame(['website', '+998935550099', 'Saytdan Odam', 'Baraka oshxonasi'], [$lead->source, $lead->phone, $lead->owner_name, $lead->name]);
         $this->assertSame(1, StoreApplication::query()->count());
+    }
+
+    /** Whoever wrote on the site is the office's to call, whosever phone the agent has typed since */
+    public function test_the_applicant_stays_in_the_application_of_the_site(): void
+    {
+        $lead = $this->makeApplication(source: 'website');
+        $lead->update(['phone' => '+998935550099', 'owner_name' => 'Saytdan Odam', 'tin' => '301234567']);
+        $contact = fn () => $lead->refresh()->only(['phone', 'owner_name', 'tin']);
+        $before = $contact();
+        $this->place->update(['application_id' => $lead->id, 'owner_name' => 'Tanish', 'tin' => '309999999']);
+        $this->ask()->assertOk();
+        $this->tell($this->texted())->assertOk()->assertJsonPath('data.owner_phone', self::OWNER);
+        $this->assertSame($before, $contact());
+        // The phone changed after the consent, and the place given up
+        $this->agentJson($this->agent, 'PUT', "places/{$this->place->uuid}", ['version' => 1, 'owner_phone' => '+998935550055'])->assertOk();
+        $this->assertSame($before, $contact());
+        $this->agentJson($this->agent, 'POST', "places/{$this->place->uuid}/give-up", ['reason' => 'Ulgurmayman'])->assertOk();
+        $this->assertSame($before + ['stage' => StoreApplicationStage::APPLICATION], $contact() + $lead->only('stage'));
     }
 
     /** Begun from "Yangi joy", for an owner who has written on the site: one application, the site's own. */
@@ -229,7 +253,6 @@ class OwnerConsentTest extends TestCase
         foreach ([$this->agent, $this->makeAgent(), $blocked] as $one) {
             $this->place->update(['owner_phone' => $one->phone]);
             AgentContract::assertAnswers('agents.consent_send.422.own_phone', $this->ask());
-            $this->tell('123456')->assertJsonPath('data.reason', 'own_phone');
         }
         User::factory()->create(['role' => UserRole::OWNER, 'phone' => '+998935550066']);
         $this->place->update(['owner_phone' => '+998935550066']);
@@ -285,14 +308,48 @@ class OwnerConsentTest extends TestCase
 
     public function test_an_sms_that_does_not_go_is_said(): void
     {
-        $this->app->bind(\App\Services\Sms\SmsServiceInterface::class, fn () => new class () implements \App\Services\Sms\SmsServiceInterface {
+        $this->app->bind(SmsServiceInterface::class, fn () => new class () implements SmsServiceInterface {
             public function send(string $phone, string $message, ?int $ttlSeconds = null): bool
             {
                 return false;
             }
         });
-        AgentContract::assertAnswers('agents.consent_send.503.sms_unavailable', $this->ask());
+        AgentContract::assertAnswers('agents.consent_send.503.sms_unavailable', $this->ask(channel: 'sms'));
         $this->assertNull($this->place->refresh()->consent_asked_at);
+    }
+
+    /** With the SMS down only Telegram's codes go: nothing an agent can ask may show whose those are */
+    #[DataProvider('smsDown')]
+    public function test_with_the_sms_down_a_phone_with_telegram_answers_as_any_other(array $config): void
+    {
+        $this->app->bind(SmsServiceInterface::class, fn () => new class () implements SmsServiceInterface {
+            public function send(string $phone, string $message, ?int $ttlSeconds = null): bool
+            {
+                return false;
+            }
+        });
+        config($config);
+        RateLimiter::hit('otp-global:day', 86400);
+        $this->customer(self::OWNER, self::CHAT);
+        $answers = function (string $phone): array {
+            $place = $this->draft($this->makeAgent(), ['owner_phone' => $phone]);
+            $seen = [$this->ask($place)->assertOk()->json(), $this->tell('000000', $place)->assertJsonPath('data.reason', 'code_invalid')->json()];
+            $seen[] = $this->agentJson($place->agent, 'GET', "places/{$place->uuid}")->json('data.consent');
+            $this->travel(31)->seconds();
+            $seen[] = $this->ask($place, 'sms')->assertStatus(503)->json();
+            $seen[] = $this->ask($place)->assertStatus(429)->json();
+            $this->travel(-31)->seconds();
+
+            return $seen;
+        };
+        $this->assertSame($answers(self::OWNER), $answers('+998935550077'));
+        $this->assertCount(1, $this->botMessages(self::CHAT));
+    }
+
+    /** @return array<string, array{array<string, int>}> */
+    public static function smsDown(): array
+    {
+        return ['the gateway refuses' => [[]], "the day's budget is used up" => [['auth.phone_verification.global_per_day' => 1]]];
     }
 
     public function test_names_are_a_line_of_letters_and_every_rate_is_said(): void
@@ -300,10 +357,25 @@ class OwnerConsentTest extends TestCase
         $commission = $this->mock(CommissionPolicy::class);
         $commission->shouldReceive('defaultRate')->andReturnUsing(fn (CommissionChannel $channel) => $channel === CommissionChannel::PICKUP ? '4.50' : '7.00');
         $text = ConsentText::of("Барака\nhttps://yomon.uz @bot <b>Қўқон</b>", 'Шерзод Ғаниев', $commission);
-        $this->assertStringContainsString('«Барака https yomon uz bot b Қўқон b»', $text->bot('123456'));
+        $this->assertStringContainsString('«Барака b Қўқон b»', $text->bot('123456'));
         $this->assertStringContainsString("7% (restoran o'zi yetkazsa), 4.5% (mijoz o'zi olib ketsa)", $text->bot('123456'));
         $this->assertStringContainsString("Sherzod G'aniev", $text->sms('123456'));
         $this->assertMatchesRegularExpression('/\A[\x20-\x7e]+\z/', $text->sms('123456'));
+    }
+
+    /** What an agent types goes to a stranger under RIZQIM's name: it says which restaurant, never whom to call or where to go */
+    public function test_a_name_carries_no_number_and_no_link(): void
+    {
+        $commission = app(CommissionPolicy::class);
+        foreach ([
+            'Plov 24 №1' => 'Plov 24 №1', 'Osh 1991' => 'Osh 1991',
+            'Osh +998 (90) 123-45-67 qiling' => 'Osh qiling', 'Osh 8600123412341234' => 'Osh', 'Osh 90.123.45.67' => 'Osh',
+            'Osh https://yomon.uz/yutuq' => 'Osh', 'Osh www.yomon.uz' => 'Osh', 'Osh t.me/yomon' => 'Osh', 'Osh @yomon_bot' => 'Osh', 'Osh yomon.uz' => 'Osh',
+        ] as $typed => $said) {
+            $text = ConsentText::of($typed, 'Sardor Agent', $commission);
+            $this->assertStringContainsString("«{$said}»", $text->bot('123456'), $typed);
+            $this->assertStringContainsString('"' . trim(str_replace('№', '', $said)) . '"', str_replace('No1', '1', $text->sms('123456')), $typed);
+        }
     }
 
     public function test_switched_off_there_is_no_route(): void

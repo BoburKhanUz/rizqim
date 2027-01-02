@@ -718,7 +718,7 @@ trait TenancyWorld
             'agents' => fn (array $w, string $p) => ['invite_hash' => null, 'invite_expires_at' => null, 'consent_at' => null, 'consent_version' => null, 'joined_at' => null, 'blocked_at' => null, 'blocked_by' => null],
             'agent_places' => fn (array $w, string $p) => [
                 'kind' => 'canteen', 'lat' => null, 'lng' => null, 'seen_lat' => null, 'seen_lng' => null, 'seen_accuracy_m' => null, 'seen_at' => null, 'menu' => null, 'work' => null,
-                'photo_path' => null, 'photo_at' => null, 'stand_photo_path' => null, 'stand_photo_at' => null, 'consent_asked_at' => null, 'consent_via' => null, 'consent_at' => null, 'consent_terms' => null, 'consent_denied_at' => null,
+                'photo_path' => null, 'photo_at' => null, 'stand_photo_path' => null, 'stand_photo_at' => null, 'consent_asked_at' => null, 'consent_via' => null, 'consent_at' => null, 'consent_terms' => null,
                 'reserved_until' => null, 'submitted_at' => null, 'returned_at' => null, 'return_reason' => null, 'test_order_id' => null, 'test_passed_at' => null, 'released_at' => null, 'release_reason' => null,
             ],
             'agent_place_events' => fn (array $w, string $p) => ['kind' => 'created', 'data' => null],

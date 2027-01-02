@@ -101,10 +101,47 @@ class ReviewFactsTest extends TestCase
         $facts = $this->facts($place->uuid, $root);
         $this->assertSame([false, true, false, true], [$facts['consent']['ok'], $facts['consent']['phone_had_consent_before'], $facts['staff']['ok'], $facts['staff']['employee_elsewhere']]);
 
+        $this->assertFalse($facts['staff']['is_agent']);
+
         $row = $this->adminJson('GET', '/agent-places', $root)->assertOk()->json('data.places.0');
         $this->assertSame([0, 4], [$row['duplicates'], $row['warnings']]);
         // Nothing of it refuses
         $this->approve($place, $this->confirmedSession($this->makeMember()))->assertOk();
+    }
+
+    public function test_an_applicant_who_is_not_who_agreed_is_shown_beside_them(): void
+    {
+        $root = $this->signIn($this->makeMember());
+        $place = $this->sentPlace($this->makeAgent(), source: 'website');
+        $this->assertSame([true, null], [($facts = $this->facts($place->uuid, $root)['consent'])['ok'], $facts['applicant']]);
+        $place->application->update(['phone' => '+998935550099', 'owner_name' => 'Saytdan Odam']);
+        $facts = $this->facts($place->uuid, $root)['consent'];
+        $this->assertSame([false, 'Saytdan Odam', '+998935550099'], [$facts['ok'], $facts['applicant']['name'], str_replace(' ', '', $facts['applicant']['phone'])]);
+        $this->assertStringContainsString('***', $this->facts($place->uuid, $this->signIn($this->makeMember(PlatformRole::SALES)))['consent']['applicant']['phone']);
+        // The restaurant is of who agreed: that is what the office has looked at
+        $this->approve($place, $this->confirmedSession($this->makeMember()))->assertOk();
+        $this->assertSame([$place->owner_phone, 'Karim aka', '+998935550099'], [$this->staffOf($place)->phone, $this->staffOf($place)->name, $place->application->refresh()->phone]);
+    }
+
+    public function test_a_place_renamed_after_the_consent_is_shown_with_the_name_then(): void
+    {
+        $root = $this->signIn($this->makeMember());
+        $place = $this->sentPlace($this->makeAgent(), ['name' => 'Baraka oshxonasi', 'consent_terms' => ['words' => 'Sinov matni', 'place' => 'Baraka oshxonasi']]);
+        $facts = fn () => array_intersect_key($this->facts($place->uuid, $root)['consent'], ['ok' => 1, 'asked_name' => 1]);
+        $this->assertSame(['ok' => true, 'asked_name' => null], $facts());
+        // The same name to anybody who reads it
+        $place->update(['name' => 'BARAKA  Oshxonasi']);
+        $this->assertSame(['ok' => true, 'asked_name' => null], $facts());
+        $place->update(['name' => 'Yulduz kafesi']);
+        $this->assertSame(['ok' => false, 'asked_name' => 'Baraka oshxonasi'], $facts());
+    }
+
+    public function test_staff_who_are_an_agent_are_a_warning(): void
+    {
+        $agent = $this->makeAgent();
+        $place = $this->sentPlace($agent, work: ['staff' => ['self' => false, 'name' => 'Dilnoza', 'phone' => $agent->phone]]);
+        $facts = $this->facts($place->uuid, $this->signIn($this->makeMember()));
+        $this->assertSame([false, true, false], [$facts['staff']['ok'], $facts['staff']['is_agent'], $facts['staff']['employee_elsewhere']]);
     }
 
     public function test_what_looks_like_it_already(): void

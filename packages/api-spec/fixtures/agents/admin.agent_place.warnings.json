@@ -32,9 +32,9 @@
                 "state": "active"
             },
             "application": {
-                "uuid": "0198c0de-0000-4000-8000-0000000000a4",
+                "uuid": "0198c0de-0000-4000-8000-0000000000a9",
                 "stage": "review",
-                "source": "agent",
+                "source": "website",
                 "store_id": null
             },
             "owner_name": "Karim aka",
@@ -87,7 +87,12 @@
                     "at": "2027-02-02T10:12:00+00:00",
                     "via": "bot",
                     "words": "Namuna matn: restoran egasiga yuborilgan gap shu yerda turadi.",
-                    "phone_had_consent_before": true
+                    "phone_had_consent_before": true,
+                    "applicant": {
+                        "name": "Salim aka",
+                        "phone": "+998 93 *** ** 99"
+                    },
+                    "asked_name": "Baraka oshxonasi"
                 },
                 "point": {
                     "ok": false,
@@ -117,11 +122,12 @@
                     ]
                 },
                 "staff": {
-                    "ok": true,
+                    "ok": false,
                     "self": false,
                     "name": "Dilnoza",
                     "phone": "+998 93 *** ** 22",
-                    "employee_elsewhere": false
+                    "employee_elsewhere": false,
+                    "is_agent": true
                 }
             },
             "events": [

@@ -2,7 +2,10 @@
 
 namespace Tests\Feature\Agents;
 
+use App\Domain\Agents\Consent\ConsentButton;
 use App\Domain\Agents\Consent\ConsentText;
+use App\Domain\Agents\Models\AgentPlace;
+use App\Domain\Agents\Models\AgentPlaceEvent;
 use App\Enums\StoreApplicationStage;
 use App\Models\AuditLog;
 use App\Models\StoreApplication;
@@ -57,8 +60,11 @@ class ConsentButtonTest extends TestCase
     {
         $this->ask()->assertOk();
         $this->customer('+998935550044', '7400');
+        // (Of another place, and of another phone than the presser's)
         $unasked = $this->draft($this->makeAgent());
-        foreach ([[$this->place, '7400', null], [$this->place, (string) $this->agent->telegram_id, null], [$unasked, self::CHAT, null], [$this->place, self::CHAT, 'agd:x'], [$this->place, self::CHAT, 'agd:0190a3b0-0000-7000-8000-0000000000aa']] as [$place, $from, $data]) {
+        $mine = ConsentButton::under($this->place, self::OWNER)[0][0]['callback_data'];
+        $of = ConsentButton::under($this->place, '+998935550044')[0][0]['callback_data'];
+        foreach ([[$this->place, '7400', null], [$this->place, (string) $this->agent->telegram_id, null], [$this->place, self::CHAT, str_replace($this->place->uuid, $unasked->uuid, $mine)], [$this->place, self::CHAT, $of], [$this->place, self::CHAT, "agd:{$this->place->uuid}"], [$this->place, self::CHAT, 'agd:x'], [$this->place, self::CHAT, 'agd:0190a3b0-0000-7000-8000-0000000000aa']] as [$place, $from, $data]) {
             $this->pressNotMe($place, $from, $data)->assertOk();
             $this->assertSame(ConsentText::STALE, $this->answered());
         }
@@ -79,6 +85,50 @@ class ConsentButtonTest extends TestCase
         $this->pressNotMe($this->place, self::CHAT);
         $this->assertSame(ConsentText::DENIED, $this->answered());
         $this->assertSame(StoreApplicationStage::REJECTED, $application->refresh()->stage);
+    }
+
+    /** Who said no is known by the message they had, not by what the agent has made of the place since */
+    public function test_the_agent_cannot_make_the_no_unheard(): void
+    {
+        $changed = fn (AgentPlace $place, ?string $phone) => $this->agentJson($place->agent, 'PUT', "places/{$place->uuid}", ['version' => $place->version, 'owner_phone' => $phone])->assertOk();
+        $givenUp = fn (AgentPlace $place) => $this->agentJson($place->agent, 'POST', "places/{$place->uuid}/give-up", ['reason' => 'Ketdim'])->assertOk();
+        $ways = [
+            'another phone' => [fn (AgentPlace $place) => $changed($place, '+998935550012'), 'draft'],
+            'no phone' => [fn (AgentPlace $place) => $changed($place, null), 'draft'],
+            'given up' => [$givenUp, 'released'],
+            'forgotten' => [fn (AgentPlace $place) => $place->forceFill(['released_at' => now(), 'release_reason' => 'given_up', 'owner_phone' => null, 'owner_name' => null])->save(), 'released'],
+        ];
+        foreach ($ways as $way => [$do, $step]) {
+            $place = $this->draft($this->makeAgent(name: "Agent {$way}"))->refresh();
+            $this->ask($place)->assertOk();
+            $do($place);
+            $this->pressNotMe($place, self::CHAT)->assertOk();
+            $this->assertSame(ConsentText::DENIED, $this->answered(), $way);
+            $this->assertSame($step, $place->refresh()->step()->value, $way);
+            $this->assertSame(1, $place->events()->where('kind', 'denied')->count(), $way);
+            $task = StoreTask::query()->latest('id')->firstOrFail();
+            $this->assertStringContainsString("Agent {$way}", $task->title);
+            $this->assertSame([StoreApplicationStage::REJECTED, self::OWNER], [$task->application->stage, $task->application->phone], $way);
+            // Once, and nobody writes there for a while: not this agent, not another
+            $this->pressNotMe($place, self::CHAT);
+            $this->assertSame(ConsentText::STALE, $this->answered(), $way);
+            $this->travel(2)->days();
+            $this->ask($this->draft($this->makeAgent()))->assertStatus(429);
+            $this->assertStringNotContainsString(substr(self::OWNER, -7), (string) json_encode(AgentPlaceEvent::query()->get()->toArray()));
+            $this->travel(40)->days();
+        }
+        $this->assertSame(count($ways), StoreTask::query()->count());
+    }
+
+    public function test_the_phone_put_back_is_the_phone_that_said_no(): void
+    {
+        $this->ask()->assertOk();
+        $this->place->update(['owner_phone' => '+998935550012']);
+        $this->pressNotMe($this->place, self::CHAT);
+        $this->place->update(['owner_phone' => self::OWNER]);
+        $this->travel(2)->days();
+        $this->ask()->assertStatus(429);
+        $this->assertSame('draft', $this->place->refresh()->step()->value);
     }
 
     public function test_an_application_of_the_site_stays_open_with_the_task(): void

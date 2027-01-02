@@ -59,6 +59,7 @@ enum AgentReason: string
     case DUPLICATE = 'duplicate';
     case OWNER_PHONE_TAKEN = 'owner_phone_taken';
     case OWNER_PHONE_EMPLOYEE = 'owner_phone_employee';
+    case AGENT_PHONE = 'agent_phone';
     case HAS_AGENT = 'has_agent';
     case APPLICATION_CLOSED = 'application_closed';
 
@@ -124,6 +125,7 @@ enum AgentReason: string
             self::DUPLICATE => 'Bu restoran allaqachon ulangan.',
             self::OWNER_PHONE_TAKEN => 'Bu telefon raqamda boshqa restoranning hisobi bor.',
             self::OWNER_PHONE_EMPLOYEE => 'Bu telefon raqam boshqa restoran xodimining hisobida. Shu odam ekanini tasdiqlang.',
+            self::AGENT_PHONE => 'Bu joydagi telefon raqam RIZQIM agentiniki. Joyni agentga qaytaring.',
             self::HAS_AGENT => 'Bu ariza boshqa agentga berilgan.',
             self::APPLICATION_CLOSED => 'Bu ariza yopilgan.',
         };

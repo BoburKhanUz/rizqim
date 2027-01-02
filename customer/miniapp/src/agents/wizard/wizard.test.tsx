@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { platform } from '../../platform';
 import type { Place } from '../api';
 import { edit, useDrafts } from '../drafts/store';
-import { answer } from '../test/fixtures';
+import { answer, fixture } from '../test/fixtures';
 import { at, fill, openApp, press } from '../test/open';
 import { placeWith, Server } from '../test/server';
 
@@ -98,6 +98,24 @@ describe("2: the restaurant's owner says yes", () => {
     expect(first.key).not.toBe(second.key);
   });
 
+  it('says when to try again, unless that is no matter of minutes', async () => {
+    serve(placeWith('agents.place.draft'));
+    const wait = (retry_in: number) => {
+      const refused = fixture('agents.consent_send.429.too_many_codes');
+      server.answers['POST /places/:uuid/consent/send'] = { ...refused, response: { ...(refused.response as object), data: { reason: 'too_many_codes', retry_in } } };
+    };
+    wait(600);
+    openApp(`/joylar/${uuid}/2`);
+    await screen.findByLabelText('Restoran egasining telefoni');
+    fill('Restoran egasining telefoni', '90 123 45 67');
+    press('Kod yuborish');
+    expect(await screen.findByRole('alert')).toHaveTextContent("10 daqiqadan keyin qayta urinib ko'ring.");
+    wait(20 * 86400);
+    press('Kod yuborish');
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Keyinroq urinib ko'ring."));
+    expect(screen.getByRole('alert')).not.toHaveTextContent('daqiqadan');
+  });
+
   it('without internet the code waits and the menu does not', async () => {
     serve(placeWith('agents.place.draft'));
     openApp(`/joylar/${uuid}/2`);
@@ -184,6 +202,17 @@ describe('4: how it works', () => {
     fill("So'mda, bepul bo'lsa 0", '0');
     press('Tayyor');
     expect(screen.getByRole('button', { name: /Yetkazish narxi/ })).toHaveTextContent('Bepul');
+  });
+
+  it("says that the staff's number is an agent's", async () => {
+    const returned = answer<Place>('agents.place.returned');
+    serve({ ...returned, missing: [{ key: 'staff_phone', label: 'Xodimning raqami RIZQIM agentiniki' }] });
+    openApp(`/joylar/${uuid}/4`);
+    await screen.findByText('Ish tartibi');
+    press('Tekshirishga yuborish');
+    press(/Buyurtma kimga keladi/);
+    expect(await screen.findByText('Bu RIZQIM agentining raqami. Xodimning raqamini yozing.')).toBeInTheDocument();
+    expect(server.to('POST', '/submit')).toHaveLength(0);
   });
 
   it('sends a whole place, and says it is sent', async () => {
