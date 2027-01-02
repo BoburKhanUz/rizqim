@@ -35,6 +35,8 @@ export interface Draft {
   dirty: Partial<Record<FieldName, number>>;
   /** What the server would not take: not sent again until it is changed. */
   held: Partial<Record<FieldName, number>>;
+  /** Why it would not, in words. */
+  why?: Partial<Record<FieldName, string>>;
   /** The last of the changes' numbers. */
   stamp: number;
   /** The place as the server last told it. */
@@ -151,13 +153,25 @@ export function toSend(draft: Draft): Parcel | null {
   return Object.keys(sent).length > 0 ? { body, sent } : null;
 }
 
-/** The server found something wrong in these: kept here, not sent again as they are. */
-export function hold(draft: Draft, sent: Parcel['sent'], wrong: string[], words: string): Draft {
-  const named = new Set(wrong.map((path) => path.split('.')[0]));
+/** The server found something wrong in these: kept here, not sent again as they are. `say` words the paths it named. */
+export function hold(draft: Draft, sent: Parcel['sent'], wrong: string[], say: (paths: string[]) => string): Draft {
   const held = { ...draft.held };
-  const blamed = (Object.entries(sent) as [FieldName, number][]).filter(([name]) => named.has(name));
-  for (const [name, stamp] of blamed.length > 0 ? blamed : (Object.entries(sent) as [FieldName, number][])) held[name] = stamp;
-  return { ...draft, held, refused: words };
+  const why = { ...draft.why };
+  const of = (name: FieldName) => wrong.filter((path) => path.split('.')[0] === name);
+  const all = Object.entries(sent) as [FieldName, number][];
+  const blamed = all.filter(([name]) => of(name).length > 0);
+  for (const [name, stamp] of blamed.length > 0 ? blamed : all) {
+    held[name] = stamp;
+    why[name] = say(blamed.length > 0 ? of(name) : [name]);
+  }
+  return { ...draft, held, why, refused: say(wrong) };
+}
+
+/** What is typed and not on the server: the step to go to, and why. null: nothing. */
+export function stuck(draft: Draft): { step: 1 | 2 | 3 | 4; why: string } | null {
+  const names = Object.keys(draft.dirty) as FieldName[];
+  if (names.length === 0) return null;
+  return { step: Math.min(...names.map((name) => STEP_OF_FIELD[name])) as 1 | 2 | 3 | 4, why: names.map((name) => draft.why?.[name]).filter(Boolean).join(' ') };
 }
 
 /** Everything typed is on the server (or there is nothing the server would take). */
@@ -171,6 +185,8 @@ export const STEP_OF: Record<MissingKey, 1 | 2 | 3 | 4> = {
   dishes: 3, dish_price: 3, dish_category: 3,
   hours: 4, way: 4, staff: 4, tin: 4,
 };
+
+const STEP_OF_FIELD: Record<FieldName, 1 | 2 | 3 | 4> = { name: 1, kind: 1, point: 1, address: 1, district_id: 1, owner_name: 1, owner_phone: 2, menu: 3, work: 4, tin: 4 };
 
 /** What the office would send the place back for, counted here: the same list as the server's, and it works without internet. */
 export function missingIn(draft: Draft, { minDishes, photo }: { minDishes: number | null; photo: boolean }): MissingKey[] {

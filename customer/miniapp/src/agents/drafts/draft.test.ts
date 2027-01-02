@@ -42,7 +42,7 @@ describe('the draft of a place', () => {
 
   it('does not send again what the server found wrong until it is changed', () => {
     let draft = change(draftOf(returned), { address: 'x', owner_name: 'y' });
-    draft = hold(draft, toSend(draft)!.sent, ['address'], "Manzil noto'g'ri");
+    draft = hold(draft, toSend(draft)!.sent, ['address'], () => "Manzil noto'g'ri");
     expect(toSend(draft)?.body).toEqual({ version: 4, owner_name: 'y' });
     expect(draft.refused).toBe("Manzil noto'g'ri");
     draft = change(draft, { address: 'z' });

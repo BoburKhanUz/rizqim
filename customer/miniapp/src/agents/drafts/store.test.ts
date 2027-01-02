@@ -15,6 +15,38 @@ async function load(agent = 7) {
 
 const dish = { key: 'a', name: 'Osh', price: '45000', category_id: 1 };
 
+/** An answer "no" with any data of its own. */
+const refusal = (status: number, data: object) => ({ status, response: { success: false, message: 'menu.1.price...', data } });
+const badPrice = refusal(422, { reason: 'validation', errors: { 'menu.1.price': ['menu.1.price...'] } });
+
+/** IndexedDB as far as photos.ts asks it: every reading gives a new object, as the browser does. */
+function phoneStore(): Map<string, Blob> {
+  const kept = new Map<string, Blob>();
+  const answered = <T>(result: T) => ({ result });
+  const store = {
+    put: (blob: Blob, key: string) => answered(void kept.set(key, blob)),
+    get: (key: string) => answered(kept.has(key) ? new Blob([kept.get(key)!], { type: 'image/jpeg' }) : undefined),
+    delete: (key: string) => answered(void kept.delete(key)),
+    getAllKeys: () => answered([...kept.keys()]),
+  };
+  const later = (act: () => void) => void Promise.resolve().then(act);
+  const database = {
+    transaction: () => {
+      const transaction = { objectStore: () => store, oncomplete: () => {} };
+      later(() => transaction.oncomplete());
+      return transaction;
+    },
+  };
+  vi.stubGlobal('indexedDB', {
+    open: () => {
+      const request = { result: database, onsuccess: () => {} };
+      later(() => request.onsuccess());
+      return request;
+    },
+  });
+  return kept;
+}
+
 describe('the drafts on the phone', () => {
   let server: Server;
   beforeEach(() => {
@@ -125,5 +157,52 @@ describe('the drafts on the phone', () => {
     await vi.advanceTimersByTimeAsync(50);
     expect(server.to('POST', '/submit')).toMatchObject([{ key }]);
     expect(again.draft(place.uuid)).toBeUndefined();
+  });
+
+  it('what the server refused is not left out of the sending: it stops, and says which dish', async () => {
+    const { adopt, edit, sendForChecking, draft } = await load();
+    const place = answer<Place>('agents.place.agreed');
+    adopt(place);
+    server.answers['PUT /places/:uuid'] = badPrice;
+    server.answers['POST /places/:uuid/submit'] = 'agents.submit';
+    edit(place.uuid, { menu: [dish, { ...dish, key: 'b', name: 'Norin' }] });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(draft(place.uuid).refused).toBe('"Norin" taomining narxi qabul qilinmadi. Tekshirib, to\'g\'rilang.');
+
+    await expect(sendForChecking(place.uuid)).rejects.toThrow('"Norin" taomining narxi');
+    expect(server.to('POST', '/submit')).toHaveLength(0);
+    expect(draft(place.uuid)).toMatchObject({ submit: undefined, refused: expect.stringContaining('"Norin" taomining narxi') });
+    expect(draft(place.uuid).fields.menu).toHaveLength(2);
+  });
+
+  it('what the server has not taken stays when the app is opened again', async () => {
+    const first = await load();
+    const place = answer<Place>('agents.place.draft');
+    first.adopt(place);
+    server.answers['PUT /places/:uuid'] = badPrice;
+    first.edit(place.uuid, { menu: [dish, { ...dish, key: 'b', name: 'Norin' }], owner_phone: '+99890' });
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    const again = await load();
+    expect(again.draft(place.uuid).fields).toMatchObject({ menu: [{ name: 'Osh' }, { name: 'Norin' }], owner_phone: '+99890' });
+    expect(again.draft(place.uuid).refused).toContain('"Norin"');
+  });
+
+  it('a picture of before a restart goes once, and is off the phone then', async () => {
+    const kept = phoneStore();
+    const place = answer<Place>('agents.place.draft');
+    kept.set(`rizqim-agents:7:photo:${place.uuid}:outside`, new Blob(['x']));
+    server.answers['POST /places/:uuid/photo'] = { ...place, photo_at: place.created_at };
+    server.answers['PUT /places/:uuid'] = place;
+    const { adopt, edit, useDrafts } = await load();
+    adopt(place);
+    await vi.advanceTimersByTimeAsync(50);
+    expect(server.to('POST', '/photo')).toHaveLength(1);
+    expect(useDrafts.getState().photos[`${place.uuid}:outside`]?.waiting).toBe(false);
+    expect(kept.size).toBe(0);
+
+    edit(place.uuid, { owner_name: 'Karim' });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(server.to('POST', '/photo')).toHaveLength(1);
   });
 });

@@ -2,7 +2,8 @@ import { create } from 'zustand';
 import { newIdempotencyKey } from '../../lib/idempotency';
 import { call, isReason, NoAnswer, Refusal, sayRefusal, type PhotoKind, type Place } from '../api';
 import { useNet } from '../net';
-import { change, draftOf, hold, isSent, newDraft, receive, toSend, type Draft, type Fields } from './draft';
+import { wrongWords } from '../words';
+import { change, draftOf, hold, isSent, newDraft, receive, stuck, toSend, type Draft, type Fields } from './draft';
 import { forgetPhoto, keepPhoto, keptPhoto, keptPhotoKeys, shrink } from './photos';
 
 // What is typed is on the phone at once (localStorage, 300 ms after the last letter and when the app leaves the screen) and on
@@ -135,7 +136,7 @@ async function send(uuid: string): Promise<void> {
       } else {
         if (isReason(error, 'validation')) {
           const wrong = Object.keys(((error as Refusal).data.errors as object | undefined) ?? {});
-          alter(uuid, (now) => hold(now, parcel.sent, wrong, sayRefusal(error)));
+          alter(uuid, (now) => hold(now, parcel.sent, wrong, (paths) => wrongWords(paths, parcel.body)));
         }
         throw error;
       }
@@ -194,6 +195,9 @@ function upload(uuid: string, kind: PhotoKind): Promise<void> {
 async function submit(uuid: string): Promise<void> {
   const draft = get(uuid);
   if (!draft?.submit) return;
+  // What the server would not take is still here alone: the office must not get the place without it
+  const left = stuck(draft);
+  if (left) throw new Refusal(422, 'stuck', left.why || "Yozganlaringizning bir qismi yuborilmadi. Tekshirib, qayta yuboring.");
   try {
     const place = await call<Place>('POST', `/places/${uuid}/submit`, { key: draft.submit });
     tell(place);
@@ -326,7 +330,7 @@ export function openDrafts(agent: number): void {
   for (const key of storedKeys(start)) {
     try {
       const draft = JSON.parse(localStorage.getItem(key) ?? 'null') as Draft | null;
-      const needed = draft && (draft.version === null || !isSent(draft) || draft.dish || draft.submit || Date.now() - (draft.asked?.at ?? 0) < ASKED_MS);
+      const needed = draft && (draft.version === null || stuck(draft) || draft.dish || draft.submit || Date.now() - (draft.asked?.at ?? 0) < ASKED_MS);
       if (needed) drafts[draft.uuid] = draft;
       else localStorage.removeItem(key);
     } catch {
