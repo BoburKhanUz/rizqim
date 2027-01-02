@@ -19864,7 +19864,7 @@ export interface components {
          * @description Every refusal of the agents' app and of its part of the control centre: the word the clients read (`data.reason`), its HTTP status and the sentence people see. One place for all of them; thrown as App\Domain\Agents\AgentRefusal.
          * @enum {string}
          */
-        AgentReason: "not_found" | "not_agent" | "not_invited" | "invite_used" | "invite_expired" | "blocked" | "launch_invalid" | "name_short" | "version_changed" | "not_editable" | "place_exists" | "too_many_places" | "picture_unreadable" | "phone_connected" | "phone_reserved" | "already_agreed" | "phone_invalid" | "own_phone" | "too_many_codes" | "sms_unavailable" | "code_invalid" | "code_expired" | "incomplete" | "reservation_over" | "not_approved" | "test_running" | "no_dish" | "store_closed_now" | "checks_missing" | "already_open" | "sent" | "not_lead" | "agent_exists" | "already_joined" | "target_not_active" | "not_called" | "tin_invalid" | "not_in_review" | "duplicate" | "owner_phone_taken" | "owner_phone_employee" | "agent_phone" | "has_agent" | "application_closed";
+        AgentReason: "not_found" | "not_agent" | "not_invited" | "invite_used" | "invite_expired" | "blocked" | "launch_invalid" | "name_short" | "version_changed" | "not_editable" | "place_exists" | "too_many_places" | "picture_unreadable" | "phone_connected" | "phone_reserved" | "already_agreed" | "phone_invalid" | "own_phone" | "too_many_codes" | "sms_unavailable" | "code_invalid" | "code_expired" | "incomplete" | "reservation_over" | "not_approved" | "test_running" | "no_dish" | "store_closed_now" | "checks_missing" | "already_open" | "sent" | "not_lead" | "agent_exists" | "already_joined" | "target_not_active" | "own_place" | "not_called" | "tin_invalid" | "not_in_review" | "duplicate" | "owner_phone_taken" | "owner_phone_employee" | "agent_phone" | "has_agent" | "application_closed";
         /**
          * AgentSimilarBadge
          * @description What an agent is told about a restaurant like the one they type: no agent, phone or id.
@@ -23502,6 +23502,7 @@ export interface operations {
                                         phone: string;
                                     } | null;
                                     asked_name: string | null;
+                                    is_agent: boolean;
                                 };
                                 point: {
                                     ok: boolean;
@@ -23814,6 +23815,7 @@ export interface operations {
                             };
                             invite_link: string;
                             sms_sent: boolean;
+                            store_staff: boolean;
                         };
                     };
                 };
@@ -23941,6 +23943,7 @@ export interface operations {
                             };
                             invite_link: string;
                             sms_sent: boolean;
+                            store_staff: boolean;
                         };
                     };
                 };
@@ -23994,7 +23997,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description target_not_active */
+            /** @description target_not_active; own_place: one of them is the restaurant of the agent who would get it */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -24062,6 +24065,7 @@ export interface operations {
                             };
                             invite_link: string;
                             sms_sent: boolean;
+                            store_staff: boolean;
                         };
                     };
                 };
@@ -36975,7 +36979,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description has_agent, application_closed, target_not_active */
+            /** @description has_agent, application_closed, target_not_active, own_place */
             409: {
                 headers: {
                     [name: string]: unknown;

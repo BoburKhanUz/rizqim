@@ -1359,6 +1359,9 @@
                                                                         "string",
                                                                         "null"
                                                                     ]
+                                                                },
+                                                                "is_agent": {
+                                                                    "type": "boolean"
                                                                 }
                                                             },
                                                             "required": [
@@ -1368,7 +1371,8 @@
                                                                 "words",
                                                                 "phone_had_consent_before",
                                                                 "applicant",
-                                                                "asked_name"
+                                                                "asked_name",
+                                                                "is_agent"
                                                             ]
                                                         },
                                                         "point": {
@@ -2387,12 +2391,16 @@
                                                 },
                                                 "sms_sent": {
                                                     "type": "boolean"
+                                                },
+                                                "store_staff": {
+                                                    "type": "boolean"
                                                 }
                                             },
                                             "required": [
                                                 "agent",
                                                 "invite_link",
-                                                "sms_sent"
+                                                "sms_sent",
+                                                "store_staff"
                                             ]
                                         }
                                     },
@@ -2815,12 +2823,16 @@
                                                 },
                                                 "sms_sent": {
                                                     "type": "boolean"
+                                                },
+                                                "store_staff": {
+                                                    "type": "boolean"
                                                 }
                                             },
                                             "required": [
                                                 "agent",
                                                 "invite_link",
-                                                "sms_sent"
+                                                "sms_sent",
+                                                "store_staff"
                                             ]
                                         }
                                     },
@@ -2957,7 +2969,7 @@
                         "$ref": "#/components/responses/AuthenticationException"
                     },
                     "409": {
-                        "description": "target_not_active",
+                        "description": "target_not_active; own_place: one of them is the restaurant of the agent who would get it",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3169,12 +3181,16 @@
                                                 },
                                                 "sms_sent": {
                                                     "type": "boolean"
+                                                },
+                                                "store_staff": {
+                                                    "type": "boolean"
                                                 }
                                             },
                                             "required": [
                                                 "agent",
                                                 "invite_link",
-                                                "sms_sent"
+                                                "sms_sent",
+                                                "store_staff"
                                             ]
                                         }
                                     },
@@ -44839,7 +44855,7 @@
                         "$ref": "#/components/responses/AuthenticationException"
                     },
                     "409": {
-                        "description": "has_agent, application_closed, target_not_active",
+                        "description": "has_agent, application_closed, target_not_active, own_place",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -252873,6 +252889,7 @@
                     "agent_exists",
                     "already_joined",
                     "target_not_active",
+                    "own_place",
                     "not_called",
                     "tin_invalid",
                     "not_in_review",
