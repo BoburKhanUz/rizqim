@@ -84,7 +84,7 @@ final class AgentPages
                 ->sortBy(fn (array $row) => [$order[$row['why']], $row['due_on'] ?? '9999'])
                 ->map(fn (array $row) => ['place' => PlacePresenter::row($row['place'])] + $row)->values()->all();
 
-            return ['date' => $today->format('Y-m-d'), 'go' => $go, 'done_today' => $this->doneSince($agent, $today->copy()->startOfDay())];
+            return ['date' => $today->format('Y-m-d'), 'go' => $go, 'done_today' => $this->doneSince($agent, $today->copy()->startOfDay()->utc())];
         });
     }
 

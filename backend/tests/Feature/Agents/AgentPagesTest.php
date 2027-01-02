@@ -67,7 +67,7 @@ class AgentPagesTest extends TestCase
         $checked = $this->makePlace($agent, ['name' => 'Tekshiruvda', 'application_id' => $at(StoreApplicationStage::REVIEW), 'consent_at' => now(), 'submitted_at' => now()]);
         $open = $this->makePlace($agent, ['name' => 'Ochiq', 'application_id' => $at(StoreApplicationStage::ACTIVE)]);
         $this->makePlace($agent, ['name' => 'Rad etilgan', 'application_id' => $at(StoreApplicationStage::REJECTED)]);
-        $this->makePlace($agent, ['name' => 'Tashlangan', 'released_at' => now(), 'release_reason' => 'given_up']);
+        $night = $this->makePlace($agent, ['name' => 'Tashlangan', 'released_at' => now(), 'release_reason' => 'given_up']);
         $other = $this->makePlace($this->makeAgent(), ['name' => 'Boshqaniki']);
 
         $other->record(AgentPlaceEventKind::CREATED, $agent->user);
@@ -76,6 +76,8 @@ class AgentPagesTest extends TestCase
         $later->record(AgentPlaceEventKind::CREATED, $this->office);
         $later->record(AgentPlaceEventKind::RETURNED, $this->office);
         $open->record(AgentPlaceEventKind::OPENED, $agent->user)->forceFill(['created_at' => now()->setTimezone('Asia/Tashkent')->startOfDay()->subSecond()->utc()])->save();
+        // Today here, yesterday still on the clock the database keeps
+        $night->record(AgentPlaceEventKind::CREATED, $agent->user)->forceFill(['created_at' => now()->setTimezone('Asia/Tashkent')->startOfDay()->addHour()->utc()])->save();
 
         $today = $this->agentJson($agent, 'GET', 'today');
         AgentContract::assertAnswers('agents.today', $today);
@@ -84,7 +86,7 @@ class AgentPagesTest extends TestCase
             ['Tasdiqlangan', 'approved'], ['Qaytarilgan', 'returned'], ['Saytdan, bugun', 'lead'], ['Saytdan, ertaga', 'lead'],
             ['Kelishilgan, oldin', 'draft'], ['Kelishilgan, keyin', 'draft'], ['Boshlangan', 'draft'],
         ], array_map(fn (array $row) => [$row['place']['name'], $row['why']], $today->json('data.go')));
-        $this->assertSame([['Tekshiruvda', 'submitted']], array_map(fn (array $row) => [$row['name'], $row['kind']], $today->json('data.done_today')));
+        $this->assertSame([['Tashlangan', 'created'], ['Tekshiruvda', 'submitted']], array_map(fn (array $row) => [$row['name'], $row['kind']], $today->json('data.done_today')));
 
         AgentContract::assertAnswers('agents.today.done', $this->agentJson($this->makeAgent(), 'GET', 'today')->assertJsonPath('data.go', []));
     }
