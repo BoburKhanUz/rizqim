@@ -141,6 +141,7 @@ export const agents = defineSection({
     agents_legalNameHint: "Hujjatdagidek: MCHJ yoki YTT nomi. Mijozlarga sotuvchi sifatida ko'rinadi.",
     agents_samePerson: "Ha, shu odamning o'zi: u boshqa restoranda xodim bo'lib qoladi, bu yerda esa restoran egasi bo'ladi",
     agents_approve: "Qo'ng'iroq qildim, tasdiqlash",
+    agents_approveNeeds: 'Tasdiqlash uchun STIR va yuridik nomini yozing.',
     agents_return: 'Agentga qaytarish',
     agents_returnText: "Sababni agent o'qiydi, tuzatib qayta yuboradi. Nimani tuzatish kerakligini aniq yozing.",
 

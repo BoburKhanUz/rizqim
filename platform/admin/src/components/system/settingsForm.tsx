@@ -40,6 +40,9 @@ export function useSettingsSave() {
 
 type SaveMutation = ReturnType<typeof useSettingsSave>;
 
+// Settings that are a whole number: a phone opens its digits
+const NUMBERS = new Set(['agents_reserve_days', 'agents_min_dishes', 'agents_point_radius_m']);
+
 export function SettingField({ item, value, hint, error, onChange }: { item: SettingItem; value: string; hint?: ReactNode; error?: string; onChange: (value: string) => void }) {
   const t = useT();
   const optionLabel = (option: string | null) => item.options?.find((candidate) => candidate.value === option)?.label ?? option ?? '';
@@ -61,6 +64,7 @@ export function SettingField({ item, value, hint, error, onChange }: { item: Set
           <input
             {...control}
             type={item.type === 'email' ? 'email' : 'text'}
+            inputMode={NUMBERS.has(item.key) ? 'numeric' : undefined}
             autoComplete="off"
             className={fieldClass}
             value={value}
