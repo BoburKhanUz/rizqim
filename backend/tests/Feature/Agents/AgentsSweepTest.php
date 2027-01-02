@@ -7,6 +7,8 @@ use App\Domain\Agents\Models\AgentPlace;
 use App\Enums\StoreApplicationStage;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -59,14 +61,18 @@ class AgentsSweepTest extends TestCase
 
     public function test_one_that_ends_tomorrow_is_told_of_once(): void
     {
+        config(['services.agent_telegram.bot_token' => 'agentlar-boti']);
+        Http::fake(['*' => Http::response(['ok' => true, 'result' => true])]);
         $this->travelTo(now('Asia/Tashkent')->setTime(9, 17));
         $end = fn (int $days) => ['reserved_until' => now('Asia/Tashkent')->addDays($days)->endOfDay()->utc()];
-        $this->agreed($end(1));
+        $this->agreed(['name' => 'Ertaga tugaydi'] + $end(1));
         $this->agreed($end(0));
         $this->agreed($end(2));
         $this->agreed(['submitted_at' => now()] + $end(1), StoreApplicationStage::REVIEW);
         $this->artisan('agents:sweep --daily')->expectsOutput('reminded: 1')->assertSuccessful();
         $this->artisan('agents:sweep --daily')->doesntExpectOutput('reminded: 1')->assertSuccessful();
+        Http::assertSentCount(1);
+        Http::assertSent(fn (Request $request) => str_contains($request->url(), '/botagentlar-boti/') && (string) $request['chat_id'] === (string) $this->agent->telegram_id && str_contains($request['text'], '«Ertaga tugaydi»'));
     }
 
     public function test_personal_data_goes_after_its_time(): void

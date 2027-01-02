@@ -3,6 +3,7 @@
 namespace App\Domain\Agents\Places;
 
 use App\Domain\Agents\Agents;
+use App\Domain\Agents\Bot\AgentMessages;
 use App\Domain\Agents\Enums\AgentPlaceStep;
 use App\Domain\Agents\Models\AgentPlace;
 use App\Services\Admin\Today\PlatformStats;
@@ -20,7 +21,10 @@ use Throwable;
  */
 class PlaceSweep
 {
-    public function __construct(private readonly PlaceSteps $steps) {}
+    public function __construct(
+        private readonly PlaceSteps $steps,
+        private readonly AgentMessages $messages,
+    ) {}
 
     /** Reservations that are over: how many were let go. */
     public function expire(): int
@@ -48,7 +52,7 @@ class PlaceSweep
             if (!StandIn::memory()->add("agents:ends-tomorrow:{$place->id}:{$tomorrow->format('Y-m-d')}", 1, 2 * 86400)) {
                 return false;
             }
-            // AT THE JOIN WITH P1: app(\App\Domain\Agents\Bot\AgentMessages::class)->reservationEndsTomorrow($place);
+            $this->messages->reservationEndsTomorrow($place);
 
             return true;
         });
