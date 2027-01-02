@@ -128,10 +128,12 @@ describe('SystemView', () => {
 
   it('shows and saves a group it has no card of its own for (Agentlar) by its label', async () => {
     const user = userEvent.setup();
-    const agents = { key: 'agents', label: 'Agentlar', items: [item({ key: 'agents_office_contact', label: 'Ofis bilan aloqa', value: null })] };
+    const agents = { key: 'agents', label: 'Agentlar', items: [item({ key: 'agents_office_contact', label: 'Ofis bilan aloqa', value: null }), item({ key: 'agents_min_dishes', label: 'Kamida nechta taom kerak' })] };
     const { callsTo } = mockFetch({ 'GET /auth/me': me(), 'GET /system/settings': () => ok({ groups: [...GROUPS, agents] }), 'PATCH /system/settings': () => ok({ groups: [...GROUPS, agents] }) });
     renderPage(<SystemView />);
     const group = await screen.findByRole('region', { name: 'Agentlar' });
+    expect(within(group).getByLabelText('Kamida nechta taom kerak')).toHaveAttribute('inputmode', 'numeric');
+    expect(within(group).getByLabelText('Ofis bilan aloqa')).not.toHaveAttribute('inputmode');
     await user.type(within(group).getByLabelText('Ofis bilan aloqa'), '@namuna');
     await user.click(within(group).getByRole('button', { name: 'Saqlash' }));
     const dialog = await screen.findByRole('dialog', { name: "Sozlamalarni o'zgartirish" });

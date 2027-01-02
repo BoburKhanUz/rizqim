@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowLeft, Check, Clock, ExternalLink, MapPin, TriangleAlert } from 'lucide-react';
 import { BlobImage, Button, Card, cx, EmptyState, Field, fieldClass, formatMoney, FormError, InlineError, NBSP, Pill, Skeleton } from '@rizqim/ui';
 import { keyAfter, useApprovePlace, usePlace, usePlacePhoto, useReturnPlace, type PhotoKind, type PlaceReview } from '@/lib/api/agents';
@@ -240,6 +240,7 @@ function ApproveForm({ place, onDone }: { place: PlaceReview; onDone: (message: 
   const askSame = samePerson || refusal?.code === 'owner_phone_employee';
   const store = refusal?.code === 'duplicate' ? (refusal.data.store as { id: number; name: string } | null | undefined) : null;
   const problems = { tin: refusal?.code === 'tin_invalid' ? refusal.message : fieldError(approve.error, 'tin'), legalName: fieldError(approve.error, 'legal_name') };
+  const needsId = useId();
   const ready = tin.length === 9 && legalName.trim().length >= 2;
 
   const submit = (event: FormEvent) => {
@@ -274,9 +275,14 @@ function ApproveForm({ place, onDone }: { place: PlaceReview; onDone: (message: 
           <span>{t('agents_samePerson')}</span>
         </label>
       )}
-      <Button type="submit" loading={approve.isPending} disabled={!ready} className="sm:self-start">
+      <Button type="submit" loading={approve.isPending} disabled={!ready} aria-describedby={ready ? undefined : needsId} className="sm:self-start">
         {t('agents_approve')}
       </Button>
+      {!ready && (
+        <p id={needsId} className="text-footnote text-fg-muted">
+          {t('agents_approveNeeds')}
+        </p>
+      )}
     </form>
   );
 }

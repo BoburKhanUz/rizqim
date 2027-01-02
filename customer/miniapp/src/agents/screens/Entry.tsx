@@ -9,7 +9,7 @@ const BOT = import.meta.env.VITE_AGENTS_BOT_USERNAME || 'RizqimAgentBot';
 
 /** Before the app opens: signing in is Telegram's launch itself, so there is a button only where something went wrong. */
 export function Entry() {
-  const { phase, message, consent, busy, enter } = useSession();
+  const { phase, message, consent, final, busy, enter } = useSession();
   const again = <MainButton busy={busy} onClick={() => void enter()}>Qayta urinish</MainButton>;
 
   if (phase === 'consent' && consent) {
@@ -31,7 +31,7 @@ export function Entry() {
     );
   }
   if (phase === 'off') return <Page foot={again}>Hozircha yopiq. Ochilganda ofis sizga xabar beradi.</Page>;
-  if (phase === 'refused') return <Page foot={<>{again}<Caption /></>}><span role="alert">{message}</span></Page>;
+  if (phase === 'refused') return <Page foot={<>{!final && again}<Caption /></>}><span role="alert">{message}</span></Page>;
   if (phase === 'offline') return <Page foot={again}><span role="alert">{message}</span></Page>;
   return (
     <Page foot={<div className="pb-2 text-center text-note text-fg-muted" role="status">Ochilmoqda</div>}>

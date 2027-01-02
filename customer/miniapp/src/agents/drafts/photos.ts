@@ -63,8 +63,13 @@ export async function keepPhoto(key: string, photo: Blob): Promise<void> {
   await inStore('readwrite', (store) => store.put(photo, key));
 }
 
+/** The same object each time: a picture is told from a newer one by it (every reading of IndexedDB gives another). */
 export async function keptPhoto(key: string): Promise<Blob | null> {
-  return inMemory.get(key) ?? (await inStore<Blob>('readonly', (store) => store.get(key) as IDBRequest<Blob>)) ?? null;
+  if (!inMemory.has(key)) {
+    const stored = await inStore<Blob>('readonly', (store) => store.get(key) as IDBRequest<Blob>);
+    if (stored && !inMemory.has(key)) inMemory.set(key, stored);
+  }
+  return inMemory.get(key) ?? null;
 }
 
 /** Only this very picture: a newer one under the same key stays. */
@@ -73,6 +78,9 @@ export async function forgetPhoto(key: string, photo?: Blob): Promise<void> {
   inMemory.delete(key);
   await inStore('readwrite', (store) => store.delete(key));
 }
+
+/** All of them under this beginning. */
+export const forgetPhotos = async (prefix: string): Promise<void> => void (await Promise.all((await keptPhotoKeys(prefix)).map((key) => forgetPhoto(key))));
 
 export async function keptPhotoKeys(prefix: string): Promise<string[]> {
   const stored = (await inStore('readonly', (store) => store.getAllKeys())) ?? [];

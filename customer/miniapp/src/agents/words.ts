@@ -6,7 +6,7 @@ import storefront from '../pictures/storefront.webp';
 import { formatKm, formatMoney, formatNumber } from '@rizqim/ui';
 import { groupPhone, phoneDigits } from '../features/signin/words';
 import type { Row, Step } from './api';
-import type { MissingKey } from './drafts/draft';
+import type { FieldName, MissingKey } from './drafts/draft';
 
 /* ------------------------------------------------------------------------ kinds */
 
@@ -61,8 +61,8 @@ export const nationalDigits = (phone: string | null | undefined): string => phon
 
 export const phoneText = (phone: string | null | undefined): string => (phone ? `+998 ${groupPhone(nationalDigits(phone))}` : '');
 
-/** Only the digits of a sum being typed. */
-export const sumDigits = (typed: string): string => typed.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 9);
+/** Only the digits of a sum being typed: no more of them than the server takes. */
+export const sumDigits = (typed: string): string => typed.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 8);
 
 interface Spot {
   lat: number;
@@ -89,7 +89,7 @@ export const STEP_TONE: Record<Step, Tone> = { draft: 'quiet', lead: 'sun', agre
 export function noteOf(place: Row): string {
   if (place.step === 'returned') return place.return_reason ? `Qaytarildi: ${place.return_reason}` : "Qaytarildi, to'g'rilab qayta yuboring";
   if (place.step === 'approved') return "Tekshiruvdan o'tdi, ochish mumkin";
-  if (place.step === 'lead') return "Saytdan ariza, bugun bog'laning";
+  if (place.step === 'lead') return place.contacted ? "Bog'landingiz, endi joyga boring" : "Saytdan ariza, bugun bog'laning";
   if (place.step === 'in_review') return 'RIZQIM tekshiryapti';
   if (place.step === 'agreed') return place.reserved_until ? `Rozilik olingan, ${untilText(place.reserved_until)} yuboring` : 'Rozilik olingan, davom ettiring';
   if (place.step === 'draft') return 'Boshlangan, davom ettiring';
@@ -109,8 +109,43 @@ export const MISSING: Record<MissingKey, string> = {
   dish_price: "Narxi yo'q taom bor",
   dish_category: 'Turi tanlanmagan taom bor',
   way: 'Yetkazib berish yoki olib ketish',
+  fee: 'Yetkazish narxi',
   hours: 'Ish vaqti',
   staff: 'Buyurtma kimga kelishi',
   staff_phone: 'Bu RIZQIM agentining raqami. Xodimning raqamini yozing.',
   tin: "STIR 9 ta raqamdan iborat bo'ladi",
 };
+
+/** Of a place that is not this agent's any more. */
+export const GONE = 'Ofis bu joyni boshqa agentga bergan.';
+
+const FIELDS: Record<FieldName, string> = {
+  name: 'Joyning nomi',
+  kind: 'Joyning turi',
+  point: 'Xaritadagi joyi',
+  address: 'Manzil',
+  district_id: 'Tuman',
+  owner_name: 'Restoran egasining ismi',
+  owner_phone: 'Restoran egasining telefoni',
+  tin: 'STIR',
+  menu: 'Menyu',
+  work: 'Ish tartibi',
+};
+const PARTS: Record<string, string> = {
+  'work.delivery_fee': 'Yetkazish narxi',
+  'work.open': 'Ish vaqti',
+  'work.close': 'Ish vaqti',
+  'work.staff.name': 'Xodimning ismi',
+  'work.staff.phone': 'Xodimning telefoni',
+};
+const OF_DISH: Record<string, string> = { name: 'nomi', price: 'narxi', category_id: 'turi' };
+
+/** What the server found wrong ("menu.1.price" of what was sent), as the agent knows it: which dish, which line. */
+export function wrongWords(paths: string[], body: Record<string, unknown>): string {
+  const names = paths.map((path) => {
+    const [field, at, part] = path.split('.');
+    const dish = field === 'menu' ? (body.menu as { name: string }[] | undefined)?.[Number(at)] : undefined;
+    return dish ? `"${dish.name}" taomining ${OF_DISH[part] ?? "ma'lumoti"}` : (PARTS[path] ?? FIELDS[field as FieldName] ?? 'Yozilganlar');
+  });
+  return `${[...new Set(names.length > 0 ? names : ['Yozilganlar'])].slice(0, 3).join(', ')} qabul qilinmadi. Tekshirib, to'g'rilang.`;
+}

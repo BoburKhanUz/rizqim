@@ -5,6 +5,8 @@ import { notes } from './drafts/store';
 export interface Spot {
   lat: number;
   lng: number;
+  /** How exactly the phone knows it, in metres; missing when it did not say. */
+  accuracy?: number;
 }
 
 const KNOWN = 'position';

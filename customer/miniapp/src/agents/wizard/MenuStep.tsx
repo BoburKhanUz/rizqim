@@ -34,7 +34,7 @@ export function MenuStep({ draft }: StepProps) {
     const name = dish?.name.trim();
     if (!dish || !name) return false;
     const mine: Dish = { key: dish.key ?? newIdempotencyKey(), name, price: dish.price === '' ? null : dish.price, category_id: dish.category_id };
-    edit(uuid, { menu: dish.key === null ? [...menu, mine] : menu.map((it) => (it.key === dish.key ? mine : it)) });
+    edit(uuid, { menu: menu.some(({ key }) => key === mine.key) ? menu.map((it) => (it.key === mine.key ? mine : it)) : [...menu, mine] });
     if (dish.category_id !== null) notes.write(CATEGORY, dish.category_id);
     return true;
   };
