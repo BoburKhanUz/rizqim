@@ -42,6 +42,12 @@ class SendTelegramRequest implements ShouldQueueAfterCommit
      */
     public ?array $card = null;
 
+    /**
+     * Whose call this is: a bot of config/services.php. Null, as in every job queued before there was a second bot: the
+     * customers' one.
+     */
+    public ?string $bot = null;
+
     public function __construct(
         public string $method,
         public array $params,
@@ -79,6 +85,7 @@ class SendTelegramRequest implements ShouldQueueAfterCommit
 
     public function handle(TelegramBotApi $telegram): void
     {
+        $telegram = $this->bot !== null ? $telegram->forBot($this->bot) : $telegram;
         if (!$telegram->isConfigured()) {
             Log::warning("Telegram {$this->method} dropped: the bot token is no longer configured");
             return;
@@ -117,7 +124,8 @@ class SendTelegramRequest implements ShouldQueueAfterCommit
      */
     public function failed(?Throwable $e): void
     {
-        $this->giveUp(app(TelegramBotApi::class)->redact((string) $e?->getMessage()));
+        $telegram = app(TelegramBotApi::class);
+        $this->giveUp(($this->bot !== null ? $telegram->forBot($this->bot) : $telegram)->redact((string) $e?->getMessage()));
     }
 
     protected function send(TelegramBotApi $telegram): Response

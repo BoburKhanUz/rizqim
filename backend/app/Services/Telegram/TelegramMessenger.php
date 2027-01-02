@@ -13,9 +13,22 @@ use Throwable;
  */
 class TelegramMessenger
 {
+    /** Null: the customers' bot */
+    protected ?string $bot = null;
+
     public function __construct(
         protected TelegramBotApi $api
     ) {}
+
+    /** The same calls made by another bot of config/services.php (TelegramBotApi::AGENTS). */
+    public function forBot(string $bot): static
+    {
+        $messenger = clone $this;
+        $messenger->api = $this->api->forBot($bot);
+        $messenger->bot = $bot;
+
+        return $messenger;
+    }
 
     public function isConfigured(): bool
     {
@@ -73,6 +86,7 @@ class TelegramMessenger
         }
 
         $job = new SendTelegramRequest('sendMessage', $this->message($chatId, $text, $options), $notification);
+        $job->bot = $this->bot;
         if ($delaySeconds > 0) {
             $job->delay($delaySeconds);
         }
@@ -167,6 +181,9 @@ class TelegramMessenger
     {
         if (!$jobs || !$this->isConfigured()) {
             return;
+        }
+        foreach ($jobs as $job) {
+            $job->bot = $this->bot;
         }
 
         try {
