@@ -56,7 +56,8 @@ The step is never stored: `AgentPlace::step()` computes it from the application'
 ## The owner's consent
 
 - `consent/send` sends a 6-digit code with the terms (`ConsentText`): by the customers' bot when the phone has one account there, else by
-  SMS. The agent may ask for SMS; they are never told which way it went.
+  SMS. The agent may ask for SMS; they are never told which way it went; that the SMS is down is
+  said to who asked for the SMS alone.
 - The agent types the code (`consent`). The first verified consent for a phone wins (a unique index). The exact words, the commission and
   the agent's name are kept in `consent_terms`.
 - An application of the site keeps the phone, name and TIN of whoever wrote it, whatever phone the agent got the consent on. When the two

@@ -6,7 +6,7 @@
         "query": null,
         "headers": null,
         "body": {
-            "channel": "auto"
+            "channel": "sms"
         }
     },
     "status": 503,
@@ -17,5 +17,5 @@
             "reason": "sms_unavailable"
         }
     },
-    "note": null
+    "note": "To `sms` alone: `auto` would say by it that the phone has no Telegram."
 }

@@ -14,8 +14,11 @@ use App\Models\StoreTask;
 use App\Models\User;
 use App\Services\Auth\PhoneOtpService;
 use App\Services\Finance\Billing\CommissionPolicy;
+use App\Services\Sms\SmsServiceInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\AgentContract;
 use Tests\TestCase;
 
@@ -305,14 +308,48 @@ class OwnerConsentTest extends TestCase
 
     public function test_an_sms_that_does_not_go_is_said(): void
     {
-        $this->app->bind(\App\Services\Sms\SmsServiceInterface::class, fn () => new class () implements \App\Services\Sms\SmsServiceInterface {
+        $this->app->bind(SmsServiceInterface::class, fn () => new class () implements SmsServiceInterface {
             public function send(string $phone, string $message, ?int $ttlSeconds = null): bool
             {
                 return false;
             }
         });
-        AgentContract::assertAnswers('agents.consent_send.503.sms_unavailable', $this->ask());
+        AgentContract::assertAnswers('agents.consent_send.503.sms_unavailable', $this->ask(channel: 'sms'));
         $this->assertNull($this->place->refresh()->consent_asked_at);
+    }
+
+    /** With the SMS down only Telegram's codes go: nothing an agent can ask may show whose those are */
+    #[DataProvider('smsDown')]
+    public function test_with_the_sms_down_a_phone_with_telegram_answers_as_any_other(array $config): void
+    {
+        $this->app->bind(SmsServiceInterface::class, fn () => new class () implements SmsServiceInterface {
+            public function send(string $phone, string $message, ?int $ttlSeconds = null): bool
+            {
+                return false;
+            }
+        });
+        config($config);
+        RateLimiter::hit('otp-global:day', 86400);
+        $this->customer(self::OWNER, self::CHAT);
+        $answers = function (string $phone): array {
+            $place = $this->draft($this->makeAgent(), ['owner_phone' => $phone]);
+            $seen = [$this->ask($place)->assertOk()->json(), $this->tell('000000', $place)->assertJsonPath('data.reason', 'code_invalid')->json()];
+            $seen[] = $this->agentJson($place->agent, 'GET', "places/{$place->uuid}")->json('data.consent');
+            $this->travel(31)->seconds();
+            $seen[] = $this->ask($place, 'sms')->assertStatus(503)->json();
+            $seen[] = $this->ask($place)->assertStatus(429)->json();
+            $this->travel(-31)->seconds();
+
+            return $seen;
+        };
+        $this->assertSame($answers(self::OWNER), $answers('+998935550077'));
+        $this->assertCount(1, $this->botMessages(self::CHAT));
+    }
+
+    /** @return array<string, array{array<string, int>}> */
+    public static function smsDown(): array
+    {
+        return ['the gateway refuses' => [[]], "the day's budget is used up" => [['auth.phone_verification.global_per_day' => 1]]];
     }
 
     public function test_names_are_a_line_of_letters_and_every_rate_is_said(): void

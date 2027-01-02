@@ -70,11 +70,13 @@ class OwnerConsent
             $byBot = $channel === AgentConsentChannel::AUTO && $this->byBot($place, $phone, $text);
             if (!$byBot) {
                 $sent = $this->codes->send($phone, $place->consentPurpose(), $text->sms(...));
-                if ($sent['rate_limited']) {
+                if (!$sent['sent'] && $channel === AgentConsentChannel::AUTO) {
+                    // To say so would be to say that the phone has no Telegram. A code that nobody has answers a guess as one that
+                    // went does; the SMS, asked for next, says it
+                    $sent['rate_limited'] && $this->codes->keep($phone, $sent['code'], $place->consentPurpose());
+                } elseif (!$sent['sent']) {
                     // Nothing went: neither this phone nor this agent has had a code
-                    self::giveBack($counted);
-                }
-                if (!$sent['sent']) {
+                    $sent['rate_limited'] && self::giveBack($counted);
                     throw new AgentRefusal(AgentReason::SMS_UNAVAILABLE);
                 }
             }
