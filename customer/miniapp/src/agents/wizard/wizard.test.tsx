@@ -1,8 +1,8 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { platform } from '../../platform';
 import type { Place } from '../api';
-import { useDrafts } from '../drafts/store';
+import { edit, useDrafts } from '../drafts/store';
 import { answer, fixture } from '../test/fixtures';
 import { at, fill, openApp, press } from '../test/open';
 import { placeWith, Server } from '../test/server';
@@ -30,6 +30,8 @@ function serve(place: object): void {
 }
 
 beforeEach(() => {
+  window.dispatchEvent(new Event('pagehide'));
+  localStorage.clear();
   server = new Server();
   vi.spyOn(platform, 'haptic').mockImplementation(() => {});
 });
@@ -52,6 +54,16 @@ describe('1: about the place', () => {
     await waitFor(() => expect(at()).toBe(`/joylar/${uuid}/2`));
     await waitFor(() => expect(server.to('PUT', uuid)[0]?.body).toMatchObject({ kind: 'cafe' }), { timeout: 2_000 });
   });
+});
+
+it('the office is told where the phone was and how exactly it knew', async () => {
+  Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: (say: (at: object) => void) => say({ coords: { latitude: 41.3, longitude: 69.2, accuracy: 18.6 } }) } });
+  serve(placeWith('agents.place.draft', { lat: null, lng: null }));
+  server.answers['GET /geocode/reverse'] = { address: 'Namuna', district: null };
+  openApp(`/joylar/${uuid}/1`);
+  await waitFor(() => expect(server.to('PUT', uuid)[0]?.body).toMatchObject({ point: { lat: 41.3, lng: 69.2, seen_lat: 41.3, seen_lng: 69.2, seen_accuracy_m: 19 } }), { timeout: 2_000 });
+  expect(Object.keys((server.to('PUT', uuid)[0].body as { point: object }).point)).toHaveLength(5);
+  Reflect.deleteProperty(navigator, 'geolocation');
 });
 
 describe("2: the restaurant's owner says yes", () => {
@@ -144,6 +156,17 @@ describe('3: the menu', () => {
   });
 });
 
+it('a dish being changed here while another phone took it out is not lost', async () => {
+  const osh = { key: 'a', name: 'Osh', price: '45000.00', category_id: 1 };
+  serve(placeWith('agents.place.draft', { menu: [osh] }));
+  openApp(`/joylar/${uuid}/3`);
+  press(await screen.findByRole('button', { name: /^Osh/ }).then(() => /^Osh/));
+  act(() => edit(uuid, { menu: [] }));
+  fill("Narxi, so'm", '50000');
+  press('Saqlash');
+  expect(fields().menu).toMatchObject([{ key: 'a', name: 'Osh', price: '50000' }]);
+});
+
 describe('4: how it works', () => {
   it('says what is still missing and where, and sends nothing', async () => {
     serve(placeWith('agents.place.draft', { menu: [], work: null }));
@@ -155,17 +178,30 @@ describe('4: how it works', () => {
     expect(server.to('POST', '/submit')).toHaveLength(0);
   });
 
-  it('asks for the price of the delivery: empty is not free', async () => {
-    const agreed = answer<Place>('agents.place.agreed');
-    serve({ ...agreed, work: { delivery: true, pickup: false, delivery_fee: '10000', open: '09:00', close: '22:00', staff: null } });
+  it('invents nothing about the delivery, and keeps nothing for having been looked at', async () => {
+    serve(placeWith('agents.place.draft', { work: null }));
     openApp(`/joylar/${uuid}/4`);
-    press(await screen.findByText('Yetkazish narxi').then(() => /Yetkazish narxi/));
-    fill("So'mda, bepul bo'lsa 0", '');
-    expect(screen.getByRole('button', { name: /Yetkazish narxi/ })).toHaveTextContent('Yozing');
+    await screen.findByText('Ish tartibi');
+    expect(fields().work).toBeNull();
+    const own = screen.getByRole('button', { name: /O'zi yetkazadi/ });
+    expect(own).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: /Olib ketish/ })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByText('Yetkazish narxi')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Ish vaqti/ })).toHaveTextContent('09:00 – 22:00');
+
+    press('Tekshirishga yuborish');
+    expect(screen.getByText('Kamida bittasini tanlang.')).toBeInTheDocument();
+    expect(screen.getByText('Buyurtma kimga kelishini belgilang.')).toBeInTheDocument();
+    expect(screen.queryByText('Ish vaqtini yozing.')).not.toBeInTheDocument();
+
+    press(/O'zi yetkazadi/);
+    expect(fields().work).toEqual({ delivery: true, pickup: false, delivery_fee: null, open: '09:00', close: '22:00', staff: null });
+    expect(screen.getByText("Yetkazish narxini yozing. Bepul bo'lsa, 0 yozing.")).toBeInTheDocument();
+    press(/Yetkazish narxi/);
+    expect(screen.getByLabelText("So'mda, bepul bo'lsa 0")).toHaveValue('');
     fill("So'mda, bepul bo'lsa 0", '0');
-    expect(screen.getByRole('button', { name: /Yetkazish narxi/ })).toHaveTextContent('Bepul');
     press('Tayyor');
-    await waitFor(() => expect(server.to('PUT', uuid).at(-1)?.body).toMatchObject({ work: { delivery_fee: '0' } }), { timeout: 5000 });
+    expect(screen.getByRole('button', { name: /Yetkazish narxi/ })).toHaveTextContent('Bepul');
   });
 
   it("says that the staff's number is an agent's", async () => {
@@ -192,5 +228,65 @@ describe('4: how it works', () => {
     expect(await screen.findByText(`${agreed.name} yuborildi`)).toBeInTheDocument();
     expect(server.to('PUT', uuid).at(-1)!.body).toMatchObject({ work: { staff: { self: true } } });
     expect(useDrafts.getState().drafts[uuid]).toBeUndefined();
+  });
+
+  it('leads to the step of what the server would not take', async () => {
+    const agreed = answer<Place>('agents.place.agreed');
+    const menu = [1, 2, 3].map((n) => ({ key: `d${n}`, name: `Taom ${n}`, price: '10000', category_id: 1 }));
+    server.answers[`GET /places/${uuid}`] = { ...agreed, uuid, menu, photo_at: agreed.created_at, work: { delivery: false, pickup: true, delivery_fee: null, open: '09:00', close: '22:00', staff: { self: true, name: null, phone: null } } };
+    server.answers[`PUT /places/${uuid}`] = { status: 422, response: { success: false, message: 'menu.1.price...', data: { reason: 'validation', errors: { 'menu.1.price': ['...'] } } } };
+    openApp(`/joylar/${uuid}/4`);
+    await screen.findByText('Ish tartibi');
+    edit(uuid, { menu });
+    press('Tekshirishga yuborish');
+    await waitFor(() => expect(at()).toBe(`/joylar/${uuid}/3`));
+    expect(screen.getByRole('alert')).toHaveTextContent('"Taom 2" taomining narxi qabul qilinmadi.');
+    expect(server.to('POST', '/submit')).toHaveLength(0);
+  });
+
+  it('who has gone elsewhere while it was being sent is not pulled back', async () => {
+    const menu = [1, 2, 3].map((n) => ({ key: `d${n}`, name: `Taom ${n}`, price: '10000', category_id: 1 }));
+    const whole = placeWith('agents.place.returned', { uuid, menu });
+    server.answers[`GET /places/${uuid}`] = whole;
+    server.answers['GET /today'] = 'agents.today';
+    openApp(`/joylar/${uuid}/4`);
+    await screen.findByText('Ish tartibi');
+    // The answer comes once the agent is on another screen
+    const answered = vi.mocked(fetch).getMockImplementation()!;
+    const held: (() => void)[] = [];
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      if (String(url).endsWith('/submit')) await new Promise<void>((done) => held.push(done));
+      return answered(url, init);
+    });
+    server.answers['POST /places/:uuid/submit'] = placeWith('agents.place.in_review', { uuid });
+    press('Tekshirishga yuborish');
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/submit'), expect.anything()));
+    act(() => screen.getAllByRole('button', { name: 'Orqaga' })[0].click());
+    await waitFor(() => expect(at()).toBe(`/joylar/${uuid}/3`));
+    press('Orqaga');
+    press('Orqaga');
+    press('Orqaga');
+    await screen.findByText('Borish kerak');
+    held.forEach((arrive) => arrive());
+    await waitFor(() => expect(useDrafts.getState().drafts[uuid]).toBeUndefined());
+    await act(() => new Promise<void>((done) => setTimeout(done, 50)));
+    expect(screen.getByText('Borish kerak')).toBeInTheDocument();
+  });
+
+  it("a place the office gave to another agent is said to be so, in the middle of work", async () => {
+    server.answers[`GET /places/${uuid}`] = placeWith('agents.place.draft', { uuid });
+    openApp(`/joylar/${uuid}/4`);
+    await screen.findByText('Ish tartibi');
+    for (const way of ['GET', 'PUT']) server.answers[`${way} /places/${uuid}`] = 'agents.404.not_found';
+    press(/Olib ketish/);
+    expect(await screen.findByText('Ofis bu joyni boshqa agentga bergan.', {}, { timeout: 3_000 })).toBeInTheDocument();
+  });
+
+  it('a change that came too late is told of', async () => {
+    serve(placeWith('agents.place.in_review'));
+    openApp(`/joylar/${uuid}/yuborildi`);
+    await screen.findByText(/yuborildi$/);
+    act(() => useDrafts.setState({ news: { [uuid]: { what: 'late', name: 'Namuna' } } }));
+    expect(screen.getByText("Oxirgi o'zgarish yuborilmadi")).toBeInTheDocument();
   });
 });

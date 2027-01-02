@@ -14,13 +14,18 @@ export class GeolocationError extends Error {
   }
 }
 
+/** `accuracy`: in metres, where the device tells it. */
+export interface DevicePosition extends LatLng {
+  accuracy?: number;
+}
+
 // Telegram's LocationManager (Bot API 8.0+), as far as it is used here
 interface TelegramLocationManager {
   // Once true, init() returns at once and never calls its callback again
   isInited: boolean;
   isLocationAvailable: boolean;
   init(callback?: (isInitialized: boolean) => unknown): unknown;
-  getLocation(callback: (data: { latitude: number; longitude: number } | null) => unknown): unknown;
+  getLocation(callback: (data: { latitude: number; longitude: number; horizontal_accuracy?: number | null } | null) => unknown): unknown;
 }
 
 interface TelegramLocationHost {
@@ -36,7 +41,7 @@ const BROWSER_TIMEOUT_MS = 10000;
  * The device location through Telegram's own location access, which is what works reliably inside the Mini App.
  * Resolves null when Telegram can't provide it here (old client, desktop, plain browser), so the caller can fall back.
  */
-function fromTelegram(): Promise<LatLng | null> {
+function fromTelegram(): Promise<DevicePosition | null> {
   const host: TelegramLocationHost = platform.location() ?? {};
   const manager = host.LocationManager;
   if (!manager || typeof host.isVersionAtLeast !== 'function' || !host.isVersionAtLeast('8.0')) {
@@ -63,7 +68,7 @@ function fromTelegram(): Promise<LatLng | null> {
         return;
       }
       manager.getLocation((data) => {
-        settle(() => (data ? resolve({ lat: data.latitude, lng: data.longitude }) : reject(new GeolocationError('denied'))));
+        settle(() => (data ? resolve({ lat: data.latitude, lng: data.longitude, accuracy: data.horizontal_accuracy ?? undefined }) : reject(new GeolocationError('denied'))));
       });
     };
 
@@ -74,14 +79,14 @@ function fromTelegram(): Promise<LatLng | null> {
   });
 }
 
-function fromBrowser(): Promise<LatLng> {
+function fromBrowser(): Promise<DevicePosition> {
   return new Promise((resolve, reject) => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       reject(new GeolocationError('unsupported'));
       return;
     }
     navigator.geolocation.getCurrentPosition(
-      (position) => resolve({ lat: position.coords.latitude, lng: position.coords.longitude }),
+      (position) => resolve({ lat: position.coords.latitude, lng: position.coords.longitude, accuracy: position.coords.accuracy }),
       (error) => {
         if (error.code === error.PERMISSION_DENIED) reject(new GeolocationError('denied'));
         else if (error.code === error.TIMEOUT) reject(new GeolocationError('timeout'));
@@ -95,7 +100,7 @@ function fromBrowser(): Promise<LatLng> {
 /**
  * Where the device is right now. Rejects with a GeolocationError saying why not.
  */
-export async function getCurrentPosition(): Promise<LatLng> {
+export async function getCurrentPosition(): Promise<DevicePosition> {
   const point = (await fromTelegram()) ?? (await fromBrowser());
   if (!isValidPoint(point.lat, point.lng)) throw new GeolocationError('unavailable');
   return point;

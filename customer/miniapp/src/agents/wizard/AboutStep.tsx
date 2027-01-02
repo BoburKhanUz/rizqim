@@ -19,6 +19,9 @@ interface Found {
   district: string | null;
 }
 
+// The server takes no more, metres
+const ACCURACY_MAX = 100_000;
+
 const plain = (name: string) => name.toLowerCase().replace(/tumani|район|district|[^\p{L}]/gu, '');
 
 /** The pin, and what the map knows of the place under it. */
@@ -30,7 +33,8 @@ function usePin(uuid: string) {
   const [trouble, setTrouble] = useState<string | null>(null);
 
   const put = async (spot: Spot, seen: Spot | null) => {
-    edit(uuid, { point: { ...spot, seen_lat: seen?.lat ?? null, seen_lng: seen?.lng ?? null } });
+    const accuracy = seen?.accuracy === undefined ? null : Math.min(Math.round(seen.accuracy), ACCURACY_MAX);
+    edit(uuid, { point: { lat: spot.lat, lng: spot.lng, seen_lat: seen?.lat ?? null, seen_lng: seen?.lng ?? null, seen_accuracy_m: accuracy } });
     const found = await call<Found>('GET', '/geocode/reverse', { query: { lat: spot.lat, lng: spot.lng } }).catch(() => null);
     const fields = useDrafts.getState().drafts[uuid]?.fields;
     if (!found || !fields) return;

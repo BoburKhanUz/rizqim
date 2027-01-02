@@ -4,14 +4,21 @@ import { cx } from '@rizqim/ui';
 import { groupPhone, phoneDigits } from '../../features/signin/words';
 import { platform } from '../../platform';
 import { NoAnswer, type Staff, type Work } from '../api';
-import { isPhone, STEP_OF, type MissingKey } from '../drafts/draft';
-import { edit, sendForChecking } from '../drafts/store';
+import { isPhone, STEP_OF, stuck, type MissingKey } from '../drafts/draft';
+import { edit, sendForChecking, useDrafts } from '../drafts/store';
 import { Chip, Label, MainButton, Sheet, Sun, TextButton, TextField, ValueRow } from '../ui';
 import { MISSING, nationalDigits, number, sum, sumDigits } from '../words';
 import { StepScreen, type StepProps } from './StepScreen';
 
-// What holds for most places; the agent changes what differs
-const USUAL: Work = { delivery: true, pickup: true, delivery_fee: '10000', open: '09:00', close: '22:00', staff: null };
+// The hours of most places. Who delivers and for how much is asked, never guessed; nothing of it is kept until something is chosen
+const USUAL: Work = { delivery: false, pickup: false, delivery_fee: null, open: '09:00', close: '22:00', staff: null };
+
+const SAY = {
+  delivery: "Yetkazish narxini yozing. Bepul bo'lsa, 0 yozing.",
+  hours: 'Ish vaqtini yozing.',
+  staff: 'Buyurtma kimga kelishini belgilang.',
+  tin: `${MISSING.tin}.`,
+} as const;
 
 const Way = ({ on, title, note, onClick }: { on: boolean; title: string; note: string; onClick: () => void }) => (
   <button type="button" aria-pressed={on} onClick={onClick} className={cx('flex-1 rounded-button border-2 p-3.5 text-left', on ? 'border-action bg-page' : 'border-transparent bg-soft')}>
@@ -35,12 +42,17 @@ export function WorkStep({ draft, missing }: StepProps) {
   const [busy, setBusy] = useState(false);
 
   const set = (changes: Partial<Work>) => edit(uuid, { work: { ...work, ...changes } });
-  const begin = useRef(() => {
-    if (fields.work === null) edit(uuid, { work: USUAL });
-  });
-  useEffect(() => begin.current(), []);
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
 
-  const wrong = (key: MissingKey) => told && missing.includes(key);
+  // The hours shown are kept with the first thing chosen
+  const wrong = (key: MissingKey) => told && missing.includes(key) && !(key === 'hours' && work.open && work.close);
+  const unsaid = (Object.keys(SAY) as (keyof typeof SAY)[]).filter(wrong);
   const elsewhere = missing.filter((key) => STEP_OF[key] !== 4);
   const send = async () => {
     setTold(true);
@@ -50,13 +62,21 @@ export function WorkStep({ draft, missing }: StepProps) {
     }
     setBusy(true);
     try {
-      await sendForChecking(uuid);
-      platform.haptic('success');
-      navigate(`/joylar/${uuid}/yuborildi`, { replace: true });
+      const sent = await sendForChecking(uuid);
+      // Another screen was opened meanwhile: the agent stays there
+      if (!here.current) return;
+      platform.haptic(sent ? 'success' : 'warning');
+      if (sent) navigate(`/joylar/${uuid}/yuborildi`, { replace: true });
     } catch (error) {
+      if (!here.current) return;
       // It waits on the phone and goes by itself; anything else the draft says on this screen
       if (error instanceof NoAnswer) navigate(`/joylar/${uuid}/yuborildi`, { replace: true });
-      else platform.haptic('error');
+      else {
+        platform.haptic('error');
+        const now = useDrafts.getState().drafts[uuid];
+        const left = now && stuck(now);
+        if (left && left.step !== 4) navigate(`/joylar/${uuid}/${left.step}`, { replace: true });
+      }
     } finally {
       setBusy(false);
     }
@@ -68,7 +88,7 @@ export function WorkStep({ draft, missing }: StepProps) {
       draft={draft}
       step={4}
       title="Ish tartibi"
-      sub="Ko'p joyga mos qiymatlar qo'yilgan, farqini o'zgartiring."
+      sub="Restoran egasidan so'rab belgilang."
       gap="gap-4.5"
       foot={<MainButton busy={busy} onClick={() => void send()}>Tekshirishga yuborish</MainButton>}
     >
@@ -81,10 +101,11 @@ export function WorkStep({ draft, missing }: StepProps) {
         {wrong('way') && <p role="alert" className="mt-1.5 text-note font-semibold text-danger">Kamida bittasini tanlang.</p>}
       </section>
       <div>
-        {work.delivery && <ValueRow label="Yetkazish narxi" value={!work.delivery_fee ? 'Yozing' : Number(work.delivery_fee) > 0 ? sum(work.delivery_fee) : 'Bepul'} wrong={wrong('delivery')} onClick={() => setOpen('fee')} />}
+        {work.delivery && <ValueRow label="Yetkazish narxi" value={work.delivery_fee === null ? 'Yozing' : Number(work.delivery_fee) > 0 ? sum(work.delivery_fee) : 'Bepul'} wrong={wrong('delivery')} onClick={() => setOpen('fee')} />}
         <ValueRow label="Ish vaqti" value={work.open && work.close ? `${work.open} – ${work.close}` : 'Yozing'} wrong={wrong('hours')} onClick={() => setOpen('hours')} />
         <ValueRow label="Buyurtma kimga keladi?" value={staff ?? 'Tanlang'} wrong={wrong('staff') || wrong('staff_phone')} onClick={() => setOpen('staff')} />
         <ValueRow label="STIR (ixtiyoriy)" value={fields.tin || 'Yozilmagan'} wrong={wrong('tin')} onClick={() => setOpen('tin')} />
+        {unsaid.length > 0 && <div role="alert" className="mt-2 text-note font-semibold text-danger">{unsaid.map((key) => <p key={key}>{SAY[key]}</p>)}</div>}
       </div>
       {told && elsewhere.length > 0 && (
         <Sun title="Yuborishdan oldin to'ldiring">

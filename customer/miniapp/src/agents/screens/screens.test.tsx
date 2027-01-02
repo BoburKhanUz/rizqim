@@ -1,8 +1,9 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getInitData } from '../../lib/telegram';
 import { platform } from '../../platform';
-import type { Me, Place } from '../api';
+import type { Me, Place, Today } from '../api';
+import { useDrafts } from '../drafts/store';
 import { answer } from '../test/fixtures';
 import { at, fill, openApp, press } from '../test/open';
 import { placeWith, Server } from '../test/server';
@@ -14,6 +15,8 @@ const unset = (me: Me): Me => ({ ...me, texts: { min_dishes: null, pay_text: nul
 
 let server: Server;
 beforeEach(() => {
+  window.dispatchEvent(new Event('pagehide'));
+  localStorage.clear();
   server = new Server({ 'GET /today': 'agents.today', 'GET /places': 'agents.places' });
   vi.spyOn(platform, 'haptic').mockImplementation(() => {});
 });
@@ -26,7 +29,6 @@ describe('coming in', () => {
   it.each([
     ['agents.session.403.not_invited', /Ofisdan taklif havolasini so'rang/],
     ['agents.session.403.blocked', /Ofisga murojaat qiling/],
-    ['agents.session.422.launch_invalid', /botdan qayta oching/],
     ['agents.404.not_found', /Hozircha yopiq/],
   ])('%s is a sentence and a button', async (name, words) => {
     server.answers['POST /session'] = name;
@@ -35,6 +37,21 @@ describe('coming in', () => {
     server.answers['POST /session'] = 'agents.session';
     press('Qayta urinish');
     expect(await screen.findByText('Borish kerak')).toBeInTheDocument();
+  });
+
+  it('a launch that is too old is opened anew from the bot: trying again cannot help', async () => {
+    server.answers['POST /session'] = 'agents.session.422.launch_invalid';
+    openApp('/');
+    expect(await screen.findByText(/botdan qayta oching/)).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('switched off in the middle of work, says it is closed', async () => {
+    openApp('/');
+    await screen.findByText('Borish kerak');
+    for (const way of ['GET /me', 'GET /places', 'POST /session']) server.answers[way] = 'agents.404.not_found';
+    fireEvent.click(screen.getByRole('link', { name: 'Joylarim' }));
+    expect(await screen.findByText(/Hozircha yopiq/)).toBeInTheDocument();
   });
 
   it('asks for the personal consent once, and sends which text was agreed to', async () => {
@@ -75,6 +92,32 @@ describe('Bugun', () => {
     expect(await screen.findByText("Saytdan ariza, bugun bog'laning")).toBeInTheDocument();
     expect(screen.queryByText(/so'm/)).not.toBeInTheDocument();
     expect(screen.getAllByRole('navigation')[0]).toHaveTextContent('BugunJoylarimYordam');
+  });
+});
+
+describe('Bugun, after a call and after a move', () => {
+  it('goes on from "Bog\'landim"', async () => {
+    const today = answer<Today>('agents.today');
+    const lead = today.go.find(({ place }) => place.step === 'lead')!;
+    server.answers['GET /today'] = { ...today, go: [{ ...lead, place: { ...lead.place, contacted: true } }] };
+    openApp('/');
+    expect(await screen.findByText("Bog'landingiz, endi joyga boring")).toBeInTheDocument();
+    expect(screen.queryByText(/bugun bog'laning/)).not.toBeInTheDocument();
+  });
+
+  it('the first of the list knows it from the place itself', async () => {
+    const today = answer<Today>('agents.today');
+    server.answers['GET /today'] = { ...today, go: today.go.filter(({ place }) => place.step === 'lead') };
+    server.answers['GET /places/:uuid'] = placeWith('agents.place.lead', { contacted: true });
+    openApp('/');
+    expect(await screen.findByText("Bog'landingiz, endi joyga boring")).toBeInTheDocument();
+  });
+
+  it('names a place that is no longer theirs', async () => {
+    openApp('/');
+    await screen.findByText('Borish kerak');
+    act(() => useDrafts.setState({ news: { x: { what: 'gone', name: 'Choyxona Namuna' } } }));
+    expect(screen.getByText('Choyxona Namuna endi sizda emas')).toBeInTheDocument();
   });
 });
 
@@ -125,6 +168,19 @@ describe('a place', () => {
     expect(server.to('POST', '/give-up')[0].body).toEqual({ reason: 'Fikridan qaytdi' });
   });
 
+  it('the office has approved is not given up: there is no button for it', async () => {
+    open(6, placeWith('agents.place.approved'));
+    await screen.findByText('Tarix');
+    expect(screen.queryByRole('button', { name: 'Bu joydan voz kechish' })).not.toBeInTheDocument();
+  });
+
+  it('with an order that got through says just that, not how loud a phone is', async () => {
+    server.answers['GET /places/:uuid'] = answer<Place>('agents.place.approved.ready');
+    openApp(`/joylar/${uuidOf(6)}/ochish`);
+    await screen.findByText('Joyni ochamiz');
+    expect(screen.getByText('Buyurtma xodimga yetib boradi')).toBeInTheDocument();
+  });
+
   it('is opened when all four are done, once', async () => {
     const approved = answer<Place>('agents.place.approved.ready');
     server.answers['GET /places/:uuid'] = approved;
@@ -141,13 +197,19 @@ describe('a place', () => {
   });
 });
 
+it('the office is called the office in the help too', async () => {
+  openApp('/yordam');
+  expect(await screen.findByRole('button', { name: 'Ofisga yozish' })).toBeInTheDocument();
+});
+
 describe('what the office has not set is not there', () => {
   it('pay, contact and the least of dishes', async () => {
     server.answers['GET /me'] = unset(answer<Me>('agents.me'));
     openApp('/yordam');
     await screen.findByText("Ko'p so'raladi");
     expect(screen.queryByText('Haqim qachon yoziladi?')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /RIZQIM boshlig'iga/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Ofisga/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/[Mm]uddat|bizga yozing/)).not.toBeInTheDocument();
   });
 
   it('the sum starts empty and counts with the server\'s commission', async () => {

@@ -8,8 +8,8 @@ import { told, usePlace } from '../data';
 import { drop, useDrafts } from '../drafts/store';
 import { Icon, type IconName } from '../icons';
 import { useMe } from '../session';
-import { Failed, ListRow, MainButton, Part, Picture, Screen, Sheet, SmallButton, Sun, Tag, TextButton, TextField, Wrong } from '../ui';
-import { dayText, pictureOf, STEP_TONE, untilText } from '../words';
+import { Failed, Late, ListRow, MainButton, Part, Picture, Screen, Sheet, SmallButton, Sun, Tag, TextButton, TextField, Wrong } from '../ui';
+import { dayText, GONE, pictureOf, STEP_TONE, untilText } from '../words';
 
 const TILE = 'flex min-h-18 flex-1 flex-col items-center justify-center gap-1.5 rounded-button bg-soft px-2 py-2 text-center text-note leading-[1.29] font-bold';
 
@@ -42,6 +42,7 @@ export function PlacePage() {
   const { texts } = useMe();
   const { data: place, error, refetch } = usePlace(uuid);
   const local = useDrafts((drafts) => drafts.drafts[uuid]);
+  const gone = useDrafts((drafts) => drafts.news[uuid]?.what === 'gone');
   const [leaving, setLeaving] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [wrong, setWrong] = useState<string | null>(null);
@@ -66,7 +67,7 @@ export function PlacePage() {
     return (
       <Screen title="" back="/joylar">
         {error ? (
-          <Failed words={sayRefusal(error)} onRetry={() => void refetch()} />
+          <Failed words={gone ? GONE : sayRefusal(error)} onRetry={() => void refetch()} />
         ) : local?.version === null ? (
           <Failed words="Bu joy hali faqat telefonda saqlangan." onRetry={() => void refetch()} />
         ) : (
@@ -80,7 +81,6 @@ export function PlacePage() {
   }
 
   const route = mapRouteUrl(place.lat, place.lng);
-  const quits = place.editable || place.step === 'approved';
   const foot =
     place.step === 'approved' ? <MainButton to={`/joylar/${uuid}/ochish`}>Joyni ochish</MainButton>
     : place.step === 'lead' && !place.contacted ? <MainButton busy={busy === 'contacted'} onClick={() => void act('contacted')}>Bog'landim</MainButton>
@@ -103,6 +103,7 @@ export function PlacePage() {
         </div>
       )}
       {wrong && !leaving && <Wrong>{wrong}</Wrong>}
+      <Late uuid={uuid} />
       <Said place={place} minDishes={texts.min_dishes} opened={state?.opened === true} />
       <Part title="Tarix" />
       <div className="-mt-1.5">
@@ -120,7 +121,7 @@ export function PlacePage() {
           <Icon name={place.pos_wanted ? 'ok' : 'right'} size={20} className="text-fg-muted" />
         </button>
       )}
-      {quits && <div className="text-center"><TextButton onClick={() => setLeaving(true)}>Bu joydan voz kechish</TextButton></div>}
+      {place.editable && <div className="text-center"><TextButton onClick={() => setLeaving(true)}>Bu joydan voz kechish</TextButton></div>}
       {leaving && (
         <LeaveSheet
           busy={busy === 'give-up'}

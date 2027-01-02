@@ -209,8 +209,10 @@ describe('AgentsView', () => {
     const { user, callsTo } = setup({ [`GET /agent-places/${UUID}`]: withData('agent_place', { ...place, tin: null }), [`POST /agent-places/${UUID}/approve`]: () => say(answers.shift()!)() });
     const approve = await screen.findByRole('button', { name: "Qo'ng'iroq qildim, tasdiqlash" });
     expect(approve).toBeDisabled();
+    expect(approve).toHaveAccessibleDescription('Tasdiqlash uchun STIR va yuridik nomini yozing.');
     await user.type(screen.getByLabelText('STIR'), '123 456 789');
     await user.type(screen.getByLabelText('Yuridik nomi'), '"NAMUNA TAOM" MCHJ');
+    expect(screen.queryByText(/^Tasdiqlash uchun/)).not.toBeInTheDocument();
     await user.click(approve);
     expect(await screen.findByText("STIR 9 ta raqamdan iborat bo'lishi kerak.")).toBeInTheDocument();
     expect(screen.getByLabelText('STIR')).toHaveAttribute('aria-invalid', 'true');

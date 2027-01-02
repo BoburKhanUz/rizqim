@@ -45,7 +45,8 @@ The step is never stored: `AgentPlace::step()` computes it from the application'
 | `open` | customers see it | active |
 | `released` | nobody's | rejected, or `released_at` |
 
-- The agent edits a place in `draft`, `lead`, `agreed`, `returned`. Writes carry `version`: a stale one is 409 `version_changed`.
+- The agent edits a place in `draft`, `lead`, `agreed`, `returned`. Writes carry `version`: a stale one is 409 `version_changed`; the app then
+  joins both phones' menus by the dish (what was done to a dish on this phone wins).
 - `released` reasons: given up, reservation over, "not me", refused by the office.
 - `agent_place_events` is the append-only history, with the holder at that moment (what stage 2 will hang on).
 - Approve (office): one transaction makes the store through `ApplicationPipeline::convert`: **cash only**, menu, manager account (if the

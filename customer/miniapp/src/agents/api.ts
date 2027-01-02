@@ -21,6 +21,8 @@ export interface Row {
   returned_at: string | null;
   return_reason: string | null;
   updated_at: string;
+  /** An application of the site whose owner has been called. */
+  contacted?: boolean;
 }
 
 export interface Dish {
@@ -80,7 +82,6 @@ export interface Place extends Row {
   call_phone: string | null;
   pos_wanted: boolean;
   from_site: boolean;
-  contacted: boolean;
   due_on: string | null;
   events: { kind: string; label: string; at: string }[];
   created_at: string;
@@ -156,6 +157,7 @@ const WAIT_PHOTO_MS = 90_000;
 
 let token: string | null = null;
 let renew: (() => Promise<boolean>) | null = null;
+let isOff: (() => Promise<boolean>) | null = null;
 
 export const setToken = (next: string | null) => {
   token = next;
@@ -163,6 +165,11 @@ export const setToken = (next: string | null) => {
 /** Who signs in again when the token has run out (session.ts). */
 export const setRenew = (next: () => Promise<boolean>) => {
   renew = next;
+};
+
+/** Who finds out whether a 404 is of one thing or of the whole app, switched off (session.ts). */
+export const setIsOff = (next: () => Promise<boolean>) => {
+  isOff = next;
 };
 
 interface Options {
@@ -218,7 +225,12 @@ async function refusalOf(response: Response): Promise<Refusal> {
 async function answerTo(method: string, path: string, options: Options): Promise<Response> {
   let response = await send(method, path, options);
   if (response.status === 401 && !options.signingIn && renew && (await renew())) response = await send(method, path, options);
-  if (!response.ok) throw await refusalOf(response);
+  if (!response.ok) {
+    const refusal = await refusalOf(response);
+    // Switched off is no "no" to this request: it waits, as without internet
+    if (response.status === 404 && !options.signingIn && isOff && (await isOff())) throw new NoAnswer();
+    throw refusal;
+  }
   return response;
 }
 
@@ -250,5 +262,8 @@ export function sayRefusal(error: unknown): string {
   if (error instanceof Refusal) return [error.message, NEXT[error.reason]].filter(Boolean).join(' ');
   return "Nimadir xato ketdi. Qayta urinib ko'ring.";
 }
+
+/** The server itself says there is no such place of this agent's, not some proxy on the way. */
+export const isGone = (error: unknown): boolean => error instanceof Refusal && error.data.reason === 'not_found';
 
 export const isReason = (error: unknown, ...reasons: string[]): boolean => error instanceof Refusal && reasons.includes(error.reason);
