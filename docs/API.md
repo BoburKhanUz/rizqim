@@ -7957,3 +7957,37 @@ Balans: musbat — kuryer restoranga qarz, manfiy — restoran kuryerga qarz.
 - Hisobi yopilmagan kuryerni xodimlardan chiqarish 409 `courier_has_cash`; bunday do'konda bayroqni o'chirish 409 `courier_cash_outstanding`
   (`data.couriers[]`), `force: true` va `reason` bilan majburan.
 - `courier_cash.manage` standart rollarda ega va menejerda; kuryerga berib bo'lmaydi.
+
+## RIZQIM agentlari (1-bosqich)
+
+`AGENTS_ENABLED` o'chiq bo'lsa pastdagi hamma yo'l 404 `not_found`. Shakllar OpenAPI'da va `packages/api-spec/fixtures/agents/*.json`;
+rad sababi `data.reason` da. Qoidalar: [AGENTS.md](AGENTS.md).
+
+Agent ilovasi (`/api/v1/agents/...`, `session` dan boshqasi agent tokeni bilan):
+
+| Yo'l | Nima uchun |
+|---|---|
+| `POST /agents/session` | `{init_data, accept?}`: kirish; birinchi marta `needs_consent` |
+| `GET /agents/me`, `/today`, `/places` (`step`, `q`, `page`) | men, bugungi ishlar, joylarim |
+| `GET /agents/places/{uuid}`, `PUT …` | bitta joy; qoralamani saqlash (`version`) |
+| `GET /agents/similar` (`name`, `lat`, `lng`), `/geocode/reverse` | o'xshash joylar, nuqtaning manzili |
+| `POST …/{uuid}/photo`, `GET …/photo/{outside\|stand}` | surat |
+| `POST …/{uuid}/consent/send`, `…/consent` | restoran egasiga kod (`channel`), kodni kiritish (`code`, `Idempotency-Key`) |
+| `POST …/{uuid}/submit`, `…/give-up`, `…/contacted`, `…/pos-wanted` | tekshirishga yuborish (`Idempotency-Key`), voz kechish (`reason`), qo'ng'iroq qilindi, kassa so'rashdi |
+| `POST …/{uuid}/checks`, `…/test-order`, `…/open` | `staff_trained`, sinov buyurtma, ochish (oxirgi ikkisida `Idempotency-Key`) |
+| `POST /telegram/agents/webhook` | faqat Telegram (`X-Telegram-Bot-Api-Secret-Token`) |
+
+Boshqaruv markazi (`/api/v1/admin/...`; o'qish `admin.agents.view`, o'zgartirish `admin.agents.manage`):
+
+| Yo'l | Nima uchun | Qayta tasdiq |
+|---|---|---|
+| `GET /admin/agents` | agentlar, jami sonlar, hududlar | |
+| `POST /admin/agents` | taklif (`name`, `phone`, `region_id`, `district_id?`); javobda havola bir marta | ha |
+| `POST /admin/agents/{id}/invite`, `/block`, `/unblock` | yangi havola; bloklash va blokdan chiqarish (`reason`) | ha |
+| `POST /admin/agents/{id}/move-places` | joylarni ko'chirish (`to_agent_id`, `all` yoki `place_uuids`) | ha |
+| `GET /admin/agent-places` (`queue=check\|unassigned`), `/{uuid}`, `/{uuid}/photo/{kind}` | tekshirish ro'yxati, bitta joy, surat | |
+| `POST /admin/agent-places/{uuid}/approve` | tasdiqlash (`version`, `called`, `tin`, `legal_name`, `owner_is_employee?`); yana `admin.stores.manage` | ha |
+| `POST /admin/agent-places/{uuid}/return` | qaytarish (`reason`) | |
+| `POST /admin/store-applications/{uuid}/agent` | saytdan kelgan arizani agentga berish (`agent_id`) | |
+
+Yoqilganda `GET /admin/auth/me` da `agents: true`, ariza kartasida `agent` maydoni chiqadi.

@@ -27,28 +27,29 @@ Qo'llanma oddiy tilda yozilgan. Nimadan boshlash kerak:
 7. [Buyurtmalar](#buyurtmalar)
 8. [Yetkazish](#yetkazish)
 9. [Restoranlar](#restoranlar)
-10. [POS va obunalar](#pos-va-obunalar)
-11. [Moliya](#moliya)
-12. [Mijozlar va yordam](#mijozlar-va-yordam)
-13. [Marketing](#marketing)
-14. [Monitoring](#monitoring)
-15. [Integratsiyalar](#integratsiyalar)
+10. [Agentlar](#agentlar)
+11. [POS va obunalar](#pos-va-obunalar)
+12. [Moliya](#moliya)
+13. [Mijozlar va yordam](#mijozlar-va-yordam)
+14. [Marketing](#marketing)
+15. [Monitoring](#monitoring)
+16. [Integratsiyalar](#integratsiyalar)
 
 **Tizim**
 
-16. [Tizim sozlamalari](#tizim-sozlamalari)
-17. [Jamoa](#jamoa)
-18. [Rollar](#rollar)
-19. [Harakatlar jurnali](#harakatlar-jurnali)
-20. [Sessiyalarim](#sessiyalarim)
-21. [Excel eksport](#excel-eksport)
+17. [Tizim sozlamalari](#tizim-sozlamalari)
+18. [Jamoa](#jamoa)
+19. [Rollar](#rollar)
+20. [Harakatlar jurnali](#harakatlar-jurnali)
+21. [Sessiyalarim](#sessiyalarim)
+22. [Excel eksport](#excel-eksport)
 
 **Qo'llanma va ma'lumotnoma**
 
-22. [Kundalik ishlar: qadamma-qadam](#kundalik-ishlar-qadamma-qadam)
-23. [Qayta tasdiq (kod) va sabab qachon so'raladi](#qayta-tasdiq-kod-va-sabab-qachon-soraladi)
-24. [Telefon raqamlarini kim ko'radi](#telefon-raqamlarini-kim-koradi)
-25. [Xatolar va yechimlar](#xatolar-va-yechimlar)
+23. [Kundalik ishlar: qadamma-qadam](#kundalik-ishlar-qadamma-qadam)
+24. [Qayta tasdiq (kod) va sabab qachon so'raladi](#qayta-tasdiq-kod-va-sabab-qachon-soraladi)
+25. [Telefon raqamlarini kim ko'radi](#telefon-raqamlarini-kim-koradi)
+26. [Xatolar va yechimlar](#xatolar-va-yechimlar)
 
 ## Birinchi ishga tushirish
 
@@ -490,6 +491,75 @@ o'zgarsa, markaz qayta tekshirishni so'raydi.
 | "«Menyu» bosqichi uchun avval restoranni yarating" | Arizada **Restoranni yaratish**ni bosing |
 | "Qabul qiluvchilar soni o'zgardi" | Yangi sonni tekshirib, qayta yuboring |
 | Restoran egasi botga ulanmagan | "Telegram havola" bilan yangi havola yuboring |
+
+## Agentlar
+
+**Agentlar** bo'limi — yangi joylarni ulaydigan RIZQIM agentlari va ular olib kelgan joylar. Bo'lim faqat funksiya serverda
+yoqilganda ko'rinadi. Ko'rish uchun «Agentlarni ko'rish», o'zgartirish uchun «Agentlar va ular olib kelgan joylarni boshqarish»
+ruxsati kerak (standartda Superadmin va Sotuv). Yoqish: texnik jamoa ([OPERATIONS.md](../OPERATIONS.md), 59).
+
+Agent o'z telefonida, Telegramdagi alohida ilovada ishlaydi: joyni yozadi, restoran egasidan kod bilan rozilik oladi va
+tekshirishga yuboradi. **Restoran siz tasdiqlamaguningizcha yaratilmaydi**, tasdiqlaganingizdan keyin ham agent ochmaguncha
+mijozlarga ko'rinmaydi.
+
+### Agent taklif qilish
+
+1. **Agentlar → Umumiy → Agent taklif qilish**.
+2. **Ism familiya**, **Telefon**, **Viloyat**, kerak bo'lsa **Tuman** (yoki «Butun hudud») ni yozing va **Taklif yuborish** ni bosing (kod so'raydi).
+3. Agentga SMS bilan bir martalik havola boradi. Havola ekranda **faqat shu paytda** ko'rinadi. SMS ketmagan bo'lsa ekranda
+   yoziladi: havoladan nusxa olib, agentga o'zingiz yuboring.
+4. Agent havolani o'z telefonidagi Telegramda ochadi. Kirgach holati **Ishlayapti** bo'ladi. Havolani birov boshqa odamga bermasin:
+   kim birinchi ochsa, shu agent bo'ladi. Kirgani haqida ofisga Telegram xabari keladi.
+
+Havola ishlamay qolsa yoki muddati tugasa: agentni bosing → **Yangi havola yuborish** (faqat hali kirmagan agentda).
+
+### Yangi joyni tekshirish
+
+**Agentlar → Yangi joylar → Tekshirish** ro'yxatidan joyni bosing. Qadamma-qadam:
+
+1. **Rasm va xaritani** qarang: joy rostdan bormi.
+2. **Restoran egasi rozi** — qachon va qaysi yo'l bilan tasdiqlagani, «Restoran egasiga yuborilgan matn» ni ochib o'qish mumkin.
+   «Bu telefon raqam boshqa joy uchun ham rozilik bergan» chiqsa, albatta so'rang.
+3. **Agent joyda bo'lgan** — belgilangan nuqta va agent turgan joy orasidagi masofa.
+4. **Menyu to'liq** — taomlar soni va narxlari; «Taomlar va narxlar» ni ochib ko'zdan kechiring.
+5. **Takror emas** — «O'xshash joy bor» chiqsa, ro'yxatdagi restoran yoki ariza bilan solishtiring.
+6. **Buyurtmalarni kim qabul qiladi** — restoran egasining o'zimi yoki xodimmi, uning raqami.
+7. **Restoran egasiga qo'ng'iroq qiling**: shartlarni biladimi, agentga pul bermaganmi, STIR va yuridik nomi nima. To'liq raqamni
+   ko'rmasangiz, ko'rish ruxsati bor xodimdan so'rang.
+8. **STIR** (9 ta raqam) va **Yuridik nomi** ni yozing, **Qo'ng'iroq qildim, tasdiqlash** ni bosing (kod so'raydi, «Restoranlar»ni
+   o'zgartirish ruxsati ham kerak). Restoran egasining raqami boshqa restoran xodimida bo'lsa, ekran so'raydi: aynan shu odam bo'lsa belgilang.
+
+Tasdiqlagach restoran **yashirin** holda yaratiladi: menyu kiritiladi, to'lov faqat **naqd** (bank hisob raqami berilgach restoran
+egasi qolganini o'zi yoqadi), restoran egasiga Telegram havolasi SMS bilan boradi. SMS ketmasa ekranda aytiladi: restoran sahifasidagi
+**Telegram havola** bilan qayta yuboring. Keyin agent restoranga borib ishga tushiradi.
+
+Ofis ishlayotgan paytda agent joyni o'zgartira olmaydi. Boshqa qurilmada o'zgartirilgan bo'lsa, tasdiqlash o'tmaydi: sahifani
+qayta oching va qaytadan qarang.
+
+### Qaytarish va rad etish
+
+- Nimadir noto'g'ri bo'lsa: **Agentga qaytarish** va sababni aniq yozing. Agent o'qiydi, to'g'rilab qayta yuboradi. Joy ofisda
+  turgan kunlar agentning band qilish muddatidan hisoblanmaydi.
+- Bu joyni umuman ulamaslik kerak bo'lsa: **Arizasini ochish → Rad etish**. Joy agentdan olinadi.
+
+### Agentni bloklash
+
+Agentni bosing → **Bloklash** (sabab va kod). U ilovadan darhol chiqariladi. Qaytarish: **Blokdan chiqarish** — yangi havola
+boradi, agent shu havola bilan qayta kiradi. Telefoni yo'qolsa ham shunday qiling.
+
+### Joylarni ko'chirish
+
+- Agentning hamma ochilmagan joylari: agent kartasida **Joylarini ko'chirish → Qaysi agentga → O'tkazish**.
+- Bloklangan agentning bitta joyi: **Yangi joylar → Agentsiz qolgan** → joy → **Boshqa agentga berish**.
+
+Faqat ilovaga kirgan, bloklanmagan agentga berish mumkin. Ochilgan restoranlar ko'chirilmaydi.
+
+### Saytdan kelgan arizani agentga berish
+
+**Restoranlar → Ulash jarayoni** → ariza kartasi → «Agent» qatorida **Agentga berish** → agentni tanlang. Ariza agentning «Bugun»
+sahifasida ko'rinadi, u restoran egasi bilan bog'lanib ulaydi. Restoran yaratilgan yoki yopilgan arizani berib bo'lmaydi.
+
+Agent «kassa kerak» deb belgilasa yoki restoran egasi kod ostidagi «Bu men emasman» tugmasini bossa, **Vazifalar** da vazifa paydo bo'ladi.
 
 ## POS va obunalar
 
@@ -1206,6 +1276,10 @@ Kod bir marta ishlaydi: hozirgina ishlatilgan kodni qayta kiritsangiz, "keyingi 
 | Yetkazish | kuryerni bloklash | ha | ha | faqat Superadmin |
 | Yetkazish | to'lov ro'yxati: tuzish, tasdiqlash, to'landi | ha | yo'q | tasdiqlovchi boshqa xodim |
 | Yetkazish | to'lov ro'yxatini rad etish | ha | ha | |
+| Agentlar | taklif, yangi havola, joylarni ko'chirish | ha | yo'q | |
+| Agentlar | bloklash, blokdan chiqarish | ha | ha | |
+| Agentlar | yangi joyni tasdiqlash | ha | yo'q | STIR va yuridik nomi |
+| Agentlar | qaytarish / arizani agentga berish | yo'q | qaytarishda | |
 | Restoranlar | to'xtatish, faollashtirish, kredit limiti, ko'rsatish, Telegram havola, restoran egasiga yozish | ha | ha | |
 | Restoranlar | restoran yaratish, arizani rad etish, "Faol" bosqichi, ommaviy e'lon | ha | ha | |
 | Restoranlar | izoh, vazifa, bosqichni ko'chirish, ro'yxat, ariza qo'shish | yo'q | yo'q | |

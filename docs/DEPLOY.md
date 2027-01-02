@@ -53,6 +53,21 @@ Hammasining ma'nosi va standarti: [backend/README.md](../backend/README.md), [cu
 
 **Ildizdagi `.env`** (compose o'qiydi): `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` (postgres ham, backend ham shundan oladi va `backend/.env` dagilarni bekor qiladi; M4 rollari ajratilsa `POSTGRES_USER`, `POSTGRES_PASSWORD`, `DB_OWNER_USERNAME`, `DB_OWNER_PASSWORD` ham shu yerda), `REDIS_PASSWORD` (`$` belgisiz), `BACKEND_PORT` (8000), `BACKEND_BIND` (standart `127.0.0.1`: backend portiga faqat shu serverdagi tashqi proksi ulanadi), `FRONTEND_PORT` (8080), hamkor veb-panel uchun `PARTNER_WEB_PORT` (3000), `PARTNER_WEB_BIND` (standart `127.0.0.1`), `PARTNER_PUBLIC_API_BASE_URL` va `PARTNER_SESSION_COOKIE_SECURE` (4-bo'lim), `VITE_BOT_USERNAME`, `VITE_API_URL`, `VITE_MAP_TILE_URL`, `VITE_MAP_ATTRIBUTION`, `VITE_PARTNER_WEB_URL` (Mini App xodim ekranlaridagi "Hamkor panelida o'zgartirish" havolasi — hamkor paneli manzili, `https://panel.<domen>`; bo'sh = havolasiz; build vaqtida, o'zgartirgach `docker compose up -d --build frontend`), real-time uchun `BROADCAST_CONNECTION` (standart `null`; kalitlar bilan `reverb`), `REVERB_APP_ID`, `REVERB_APP_KEY`, `REVERB_APP_SECRET`, `REVERB_ALLOWED_ORIGINS` va `VITE_REVERB_*` (9-bo'lim; bular `backend/.env` dagilarni bekor qiladi). Ildizdagi `.env.example` ning pastki qismidagi `APP_ENV`, `CACHE_STORE`, `SUPERADMIN_*` kabi qatorlar faqat eslatma: konteyner ularni `backend/.env` dan o'qiydi, ildizdagi `.env` dan emas.
 
+**RIZQIM agentlari** (ixtiyoriy, sukut bo'yicha o'chiq; [AGENTS.md](AGENTS.md), [OPERATIONS.md](OPERATIONS.md) 59). Kalitlarni RIZQIM egasi
+serverdagi faylga o'zi yozadi:
+
+| Fayl | O'zgaruvchi | Qiymat |
+|---|---|---|
+| `backend/.env` | `AGENT_TELEGRAM_BOT_TOKEN` | agentlar botining tokeni (BotFather), mijozlar botinikidan boshqa |
+| `backend/.env` | `AGENT_TELEGRAM_BOT_USERNAME` | botning nomi, `@` siz |
+| `backend/.env` | `AGENT_TELEGRAM_WEBHOOK_SECRET` | `openssl rand -hex 32` |
+| `backend/.env` | `AGENTS_CONSENT_VERSION` (ixtiyoriy, standart `1`) | agentning o'z ma'lumotlariga rozilik matni o'zgarsa oshiriladi |
+| ildiz `.env` | `AGENTS_ENABLED` | `1` = yoqiq; bo'sh yoki `0` = o'chiq |
+
+Tartib: 1) BotFather (OPERATIONS.md 59.1); 2) `backend/.env` dagi uchta kalit; 3) ildiz `.env` da `AGENTS_ENABLED=1`;
+4) `docker compose up -d --build` (migratsiyalar va webhook o'zi); 5) rollar ajratilgan bo'lsa `docker compose run --rm db-roles`.
+Ilova `TELEGRAM_WEBAPP_URL` manzilida `/agents/` da ochiladi; alohida domen yoki sertifikat kerak emas.
+
 **Zaxira va ishonchlilik sozlamalari (M3).** Hammasi ixtiyoriy: bo'sh qiymat = funksiya o'chiq, ilova avvalgidek ishlaydi. Ma'nosi va tartibi: [OPERATIONS.md](OPERATIONS.md), 17–21-bo'limlar.
 
 | Qayerda | O'zgaruvchi | Standart | Ma'nosi |
