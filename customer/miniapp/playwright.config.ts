@@ -1,4 +1,6 @@
-import { defineConfig } from '@playwright/test'
+import { defineConfig, type PlaywrightTestConfig } from '@playwright/test'
+
+type WebServer = Extract<NonNullable<PlaywrightTestConfig['webServer']>, { url?: string }>
 
 const PORT = Number(process.env.E2E_PORT) || 4173
 // Wave M2: e2e/conditional.spec.ts serves the fake API over real HTTP here (the preview server proxies /api to it), so
@@ -8,6 +10,9 @@ const BASE_URL = `http://127.0.0.1:${PORT}`
 // The installed app's build (vite build --mode app) is served next to the Telegram build, for the `app` project
 export const E2E_APP_PORT = Number(process.env.E2E_APP_PORT) || PORT + 2000
 const APP_URL = `http://127.0.0.1:${E2E_APP_PORT}`
+// ...and RIZQIM Agents (vite build --mode agents), for the `agents` project
+const AGENTS_PORT = Number(process.env.E2E_AGENTS_PORT) || PORT + 3000
+const AGENTS_URL = `http://127.0.0.1:${AGENTS_PORT}`
 // The API's origin in the app's test build. Nothing listens there: every call is answered inside the page
 export const E2E_APP_API_ORIGIN = 'http://api.app.test'
 // Specs of the Mini App that run in the installed app too
@@ -22,10 +27,11 @@ const isCI = Boolean(process.env.CI)
 // Browser end-to-end tests of the Mini App against the production build, with the whole API mocked in the browser
 // (e2e/fixtures.ts): no backend, database or Telegram is needed.
 //
-// Two projects, one source (src/platform):
-//   chromium  the Telegram build, opened inside a (fake) Telegram launch: every spec in e2e/ but e2e/app/
+// Three projects, one source (src/platform):
+//   chromium  the Telegram build, opened inside a (fake) Telegram launch: every spec in e2e/ but e2e/app/ and e2e/agents/
 //   app       the installed app's build, opened in a plain browser with a fake native bridge (e2e/app/fakeNative.ts):
 //             e2e/app/ and the shop's specs, which hold in both (SHARED; e2e/fixtures.ts opens the build it runs in)
+//   agents    RIZQIM Agents' build at /agents/ (e2e/agents/). `--project agents` still builds the others: E2E_ONLY=agents does not
 //
 // CI installs Playwright's own Chromium (`npx playwright install --with-deps chromium`). Where only another Chromium
 // build is around, point PW_CHROMIUM_PATH at its binary (e.g. /opt/pw-browsers/chromium-1194/chrome-linux/chrome).
@@ -52,10 +58,11 @@ export default defineConfig({
     },
   },
   projects: [
-    { name: 'chromium', testIgnore: 'app/**', use: { browserName: 'chromium' } },
+    { name: 'chromium', testIgnore: ['app/**', 'agents/**'], use: { browserName: 'chromium' } },
     { name: 'app', testMatch: ['app/**/*.spec.ts', ...SHARED], use: { browserName: 'chromium', baseURL: APP_URL } },
+    { name: 'agents', testMatch: 'agents/**/*.spec.ts', use: { browserName: 'chromium', baseURL: AGENTS_URL } },
   ],
-  webServer: [
+  webServer: ([
     {
       command: `npm run build && npm run preview -- --host 127.0.0.1 --port ${PORT} --strictPort`,
       url: BASE_URL,
@@ -94,5 +101,12 @@ export default defineConfig({
         VITE_FAKE_NATIVE: 'true',
       },
     },
-  ],
+    {
+      command: `npx vite build --mode agents && npx vite preview --mode agents --host 127.0.0.1 --port ${AGENTS_PORT} --strictPort`,
+      url: `${AGENTS_URL}/agents/`,
+      reuseExistingServer: false,
+      timeout: 240_000,
+      env: { VITE_API_URL: '/api/v1' },
+    },
+  ] as WebServer[]).filter(({ url }) => process.env.E2E_ONLY !== 'agents' || url === `${AGENTS_URL}/agents/`),
 })

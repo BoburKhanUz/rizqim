@@ -8,7 +8,7 @@ import { edit, keep, notes } from '../drafts/store';
 import { useMe } from '../session';
 import { Chip, Label, MainButton, Sheet, SmallButton, TextButton, TextField } from '../ui';
 import { number, sum, sumDigits } from '../words';
-import { StepScreen, type StepProps } from './Wizard';
+import { StepScreen, type StepProps } from './StepScreen';
 
 // The server takes no more
 const MENU_MAX = 300;
@@ -63,7 +63,7 @@ export function MenuStep({ draft }: StepProps) {
       {menu.length > 0 && (
         <div>
           {bad.map((it) => (
-            <div key={it.key} className="my-1.5 flex min-h-13 items-center gap-3 rounded-field bg-sun py-2 pr-2.5 pl-3.5 text-on-sun">
+            <div key={it.key} className="my-1.5 flex min-h-17 items-center gap-3 rounded-button bg-sun py-2.5 pr-2.5 pl-3.5 text-on-sun">
               <span className="min-w-0 flex-1 text-item leading-5.25 font-bold break-words">
                 {it.name}
                 <span className="block text-note font-semibold">{it.price === null ? 'Narxi yozilmagan' : 'Turi tanlanmagan'}</span>

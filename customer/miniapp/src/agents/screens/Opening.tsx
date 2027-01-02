@@ -1,5 +1,5 @@
 import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useParams } from 'react-router-dom';
 import { cx, Skeleton, Spinner } from '@rizqim/ui';
 import { useSecondsUntil } from '../../features/signin/useSecondsUntil';
 import { newIdempotencyKey } from '../../lib/idempotency';
@@ -39,19 +39,19 @@ function Check({ done, title, note, side, onClick }: { done: boolean; title: str
 /** The place stands at the agent's side: the four things, then it is opened to the customers. */
 export function Opening() {
   const { uuid = '' } = useParams();
-  const navigate = useNavigate();
   const online = useNet((state) => state.online);
   const { texts } = useMe();
   const { data: place, error, refetch } = usePlace(uuid, (it) => (it?.checks?.test_order.state === 'waiting' ? ASK_MS : it?.step === 'approved' && !it.checks?.alarm.done ? 4 * ASK_MS : false));
   const stand = usePhoto(uuid, 'stand');
   const [busy, setBusy] = useState<'trained' | 'test' | 'open' | 'stand' | null>(null);
   const [wrong, setWrong] = useState<string | null>(null);
+  const [opened, setOpened] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const openKey = useRef(newIdempotencyKey());
   const checks = place?.checks;
   const left = useSecondsUntil(checks?.test_order.expires_at ? Date.parse(checks.test_order.expires_at) : 0);
 
-  if (place && place.step !== 'approved') return <Navigate to={`/joylar/${uuid}`} replace />;
+  if (place && place.step !== 'approved') return <Navigate to={`/joylar/${uuid}`} replace state={{ opened }} />;
   if (!place || !checks) {
     return (
       <Screen title="" back="/">
@@ -84,9 +84,10 @@ export function Opening() {
     });
   const openPlace = () =>
     act('open', async () => {
-      told(await call<Place>('POST', `/places/${uuid}/open`, { key: openKey.current }));
+      const now = await call<Place>('POST', `/places/${uuid}/open`, { key: openKey.current });
+      setOpened(true);
+      told(now);
       platform.haptic('success');
-      navigate(`/joylar/${uuid}`, { replace: true, state: { opened: true } });
     });
   const onFile = async ({ target }: ChangeEvent<HTMLInputElement>) => {
     const taken = target.files?.[0];
@@ -127,7 +128,7 @@ export function Opening() {
       {wrong && <Wrong>{wrong}</Wrong>}
       <ul className="flex flex-col gap-3">
         <Check done={checks.staff_trained.done} title="Xodim qabul qilishni o'rgandi" note={checks.staff_trained.done ? (checks.alarm.staff_name ?? 'Belgilandi') : "Buyurtmani qabul qilib ko'rsating, keyin belgilang"} onClick={() => void trained()} side={busy === 'trained' && <Spinner className="size-5" />} />
-        <Check done={checks.alarm.done} title="Buyurtma ovozi yoqilgan" note={checks.alarm.done ? 'Telefon ovozi baland turibdi' : 'Xodim telefonida: Hamkor ilovasi → Signalni sinash'} />
+        <Check done={checks.alarm.done} title="Buyurtma ovozi yoqilgan" note={checks.alarm.done ? 'Telefon ovozi baland turibdi' : 'Xodim telefonida: Hamkor ilovasida "Signalni sinash"ni bosing'} />
         <Check
           done={standDone}
           title="QR stend qo'yildi"

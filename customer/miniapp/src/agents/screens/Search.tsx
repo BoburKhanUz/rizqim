@@ -76,7 +76,7 @@ export function Search() {
                 title={place.name}
                 note={
                   <>
-                    {place.badge === 'ulangan' ? "RIZQIM'da ishlayapti" : place.until ? `Boshqa agentda, ${dayText(place.until)}gacha band` : 'Boshqa agentda'}
+                    {place.badge === 'ulangan' ? "RIZQIM'da ishlayapti" : place.until ? `${dayText(place.until)}gacha boshqa agentda` : 'Boshqa agentda'}
                     {place.address && <span className="block truncate">{place.address}</span>}
                   </>
                 }

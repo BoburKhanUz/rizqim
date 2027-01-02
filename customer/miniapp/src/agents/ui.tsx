@@ -127,17 +127,19 @@ export function Screen({ title, sub, side, back, foot, gap = 'gap-3', offline, c
     else back?.();
   };
   useBack(inner ? goBack : undefined);
-  useEffect(() => window.scrollTo(0, 0), []);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
 
   return (
     <div className="pt-inset px-inset">
       <div className="pb-dock mx-auto min-h-dvh max-w-md">
         {inner ? (
-          <header className="flex min-h-15 items-center gap-1 pr-4 pl-1.5">
+          <header className="flex min-h-15 items-center gap-1 py-1.5 pr-4 pl-1.5">
             <button type="button" aria-label="Orqaga" onClick={goBack} className="grid size-11.5 shrink-0 place-items-center">
               <Icon name="back" size={24} width={2.4} />
             </button>
-            <h1 className="min-w-0 flex-1 text-main font-extrabold break-words">{title}</h1>
+            <h1 className="line-clamp-2 min-w-0 flex-1 text-main font-extrabold break-words">{title}</h1>
             {side}
           </header>
         ) : (
@@ -199,7 +201,7 @@ export function ListRow({ picture, title, note, side, to, last }: RowProps) {
       {picture && <Picture src={picture} />}
       <span className="min-w-0 flex-1">
         <b className="block text-item font-bold break-words">{title}</b>
-        {note && <span className="line-clamp-2 text-note leading-4.75 text-fg-muted">{note}</span>}
+        {note && <span className={cx('text-note leading-4.75 text-fg-muted', typeof note === 'string' ? 'line-clamp-2' : 'block')}>{note}</span>}
       </span>
       {side}
     </>

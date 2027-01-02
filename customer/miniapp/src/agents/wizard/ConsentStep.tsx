@@ -13,7 +13,7 @@ import { Icon } from '../icons';
 import { useNet } from '../net';
 import { MainButton, Sheet, SmallButton, TextButton, TextField } from '../ui';
 import { nationalDigits, phoneText } from '../words';
-import { StepScreen, type StepProps } from './Wizard';
+import { StepScreen, type StepProps } from './StepScreen';
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 // One code pressed twice, or sent again after a lost answer, is one try
@@ -163,8 +163,8 @@ export function ConsentStep({ draft }: StepProps) {
 }
 
 const PhoneCard = ({ phone, onChange }: { phone: string; onChange: () => void }) => (
-  <div className="flex items-center gap-3 rounded-field bg-soft px-3.5 py-3">
-    <span className="min-w-0 flex-1 text-press font-extrabold">{phoneText(phone)}</span>
+  <div className="flex flex-wrap items-center gap-x-3 rounded-field bg-soft px-3.5 py-3">
+    <span className="flex-1 whitespace-nowrap text-press font-extrabold">{phoneText(phone)}</span>
     <TextButton onClick={onChange}>O'zgartirish</TextButton>
   </div>
 );

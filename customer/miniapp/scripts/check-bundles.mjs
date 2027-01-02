@@ -4,8 +4,10 @@
 //   installed app (dist-app): no Telegram SDK, no telegram-web-app.js, no staff screens (neither their chunks nor their
 //                         code inside another chunk), no fake native side, a Content-Security-Policy that names the
 //                         API over https, and no more JavaScript at start than the Telegram build
+//   RIZQIM Agents (dist-agents, served at /agents/): none of the customers' checkout or session and no staff screens, its
+//                         own limit of JavaScript at start; and the customers' builds hold nothing of it
 //
-//   npm run build && npm run build:app && node scripts/check-bundles.mjs [dist] [dist-app]
+//   npm run build && npm run build:app && npm run build:agents && node scripts/check-bundles.mjs [dist] [dist-app] [dist-agents]
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -13,13 +15,14 @@ import { fileURLToPath } from 'node:url'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const telegramDir = resolve(process.argv[2] ?? join(root, 'dist'))
 const appDir = resolve(process.argv[3] ?? join(root, 'dist-app'))
+const agentsDir = resolve(process.argv[4] ?? join(root, 'dist-agents'))
 
 const failures = []
 const fail = (message) => failures.push(message)
 
-for (const [name, dir] of [['Telegram', telegramDir], ['app', appDir]]) {
-  if (!existsSync(join(dir, 'index.html'))) {
-    console.error(`${name} build not found in ${dir}: build it first (npm run build / npm run build:app)`)
+for (const [name, dir, page] of [['Telegram', telegramDir, 'index.html'], ['app', appDir, 'index.html'], ['agents', agentsDir, 'agents.html']]) {
+  if (!existsSync(join(dir, page))) {
+    console.error(`${name} build not found in ${dir}: build it first (npm run build / build:app / build:agents)`)
     process.exit(2)
   }
 }
@@ -31,6 +34,7 @@ const scripts = (dir) =>
 
 const telegram = { html: readFileSync(join(telegramDir, 'index.html'), 'utf8'), scripts: scripts(telegramDir) }
 const app = { html: readFileSync(join(appDir, 'index.html'), 'utf8'), scripts: scripts(appDir) }
+const agents = { html: readFileSync(join(agentsDir, 'agents.html'), 'utf8'), scripts: scripts(agentsDir) }
 
 const holding = (build, pattern) => build.scripts.filter((file) => pattern.test(file.text)).map((file) => file.name)
 
@@ -95,6 +99,8 @@ for (const page of staffPages) {
   for (const mark of marks) {
     const files = app.scripts.filter((file) => file.text.includes(mark)).map((file) => file.name)
     if (files.length > 0) fail(`app build: code of the staff screen ${page} found in ${files.join(', ')} ("${mark.slice(0, 40)}")`)
+    const inAgents = agents.scripts.filter((file) => file.text.includes(mark)).map((file) => file.name)
+    if (inAgents.length > 0) fail(`agents' build: code of the staff screen ${page} found in ${inAgents.join(', ')} ("${mark.slice(0, 40)}")`)
   }
 }
 
@@ -126,7 +132,7 @@ if (!policy) {
 // --- The app starts with no more JavaScript than the Telegram build ------------------------------------------------
 // At start: the entry script and what index.html preloads with it
 function initialBytes(dir, html) {
-  const files = [...html.matchAll(/<(?:script|link)\b[^>]*\b(?:src|href)="\/(assets\/[^"]+\.js)"/g)].map((match) => match[1])
+  const files = [...html.matchAll(/<(?:script|link)\b[^>]*\b(?:src|href)="\/(?:agents\/)?(assets\/[^"]+\.js)"/g)].map((match) => match[1])
   return [...new Set(files)].reduce((sum, file) => sum + statSync(join(dir, file)).size, 0)
 }
 const telegramBytes = initialBytes(telegramDir, telegram.html)
@@ -134,9 +140,38 @@ const appBytes = initialBytes(appDir, app.html)
 if (appBytes === 0 || telegramBytes === 0) fail('could not measure the initial JavaScript (no entry script in index.html?)')
 if (appBytes > telegramBytes) fail(`app build: ${appBytes} bytes of JavaScript at start, more than the Telegram build's ${telegramBytes}`)
 
+// --- RIZQIM Agents and the customers' app hold nothing of each other ------------------------------------------------
+for (const [what, pattern] of [
+  ['the cart', /cart-storage/],
+  ['the customers\' session', /auth-storage/],
+  ['the checkout', /Buyurtma berish/],
+]) {
+  const files = holding(agents, pattern)
+  if (files.length > 0) fail(`agents' build: ${what} found in ${files.join(', ')}`)
+  if (holding(telegram, pattern).length === 0) fail(`check out of date: "${what}" is not in the Telegram build either`)
+}
+for (const [what, pattern] of [
+  ['the agents\' drafts', /rizqim-agents:/],
+  ['the agents\' screens', /Yangi joy qo'shish/],
+]) {
+  for (const [name, build] of [['Telegram', telegram], ['app', app]]) {
+    const files = holding(build, pattern)
+    if (files.length > 0) fail(`${name} build: ${what} found in ${files.join(', ')}`)
+  }
+  if (holding(agents, pattern).length === 0) fail(`check out of date: "${what}" is not in the agents' build either`)
+}
+if (/<script\b(?![^>]*\bsrc=)/.test(agents.html) || /<script\b[^>]*\bsrc="(?!\/agents\/)/.test(agents.html)) {
+  fail("agents' build: a script in agents.html that the Content-Security-Policy of docker/nginx.conf forbids")
+}
+// Opened outdoors on a weak connection: the map and its library come later, by themselves
+const AGENTS_LIMIT = 460_000
+const agentsBytes = initialBytes(agentsDir, agents.html)
+if (agentsBytes === 0) fail("could not measure the agents' JavaScript at start")
+if (agentsBytes > AGENTS_LIMIT) fail(`agents' build: ${agentsBytes} bytes of JavaScript at start, more than its limit of ${AGENTS_LIMIT}`)
+
 if (failures.length > 0) {
   console.error(`Bundle check: ${failures.length} failure(s)\n`)
   for (const failure of failures) console.error(`  ${failure}`)
   process.exit(1)
 }
-console.log(`Bundle check: ok. JavaScript at start: Telegram ${telegramBytes} bytes, app ${appBytes} bytes; ${staffPages.length} staff screens only in the Telegram build.`)
+console.log(`Bundle check: ok. JavaScript at start: Telegram ${telegramBytes} bytes, app ${appBytes} bytes, agents ${agentsBytes} bytes; ${staffPages.length} staff screens only in the Telegram build.`)

@@ -53,18 +53,18 @@ export function Sent() {
       foot={
         <>
           <MainButton icon="plus" to="/yangi">Yana joy qo'shish</MainButton>
-          <div className="mt-1 -mb-3 flex justify-center"><Link to="/" replace className="grid min-h-12.5 place-items-center px-4 text-item font-bold">Bugunga qaytish</Link></div>
+          <div className="mt-1 flex justify-center"><Link to="/" replace className="grid min-h-12.5 place-items-center px-4 text-item font-bold">Bugunga qaytish</Link></div>
         </>
       }
     >
       <div className="flex flex-col items-center px-2 text-center">
-        <img src={storefront} alt="" className="h-41.5 w-59" />
+        <img src={storefront} alt="" className="-mt-2 h-41.5 w-59" />
         <h2 role="status" className="mt-5.5 text-[26px] leading-8 font-extrabold break-words">{waits ? `${name} saqlandi` : `${name} yuborildi`}</h2>
         <p className="mt-1.5 text-item text-fg-muted">{waits ? 'Internet kelganda yuboriladi.' : 'Javob shu yerga va Telegramga keladi.'}</p>
       </div>
       <ol className="px-3 pt-4">
         <Mark state="done" title="Ma'lumot kiritildi" note="Rozilik, menyu, ish vaqti" />
-        <Mark state={waits ? 'later' : 'now'} title="RIZQIM tekshiradi" note="Restoran egasiga qo'ng'iroq qiladi" />
+        <Mark state={waits ? 'later' : 'now'} title={waits ? 'RIZQIM tekshiradi' : 'RIZQIM tekshiryapti'} note="Restoran egasiga qo'ng'iroq qiladi" />
         <Mark state="later" title="Joyga borib ochasiz" note="Xodimni o'rgatasiz, sinov buyurtma qilasiz" last={!texts.pay_text} />
         {texts.pay_text && <Mark state="later" title="Haqingiz yoziladi" note={texts.pay_text} last />}
       </ol>

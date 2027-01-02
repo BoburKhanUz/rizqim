@@ -8,7 +8,7 @@ import { isPhone, STEP_OF, type MissingKey } from '../drafts/draft';
 import { edit, sendForChecking } from '../drafts/store';
 import { Chip, Label, MainButton, Sheet, Sun, TextButton, TextField, ValueRow } from '../ui';
 import { MISSING, nationalDigits, number, sum, sumDigits } from '../words';
-import { StepScreen, type StepProps } from './Wizard';
+import { StepScreen, type StepProps } from './StepScreen';
 
 // What holds for most places; the agent changes what differs
 const USUAL: Work = { delivery: true, pickup: true, delivery_fee: '10000', open: '09:00', close: '22:00', staff: null };

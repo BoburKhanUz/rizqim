@@ -11,18 +11,21 @@ import { number, percent, sum } from '../words';
 const NIGHT = 'rounded-photo border border-night-line bg-night text-on-night';
 
 const Big = ({ to, icon, title, note, look }: { to: string; icon: IconName; title: string; note: string; look: string }) => (
-  <Link to={to} className={cx('flex min-h-39 flex-1 flex-col rounded-photo p-4', look)}>
+  <Link to={to} className={cx('flex min-h-37 flex-1 flex-col rounded-photo p-4', look)}>
     <Icon name={icon} size={26} />
-    <b className="mt-auto pt-5 text-press leading-5.5 font-extrabold">{title}</b>
+    <b className="mt-auto pt-2 text-press leading-5.5 font-extrabold">{title}</b>
     <span className="mt-1 text-note leading-4.75">{note}</span>
   </Link>
 );
 
-/** A question; its answer opens under it. */
-const Question = ({ title, children, last }: { title: string; children: ReactNode; last?: boolean }) => (
+/** A question with its answer in a few words; the whole of it opens under it. */
+const Question = ({ title, note, children, last }: { title: string; note: string; children: ReactNode; last?: boolean }) => (
   <details className={cx('group', !last && 'border-b border-line')}>
-    <summary className="flex min-h-13.5 cursor-pointer list-none items-center gap-3 py-2.5 [&::-webkit-details-marker]:hidden">
-      <b className="min-w-0 flex-1 text-item font-bold">{title}</b>
+    <summary className="flex cursor-pointer list-none items-center gap-3 py-3 [&::-webkit-details-marker]:hidden">
+      <span className="min-w-0 flex-1">
+        <b className="block text-item font-bold">{title}</b>
+        <span className="block text-note leading-4.75 text-fg-muted">{note}</span>
+      </span>
       <Icon name="right" size={20} className="text-fg-muted transition-transform group-open:rotate-90" />
     </summary>
     <p className="pr-8 pb-3.5 text-lead text-fg-muted">{children}</p>
@@ -42,9 +45,9 @@ export function Help() {
   const url = contactUrl(texts.office_contact);
   const phone = texts.office_contact?.replace(/[^\d+]/g, '');
   const foot = url ? (
-    <MainButton icon="message" onClick={() => platform.openExternal(url)}>RIZQIM ofisiga yozish</MainButton>
+    <MainButton icon="message" onClick={() => platform.openExternal(url)}>RIZQIM boshlig'iga yozish</MainButton>
   ) : phone && /^\+?\d{9,}$/.test(phone) ? (
-    <MainButton icon="phone" href={`tel:${phone}`}>RIZQIM ofisiga qo'ng'iroq</MainButton>
+    <MainButton icon="phone" href={`tel:${phone}`}>RIZQIM boshlig'iga qo'ng'iroq</MainButton>
   ) : undefined;
   return (
     <Screen title="Yordam" foot={foot}>
@@ -54,11 +57,11 @@ export function Help() {
       </div>
       <Part title="Ko'p so'raladi" />
       <div className="-mt-1.5">
-        {texts.pay_text && <Question title="Haqim qachon yoziladi?">{texts.pay_text}</Question>}
-        <Question title="Joy boshqa agentda ekan">Bitta joyni bitta agent ulaydi. Muddatida ulanmasa, joy bo'shaydi va uni siz ulashingiz mumkin bo'ladi.</Question>
-        <Question title="Restoran egasiga kod bormadi">Raqamni tekshiring, keyin "SMS yuborish"ni bosing. Baribir kelmasa, ofisga yozing.</Question>
-        <Question title="Restoran egasi pul berdi">Olmang. RIZQIM ulash uchun pul olmaydi. Darhol ofisga yozing.</Question>
-        <Question title="Internet yo'q bo'lsa-chi?" last>Yozavering: hammasi telefonda saqlanadi va internet kelganda o'zi yuboriladi.</Question>
+        {texts.pay_text && <Question title="Haqim qachon yoziladi?" note="Ofis yozgan tartib">{texts.pay_text}</Question>}
+        <Question title="Joy boshqa agentda ekan" note="Muddatida ulanmasa, bo'shaydi">Bitta joyni bitta agent ulaydi. Muddatida ulanmasa, joy bo'shaydi va uni siz ulashingiz mumkin bo'ladi.</Question>
+        <Question title="Restoran egasiga kod bormadi" note="SMS orqali qayta yuboring">Raqamni tekshiring, keyin "SMS yuborish"ni bosing. Baribir kelmasa, bizga yozing.</Question>
+        <Question title="Restoran egasi pul berdi" note="Olmang, darhol bizga yozing">RIZQIM ulash uchun restorandan pul olmaydi. Pulni qaytaring va shu kuniyoq bizga yozing.</Question>
+        <Question title="Internet yo'q bo'lsa-chi?" note="Yozavering, o'zi yuboriladi" last>Yozganlaringiz telefonda saqlanadi va internet kelganda o'zi yuboriladi. Faqat kod olish, sinov buyurtma va joyni ochish uchun internet kerak.</Question>
       </div>
     </Screen>
   );
@@ -67,7 +70,7 @@ export function Help() {
 const Answer = ({ to, children }: { to: string; children: ReactNode }) => (
   <section className="rounded-button bg-soft p-3.5">
     <h3 className="text-item font-extrabold">{to}</h3>
-    <p className="mt-0.5 text-lead text-fg-muted">{children}</p>
+    <p className="mt-1 text-lead text-fg/80">{children}</p>
   </section>
 );
 
@@ -98,14 +101,12 @@ const CHECK_MAX = 2_000_000;
 
 function Counter({ label, value, words, step, max, onChange }: { label: string; value: number; words: string; step: number; max: number; onChange: (value: number) => void }) {
   return (
-    <section role="group" aria-label={label} className="flex items-center gap-3 rounded-button bg-soft p-3.5">
-      <div className="min-w-0 flex-1">
-        <p className="text-note text-fg-muted">{label}</p>
-        <p role="status" className="text-heading font-extrabold">{words}</p>
-      </div>
-      <div className="flex gap-2 [&_button]:bg-page">
+    <section role="group" aria-label={label} className="rounded-button bg-soft p-3.5 text-center">
+      <p className="text-note text-fg-muted">{label}</p>
+      <div className="mt-1.5 flex items-center gap-3 [&>button]:size-14 [&>button]:shrink-0 [&>button]:bg-ink [&>button]:text-on-ink [&>button]:disabled:opacity-40 [&_svg]:stroke-[2.6]">
         <IconButton icon="minus" label={`${label}: kamaytirish`} disabled={value <= 0} onClick={() => onChange(Math.max(0, value - step))} />
-        <IconButton icon="plus" label={`${label}: ko'paytirish`} onClick={() => onChange(Math.min(max, value + step))} />
+        <p role="status" className="min-w-0 flex-1 text-[26px] leading-8 font-extrabold break-words">{words}</p>
+        <IconButton icon="plus" label={`${label}: ko'paytirish`} disabled={value >= max} onClick={() => onChange(Math.min(max, value + step))} />
       </div>
     </section>
   );
@@ -123,7 +124,7 @@ export function Sum() {
   const fee = Math.round((all * Number(commission.own_delivery)) / 100);
   return (
     <Screen title="Hisoblab ko'ramiz" back="/yordam" foot={<MainButton to="/yangi">Restoranni ulash</MainButton>}>
-      <Counter label="Kuniga nechta buyurtma" value={typed.orders} words={`${number(typed.orders)} ta`} step={1} max={PER_DAY_MAX} onChange={(orders) => change({ ...typed, orders })} />
+      <Counter label="Kuniga nechta buyurtma" value={typed.orders} words={number(typed.orders)} step={1} max={PER_DAY_MAX} onChange={(orders) => change({ ...typed, orders })} />
       <Counter label="Bitta buyurtma o'rtacha" value={typed.check} words={sum(typed.check)} step={CHECK_STEP} max={CHECK_MAX} onChange={(check) => change({ ...typed, check })} />
       <section className={cx(NIGHT, 'p-5')}>
         <p className="text-lead text-night-muted">Sizga bir oyda qoladi</p>

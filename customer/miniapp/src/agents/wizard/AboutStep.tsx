@@ -12,7 +12,7 @@ import { whereAmI, whyNot, type Spot } from '../position';
 import { useMe } from '../session';
 import { Chip, Label, MainButton, SelectField, Sheet, SmallButton, TextButton, TextField } from '../ui';
 import { FIRST_KINDS, MISSING } from '../words';
-import { StepScreen, type StepProps } from './Wizard';
+import { StepScreen, type StepProps } from './StepScreen';
 
 interface Found {
   address: string;

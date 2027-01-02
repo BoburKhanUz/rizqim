@@ -11,7 +11,7 @@ type Part = 'all' | 'begun' | 'open';
 const isBegun = ({ step }: Row) => step !== 'open' && step !== 'released';
 
 const TagOf = ({ step, step_label }: Row) =>
-  step === 'open' ? <Tag tone="good">Ishlayapti</Tag> : step === 'returned' ? <Tag tone="bad">Qaytarildi</Tag> : <Tag>{step === 'released' ? step_label : 'Boshlanmoqda'}</Tag>;
+  step === 'open' ? <Tag tone="good">Ishlayapti</Tag> : step === 'returned' ? <Tag tone="bad">Qaytarildi</Tag> : <Tag tone={step === 'released' ? 'quiet' : 'sun'}>{step === 'released' ? step_label : 'Boshlanmoqda'}</Tag>;
 
 export function Places() {
   const [part, setPart] = useState<Part>('all');
@@ -57,7 +57,7 @@ export function Places() {
       </div>
       <div className="-mt-1.5">
         {mine.map(({ uuid, fields, submit }) => (
-          <ListRow key={uuid} to={wayTo(uuid, null)} picture={pictureOf(fields.kind)} title={fields.name} note={submit ? 'Internet kelganda yuboriladi' : 'Telefonda saqlangan, davom ettiring'} side={<Tag>Boshlanmoqda</Tag>} />
+          <ListRow key={uuid} to={wayTo(uuid, null)} picture={pictureOf(fields.kind)} title={fields.name} note={submit ? 'Internet kelganda yuboriladi' : 'Telefonda saqlangan, davom ettiring'} side={<Tag tone="sun">Boshlanmoqda</Tag>} />
         ))}
         {places.map((place, index) => (
           <ListRow key={place.uuid} to={`/joylar/${place.uuid}`} picture={pictureOf(place.kind)} title={place.name} note={noteOf(place)} side={<TagOf {...place} />} last={index === places.length - 1} />
