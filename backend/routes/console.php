@@ -421,3 +421,8 @@ Schedule::command('branches:end-pauses')->everyMinute()->withoutOverlapping(5);
 
 // --- Redis was away (App\Support\RedisAway): what the database kept meanwhile goes back; nothing to do costs three queries ---
 Schedule::command('redis:catch-up')->everyMinute()->withoutOverlapping(5);
+
+// --- RIZQIM's field agents (config/agents.php, off by default): reservations and test orders that are over; the reminders and
+// the personal data once a day, at an hour a message may come ---
+Schedule::command('agents:sweep')->everyMinute()->withoutOverlapping(5);
+Schedule::command('agents:sweep --daily')->dailyAt('09:17')->timezone('Asia/Tashkent')->withoutOverlapping(60);

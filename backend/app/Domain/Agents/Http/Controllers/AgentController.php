@@ -41,7 +41,7 @@ abstract class AgentController extends Controller
     }
 
     /** AgentShapes::PLACE of a place as it is now: what every change of one is answered with. */
-    protected function place(AgentPlace $place, string $message = ''): JsonResponse
+    protected function placeNow(AgentPlace $place, string $message = ''): JsonResponse
     {
         return $this->success(Agents::rows(fn () => PlacePresenter::place($place->fresh(PlacePresenter::WITH) ?? $place)), $message);
     }

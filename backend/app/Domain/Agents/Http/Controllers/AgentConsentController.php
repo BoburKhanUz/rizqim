@@ -47,6 +47,6 @@ class AgentConsentController extends AgentController
     {
         $data = $request->validate(['code' => ['required', 'string', 'regex:/^\d{6}$/']], UzValidation::messages());
 
-        return $this->place($consent->give($this->agent($request), $this->ownPlace($request, $uuid), (string) $data['code']));
+        return $this->placeNow($consent->give($this->agent($request), $this->ownPlace($request, $uuid), (string) $data['code']));
     }
 }

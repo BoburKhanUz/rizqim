@@ -12,6 +12,7 @@ use App\Domain\Agents\Enums\AgentReason;
 use App\Domain\Agents\Models\Agent;
 use App\Domain\Agents\Models\AgentPlace;
 use App\Enums\StoreApplicationStage;
+use App\Models\Store;
 use App\Models\StoreApplication;
 use App\Models\User;
 use App\Services\Admin\Stores\ApplicationPipeline;
@@ -241,7 +242,7 @@ class PlaceSteps
     }
 
     /** For today, to whoever has the application, else to who brought the agent in. */
-    public function officeTask(\App\Models\Store|StoreApplication $about, AgentPlace $place, User $by, string $title): void
+    public function officeTask(Store|StoreApplication $about, AgentPlace $place, User $by, string $title): void
     {
         $this->crm->addTask($about, $by, mb_substr($title, 0, 255), PlatformStats::dayStart(PlatformStats::now())->format('Y-m-d'), $place->application->assignee_id ?? $place->agent->invited_by);
     }
