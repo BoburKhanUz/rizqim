@@ -4381,6 +4381,13 @@ Agentlarning alohida boti kerak (mijozlar boti emas). Ilova manzili server sozla
 4. O'chirish paytida kutib turgan sinov buyurtmani (`SINOV BUYURTMA` izohli) server vaqti tugagach o'zi bekor qiladi: `agents:sweep`
    o'chiq paytda ham faqat shu ishni qiladi. `scheduler` ishlab turgani yetarli.
 
+**Bitta agent taklif qilingandan keyin kodni agentlar qo'shilgan versiyadan eskisiga qaytarmang** (`deploy.sh rollback` va eski tegga
+`git checkout` ham). Eski kod `agent` rolini tanimaydi: shunday hisob uchragan har bir sahifa yoki vazifa xato bilan to'xtaydi. Agentni
+bloklash yoki `AGENTS_ENABLED=0` buni o'zgartirmaydi, hisob bazada qoladi. Agentlarda nosozlik bo'lsa kodni qaytarmang: shu bo'limdagi
+1-qadam bilan o'chirib qo'ying (bazaga tegish shart emas, qolgan hamma narsa oldingidek ishlaydi) va tuzatilgan versiyani chiqaring.
+Agentlar bilan bog'liq bo'lmagan nosozlikda ham agentlarni taniydigan oxirgi yaxshi versiyaga qayting. Hali hech kim taklif qilinmagan
+bo'lsa, kodni odatdagidek qaytarish mumkin ([DEPLOY.md](DEPLOY.md), 7-bo'lim).
+
 ### 59.4. Agentning telefoni yo'qolsa
 
 1. **Agentlar → agent → Bloklash** (sabab). Hamma kirishlari darhol yopiladi.
