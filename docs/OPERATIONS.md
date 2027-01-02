@@ -4395,8 +4395,9 @@ bo'lsa, kodni odatdagidek qaytarish mumkin ([DEPLOY.md](DEPLOY.md), 7-bo'lim).
    yangi Telegram hisobini bog'laydi.
 3. Telefon raqami ham o'zgargan bo'lsa: eski agent bloklangan qoladi, yangi raqam bilan **Agent taklif qilish**, keyin eskisining
    **Joylarini ko'chirish**. Agentning raqamini o'zgartirib bo'lmaydi. Telegram hisobi eski bo'lsa ham yangi havola ishlaydi: hisob
-   eski agentdan yangisiga o'tadi. Ofisga keladigan xabar bu hisob bloklangan agentniki bo'lganini aytadi. Kutilmagan bo'lsa (havola
-   birovga o'tgan), yangi agentni bloklang.
+   eski agentdan yangisiga o'tadi. Ofisga keladigan xabar va taklif qilgan xodimning bugungi vazifasi bu hisob bloklangan
+   agentniki bo'lganini aytadi. Kutilmagan bo'lsa (havola birovga o'tgan), yangi agentni bloklang. Ilgari joyi bo'lgan agentning
+   havolasi bloklangan hisobda ishlamaydi.
 4. Telefonda qolgan, serverga yuborilmagan yozuvlar yo'qoladi.
 
 ### 59.5. Bloklangan agent va qotib qolgan joy

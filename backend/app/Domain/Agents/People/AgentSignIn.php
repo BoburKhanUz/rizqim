@@ -9,6 +9,7 @@ use App\Domain\Agents\Bot\AgentMessages;
 use App\Domain\Agents\Enums\AgentReason;
 use App\Domain\Agents\Enums\AgentState;
 use App\Domain\Agents\Models\Agent;
+use App\Domain\Agents\Places\PlaceSteps;
 use App\Services\Audit\AuditLogger;
 use App\Services\Notifications\SuperadminAlertService;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -27,6 +28,7 @@ final class AgentSignIn
         private readonly AgentMessages $messages,
         private readonly SuperadminAlertService $office,
         private readonly AuditLogger $audit,
+        private readonly PlaceSteps $steps,
     ) {}
 
     /**
@@ -55,8 +57,8 @@ final class AgentSignIn
     {
         $agent = self::of($telegramId) ?? $this->invited($invitation);
         $former = null;
-        if ($agent->state() === AgentState::BLOCKED && ($anew = self::by($invitation))?->invite_expires_at?->isFuture() === true) {
-            // The same Telegram under a new number: the office has blocked the one and invited the other
+        if ($agent->state() === AgentState::BLOCKED && ($anew = self::by($invitation))?->invite_expires_at?->isFuture() === true && $anew->places()->doesntExist()) {
+            // The same Telegram under a new number: the office has blocked the one and invited the other. (One with places is let back: no new number)
             [$former, $agent] = [$agent, $anew];
         }
         $this->mayEnter($agent);
@@ -147,6 +149,10 @@ final class AgentSignIn
                 }
                 $this->audit->record('agents.joined', $agent->user, [], [], ['consent_version' => AgentAgreement::version()] + ($former !== null ? ['former_agent_id' => $former->id] : []), ['actor' => $agent->user]);
                 $this->messages->joined($agent);
+                if ($former !== null) {
+                    // The message below may have no chat to go to
+                    $this->steps->agentTask($agent, "Agent {$agent->user->name} bloklangan agent {$former->user->name}ning Telegram hisobi bilan kirdi. Havola birovga o'tmaganini tekshiring");
+                }
                 // So that a link that reached somebody else is noticed
                 $this->office->send("RIZQIM agenti ilovaga kirdi: {$agent->user->name}" . ($columns['telegram_username'] !== null ? " (Telegram: @{$columns['telegram_username']})" : '') . '.'
                     . ($former !== null ? " Diqqat: bu Telegram hisobi bloklangan agentniki edi: {$former->user->name}." : ''));

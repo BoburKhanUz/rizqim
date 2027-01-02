@@ -3,7 +3,10 @@
 namespace Tests\Feature\Agents;
 
 use App\Domain\Agents\Models\Agent;
+use App\Enums\StoreApplicationStage;
 use App\Models\AuditLog;
+use App\Models\StoreTask;
+use App\Services\Audit\AuditRedactor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -125,6 +128,46 @@ class AgentSessionTest extends TestCase
         $this->enter($this->launch($telegram))->assertOk()->assertJsonPath('data.agent.id', $agent->id);
         $this->assertTrue(Agent::hasPhone($former->phone));
         $this->assertTrue(Agent::hasPhone($agent->phone));
+    }
+
+    /** Without the superadmins' chat there is still a task, as "Bu men emasman" makes one */
+    public function test_the_office_has_a_task_about_a_blocked_agents_account(): void
+    {
+        config(['services.telegram.superadmin_chat_id' => null]);
+        $former = $this->makeAgent(['blocked_at' => now(), 'blocked_by' => $this->office->id], 'Eski Agent');
+        [$agent, $start] = $this->invitedAgent();
+        $this->enter($this->launch((int) $former->telegram_id, $start), 'test')->assertOk()->assertJsonPath('data.agent.id', $agent->id);
+
+        $task = StoreTask::query()->sole();
+        $this->assertSame("Agent Sardor Agent bloklangan agent Eski Agentning Telegram hisobi bilan kirdi. Havola birovga o'tmaganini tekshiring", $task->title);
+        $this->assertSame([$agent->invited_by, null], [$task->assignee_id, $task->done_at]);
+        // It hangs on a closed application, which keeps no whole phone
+        $this->assertSame([StoreApplicationStage::REJECTED, 'agent'], [$task->application->stage, $task->application->source]);
+        $this->assertSame(AuditRedactor::maskPhone($agent->phone), $task->application->phone);
+
+        // Anybody else's first launch makes none
+        [, $start] = $this->invitedAgent();
+        $this->enter($this->launch(7001, $start), 'test')->assertOk();
+        $this->assertSame(1, StoreTask::query()->count());
+    }
+
+    /** One who had worked and was let back is no new number: their link is theirs alone */
+    public function test_a_blocked_account_does_not_take_over_an_agent_who_has_places(): void
+    {
+        $blocked = $this->makeAgent(['blocked_at' => now(), 'blocked_by' => $this->office->id]);
+        [$agent, $start] = $this->invitedAgent();
+        $place = $this->makePlace($agent);
+        $launch = $this->launch($telegram = (int) $blocked->telegram_id, $start);
+        foreach ([null, 'test'] as $accepted) {
+            AgentContract::assertAnswers('agents.session.403.blocked', $this->enter($launch, $accepted));
+        }
+        $this->assertSame([$telegram, null], [$blocked->refresh()->telegram_id, $agent->refresh()->telegram_id]);
+        $this->assertNotNull($agent->invite_hash);
+        // Given up long ago it is theirs all the same
+        $place->update(['released_at' => now(), 'release_reason' => 'given_up']);
+        $this->enter($launch, 'test')->assertForbidden();
+        // Their own Telegram opens it
+        $this->enter($this->launch(7001, $start), 'test')->assertOk()->assertJsonPath('data.agent.id', $agent->id);
     }
 
     public function test_only_a_launch_of_the_agents_own_bot_counts(): void

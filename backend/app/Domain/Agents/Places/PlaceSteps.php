@@ -12,6 +12,7 @@ use App\Domain\Agents\Enums\AgentReason;
 use App\Domain\Agents\Models\Agent;
 use App\Domain\Agents\Models\AgentPlace;
 use App\Enums\StoreApplicationStage;
+use App\Enums\StoreFormat;
 use App\Enums\UserRole;
 use App\Models\Store;
 use App\Models\StoreApplication;
@@ -20,6 +21,7 @@ use App\Services\Admin\Stores\ApplicationPipeline;
 use App\Services\Admin\Stores\StoreCrm;
 use App\Services\Admin\Today\PlatformStats;
 use App\Services\Audit\AuditLogger;
+use App\Services\Audit\AuditRedactor;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -302,6 +304,22 @@ class PlaceSteps
     /** For today, to whoever has the application, else to who brought the agent in. */
     public function officeTask(Store|StoreApplication $about, AgentPlace $place, User $by, string $title): void
     {
-        $this->crm->addTask($about, $by, mb_substr($title, 0, 255), PlatformStats::dayStart(PlatformStats::now())->format('Y-m-d'), $place->application->assignee_id ?? $place->agent->invited_by);
+        $this->taskForToday($about, $by, $title, $place->application->assignee_id ?? $place->agent->invited_by);
+    }
+
+    /** About an agent and no place of theirs: on an application closed at once (closedApplication), with their name and no whole phone. */
+    public function agentTask(Agent $agent, string $title): void
+    {
+        $name = (string) $agent->user->name;
+        $application = $this->pipeline->create([
+            'name' => mb_substr("RIZQIM agenti {$name}", 0, 120), 'format' => StoreFormat::OTHER->value, 'region_id' => $agent->region_id, 'owner_name' => mb_substr($name, 0, 120), 'phone' => $agent->phone,
+        ], StoreApplication::SOURCE_AGENT, $agent->user);
+        $application->update(['phone' => AuditRedactor::maskPhone($agent->phone)]);
+        $this->taskForToday($this->pipeline->reject($application, $agent->user, 'Restoran arizasi emas: agent haqidagi vazifa uchun.'), $agent->user, $title, $agent->invited_by);
+    }
+
+    private function taskForToday(Store|StoreApplication $about, User $by, string $title, int $assigneeId): void
+    {
+        $this->crm->addTask($about, $by, mb_substr($title, 0, 255), PlatformStats::dayStart(PlatformStats::now())->format('Y-m-d'), $assigneeId);
     }
 }
