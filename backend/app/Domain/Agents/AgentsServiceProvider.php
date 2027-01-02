@@ -2,9 +2,14 @@
 
 namespace App\Domain\Agents;
 
+use App\Domain\Agents\Opening\OpeningTest;
+use App\Domain\Agents\Opening\TestOrder;
 use App\Domain\ClientErrors\ClientErrorLimits;
+use App\Events\OrderCancelled;
+use App\Events\OrderStatusUpdated;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -29,5 +34,14 @@ class AgentsServiceProvider extends ServiceProvider
         RateLimiter::for('agents-photo', fn (Request $request) => Limit::perHour($limit('photos_per_hour'))->by($caller($request, 'agents-photo')));
         // Per place, whoever holds it: it rings at the restaurant
         RateLimiter::for('agents-test-order', fn (Request $request) => Limit::perDay($limit('test_orders_per_day'))->by('agents-test-order:' . strtolower((string) $request->route('uuid'))));
+
+        // The end of a test order begins where the restaurant takes it on. It never stands in the way of the person who did
+        $moved = function (OrderStatusUpdated|OrderCancelled $event) {
+            if (Agents::enabled()) {
+                rescue(fn () => TestOrder::is($event->order) ? app(OpeningTest::class)->moved($event->order) : null);
+            }
+        };
+        Event::listen(OrderStatusUpdated::class, $moved);
+        Event::listen(OrderCancelled::class, $moved);
     }
 }

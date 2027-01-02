@@ -16,6 +16,7 @@ use App\Enums\OrderChannel;
 use App\Enums\StopListSubject;
 use App\Models\Branch;
 use App\Models\MenuBatch;
+use App\Domain\Agents\Opening\OpeningDoor;
 use App\Domain\CustomerApp\Orders\CheckoutRefusal;
 use App\Domain\CustomerApp\Orders\KeshbekHold;
 use App\Domain\Delivery\DeliveryPricing;
@@ -63,8 +64,9 @@ class CreateOrderAction
      * @param \App\Models\User $user
      * @param array $items Array of ['variant_id' => uuid, 'quantity' => int]
      * @param array $payload Additional checkout data (type, address, notes, payment_method, promo_code)
+     * @param OpeningDoor|null $door only of the test order before a restaurant's opening (App\Domain\Agents): never made from a request
      */
-    public function execute($user, array $items, array $payload): Order
+    public function execute($user, array $items, array $payload, ?OpeningDoor $door = null): Order
     {
         // Nothing could ever mark such an order paid (no webhook for it yet)
         $method = (string) ($payload['payment_method'] ?? 'cash');
@@ -82,7 +84,7 @@ class CreateOrderAction
             \App\Services\Order\PaymentLinkService::assertCheckoutConfigured($checkoutStore, $method);
         }
 
-        $order = $this->checkout($user, $items, $payload, false);
+        $order = $this->checkout($user, $items, $payload, false, $door);
         if (!$order instanceof Order) {
             throw new \LogicException('Checkout did not place an order.');
         }
@@ -119,14 +121,14 @@ class CreateOrderAction
      *
      * @return Order|array{subtotal: Money, discount: Money, delivery_price: Money, packaging_amount: Money, packaging_lines: list<array<string, mixed>>, total: Money, branch_id: int, min_order_amount: Money, meets_min_order: bool}
      */
-    private function checkout($user, array $items, array $payload, bool $preview): Order|array
+    private function checkout($user, array $items, array $payload, bool $preview, ?OpeningDoor $door = null): Order|array
     {
         // Phase 9 (C0-S2): the store reviewers' account sees every price and places nothing, whatever the store or cart
         if (!$preview && $user->is_app_review) {
             throw CheckoutRefusal::reviewAccount();
         }
 
-        return DB::transaction(function () use ($user, $items, $payload, $preview) {
+        return DB::transaction(function () use ($user, $items, $payload, $preview, $door) {
             
             $storeId = $payload['store_id'];
             $store = WorkingBranches::mark(\App\Models\Store::query())->findOrFail($storeId);
@@ -135,7 +137,8 @@ class CreateOrderAction
             $storeStatus = $store->status->value ?? $store->status;
             // A suspended or rejected store, or one switched off, takes no Mini App orders (suspending only hid it from
             // the catalog, so a stale cart or a direct request still got through)
-            if (!$store->is_active
+            $opening = $door !== null && $door->opens($store);
+            if ((!$store->is_active && !$opening)
                 || $storeStatus === \App\Enums\StoreStatus::SUSPENDED->value
                 || $storeStatus === \App\Enums\StoreStatus::REJECTED->value) {
                 throw new Exception("Restoran hozircha buyurtma qabul qilmayapti.");
@@ -179,7 +182,7 @@ class CreateOrderAction
             if ($orderType === 'delivery' && !$deliveryEnabled) {
                 throw new Exception("Ushbu restoranda yetkazib berish xizmati vaqtincha to'xtatilgan.");
             }
-            if ($orderType === 'pickup' && !$pickupEnabled) {
+            if ($orderType === 'pickup' && !$pickupEnabled && !$opening) {
                 throw new Exception("Bu restorandan hozircha olib ketib bo'lmaydi.");
             }
 
