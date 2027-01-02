@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Agents;
 
+use App\Domain\Agents\Enums\AgentPlaceRelease;
 use App\Domain\Agents\Models\Agent;
 use App\Domain\Agents\Models\AgentPlace;
 use App\Enums\StoreApplicationStage;
+use App\Services\Admin\Stores\ApplicationPipeline;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -57,6 +59,28 @@ class AgentsSweepTest extends TestCase
         // The site's own stays open for the office
         $this->assertSame(StoreApplicationStage::APPLICATION, $site->application->refresh()->stage);
         $this->artisan('agents:sweep')->doesntExpectOutput('expired: 3')->assertSuccessful();
+    }
+
+    /** While the agents are switched off the office's refusal does not touch the place. */
+    public function test_a_place_whose_application_was_refused_meanwhile_is_let_go(): void
+    {
+        config(['services.agent_telegram.bot_token' => 'agentlar-boti']);
+        Http::fake(['*' => Http::response(['ok' => true, 'result' => true])]);
+        $kept = $this->agreed();
+        $place = $this->agreed(['submitted_at' => now()], StoreApplicationStage::REVIEW);
+        config(['agents.enabled' => false]);
+        app(ApplicationPipeline::class)->reject($place->application, $this->office, 'Sinov');
+        $this->artisan('agents:sweep')->assertSuccessful();
+        $this->assertNull($place->refresh()->released_at);
+
+        config(['agents.enabled' => true]);
+        $this->artisan('agents:sweep')->expectsOutput('rejected: 1')->assertSuccessful();
+        $this->assertSame([AgentPlaceRelease::REJECTED, null], [$place->refresh()->release_reason, $kept->refresh()->released_at]);
+        $this->assertSame([['rejected', null]], $place->events()->get()->map(fn ($event) => [$event->kind->value, $event->user_id])->all());
+        Http::assertSentCount(1);
+        // The phone is free for another agent
+        $this->makePlace($this->makeAgent(), ['owner_phone' => $place->owner_phone, 'consent_at' => now(), 'application_id' => $this->makeApplication()->id]);
+        $this->artisan('agents:sweep')->doesntExpectOutput('rejected: 1')->assertSuccessful();
     }
 
     public function test_one_that_ends_tomorrow_is_told_of_once(): void

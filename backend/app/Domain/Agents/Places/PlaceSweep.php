@@ -6,6 +6,8 @@ use App\Domain\Agents\Agents;
 use App\Domain\Agents\Bot\AgentMessages;
 use App\Domain\Agents\Enums\AgentPlaceStep;
 use App\Domain\Agents\Models\AgentPlace;
+use App\Domain\Agents\Review\AgentApplications;
+use App\Enums\StoreApplicationStage;
 use App\Services\Admin\Today\PlatformStats;
 use App\Support\RedisAway\StandIn;
 use Illuminate\Database\Eloquent\Builder;
@@ -40,6 +42,21 @@ class PlaceSweep
                 return true;
             },
         );
+    }
+
+    /** Places whose application the office refused while the agents were switched off: nobody let them go then. */
+    public function rejected(): int
+    {
+        $refused = fn (Builder $application) => $application->where('stage', StoreApplicationStage::REJECTED);
+
+        return $this->each(fn () => AgentPlace::query()->whereNull('released_at')->whereHas('application', $refused), function (AgentPlace $place) {
+            if ($place->released_at !== null || $place->application?->stage !== StoreApplicationStage::REJECTED) {
+                return false;
+            }
+            AgentApplications::rejected($place, null);
+
+            return true;
+        });
     }
 
     /** Agents are told of the reservations that end tomorrow: once a place a day, however often this runs. */

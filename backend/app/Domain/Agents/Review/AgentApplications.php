@@ -34,8 +34,12 @@ final class AgentApplications
         return Agents::enabled() && Agents::rows(fn () => AgentPlace::query()->where('application_id', $application->id)->whereNull('released_at')->exists());
     }
 
-    /** The office has refused the application for good: the place is nobody's. One released already keeps its own reason. */
-    public static function rejected(AgentPlace $place, User $member): void
+    /**
+     * The office has refused the application for good: the place is nobody's. One released already keeps its own reason.
+     *
+     * @param  User|null  $member  null: found out later (PlaceSweep::rejected)
+     */
+    public static function rejected(AgentPlace $place, ?User $member): void
     {
         Agents::rows(function () use ($place, $member) {
             $place->forceFill(['released_at' => now(), 'release_reason' => AgentPlaceRelease::REJECTED])->save();

@@ -25,7 +25,7 @@ class AgentsSweepCommand extends Command
         }
         $done = $this->option('daily')
             ? ['reminded' => $places->remind(), 'forgotten' => $places->forget()]
-            : ['expired' => $places->expire(), 'test orders' => $tests->run()];
+            : ['expired' => $places->expire(), 'rejected' => $places->rejected(), 'test orders' => $tests->run()];
         foreach (array_filter($done) as $what => $count) {
             $this->info("{$what}: {$count}");
         }
