@@ -1,4 +1,6 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { json, meBody, mockFetch, ok, refusal, renderPage } from '@/test/helpers';
@@ -116,5 +118,43 @@ describe('ApplicationView', () => {
     expect(await screen.findByText('Ariza rad etildi.')).toBeInTheDocument();
     expect(screen.getByText('Rad etildi: Hujjat yoq')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Qayta ochish' })).toBeInTheDocument();
+  });
+
+  const agents = JSON.parse(readFileSync(join(process.cwd(), '../../packages/api-spec/fixtures/agents/admin.agents.json'), 'utf8')).response;
+  const GIVE = `POST /store-applications/${UUID}/agent`;
+
+  it('gives an application from the site to an agent who works, and then says whose it is', async () => {
+    const agent = { id: 7, name: 'Sardor Namunayev', place_uuid: '0198c0de-0000-4000-8000-000000000002', step: 'lead', step_label: 'Saytdan ariza' };
+    let given = false;
+    const { user, callsTo } = setup({
+      'GET /auth/me': () => json(meBody({ permissions: [...PERMS, 'admin.agents.view', 'admin.agents.manage'], agents: true })),
+      [`GET /store-applications/${UUID}`]: () => ok(applicationCard({ agent: given ? agent : null })),
+      'GET /agents': () => json(agents),
+      [GIVE]: () => {
+        given = true;
+        return ok(agent);
+      },
+    });
+    expect(await screen.findByText('Berilmagan')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Agentga berish' }));
+    const dialog = screen.getByRole('dialog', { name: 'Agentga berish' });
+    await within(dialog).findByRole('option', { name: 'Sardor Namunayev, Chilonzor tumani' });
+    // The invited and the blocked one cannot take work
+    expect(within(dialog).getAllByRole('option')).toHaveLength(2);
+    await user.selectOptions(within(dialog).getByLabelText('Agent'), '7');
+    await user.click(within(dialog).getByRole('button', { name: 'Agentga berish' }));
+    expect(await screen.findByRole('link', { name: 'Sardor Namunayev' })).toHaveAttribute('href', '/agents?tab=places&place=0198c0de-0000-4000-8000-000000000002');
+    expect(screen.getByText('Ariza agentga berildi.')).toBeInTheDocument();
+    expect(callsTo('POST', `/store-applications/${UUID}/agent`)[0]?.body).toEqual({ agent_id: 7 });
+  });
+
+  it('has no row of the agent while agents are off, and no button for who may not give it', async () => {
+    setup();
+    await screen.findByText("Mas'ul yo'q");
+    expect(screen.queryByText('Agent')).not.toBeInTheDocument();
+    cleanup();
+    setup({ [`GET /store-applications/${UUID}`]: () => ok(applicationCard({ agent: null })) });
+    expect(await screen.findByText('Berilmagan')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Agentga berish' })).not.toBeInTheDocument();
   });
 });

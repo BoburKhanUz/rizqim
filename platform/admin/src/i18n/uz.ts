@@ -10,6 +10,7 @@ export const uz = {
   nav_orders: 'Buyurtmalar',
   nav_delivery: 'Yetkazish',
   nav_stores: 'Restoranlar',
+  nav_agents: 'Agentlar',
   nav_pos: 'POS va obunalar',
   nav_finance: 'Moliya',
   nav_customers: 'Mijozlar va yordam',
