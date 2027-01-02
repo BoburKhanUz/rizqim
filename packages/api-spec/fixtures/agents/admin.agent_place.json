@@ -89,7 +89,8 @@
                     "words": "Namuna matn: restoran egasiga yuborilgan gap shu yerda turadi.",
                     "phone_had_consent_before": false,
                     "applicant": null,
-                    "asked_name": null
+                    "asked_name": null,
+                    "is_agent": false
                 },
                 "point": {
                     "ok": true,

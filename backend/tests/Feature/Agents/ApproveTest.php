@@ -164,6 +164,12 @@ class ApproveTest extends TestCase
         $this->approve($place, $token)->assertStatus(409)->assertJsonPath('code', 'agent_phone');
         $this->assertSame([$before, 0, AgentPlaceStep::IN_REVIEW], [User::query()->count(), Store::query()->count(), $place->refresh()->step()]);
         $former->update(['phone' => '+998930000009']);
+        // Another number, whose Telegram is the agent's
+        $second = User::factory()->create(['phone' => $place->owner_phone, 'telegram_id' => (string) $former->telegram_id]);
+        $this->approve($place, $token)->assertStatus(409)->assertJsonPath('code', 'agent_phone');
+        $second->update(['phone' => $place->work['staff']['phone']]);
+        $this->approve($place, $token)->assertStatus(409)->assertJsonPath('code', 'agent_phone');
+        $second->delete();
         $this->approve($place, $token)->assertOk();
     }
 

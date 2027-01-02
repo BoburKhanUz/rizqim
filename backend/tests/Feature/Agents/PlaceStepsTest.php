@@ -12,6 +12,7 @@ use App\Models\Category;
 use App\Models\Setting;
 use App\Models\StoreApplication;
 use App\Models\StoreTask;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\Support\AgentContract;
@@ -97,7 +98,9 @@ class PlaceStepsTest extends TestCase
     public function test_no_agent_is_a_restaurants_staff(): void
     {
         $former = $this->makeAgent(['blocked_at' => now(), 'blocked_by' => $this->office->id, 'block_reason' => 'x']);
-        foreach ([$this->agent, $former] as $one) {
+        // And a second number, known by the Telegram behind it
+        User::factory()->create(['phone' => '+998935550070', 'telegram_id' => (string) $this->agent->telegram_id]);
+        foreach ([$this->agent, $former, (object) ['id' => 900, 'phone' => '+998935550070']] as $one) {
             $with = fn (string $phone) => ['work' => ['delivery' => true, 'pickup' => false, 'delivery_fee' => '0.00', 'open' => '09:00', 'close' => '21:00', 'staff' => ['self' => false, 'name' => 'Dilnoza', 'phone' => $phone]]];
             $place = $this->ready($with((string) preg_replace('/^(\+998)(\d\d)/', '$1 $2 ', $one->phone)) + ['owner_phone' => '+99893555' . (1000 + $one->id)]);
             $answer = $this->act($place, 'submit');

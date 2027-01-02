@@ -254,6 +254,13 @@ class OwnerConsentTest extends TestCase
             $this->place->update(['owner_phone' => $one->phone]);
             AgentContract::assertAnswers('agents.consent_send.422.own_phone', $this->ask());
         }
+        // Nor by a second number of theirs: RIZQIM knows whose Telegram is behind it
+        foreach ([$this->agent, $blocked] as $i => $one) {
+            $this->customer($second = "+99893555007{$i}", (string) $one->telegram_id);
+            $this->place->update(['owner_phone' => $second]);
+            $this->ask()->assertStatus(422)->assertJsonPath('data.reason', 'own_phone');
+        }
+        $this->assertSame([], $this->botMessages((string) $this->agent->telegram_id));
         User::factory()->create(['role' => UserRole::OWNER, 'phone' => '+998935550066']);
         $this->place->update(['owner_phone' => '+998935550066']);
         AgentContract::assertAnswers('agents.consent_send.409.phone_connected', $this->ask());

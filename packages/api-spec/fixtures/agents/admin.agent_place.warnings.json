@@ -92,7 +92,8 @@
                         "name": "Salim aka",
                         "phone": "+998 93 *** ** 99"
                     },
-                    "asked_name": "Baraka oshxonasi"
+                    "asked_name": "Baraka oshxonasi",
+                    "is_agent": true
                 },
                 "point": {
                     "ok": false,

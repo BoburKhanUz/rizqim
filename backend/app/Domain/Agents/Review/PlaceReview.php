@@ -163,7 +163,7 @@ class PlaceReview
                 ->groupBy('owner_phone')->map(fn (Collection $agreed) => $agreed->modelKeys())->all(),
             'duplicates' => PlaceDuplicates::of($places),
             'taken' => StoreProvisioner::takenPhones($staff),
-            'agents' => Agents::rows(fn () => Agent::query()->whereIn('phone', $staff)->pluck('phone')->all()),
+            'agents' => Agent::phonesAmong([...$staff, ...$owners->values()->all()]),
             'managers' => OpeningChecks::managers($places->pluck('application.store_id')->filter()->values()->all()),
             'min_dishes' => AgentSettings::minDishes(),
             'radius' => AgentSettings::pointRadius(),
@@ -200,7 +200,7 @@ class PlaceReview
 
     /**
      * @param  array<string, mixed>  $known  known()
-     * @return array{consent: array{ok: bool, at: string|null, via: string|null, words: string|null, phone_had_consent_before: bool, applicant: array{name: string, phone: string}|null, asked_name: string|null}, point: array{ok: bool, metres: int|null, accuracy_m: int|null, seen_at: string|null}, menu: array{ok: bool, dishes: int, with_price: int, min: int|null}, duplicates: array{ok: bool, rows: list<array{kind: string, name: string, address: string|null, metres: int|null, same: list<string>}>}, staff: array{ok: bool, self: bool, name: string|null, phone: string|null, employee_elsewhere: bool, is_agent: bool}}
+     * @return array{consent: array{ok: bool, at: string|null, via: string|null, words: string|null, phone_had_consent_before: bool, applicant: array{name: string, phone: string}|null, asked_name: string|null, is_agent: bool}, point: array{ok: bool, metres: int|null, accuracy_m: int|null, seen_at: string|null}, menu: array{ok: bool, dishes: int, with_price: int, min: int|null}, duplicates: array{ok: bool, rows: list<array{kind: string, name: string, address: string|null, metres: int|null, same: list<string>}>}, staff: array{ok: bool, self: bool, name: string|null, phone: string|null, employee_elsewhere: bool, is_agent: bool}}
      */
     private function facts(AgentPlace $place, array $known): array
     {
@@ -213,6 +213,7 @@ class PlaceReview
         $priced = count(array_filter($menu, fn (array $dish) => $dish['price'] !== null));
         $min = $known['min_dishes'];
         $duplicates = $known['duplicates'][$place->id];
+        $ownerIsAgent = in_array($place->owner_phone, $known['agents'], true);
         $staff = $place->work['staff'] ?? null;
         $self = $staff['self'] ?? false;
         $name = $staff === null || $self ? null : OpeningChecks::staffName($place, $known['managers']);
@@ -220,7 +221,7 @@ class PlaceReview
         $isAgent = $staff !== null && !$self && in_array($staff['phone'], $known['agents'], true);
 
         return [
-            'consent' => ['ok' => $place->consent_at !== null && !$before && $applicant === null && $asked === null, 'at' => self::iso($place->consent_at), 'via' => $place->consent_via, 'words' => $place->consent_terms['words'] ?? null, 'phone_had_consent_before' => $before, 'applicant' => $applicant, 'asked_name' => $asked],
+            'consent' => ['ok' => $place->consent_at !== null && !$before && $applicant === null && $asked === null && !$ownerIsAgent, 'at' => self::iso($place->consent_at), 'via' => $place->consent_via, 'words' => $place->consent_terms['words'] ?? null, 'phone_had_consent_before' => $before, 'applicant' => $applicant, 'asked_name' => $asked, 'is_agent' => $ownerIsAgent],
             'point' => ['ok' => $metres !== null && $metres <= ($known['radius'] ?? PHP_INT_MAX), 'metres' => $metres, 'accuracy_m' => $place->seen_accuracy_m, 'seen_at' => self::iso($place->seen_at)],
             'menu' => ['ok' => $priced === count($menu) && $priced >= ($min ?? 1), 'dishes' => count($menu), 'with_price' => $priced, 'min' => $min],
             'duplicates' => ['ok' => $duplicates === [], 'rows' => $duplicates],

@@ -22,7 +22,7 @@ export type PlaceRow = PlaceQueuePage['places'][number];
 export type PlaceReview = Data<'admin.agents.place'> & {
   // In the server's answer already; of the generated client when it is made again
   // `applicant`: who wrote on the site, when it is not who agreed; `asked_name`: the place's name then, when it is another now
-  facts: { staff: { is_agent: boolean }; consent: { applicant: { name: string; phone: string } | null; asked_name: string | null } };
+  facts: { staff: { is_agent: boolean }; consent: { applicant: { name: string; phone: string } | null; asked_name: string | null; is_agent: boolean } };
 };
 export type ApplicationAgent = Data<'admin.agents.application_given'>;
 export type PhotoKind = 'outside' | 'stand';

@@ -143,6 +143,19 @@ class ReviewFactsTest extends TestCase
         $place = $this->sentPlace($agent, work: ['staff' => ['self' => false, 'name' => 'Dilnoza', 'phone' => $agent->phone]]);
         $facts = $this->facts($place->uuid, $this->signIn($this->makeMember()));
         $this->assertSame([false, true, false], [$facts['staff']['ok'], $facts['staff']['is_agent'], $facts['staff']['employee_elsewhere']]);
+        $this->assertSame([true, false], [$facts['consent']['ok'], $facts['consent']['is_agent']]);
+    }
+
+    public function test_an_agents_second_number_is_a_warning_by_its_telegram(): void
+    {
+        $agent = $this->makeAgent();
+        $place = $this->sentPlace($agent);
+        $root = $this->signIn($this->makeMember());
+        $second = User::factory()->create(['phone' => $place->owner_phone, 'telegram_id' => (string) $agent->telegram_id]);
+        $seen = fn () => [($facts = $this->facts($place->uuid, $root))['consent']['ok'], $facts['consent']['is_agent'], $facts['staff']['ok'], $facts['staff']['is_agent']];
+        $this->assertSame([false, true, true, false], $seen());
+        $second->update(['phone' => $place->work['staff']['phone']]);
+        $this->assertSame([true, false, false, true], $seen());
     }
 
     public function test_what_looks_like_it_already(): void

@@ -68,6 +68,8 @@ The step is never stored: `AgentPlace::step()` computes it from the application'
   place if it still has the phone (not once the office has approved it). It counts for the phone the message went to: another phone typed
   since, or the place given up, does not silence it. Kept as the place's event `denied`, with a keyed hash of the phone.
 - A phone that already has a restaurant, or an agent's phone, cannot be used. A changed phone ends the consent.
+- An agent's phone is also another number of theirs: one whose account has an agent's Telegram. (A SIM without it nobody can tell: the
+  office's call is for that.)
 - Nor can any agent's phone, a former one's too, be the phone of the staff who take the orders: the draft names it (`staff_phone`) and the
   approval refuses it (`agent_phone`). Somebody who works at a restaurant can still be invited: two accounts, each as it was.
 - Limits per phone, agent and place: `config/agents.php`. Tries of `consent/send` have their own, counted before anything is said of the

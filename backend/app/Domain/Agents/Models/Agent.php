@@ -83,9 +83,25 @@ class Agent extends Model
      */
     public static function hasPhone(?string ...$phones): bool
     {
-        $phones = array_filter($phones);
+        return self::phonesAmong(array_values(array_filter($phones))) !== [];
+    }
 
-        return $phones !== [] && Agents::rows(fn () => self::query()->whereIn('phone', $phones)->exists());
+    /**
+     * Those of $phones that are an agent's: the one they were invited by, or one whose account has an agent's Telegram.
+     *
+     * @param  list<string>  $phones  normalized
+     * @return list<string>
+     */
+    public static function phonesAmong(array $phones): array
+    {
+        if ($phones === []) {
+            return [];
+        }
+        $telegrams = User::query()->whereIn('phone', $phones)->whereNotNull('telegram_id')->get(['phone', 'telegram_id'])
+            ->filter(fn (User $user) => ctype_digit((string) $user->telegram_id))->groupBy('telegram_id')->map->pluck('phone');
+        $agents = Agents::rows(fn () => self::query()->whereIn('phone', $phones)->orWhereIn('telegram_id', $telegrams->keys())->get(['phone', 'telegram_id']));
+
+        return array_values(array_intersect($phones, $agents->flatMap(fn (self $agent) => [$agent->phone, ...($telegrams[$agent->telegram_id] ?? [])])->all()));
     }
 
     /** Where they work, as people say it: the district, or the whole region. */
