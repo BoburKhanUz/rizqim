@@ -204,4 +204,29 @@ class ConsentRaceTest extends TestCase
         $this->assertSame(['agreed', '1'], $results);
         $this->assertSame(['expired', $to->id], [$old->refresh()->release_reason->value, $new->refresh()->agent_id]);
     }
+
+    /** The office gives the site's application to one agent while its owner agrees with another: one of the two has it. */
+    public function test_an_application_of_the_site_given_and_taken_at_once(): void
+    {
+        foreach ([0, 1] as $first) {
+            $left = $this->makeApplication(source: 'website');
+            $left->update(['phone' => $this->phone]);
+            $place = $this->draft();
+            $other = $this->makeAgent();
+            app(PhoneOtpService::class)->keep($this->phone, $code = PhoneOtpService::newCode(), $place->consentPurpose());
+            $results = $this->race(2, function (int $i) use ($first, $left, $place, $other, $code) {
+                usleep($i === $first ? 0 : 250_000);
+                try {
+                    return $i === 0 ? app(OwnerConsent::class)->give($place->agent, $place, $code)->step()->value : app(AgentOffice::class)->giveApplication($left->uuid, $other->id, $this->office)['step'];
+                } catch (AgentRefusal $e) {
+                    return $e->reason->value;
+                }
+            }, fn () => StoreApplication::query()->whereKey($left->id)->lockForUpdate()->first());
+            $this->assertSame($first === 0 ? ['agreed', 'has_agent'] : ['phone_reserved', 'lead'], $results);
+            $this->assertSame(1, StoreApplication::query()->where('phone', $this->phone)->count());
+            $this->assertSame($first === 0 ? $place->agent_id : $other->id, AgentPlace::query()->where('application_id', $left->id)->sole()->agent_id);
+            $left->refresh()->update(['phone' => '+998930000000']);
+            AgentPlace::query()->where('owner_phone', $this->phone)->update(['owner_phone' => null]);
+        }
+    }
 }

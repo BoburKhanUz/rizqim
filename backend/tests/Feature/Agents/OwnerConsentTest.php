@@ -133,6 +133,58 @@ class OwnerConsentTest extends TestCase
         $this->assertSame(1, StoreApplication::query()->count());
     }
 
+    /** Begun from "Yangi joy", for an owner who has written on the site: one application, the site's own. */
+    public function test_an_open_application_the_owner_left_on_the_site_becomes_the_places(): void
+    {
+        $left = $this->makeApplication(source: 'website');
+        $left->update(['comment' => 'Kechqurun telefon qiling', 'assignee_id' => $this->office->id]);
+        // Not this owner's, closed, already a store's, or an agent's: none of them
+        $this->makeApplication(source: 'website')->update(['phone' => '+998935550012']);
+        foreach ([[StoreApplicationStage::REJECTED, 'website'], [StoreApplicationStage::MENU, 'website'], [StoreApplicationStage::APPLICATION, StoreApplication::SOURCE_AGENT]] as [$stage, $source]) {
+            $this->makeApplication($stage, $source);
+        }
+        $all = StoreApplication::query()->count();
+        $this->agentJson($this->agent, 'POST', "places/{$this->place->uuid}/pos-wanted")->assertOk();
+        $this->ask()->assertOk();
+        $this->assertNull($this->place->refresh()->application_id);
+        $this->tell($this->texted())->assertOk()->assertJsonPath('data.step', 'agreed')->assertJsonPath('data.from_site', true)->assertJsonPath('data.contacted', true);
+        $this->assertSame([$left->id, $all], [$this->place->refresh()->application_id, StoreApplication::query()->count()]);
+        $left->refresh();
+        $this->assertSame(['website', 'Baraka oshxonasi', 'Kechqurun telefon qiling', $this->office->id], [$left->source, $left->name, $left->comment, $left->assignee_id]);
+        $this->assertSame($left->id, StoreTask::query()->sole()->application_id);
+    }
+
+    public function test_a_closed_application_of_the_site_is_left_and_a_new_one_made(): void
+    {
+        $closed = $this->makeApplication(StoreApplicationStage::REJECTED, 'website');
+        $this->ask()->assertOk();
+        $this->tell($this->texted())->assertOk()->assertJsonPath('data.from_site', false);
+        $this->assertSame([2, StoreApplicationStage::REJECTED], [StoreApplication::query()->count(), $closed->refresh()->stage]);
+    }
+
+    public function test_an_application_of_the_site_that_another_agent_has_is_not_taken(): void
+    {
+        $left = $this->makeApplication(source: 'website');
+        $this->ask()->assertOk();
+        $code = $this->texted();
+        $sent = count($this->texts->sent);
+        // Given to somebody while the owner was looking for the code. Their own text of the phone does not matter
+        $theirs = $this->makePlace($this->makeAgent(name: 'Boshqa Odam'), ['application_id' => $left->id, 'owner_phone' => null]);
+        $answer = $this->tell($code);
+        AgentContract::assertAnswers('agents.consent.409.phone_reserved', $answer);
+        $this->assertStringNotContainsString('Boshqa Odam', (string) $answer->getContent());
+        $this->travel(61)->seconds();
+        AgentContract::assertAnswers('agents.consent_send.409.phone_reserved', $this->ask());
+        $this->assertCount($sent, $this->texts->sent);
+        $this->assertSame([null, null, $left->id], [$this->place->refresh()->consent_at, $this->place->application_id, $theirs->refresh()->application_id]);
+
+        // Let go: it is free again
+        $theirs->update(['released_at' => now(), 'release_reason' => 'given_up']);
+        $this->ask()->assertOk();
+        $this->tell($this->texted())->assertOk();
+        $this->assertSame([$left->id, 1], [$this->place->refresh()->application_id, StoreApplication::query()->count()]);
+    }
+
     public function test_a_till_wanted_before_the_consent_becomes_a_task_with_it(): void
     {
         $this->agentJson($this->agent, 'POST', "places/{$this->place->uuid}/pos-wanted")->assertOk();
@@ -212,6 +264,15 @@ class OwnerConsentTest extends TestCase
         $this->tell($this->texted())->assertOk()->assertJsonPath('data.step', 'agreed');
         $this->assertSame('expired', $old->refresh()->release_reason->value);
         $this->assertSame(StoreApplicationStage::REJECTED, $old->application->refresh()->stage);
+    }
+
+    public function test_an_application_of_the_site_passes_on_from_a_reservation_that_is_over(): void
+    {
+        $left = $this->makeApplication(source: 'website');
+        $old = $this->draft($this->makeAgent(), ['consent_at' => now()->subDays(9), 'reserved_until' => now()->subMinute(), 'application_id' => $left->id]);
+        $this->ask()->assertOk();
+        $this->tell($this->texted())->assertOk();
+        $this->assertSame(['expired', $left->id, 1], [$old->refresh()->release_reason->value, $this->place->refresh()->application_id, StoreApplication::query()->count()]);
     }
 
     public function test_another_phone_typed_after_the_code_needs_a_code_of_its_own(): void

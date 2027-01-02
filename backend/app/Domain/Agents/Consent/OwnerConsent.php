@@ -145,6 +145,9 @@ class OwnerConsent
         $days = AgentSettings::reserveDays();
         $until = $days !== null ? PlatformStats::now()->addDays($days)->endOfDay()->setTimezone((string) config('app.timezone')) : null;
         $place->update(['owner_phone' => $phone, 'consent_at' => now(), 'consent_denied_at' => null, 'reserved_until' => $until]);
+        if ($place->application === null) {
+            $this->steps->takeFromSite($place, $phone, $agent->user);
+        }
         $application = $this->steps->agreedApplication($place, $agent->user);
         $place->record(AgentPlaceEventKind::CONSENTED);
         $this->audit->record('agents.consent_given', $place, [], ['owner_phone' => $phone, 'application_id' => $application->id]);
@@ -169,7 +172,8 @@ class OwnerConsent
             throw new AgentRefusal(AgentReason::PHONE_CONNECTED);
         }
         $holder = self::holder($place, $phone);
-        if ($holder !== null && !PlaceSteps::reservationOver($holder)) {
+        // (What a place whose time is over holds comes free with it)
+        if ($holder !== null ? !PlaceSteps::reservationOver($holder) : $place->application_id === null && PlaceSteps::siteApplicationHeld($phone)) {
             throw new AgentRefusal(AgentReason::PHONE_RESERVED);
         }
 

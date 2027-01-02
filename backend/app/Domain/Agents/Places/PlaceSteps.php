@@ -19,6 +19,7 @@ use App\Services\Admin\Stores\ApplicationPipeline;
 use App\Services\Admin\Stores\StoreCrm;
 use App\Services\Admin\Today\PlatformStats;
 use App\Services\Audit\AuditLogger;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -157,6 +158,46 @@ class PlaceSteps
         }
 
         return $application;
+    }
+
+    /**
+     * The owner has agreed to a place without an application, and one of theirs from the site is open: it is the place's now, no
+     * second one is made. $place is locked.
+     *
+     * @throws AgentRefusal phone_reserved it is an agent's already
+     */
+    public function takeFromSite(AgentPlace $place, string $phone, User $by): void
+    {
+        $left = self::leftOnSite($phone)->orderBy('id')->lockForUpdate()->get();
+        if (self::siteApplicationHeld($phone)) {
+            throw new AgentRefusal(AgentReason::PHONE_RESERVED);
+        }
+        $application = $left->first();
+        if ($application === null) {
+            return;
+        }
+        $place->update(['application_id' => $application->id]);
+        $place->setRelation('application', $application);
+        if (self::wantsPos($place)) {
+            $this->posTask($place, $application, $by);
+        }
+    }
+
+    /** An agent works already on what the owner of this phone wrote on the site. */
+    public static function siteApplicationHeld(string $phone): bool
+    {
+        return AgentPlace::query()->whereNull('released_at')->whereIn('application_id', self::leftOnSite($phone)->select('id'))->exists();
+    }
+
+    /**
+     * As far as an agent may come in (AgentOffice::giveApplication).
+     *
+     * @return Builder<StoreApplication>
+     */
+    private static function leftOnSite(string $phone): Builder
+    {
+        return StoreApplication::query()->where('phone', $phone)->where('source', '<>', StoreApplication::SOURCE_AGENT)
+            ->whereIn('stage', [StoreApplicationStage::APPLICATION, StoreApplicationStage::REVIEW])->whereNull('store_id');
     }
 
     /**
