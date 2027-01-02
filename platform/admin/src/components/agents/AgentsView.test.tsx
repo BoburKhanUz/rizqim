@@ -120,6 +120,7 @@ describe('AgentsView', () => {
 
     const link = await screen.findByRole('dialog', { name: 'Taklif havolasi' });
     expect(within(link).getByDisplayValue(dataOf<{ invite_link: string }>('agents_invited').invite_link)).toBeInTheDocument();
+    expect(within(link).queryByRole('alert')).not.toBeInTheDocument();
     expect(link).toHaveTextContent("Malika Namunayeva telefoniga SMS bilan yuborildi. U faqat hozir ko'rsatiladi");
     expect(callsTo('POST', '/agents').map((call) => call.body)).toEqual([
       { name: 'Malika Namunayeva', phone: '+998935550033', region_id: 1, district_id: null },
@@ -132,8 +133,9 @@ describe('AgentsView', () => {
     await user.click(await screen.findByRole('button', { name: /^Malika/ }));
     await user.click(screen.getByRole('button', { name: 'Yangi havola yuborish' }));
     const link = await screen.findByRole('dialog', { name: 'Taklif havolasi' });
-    expect(within(link).getByRole('alert')).toHaveTextContent("SMS yuborilmadi. Havoladan nusxa olib, Malika Namunayeva ga o'zingiz yuboring.");
+    expect(within(link).getAllByRole('alert')[0]).toHaveTextContent("SMS yuborilmadi. Havoladan nusxa olib, Malika Namunayeva ga o'zingiz yuboring.");
     expect(link).not.toHaveTextContent('SMS bilan yuborildi');
+    expect(link).toHaveTextContent('Bu raqam restoran egasi yoki xodimining hisobida bor.');
     await user.click(within(link).getByRole('button', { name: 'Havoladan nusxa olish' }));
     expect(await window.navigator.clipboard.readText()).toBe(dataOf<{ invite_link: string }>('agents_invited_again').invite_link);
     expect(await within(link).findByText('Nusxa olindi')).toBeInTheDocument();

@@ -42,6 +42,7 @@ export const agents = defineSection({
     agents_choose: 'Tanlang',
     agents_linkSent: "Havola {{name}} telefoniga SMS bilan yuborildi. U faqat hozir ko'rsatiladi va {{time}} gacha amal qiladi.",
     agents_linkOnce: "Havola faqat hozir ko'rsatiladi va {{time}} gacha amal qiladi.",
+    agents_linkStoreStaff: "Bu raqam restoran egasi yoki xodimining hisobida bor. U o'z restoranini RIZQIMga ulay olmaydi.",
     agents_linkByHand: "SMS yuborilmadi. Havoladan nusxa olib, {{name}} ga o'zingiz yuboring.",
 
     // Agent

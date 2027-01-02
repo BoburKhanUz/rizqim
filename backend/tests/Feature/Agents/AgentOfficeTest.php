@@ -92,12 +92,49 @@ class AgentOfficeTest extends TestCase
     /** The same person may do both: two accounts, and the restaurant's is as it was. Their phone is no place's staff from then on (PlaceStepsTest) */
     public function test_somebody_who_works_at_a_restaurant_may_be_invited(): void
     {
-        $staff = User::factory()->create(['role' => UserRole::MANAGER, 'phone' => '+998935550033']);
+        $store = Store::create(['name' => 'Ular ishlaydigan', 'status' => 'active', 'is_active' => true]);
+        $staff = User::factory()->create(['role' => UserRole::MANAGER, 'phone' => '+998935550033', 'store_id' => $store->id]);
         $before = $staff->refresh()->getAttributes();
-        $this->office('POST', '/agents', $this->newcomer())->assertCreated();
+        // The office is told, and may think twice
+        $this->office('POST', '/agents', $this->newcomer())->assertCreated()->assertJsonPath('data.store_staff', true);
+        $this->office('POST', '/agents/' . Agent::query()->value('id') . '/invite')->assertOk()->assertJsonPath('data.store_staff', true);
+        User::factory()->create(['phone' => '+998935550034']);
+        $this->office('POST', '/agents', $this->newcomer(['phone' => '93 555 00 34']))->assertCreated()->assertJsonPath('data.store_staff', false);
+        Agent::query()->where('phone', '+998935550034')->delete();
         $agent = Agent::query()->sole();
         $this->assertSame([$before, '+998935550033', null], [$staff->refresh()->getAttributes(), $agent->phone, $agent->user->phone]);
         $this->assertNotSame($staff->id, $agent->user_id);
+    }
+
+    /** Nobody brings their own restaurant: the office gives its place to somebody else */
+    public function test_an_agent_is_not_given_their_own_restaurant(): void
+    {
+        $from = $this->makeAgent();
+        $to = $this->makeAgent();
+        $store = Store::create(['name' => 'Ularniki', 'status' => 'pending', 'is_active' => false]);
+        $own = User::factory()->create(['role' => UserRole::MANAGER, 'phone' => '+998935550071', 'telegram_id' => (string) $to->telegram_id, 'store_id' => $store->id]);
+        $approved = tap($this->makeApplication(StoreApplicationStage::TRAINING))->update(['phone' => '+998935550098', 'store_id' => $store->id]);
+        $written = tap($this->makeApplication(source: 'website'))->update(['phone' => $to->phone]);
+        $places = [
+            'their phone' => ['owner_phone' => $to->phone],
+            'their other number' => ['owner_phone' => $own->phone],
+            'its staff' => ['work' => ['staff' => ['self' => false, 'name' => 'Dilnoza', 'phone' => $to->phone]]],
+            'its application' => ['application_id' => $written->id, 'owner_phone' => '+998935550097'],
+            'the store it has become' => ['application_id' => $approved->id, 'owner_phone' => '+998935550098'],
+        ];
+        $move = fn (array $uuids) => $this->office('POST', "/agents/{$from->id}/move-places", ['to_agent_id' => $to->id, 'place_uuids' => $uuids]);
+        foreach ($places as $why => $with) {
+            $place = $this->makePlace($from, $with);
+            $other = $this->makePlace($from);
+            $refused = $move([$other->uuid, $place->uuid]);
+            AgentContract::assertAnswers('admin.agents_moved.409.own_place', $refused);
+            $this->assertSame([$from->id, $from->id], [$place->refresh()->agent_id, $other->refresh()->agent_id], $why);
+            $this->assertSame(1, $move([$other->uuid])->assertOk()->json('data.moved'), $why);
+            $place->update(['released_at' => now(), 'release_reason' => 'given_up']);
+        }
+        $give = fn (Agent $agent) => $this->office('POST', "/store-applications/{$written->uuid}/agent", ['agent_id' => $agent->id]);
+        AgentContract::assertAnswers('admin.application_given.409.own_place', $give($to));
+        $give($from)->assertOk();
     }
 
     public function test_what_cannot_be_an_invitation(): void

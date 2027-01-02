@@ -21,6 +21,7 @@ use App\Models\StoreApplication;
 use App\Models\User;
 use App\Services\Admin\AdminAudit;
 use App\Services\Admin\AdminPii;
+use App\Services\Admin\Stores\ApplicationPipeline;
 use App\Services\Admin\Today\PlatformStats;
 use App\Services\Auth\TokenService;
 use App\Services\Sms\SmsServiceInterface;
@@ -166,6 +167,7 @@ final class AgentOffice
             $places = AgentPlace::query()->where('agent_id', $fromId)->when($uuids !== null, fn ($query) => $query->whereIn('uuid', array_map(strtolower(...), $uuids ?? [])))
                 ->orderBy('id')->lockForUpdate()->get()->load('application')
                 ->reject(fn (AgentPlace $place) => in_array($place->step(), [AgentPlaceStep::OPEN, AgentPlaceStep::RELEASED], true));
+            self::notTheirs($to, $places->flatMap(fn (AgentPlace $place) => [$place->owner_phone, $place->work['staff']['phone'] ?? null, $place->application?->phone])->all(), $places->pluck('application.store_id')->all());
             foreach ($places as $place) {
                 // First: the line says who held the place at that moment
                 $place->record(AgentPlaceEventKind::MOVED, $by, ['from_agent_id' => $fromId, 'to_agent_id' => $toId]);
@@ -196,6 +198,7 @@ final class AgentOffice
             if ($agent?->state() !== AgentState::ACTIVE) {
                 throw new AgentRefusal(AgentReason::TARGET_NOT_ACTIVE);
             }
+            self::notTheirs($agent, [$application->phone]);
             $place = AgentPlace::query()->create([
                 'uuid' => strtolower((string) Str::uuid()), 'agent_id' => $agent->id, 'application_id' => $application->id, 'name' => mb_substr($application->name, 0, 120), 'kind' => $application->format,
                 'owner_name' => mb_substr($application->owner_name, 0, 120), 'owner_phone' => UzPhone::normalize($application->phone), 'tin' => $application->tin,
@@ -206,6 +209,24 @@ final class AgentOffice
 
             return PlacePresenter::agentOf($application) ?? throw new \LogicException('The place that was just made is not there.');
         }));
+    }
+
+    /**
+     * Nobody is given the restaurant they own or work at: the phones written there, and the accounts of the store it has become.
+     *
+     * @param  array<?string>  $phones
+     * @param  array<?int>  $stores
+     *
+     * @throws AgentRefusal own_place
+     */
+    private static function notTheirs(Agent $agent, array $phones, array $stores = []): void
+    {
+        $phones = array_values(array_filter(array_map(ApplicationPipeline::normalizePhone(...), array_filter($phones))));
+        $theirs = User::query()->where(fn ($query) => $query->where('phone', $agent->phone)->orWhere('telegram_id', (string) $agent->telegram_id))
+            ->where(fn ($query) => $query->whereIn('phone', $phones)->orWhereIn('store_id', array_filter($stores)))->exists();
+        if ($theirs || in_array($agent->phone, $phones, true)) {
+            throw new AgentRefusal(AgentReason::OWN_PLACE);
+        }
     }
 
     private static function locked(int $id): Agent
@@ -236,7 +257,8 @@ final class AgentOffice
     {
         $sent = rescue(fn () => $this->sms->send($agent->phone, $invitation->sms()), false);
 
-        return ['agent' => Agents::rows(fn () => $this->one($agent, $viewer)), 'invite_link' => $invitation->link(), 'sms_sent' => $sent];
+        return ['agent' => Agents::rows(fn () => $this->one($agent, $viewer)), 'invite_link' => $invitation->link(), 'sms_sent' => $sent,
+            'store_staff' => User::query()->where('phone', $agent->phone)->whereNotNull('store_id')->exists()];
     }
 
     /**

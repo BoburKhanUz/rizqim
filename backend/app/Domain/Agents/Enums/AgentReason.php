@@ -53,6 +53,7 @@ enum AgentReason: string
     case AGENT_EXISTS = 'agent_exists';
     case ALREADY_JOINED = 'already_joined';
     case TARGET_NOT_ACTIVE = 'target_not_active';
+    case OWN_PLACE = 'own_place';
     case NOT_CALLED = 'not_called';
     case TIN_INVALID = 'tin_invalid';
     case NOT_IN_REVIEW = 'not_in_review';
@@ -119,6 +120,7 @@ enum AgentReason: string
             self::AGENT_EXISTS => 'Bu telefon raqamli agent allaqachon bor.',
             self::ALREADY_JOINED => 'Agent ilovaga kirgan, yangi taklif kerak emas.',
             self::TARGET_NOT_ACTIVE => 'Tanlangan agent ishlamayapti. Ilovaga kirgan agentni tanlang.',
+            self::OWN_PLACE => "Tanlangan agentning o'zi shu restoran egasi yoki xodimi. Boshqa agentni tanlang.",
             self::NOT_CALLED => "Avval restoran egasiga qo'ng'iroq qiling.",
             self::TIN_INVALID => "STIR 9 ta raqamdan iborat bo'lishi kerak.",
             self::NOT_IN_REVIEW => 'Bu joy tekshiruvda emas.',

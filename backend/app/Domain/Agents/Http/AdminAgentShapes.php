@@ -16,8 +16,8 @@ final class AdminAgentShapes
     public const AGENTS = 'array{agents: list<' . self::AGENT . '>, totals: array{active: int, invited: int, blocked: int, waiting: int, unassigned: int},'
         . ' areas: list<array{id: int, name: string, districts: list<array{id: int, name: string}>}>}';
 
-    /** `invite_link` is shown this once; `sms_sent`: whether it also went to the agent's phone */
-    public const INVITED = 'array{agent: ' . self::AGENT . ', invite_link: string, sms_sent: bool}';
+    /** `invite_link` is shown this once; `sms_sent`: whether it also went to the agent's phone; `store_staff`: that phone has an account at a restaurant, as its owner or staff */
+    public const INVITED = 'array{agent: ' . self::AGENT . ', invite_link: string, sms_sent: bool, store_staff: bool}';
 
     public const MOVED = 'array{moved: int}';
 

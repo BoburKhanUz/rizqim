@@ -85,6 +85,7 @@ export function AgentsView({ tiles }: { tiles: MapConfig }) {
           name={invited.agent.name}
           link={{ url: invited.invite_link, expires_at: invited.agent.invite_expires_at }}
           byHand={invited.sms_sent ? undefined : t('agents_linkByHand', { name: invited.agent.name })}
+          warning={invited.store_staff ? t('agents_linkStoreStaff') : undefined}
           text={t(invited.sms_sent ? 'agents_linkSent' : 'agents_linkOnce', { name: invited.agent.name, time: when(invited.agent.invite_expires_at) })}
           onClose={() => setInvited(null)}
         />

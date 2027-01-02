@@ -13,7 +13,8 @@ import type { Data } from './types';
 export type AgentList = Data<'admin.agents'>;
 export type Agent = AgentList['agents'][number];
 // The one-time link is in this answer alone
-export type AgentInvited = Data<'admin.agents.invited', 201>;
+// `store_staff`: the phone has an account at a restaurant (of the generated client when it is made again)
+export type AgentInvited = Data<'admin.agents.invited', 201> & { store_staff: boolean };
 
 export type PlaceQueue = 'check' | 'unassigned';
 export type PlaceQueuePage = Data<'admin.agents.places'>;

@@ -11,7 +11,7 @@ import { useT } from '../I18nProvider';
 // The one-time invite link: shown here once, with a copy button. Closing the dialog forgets it (the server cannot show it again;
 // "Taklifni qayta yuborish" makes a new one). `text`: in other words than a team member's (Agentlar).
 // `byHand`: the link has reached nobody; said as a warning, and copying becomes the main button.
-export function InviteLinkDialog({ name, link, text, byHand, onClose }: { name: string; link: InviteLink; text?: string; byHand?: string; onClose: () => void }) {
+export function InviteLinkDialog({ name, link, text, byHand, warning, onClose }: { name: string; link: InviteLink; text?: string; byHand?: string; warning?: string; onClose: () => void }) {
   const t = useT();
   const [copied, setCopied] = useState(false);
 
@@ -35,11 +35,11 @@ export function InviteLinkDialog({ name, link, text, byHand, onClose }: { name: 
         </Button>
       }
     >
-      {byHand && (
-        <p role="alert" className="mb-4 rounded-control bg-warning-soft px-3 py-2.5 text-footnote font-bold text-warning-soft-fg">
-          {byHand}
+      {[byHand, warning].filter(Boolean).map((said) => (
+        <p key={said} role="alert" className="mb-4 rounded-control bg-warning-soft px-3 py-2.5 text-footnote font-bold text-warning-soft-fg">
+          {said}
         </p>
-      )}
+      ))}
       {link.url ? (
         <Field label={t('team_linkLabel')}>
           {(control) => (

@@ -43,7 +43,8 @@
                 }
             },
             "invite_link": "https://t.me/NamunaAgentBot?startapp=i_<taklif>",
-            "sms_sent": true
+            "sms_sent": true,
+            "store_staff": false
         }
     },
     "note": "Back with a new invitation: the old Telegram account opens nothing by itself."

@@ -120,7 +120,7 @@ class AdminAgentController extends AdminController
      * `place_uuids`, or `all`: every place that is not open or given up. Step-up required; an Idempotency-Key is honoured.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . AdminAgentShapes::MOVED . '}')]
-    #[ApiDocResponse(409, 'target_not_active', type: AdminAgentShapes::ERROR)]
+    #[ApiDocResponse(409, 'target_not_active; own_place: one of them is the restaurant of the agent who would get it', type: AdminAgentShapes::ERROR)]
     public function movePlaces(Request $request, string $id): JsonResponse
     {
         $data = $request->validate([
@@ -141,7 +141,7 @@ class AdminAgentController extends AdminController
      * It appears on the agent's "Bugun" page. The answer is also the key `agent` of the application's card.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . AdminAgentShapes::APPLICATION_AGENT . '}')]
-    #[ApiDocResponse(409, 'has_agent, application_closed, target_not_active', type: AdminAgentShapes::ERROR)]
+    #[ApiDocResponse(409, 'has_agent, application_closed, target_not_active, own_place', type: AdminAgentShapes::ERROR)]
     public function giveApplication(Request $request, string $uuid): JsonResponse
     {
         $data = $request->validate(['agent_id' => UzValidation::rowId(true)], UzValidation::messages());

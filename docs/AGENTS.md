@@ -73,7 +73,9 @@ The step is never stored: `AgentPlace::step()` computes it from the application'
 - An agent's phone is also another number of theirs: one whose account has an agent's Telegram. (A SIM without it nobody can tell: the
   office's call is for that.)
 - Nor can any agent's phone, a former one's too, be the phone of the staff who take the orders: the sending names it (`staff_phone`,
-  once nothing else is missing; the draft does not, and the sendings of a day are limited) and the approval refuses it (`agent_phone`). Somebody who works at a restaurant can still be invited: two accounts, each as it was.
+  once nothing else is missing; the draft does not, and the sendings of a day are limited) and the approval refuses it (`agent_phone`).
+- Somebody who owns a restaurant or works at one can still be invited: two accounts, each as it was. The office is told
+  (`store_staff`), and cannot give them a place or an application of that restaurant (`own_place`).
 - Limits per phone, agent and place: `config/agents.php`. Tries of `consent/send` have their own, counted before anything is said of the
   phone, and a phone that said no answers as one whose codes of the day are used up: an agent learns little about numbers this way.
 
