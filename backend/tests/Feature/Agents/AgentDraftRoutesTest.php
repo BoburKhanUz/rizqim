@@ -14,13 +14,6 @@ class AgentDraftRoutesTest extends TestCase
 
     /** Answered with their example still; a written route leaves this list */
     private const WAITING = [
-        'agents.similar',
-        'agents.update',
-        'agents.photo',
-        'agents.submit',
-        'agents.give_up',
-        'agents.contacted',
-        'agents.pos_wanted',
         'agents.consent_send',
         'agents.consent',
     ];

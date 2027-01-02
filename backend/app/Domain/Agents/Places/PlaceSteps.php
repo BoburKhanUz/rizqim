@@ -1,0 +1,248 @@
+<?php
+
+namespace App\Domain\Agents\Places;
+
+use App\Domain\Agents\AgentRefusal;
+use App\Domain\Agents\Agents;
+use App\Domain\Agents\Enums\AgentPlaceEventKind;
+use App\Domain\Agents\Enums\AgentPlaceMissing;
+use App\Domain\Agents\Enums\AgentPlaceRelease;
+use App\Domain\Agents\Enums\AgentPlaceStep;
+use App\Domain\Agents\Enums\AgentReason;
+use App\Domain\Agents\Models\Agent;
+use App\Domain\Agents\Models\AgentPlace;
+use App\Enums\StoreApplicationStage;
+use App\Models\StoreApplication;
+use App\Models\User;
+use App\Services\Admin\Stores\ApplicationPipeline;
+use App\Services\Admin\Stores\StoreCrm;
+use App\Services\Admin\Today\PlatformStats;
+use App\Services\Audit\AuditLogger;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * What moves a place on or lets it go, short of the office's own part: sent, given up, taken from the agent. The application behind
+ * it moves with it (ApplicationPipeline), in one transaction. Locks are always taken in this order: place, application, store.
+ */
+class PlaceSteps
+{
+    /** An owner's name the agent has not written: the application and the owner's account need one */
+    private const NAMELESS = 'Restoran egasi';
+
+    public function __construct(
+        private readonly ApplicationPipeline $pipeline,
+        private readonly StoreCrm $crm,
+        private readonly AuditLogger $audit,
+    ) {}
+
+    /**
+     * The row, and its application's, for the rest of the transaction. First lock of it.
+     *
+     * @param  Agent|null  $holder  whose place it must be (it may have been moved a moment ago); null: whoever's
+     *
+     * @throws AgentRefusal not_found
+     */
+    public static function lock(AgentPlace $place, ?Agent $holder = null): AgentPlace
+    {
+        $locked = AgentPlace::query()->whereKey($place->id)->when($holder !== null, fn ($query) => $query->where('agent_id', $holder->id))->lockForUpdate()->first() ?? throw AgentRefusal::notFound();
+
+        return $locked->setRelation('application', $locked->application_id !== null ? StoreApplication::query()->whereKey($locked->application_id)->lockForUpdate()->first() : null);
+    }
+
+    /**
+     * @throws AgentRefusal not_editable, reservation_over, incomplete
+     */
+    public function submit(Agent $agent, AgentPlace $place): AgentPlace
+    {
+        return Agents::rows(fn () => DB::transaction(function () use ($agent, $place) {
+            $place = self::lock($place, $agent);
+            if (!$place->step()->editable()) {
+                throw new AgentRefusal(AgentReason::NOT_EDITABLE);
+            }
+            if (self::reservationOver($place)) {
+                throw new AgentRefusal(AgentReason::RESERVATION_OVER);
+            }
+            $missing = PlaceReadiness::missing($place);
+            // The office makes an account of this phone: one that is no phone is as good as none
+            $staff = $place->work['staff'] ?? null;
+            if ($staff !== null && !$staff['self'] && ApplicationPipeline::normalizePhone((string) $staff['phone']) === null && !in_array(AgentPlaceMissing::STAFF, $missing, true)) {
+                $missing[] = AgentPlaceMissing::STAFF;
+            }
+            if ($missing !== []) {
+                throw new AgentRefusal(AgentReason::INCOMPLETE, ['missing' => array_map(fn (AgentPlaceMissing $one) => ['key' => $one->value, 'label' => $one->label()], $missing)]);
+            }
+
+            $application = $this->agreedApplication($place, $agent->user);
+            if ($application->stage !== StoreApplicationStage::REVIEW) {
+                $this->pipeline->move($application, StoreApplicationStage::REVIEW, $agent->user);
+            }
+            $place->update(['submitted_at' => now(), 'returned_at' => null, 'return_reason' => null]);
+            $place->record(AgentPlaceEventKind::SUBMITTED, $agent->user);
+            $this->audit->record('agents.place_submitted', $place, [], ['application_id' => $application->id, 'version' => $place->version]);
+
+            return $place;
+        }));
+    }
+
+    /**
+     * @throws AgentRefusal already_open, sent
+     */
+    public function giveUp(Agent $agent, AgentPlace $place, string $reason): AgentPlace
+    {
+        return Agents::rows(fn () => DB::transaction(function () use ($agent, $place, $reason) {
+            $place = self::lock($place, $agent);
+
+            return match ($place->step()) {
+                AgentPlaceStep::OPEN => throw new AgentRefusal(AgentReason::ALREADY_OPEN),
+                AgentPlaceStep::IN_REVIEW, AgentPlaceStep::APPROVED => throw new AgentRefusal(AgentReason::SENT),
+                AgentPlaceStep::RELEASED => $place,
+                default => $this->release($place, AgentPlaceRelease::GIVEN_UP, "Agent joydan voz kechdi: {$reason}", $agent->user, $reason),
+            };
+        }));
+    }
+
+    /**
+     * The owner of an application from the site has been called.
+     *
+     * @throws AgentRefusal not_lead
+     */
+    public function contacted(Agent $agent, AgentPlace $place): AgentPlace
+    {
+        return Agents::rows(fn () => DB::transaction(function () use ($agent, $place) {
+            $place = self::lock($place, $agent);
+            $application = $place->application;
+            if ($application === null || !$place->fromSite() || $place->step() === AgentPlaceStep::RELEASED) {
+                throw new AgentRefusal(AgentReason::NOT_LEAD);
+            }
+            if (!isset($application->checklist['contacted'])) {
+                $this->pipeline->tick($application, 'contacted', true, $agent->user);
+                $place->record(AgentPlaceEventKind::CONTACTED, $agent->user);
+            }
+
+            return $place;
+        }));
+    }
+
+    /**
+     * The restaurant would like a till: a task for the office, once. Without an application there is nothing to hang it on yet: it
+     * is made when the owner agrees (agreedApplication).
+     *
+     * @throws AgentRefusal not_editable the place is not the agent's any more
+     */
+    public function posWanted(Agent $agent, AgentPlace $place): AgentPlace
+    {
+        return Agents::rows(fn () => DB::transaction(function () use ($agent, $place) {
+            $place = self::lock($place, $agent);
+            if (self::wantsPos($place)) {
+                return $place;
+            }
+            if ($place->step() === AgentPlaceStep::RELEASED) {
+                throw new AgentRefusal(AgentReason::NOT_EDITABLE);
+            }
+            $place->record(AgentPlaceEventKind::POS_WANTED, $agent->user);
+            if ($place->application !== null) {
+                $this->posTask($place, $place->application, $agent->user);
+            }
+            $this->audit->record('agents.pos_wanted', $place);
+
+            return $place;
+        }));
+    }
+
+    /**
+     * The application of a place whose owner agreed, as the place is now: made, or brought up to it.
+     */
+    public function agreedApplication(AgentPlace $place, User $by): StoreApplication
+    {
+        $application = $this->application($place, $by);
+        if (!isset($application->checklist['contacted'])) {
+            $application = $this->pipeline->tick($application, 'contacted', true, $by);
+            $place->setRelation('application', $application);
+        }
+
+        return $application;
+    }
+
+    /**
+     * The application a place has, or a new one, with what the agent has written. $place is locked.
+     */
+    public function application(AgentPlace $place, User $by): StoreApplication
+    {
+        $fields = [
+            'name' => $place->name,
+            'format' => $place->kind->value,
+            'region_id' => $place->district->region_id ?? $place->agent->region_id,
+            // What the agent has not written does not wipe what the site's form, or the office, has
+            ...array_filter(['owner_name' => $place->owner_name, 'phone' => ApplicationPipeline::normalizePhone((string) $place->owner_phone), 'tin' => $place->tin], filled(...)),
+        ];
+        $application = $place->application;
+        if ($application === null) {
+            $application = $this->pipeline->create([...$fields, 'owner_name' => $fields['owner_name'] ?? self::NAMELESS, 'phone' => (string) $place->owner_phone], StoreApplication::SOURCE_AGENT, $by);
+            $place->update(['application_id' => $application->id]);
+            if (self::wantsPos($place)) {
+                $this->posTask($place, $application, $by);
+            }
+        } else {
+            $this->pipeline->update($application, $fields);
+        }
+        if ($application->stage === StoreApplicationStage::APPLICATION) {
+            // The agent's time, not the day the office has for an application nobody has looked at
+            $this->pipeline->update($application, ['due_on' => $place->reserved_until?->copy()->timezone(PlatformStats::TIMEZONE)->format('Y-m-d')]);
+        }
+        $place->setRelation('application', $application);
+
+        return $application;
+    }
+
+    /**
+     * The place is no agent's any more and the owner's phone is free. An application the agent brought is closed with it; one of the
+     * site goes back to the office as it is. $place is locked (lock()).
+     *
+     * @param  string  $words  for the office, in the closed application
+     * @param  string|null  $reason  the agent's own
+     */
+    public function release(AgentPlace $place, AgentPlaceRelease $why, string $words, ?User $by, ?string $reason = null): AgentPlace
+    {
+        $place->update(['released_at' => now(), 'release_reason' => $why, 'reserved_until' => null]);
+        if ($why === AgentPlaceRelease::DENIED) {
+            $place->record(AgentPlaceEventKind::DENIED);
+        } else {
+            $place->record(AgentPlaceEventKind::RELEASED, $by, ['reason' => $why->value]);
+        }
+        $application = $place->application;
+        if ($application !== null && !$place->fromSite() && $application->stage->isOpen()) {
+            $place->setRelation('application', $this->pipeline->reject($application, $by ?? $place->agent->user, mb_substr($words, 0, 500)));
+        }
+        $this->audit->record('agents.place_released', $place, [], ['release_reason' => $why->value], $reason !== null ? ['reason' => $reason] : [], ['actor' => $by]);
+
+        return $place;
+    }
+
+    /** A reservation ends only while the place is with the agent: what the office does takes none of it. */
+    public static function reservationOver(AgentPlace $place): bool
+    {
+        return $place->reserved_until?->isPast() === true && in_array($place->step(), [AgentPlaceStep::AGREED, AgentPlaceStep::RETURNED], true);
+    }
+
+    /** As an expired one is let go: by the sweep, or by another agent whom the owner has just told a code. */
+    public function expire(AgentPlace $place): AgentPlace
+    {
+        return $this->release($place, AgentPlaceRelease::EXPIRED, 'Agentning joyni band qilish muddati tugadi.', null);
+    }
+
+    private static function wantsPos(AgentPlace $place): bool
+    {
+        return $place->events()->where('kind', AgentPlaceEventKind::POS_WANTED)->exists();
+    }
+
+    private function posTask(AgentPlace $place, StoreApplication $application, User $by): void
+    {
+        $this->officeTask($application->store ?? $application, $place, $by, "Kassa (POS) so'rashdi: «{$place->name}», agent {$place->agent->user->name}");
+    }
+
+    /** For today, to whoever has the application, else to who brought the agent in. */
+    public function officeTask(\App\Models\Store|StoreApplication $about, AgentPlace $place, User $by, string $title): void
+    {
+        $this->crm->addTask($about, $by, mb_substr($title, 0, 255), PlatformStats::dayStart(PlatformStats::now())->format('Y-m-d'), $place->application->assignee_id ?? $place->agent->invited_by);
+    }
+}

@@ -5,8 +5,11 @@ namespace App\Domain\Agents\Http\Controllers;
 use App\Domain\Agents\AgentRefusal;
 use App\Domain\Agents\Enums\AgentPhoto;
 use App\Domain\Agents\Http\AgentShapes;
-use App\Domain\Agents\Http\AgentStub;
 use App\Domain\Agents\Models\AgentPlace;
+use App\Domain\Agents\Places\PlaceDraft;
+use App\Domain\Agents\Places\PlacePhotos;
+use App\Domain\Agents\Places\PlaceSteps;
+use App\Domain\Agents\Places\SimilarPlaces;
 use App\Enums\StoreFormat;
 use App\Http\Requests\Admin\AdminRules;
 use App\Support\UzValidation;
@@ -30,13 +33,13 @@ class AgentDraftController extends AgentController
     #[ApiDocResponse(422, 'name_short', type: AgentShapes::ERROR)]
     public function similar(Request $request): JsonResponse
     {
-        $request->validate([
+        $data = $request->validate([
             'name' => 'required|string|max:120',
             'lat' => 'nullable|required_with:lng|numeric|between:-90,90',
             'lng' => 'nullable|required_with:lat|numeric|between:-180,180',
         ], UzValidation::messages());
 
-        return AgentStub::answer('agents.similar');
+        return $this->success(['places' => SimilarPlaces::find($this->agent($request), $data['name'], isset($data['lat']) ? (float) $data['lat'] : null, isset($data['lng']) ? (float) $data['lng'] : null)]);
     }
 
     /**
@@ -49,9 +52,9 @@ class AgentDraftController extends AgentController
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . AgentShapes::PLACE . '}')]
     #[ApiDocResponse(409, 'version_changed (with the place as it is), not_editable, place_exists', type: AgentShapes::ERROR_VERSION)]
     #[ApiDocResponse(429, 'too_many_places', type: AgentShapes::ERROR)]
-    public function update(Request $request, string $uuid): JsonResponse
+    public function update(Request $request, string $uuid, PlaceDraft $draft): JsonResponse
     {
-        $request->validate([
+        $data = $request->validate([
             'version' => 'nullable|integer|min:1',
             'name' => 'required_without:version|string|min:1|max:120',
             'kind' => ['required_without:version', Rule::enum(StoreFormat::class)],
@@ -84,7 +87,7 @@ class AgentDraftController extends AgentController
             'work.staff.phone' => 'nullable|string|max:20',
         ], UzValidation::messages());
 
-        return AgentStub::answer('agents.update');
+        return $this->place($draft->save($this->agent($request), strtolower($uuid), $data));
     }
 
     /**
@@ -95,14 +98,14 @@ class AgentDraftController extends AgentController
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . AgentShapes::PLACE . '}')]
     #[ApiDocResponse(409, 'not_editable, not_approved', type: AgentShapes::ERROR)]
     #[ApiDocResponse(422, 'picture_unreadable', type: AgentShapes::ERROR)]
-    public function photo(Request $request, string $uuid): JsonResponse
+    public function photo(Request $request, string $uuid, PlacePhotos $photos): JsonResponse
     {
-        $request->validate([
+        $data = $request->validate([
             'kind' => ['required', Rule::enum(AgentPhoto::class)],
             'photo' => 'required|file|max:5120|mimes:jpg,jpeg,png,webp',
         ], UzValidation::messages());
 
-        return AgentStub::answer('agents.photo');
+        return $this->place($photos->put($this->agent($request), $this->ownPlace($request, $uuid), AgentPhoto::from((string) $data['kind']), (string) $request->file('photo')?->getContent()));
     }
 
     /**
@@ -114,7 +117,9 @@ class AgentDraftController extends AgentController
     #[ApiDocResponse(404, 'not_found', type: AgentShapes::ERROR)]
     public function showPhoto(Request $request, string $uuid, string $kind): Response
     {
-        throw AgentRefusal::notFound();
+        $jpeg = PlacePhotos::read($this->ownPlace($request, $uuid), AgentPhoto::from($kind)) ?? throw AgentRefusal::notFound();
+
+        return response($jpeg, 200, ['Content-Type' => 'image/jpeg', 'Content-Disposition' => 'inline', 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, no-store']);
     }
 
     /**
@@ -125,9 +130,9 @@ class AgentDraftController extends AgentController
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . AgentShapes::PLACE . '}')]
     #[ApiDocResponse(409, 'not_editable, reservation_over', type: AgentShapes::ERROR)]
     #[ApiDocResponse(422, 'incomplete', type: AgentShapes::ERROR_INCOMPLETE)]
-    public function submit(Request $request, string $uuid): JsonResponse
+    public function submit(Request $request, string $uuid, PlaceSteps $steps): JsonResponse
     {
-        return AgentStub::answer('agents.submit');
+        return $this->place($steps->submit($this->agent($request), $this->ownPlace($request, $uuid)));
     }
 
     /**
@@ -137,25 +142,25 @@ class AgentDraftController extends AgentController
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . AgentShapes::PLACE . '}')]
     #[ApiDocResponse(409, 'already_open, sent', type: AgentShapes::ERROR)]
-    public function giveUp(Request $request, string $uuid): JsonResponse
+    public function giveUp(Request $request, string $uuid, PlaceSteps $steps): JsonResponse
     {
-        $request->validate(['reason' => AdminRules::reason()], UzValidation::messages());
+        $data = $request->validate(['reason' => AdminRules::reason()], UzValidation::messages());
 
-        return AgentStub::answer('agents.give_up');
+        return $this->place($steps->giveUp($this->agent($request), $this->ownPlace($request, $uuid), $data['reason']));
     }
 
     /** The owner of an application from the site has been called */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . AgentShapes::PLACE . '}')]
     #[ApiDocResponse(409, 'not_lead', type: AgentShapes::ERROR)]
-    public function contacted(Request $request, string $uuid): JsonResponse
+    public function contacted(Request $request, string $uuid, PlaceSteps $steps): JsonResponse
     {
-        return AgentStub::answer('agents.contacted');
+        return $this->place($steps->contacted($this->agent($request), $this->ownPlace($request, $uuid)));
     }
 
     /** The restaurant would like a till (POS): a task for the office, once */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . AgentShapes::PLACE . '}')]
-    public function posWanted(Request $request, string $uuid): JsonResponse
+    public function posWanted(Request $request, string $uuid, PlaceSteps $steps): JsonResponse
     {
-        return AgentStub::answer('agents.pos_wanted');
+        return $this->place($steps->posWanted($this->agent($request), $this->ownPlace($request, $uuid)));
     }
 }

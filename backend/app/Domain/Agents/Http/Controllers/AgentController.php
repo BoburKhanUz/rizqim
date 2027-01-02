@@ -10,6 +10,7 @@ use App\Domain\Agents\Models\AgentPlace;
 use App\Domain\Agents\Places\PlacePresenter;
 use App\Http\Controllers\Controller;
 use App\Traits\ApiResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /** What the controllers of /agents/* share: who asks, and a place of theirs. */
@@ -37,5 +38,11 @@ abstract class AgentController extends Controller
         $agent = $this->agent($request);
 
         return Agents::rows(fn () => AgentPlace::query()->with(PlacePresenter::WITH)->where('agent_id', $agent->id)->where('uuid', strtolower($uuid))->first()) ?? throw AgentRefusal::notFound();
+    }
+
+    /** AgentShapes::PLACE of a place as it is now: what every change of one is answered with. */
+    protected function place(AgentPlace $place, string $message = ''): JsonResponse
+    {
+        return $this->success(Agents::rows(fn () => PlacePresenter::place($place->fresh(PlacePresenter::WITH) ?? $place)), $message);
     }
 }
