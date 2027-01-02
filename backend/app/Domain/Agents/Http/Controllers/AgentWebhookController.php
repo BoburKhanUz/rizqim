@@ -32,10 +32,11 @@ class AgentWebhookController extends Controller
     #[ApiDocResponse(404, 'not_found: switched off', type: AgentShapes::ERROR)]
     public function handle(Request $request, TelegramMessenger $telegram): JsonResponse
     {
-        $message = $request->input('message');
+        $update = $request->all();
+        $message = data_get($update, 'message');
         $from = data_get($message, 'from.id');
         // Which update came and from whom, never what a person typed
-        Log::info("Agents' bot: update received", ['update_id' => is_int($request->input('update_id')) ? $request->input('update_id') : null, 'from_id' => is_int($from) ? $from : null]);
+        Log::info("Agents' bot: update received", ['update_id' => is_int($id = data_get($update, 'update_id')) ? $id : null, 'from_id' => is_int($from) ? $from : null]);
 
         if (is_int($from) && data_get($message, 'chat.type') === 'private') {
             $state = Agents::rows(fn () => Agent::query()->where('telegram_id', $from)->first())?->state();
