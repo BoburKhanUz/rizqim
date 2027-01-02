@@ -1,4 +1,4 @@
-import { addDish, begin, button, CODE, expect, fixture, internet, PHOTO, press, test, uuidOf } from './fixtures'
+import { addDish, begin, button, CODE, expect, fixture, internet, PHOTO, press, test, uuidOf, work } from './fixtures'
 import type { Page } from '@playwright/test'
 
 test.use({ viewport: { width: 360, height: 740 } })
@@ -30,13 +30,6 @@ async function menu(page: Page): Promise<void> {
   await press(page, 'Davom etish')
 }
 
-async function work(page: Page): Promise<void> {
-  await button(page, /Buyurtma kimga keladi/).click()
-  await button(page, "Restoran egasining o'zi").click()
-  await page.waitForTimeout(750) // as press()
-  await button(page, 'Tayyor').click()
-}
-
 test('from a name to a place that works', async ({ page, api }) => {
   const uuid = await begin(page)
   await about(page)
@@ -50,7 +43,7 @@ test('from a name to a place that works', async ({ page, api }) => {
   const place = api.places.get(uuid)
   expect(place).toMatchObject({ name: 'Choyxona Namuna', kind: 'teahouse', address: "Navoiy ko'chasi, 24", lat: 41.2761, owner_phone: '+998901234567', step: 'in_review', district: { name: 'Chilonzor tumani' } })
   expect(place.menu.map(({ name, price }: { name: string; price: number }) => [name, String(Number(price))])).toEqual(DISHES.map((dish) => [...dish]))
-  expect(place.work.staff).toMatchObject({ self: true })
+  expect(place.work).toMatchObject({ delivery: true, pickup: false, delivery_fee: '12000', open: '09:00', close: '22:00', staff: { self: true } })
   expect(api.sent('POST', /\/photo$/)).toHaveLength(1)
   for (const once of [/\/consent$/, /\/submit$/]) expect(api.sent('POST', once)[0].key).toBeTruthy()
 

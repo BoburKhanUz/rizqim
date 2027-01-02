@@ -38,6 +38,8 @@ export class AgentsApi {
   similar: Json = dataOf('agents.similar')
   /** Answers given once in place of the usual one: "PUT /places" -> a fixture's name. */
   next = new Map<string, string>()
+  /** The paths of a PUT the server finds wrong ("menu.1.price"): it takes nothing of it then. */
+  wrong: (body: Json) => string[] = () => []
   /** false: nothing gets through. */
   online = true
   requests: { method: string; path: string; body: Json; key: string | null }[] = []
@@ -53,7 +55,7 @@ export class AgentsApi {
     const labels: Record<string, string> = Object.fromEntries((dataOf('agents.place.draft').missing as Json[]).map(({ key, label }) => [key, label]))
     const without: Record<string, boolean> = {
       point: place.lat === null, address: !place.address, district: !place.district, photo: !place.photo_at, consent: !place.consent.given_at,
-      dishes: place.menu.length < (this.me.texts.min_dishes ?? 1), hours: !place.work?.open, way: !place.work, staff: !place.work?.staff,
+      dishes: place.menu.length < (this.me.texts.min_dishes ?? 1), hours: !place.work?.open, way: !place.work?.delivery && !place.work?.pickup, staff: !place.work?.staff,
     }
     return Object.keys(without).filter((key) => without[key]).map((key) => ({ key, label: labels[key] ?? key }))
   }
@@ -91,6 +93,8 @@ export class AgentsApi {
       if (place && body.version == null) return of('agents.update.409.place_exists')
       if (place && body.version !== place.version) return [409, { ...fixture('agents.update.409.version_changed').response, data: { reason: 'version_changed', place } }]
       if (!place && !(body.name && body.kind)) return [422, { success: false, message: 'Nomi kerak.', data: { reason: 'validation', errors: { name: ['Nomi kerak.'] } } }]
+      const wrong = this.wrong(body)
+      if (wrong.length > 0) return [422, { success: false, message: `${wrong[0]} noto'g'ri.`, data: { reason: 'validation', errors: Object.fromEntries(wrong.map((path) => [path, [`${path} noto'g'ri.`]])) } }]
       const now = place ?? { ...dataOf('agents.place.draft'), uuid, version: 0, events: [{ kind: 'created', label: "Joy qo'shildi", at: '2027-02-03T07:00:00+00:00' }] }
       for (const name of ['name', 'kind', 'address', 'owner_name', 'owner_phone', 'tin', 'menu', 'work']) if (name in body) now[name] = body[name]
       if ('point' in body) Object.assign(now, { lat: body.point?.lat ?? null, lng: body.point?.lng ?? null })
@@ -205,6 +209,19 @@ export async function press(page: Page, name: string | RegExp): Promise<void> {
   await expect(main).toBeVisible()
   await page.waitForTimeout(750)
   await main.click()
+}
+
+/** The fourth step: the restaurant delivers itself, its owner takes the orders. */
+export async function work(page: Page, fee = '12000'): Promise<void> {
+  await button(page, "O'zi yetkazadi").click()
+  await button(page, /^Yetkazish narxi/).click()
+  await page.getByLabel("So'mda, bepul bo'lsa 0").fill(fee)
+  await page.waitForTimeout(750) // as press()
+  await button(page, 'Tayyor').click()
+  await button(page, /Buyurtma kimga keladi/).click()
+  await button(page, "Restoran egasining o'zi").click()
+  await page.waitForTimeout(750)
+  await button(page, 'Tayyor').click()
 }
 
 /** From "Yangi joy" to the first step of a new place. */

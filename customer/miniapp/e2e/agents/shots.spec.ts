@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import type { Page } from '@playwright/test'
-import { addDish, begin, button, CODE, expect, fixture, internet, PHOTO, press, test, uuidOf } from './fixtures'
+import { addDish, begin, button, CODE, expect, fixture, internet, PHOTO, press, test, uuidOf, work } from './fixtures'
 
 // AGENTS_SHOTS=<dir>: every screen as a picture, to lay beside the approved ones
 const DIR = process.env.AGENTS_SHOTS
@@ -113,6 +113,9 @@ for (const { mark, width, scheme } of LOOKS) {
       await page.getByLabel("Narxi, so'm").fill('40000')
       await page.getByRole('dialog').getByRole('button', { name: 'Saqlash' }).click()
       await press(page, 'Davom etish')
+      await work(page)
+      await button(page, 'Olib ketish').click()
+      await shoot(page, 'Yangi-tartib-tolgan')
       await press(page, 'Tekshirishga yuborish')
       await expect(page.getByText('Choyxona Namuna yuborildi')).toBeVisible()
       await shoot(page, 'Yangi-yuborildi')
