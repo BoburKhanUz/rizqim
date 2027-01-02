@@ -2,6 +2,7 @@
 
 namespace App\Services\Admin\Stores;
 
+use App\Domain\Agents\Review\AgentApplications;
 use App\Domain\Fiscal\FiscalSettings;
 use App\Enums\DeviceType;
 use App\Enums\StoreApplicationStage;
@@ -30,7 +31,8 @@ use Illuminate\Support\Facades\DB;
  *    application past its due date is overdue ("Diqqat talab qiladi");
  *  - convert: creates the store through StoreProvisioner as `pending` and hidden, with
  *    the application's name, owner and phone; the stage does not move by itself;
- *  - reject: with a reason; a converted application's store becomes `rejected` and hidden.
+ *  - reject: with a reason; a converted application's store becomes `rejected` and hidden, and the place of the field agent
+ *    who brought it (App\Domain\Agents) is released.
  */
 class ApplicationPipeline
 {
@@ -142,11 +144,12 @@ class ApplicationPipeline
             if ($from !== StoreApplicationStage::REJECTED && $to->position() > $from->position()) {
                 $store = $application->store;
                 $detected = $this->detected($store);
+                $agent = AgentApplications::ofAgent($application);
                 foreach (StoreApplicationStage::pipeline() as $stage) {
                     if ($stage->position() < $from->position() || $stage->position() >= $to->position()) {
                         continue;
                     }
-                    $missing = $this->missing($application, $stage, $detected);
+                    $missing = $this->missing($application, $stage, $detected, $agent);
                     if ($missing !== []) {
                         throw new StoreAdminException(
                             "«{$stage->label()}» bosqichining ro'yxati tugallanmagan: " . implode(', ', array_column($missing, 'label')) . '.',
@@ -238,6 +241,7 @@ class ApplicationPipeline
                 'phone' => $data['phone'] ?? null,
                 'commission_rate' => $data['commission_rate'] ?? null,
                 'payment_account_type' => $data['payment_account_type'] ?? null,
+                'payment_methods' => $data['payment_methods'] ?? null,
                 'status' => StoreStatus::PENDING,
                 'is_active' => false,
                 'tin' => $data['tin'] ?? $application->tin,
@@ -270,6 +274,7 @@ class ApplicationPipeline
     public function reject(StoreApplication $application, User $member, string $reason): StoreApplication
     {
         return DB::transaction(function () use ($application, $member, $reason) {
+            $place = AgentApplications::lockPlace($application);
             $application = StoreApplication::query()->whereKey($application->id)->lockForUpdate()->firstOrFail();
             if ($application->stage === StoreApplicationStage::REJECTED) {
                 throw new StoreAdminException('Ariza allaqachon rad etilgan.', 'already_rejected', 409);
@@ -290,6 +295,9 @@ class ApplicationPipeline
                 'rejected_reason' => trim($reason),
                 'rejected_at' => PlatformStats::now(),
             ])->save();
+            if ($place !== null) {
+                AgentApplications::rejected($place, $member);
+            }
 
             return $application->refresh();
         });
@@ -303,6 +311,7 @@ class ApplicationPipeline
     public function checklist(StoreApplication $application): array
     {
         $detected = $this->detected($application->store);
+        $agent = AgentApplications::ofAgent($application);
         $ticked = $application->checklist ?? [];
         $current = $application->stage;
         $result = [];
@@ -312,7 +321,7 @@ class ApplicationPipeline
                 continue;
             }
             $items = [];
-            foreach ($stage->checklist($this->hasTill($application, $detected)) as $item) {
+            foreach ($stage->checklist($this->hasTill($application, $detected), $agent) as $item) {
                 $tick = $ticked[$item['key']] ?? null;
                 $isDetected = $item['detect'] && ($detected[$item['key']] ?? false);
                 $items[] = [
@@ -371,11 +380,11 @@ class ApplicationPipeline
      * @param  array<string, bool>  $detected
      * @return list<array{key: string, label: string, required: bool, detect: bool}>
      */
-    private function missing(StoreApplication $application, StoreApplicationStage $stage, array $detected): array
+    private function missing(StoreApplication $application, StoreApplicationStage $stage, array $detected, bool $agent): array
     {
         $ticked = $application->checklist ?? [];
 
-        return array_values(array_filter($stage->checklist($this->hasTill($application, $detected)), fn (array $item) => $item['required']
+        return array_values(array_filter($stage->checklist($this->hasTill($application, $detected), $agent), fn (array $item) => $item['required']
             && !isset($ticked[$item['key']])
             && !($item['detect'] && ($detected[$item['key']] ?? false))));
     }

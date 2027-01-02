@@ -86,10 +86,12 @@ enum StoreApplicationStage: string
      * The checklist of the stage. `detect`: the item is also done when the store shows it (products, a paired till,
      * fiscal mode, a first order); `required`: moving past the stage needs it. $till: the store has a till. One that lives
      * on marketplace orders alone has none, and no order either before `active` (it is hidden until then): neither holds it.
+     * $agent: one of RIZQIM's field agents brings it (docs/AGENTS.md). Opened cash only, and the staff's own phone and a test
+     * order are what it is opened by: no bank account, tariff or sign-in to the panel holds it.
      *
      * @return list<array{key: string, label: string, required: bool, detect: bool}>
      */
-    public function checklist(bool $till = false): array
+    public function checklist(bool $till = false, bool $agent = false): array
     {
         $item = fn (string $key, string $label, bool $required = true, bool $detect = false) => ['key' => $key, 'label' => $label, 'required' => $required, 'detect' => $detect];
 
@@ -100,7 +102,7 @@ enum StoreApplicationStage: string
             self::REVIEW => [
                 $item('tin_checked', 'STIR tekshirildi'),
                 $item('legal_name', 'Yuridik nom tasdiqlandi'),
-                $item('bank_account', 'Bank hisob raqami olindi'),
+                $item('bank_account', 'Bank hisob raqami olindi', !$agent),
                 $item('documents', 'Hujjatlar olindi', false),
             ],
             self::MENU => [
@@ -111,17 +113,17 @@ enum StoreApplicationStage: string
             ],
             self::DEVICES => [
                 $item('pos_paired', 'Kassa ulandi', false, true),
-                $item('tariff', 'Tarif', $till, true),
+                $item('tariff', 'Tarif', $till && !$agent, true),
                 $item('kds_paired', 'Oshxona ekrani ulandi', false, true),
                 $item('printer', 'Printer sozlandi', false),
                 $item('fiscal', 'Fiskal chek sozlandi', false, true),
             ],
             self::TRAINING => [
                 $item('staff_trained', "Xodimlar o'qitildi"),
-                $item('owner_panel', 'Restoran egasi hamkor paneliga kirdi', true, true),
+                $item('owner_panel', 'Restoran egasi hamkor paneliga kirdi', !$agent, true),
             ],
             self::TRIAL => [
-                $item('first_order', 'Birinchi buyurtma', $till, true),
+                $item('first_order', 'Birinchi buyurtma', $till && !$agent, true),
                 $item('owner_confirmed', 'Restoran egasi ishga tushirishni tasdiqladi'),
             ],
             self::ACTIVE, self::REJECTED => [],
