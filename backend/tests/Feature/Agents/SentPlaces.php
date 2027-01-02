@@ -4,8 +4,12 @@ namespace Tests\Feature\Agents;
 
 use App\Domain\Agents\Models\Agent;
 use App\Domain\Agents\Models\AgentPlace;
+use App\Enums\PlatformRole;
 use App\Enums\StoreApplicationStage;
 use App\Models\Category;
+use App\Models\Order;
+use App\Models\Store;
+use App\Models\User;
 use App\Services\Sms\SmsServiceInterface;
 use Illuminate\Testing\TestResponse;
 
@@ -56,5 +60,33 @@ trait SentPlaces
     protected function approve(AgentPlace $place, string $token, array $with = []): TestResponse
     {
         return $this->adminJson('POST', "/agent-places/{$place->uuid}/approve", $token, ['version' => $place->version, 'called' => true, 'tin' => '305123456', 'legal_name' => '"SINOV TAOM" MCHJ', ...$with]);
+    }
+
+    /** Approved by the office: the restaurant is made and hidden. */
+    protected function approvedPlace(Agent $agent, array $with = [], array $work = []): AgentPlace
+    {
+        $place = $this->sentPlace($agent, $with, $work);
+        $this->approve($place, $this->confirmedSession($this->makeMember(PlatformRole::SALES)), ['tin' => (string) (300_000_000 + $place->id)])->assertOk();
+
+        return $place->refresh();
+    }
+
+    protected function storeOf(AgentPlace $place): Store
+    {
+        return Store::query()->findOrFail($place->application()->firstOrFail()->store_id);
+    }
+
+    protected function staffOf(AgentPlace $place, string $role = 'owner'): User
+    {
+        return User::query()->where('store_id', $this->storeOf($place)->id)->where('role', $role)->firstOrFail();
+    }
+
+    /** What the staff tap in the partner app or the panel. */
+    protected function moveOrder(User $staff, Order $order, string $status, array $with = []): TestResponse
+    {
+        $this->app['auth']->forgetGuards();
+        $this->flushHeaders();
+
+        return $this->withToken($staff->createToken('panel')->plainTextToken)->postJson("/api/v1/orders/{$order->uuid}/status", ['status' => $status, ...$with]);
     }
 }

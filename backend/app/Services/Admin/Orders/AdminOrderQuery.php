@@ -2,6 +2,7 @@
 
 namespace App\Services\Admin\Orders;
 
+use App\Domain\Agents\Opening\TestOrder;
 use App\Domain\Pos\Booking\UzPhone;
 use App\Enums\OrderChannel;
 use App\Models\Branch;
@@ -160,6 +161,7 @@ final class AdminOrderQuery
     public function whereSla(Builder $query, string $state, array $limits, ?CarbonInterface $now = null, ?array $stages = null): Builder
     {
         $now = Carbon::instance($now ?? now());
+        TestOrder::leaveOut($query);
         $stages ??= [OrderSlaSettings::ACCEPT, OrderSlaSettings::PREPARE, OrderSlaSettings::DELIVER];
 
         // Stage start bounds: late = started at or before now - limit; warning = after that, at or before now - 80%

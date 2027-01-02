@@ -2,6 +2,7 @@
 
 namespace App\Services\Admin\Orders\Attention;
 
+use App\Domain\Agents\Opening\TestOrder;
 use App\Domain\Partner\Enums\OrderAlertKind;
 use App\Domain\Partner\Enums\OrderAlertState;
 use App\Domain\Partner\Models\OrderAlert;
@@ -31,6 +32,7 @@ class UnacceptedOrdersSource extends OrderAttentionSource
             ->whereIn('orders.id', $late->select('orders.id'))
             ->orWhere(fn (Builder $query) => $query
                 ->where('orders.status', OrderStatus::NEW->value)
+                ->tap(TestOrder::leaveOut(...))
                 // Paid while the store was closed: not before it opens (PaymentWindow)
                 ->where(fn (Builder $query) => $query->whereNull('orders.store_decides_from')->orWhere('orders.store_decides_from', '<=', now()))
                 ->whereIn('orders.id', OrderAlert::query()->select('order_id')
