@@ -54,6 +54,11 @@ final class AgentSignIn
     private function session(int $telegramId, ?string $username, ?AgentInvitation $invitation, ?string $accepted): array
     {
         $agent = self::of($telegramId) ?? $this->invited($invitation);
+        $former = null;
+        if ($agent->state() === AgentState::BLOCKED && ($anew = self::by($invitation))?->invite_expires_at?->isFuture() === true) {
+            // The same Telegram under a new number: the office has blocked the one and invited the other
+            [$former, $agent] = [$agent, $anew];
+        }
         $this->mayEnter($agent);
         $version = AgentAgreement::version();
         $agreed = $agent->consent_version === $version;
@@ -64,7 +69,7 @@ final class AgentSignIn
 
         if ($agent->joined_at === null) {
             // (An agent found by their Telegram has joined: a block that ends takes both away)
-            if ($invitation === null || !$this->join($agent, $invitation, ['telegram_id' => $telegramId, 'telegram_username' => $username, 'joined_at' => now(), 'last_seen_at' => now()] + $consent)) {
+            if ($invitation === null || !$this->join($agent, $invitation, ['telegram_id' => $telegramId, 'telegram_username' => $username, 'joined_at' => now(), 'last_seen_at' => now()] + $consent, $former)) {
                 // Somebody was quicker: the same person's second request, or whoever else has the link
                 $agent = self::of($telegramId) ?? throw new AgentRefusal(AgentReason::INVITE_USED);
                 $this->mayEnter($agent);
@@ -88,6 +93,11 @@ final class AgentSignIn
         return Agent::query()->with(['user', 'region', 'district'])->where('telegram_id', $telegramId)->first();
     }
 
+    private static function by(?AgentInvitation $invitation): ?Agent
+    {
+        return $invitation === null ? null : Agent::query()->with(['user', 'region', 'district'])->where('invite_hash', $invitation->hash())->first();
+    }
+
     /** @throws AgentRefusal */
     private function invited(?AgentInvitation $invitation): Agent
     {
@@ -95,7 +105,7 @@ final class AgentSignIn
             throw new AgentRefusal(AgentReason::NOT_INVITED);
         }
         // A used link and one that a newer link replaced leave no trace: to whoever has it they are the same
-        $agent = Agent::query()->with(['user', 'region', 'district'])->where('invite_hash', $invitation->hash())->first() ?? throw new AgentRefusal(AgentReason::INVITE_USED);
+        $agent = self::by($invitation) ?? throw new AgentRefusal(AgentReason::INVITE_USED);
         if ($agent->invite_expires_at?->isFuture() !== true) {
             throw new AgentRefusal(AgentReason::INVITE_EXPIRED);
         }
@@ -115,20 +125,31 @@ final class AgentSignIn
      * Uses the invitation up, in one statement: of two launches at once one joins.
      *
      * @param  array<string, mixed>  $columns
+     * @param  Agent|null  $former  the blocked one who has this Telegram account: it is taken from them
      */
-    private function join(Agent $agent, AgentInvitation $invitation, array $columns): bool
+    private function join(Agent $agent, AgentInvitation $invitation, array $columns, ?Agent $former): bool
     {
+        $open = Agent::query()->whereKey($agent->id)->where('invite_hash', $invitation->hash())->where('invite_expires_at', '>', now())->whereNull('blocked_at');
         try {
-            return DB::transaction(function () use ($agent, $invitation, $columns) {
-                $used = Agent::query()->whereKey($agent->id)->where('invite_hash', $invitation->hash())->where('invite_expires_at', '>', now())->whereNull('blocked_at')
-                    ->update(['invite_hash' => null, 'invite_expires_at' => null] + $columns);
+            return DB::transaction(function () use ($agent, $open, $columns, $former) {
+                if ($former !== null) {
+                    Agent::query()->whereKey([$former->id, $agent->id])->orderBy('id')->lock(Agent::LOCK)->get();
+                    if (!$open->clone()->exists()) {
+                        return false;
+                    }
+                    // As an unblocking empties it, but for the block
+                    Agent::query()->whereKey($former->id)->whereNotNull('blocked_at')
+                        ->update(['telegram_id' => null, 'telegram_username' => null, 'joined_at' => null, 'consent_at' => null, 'consent_version' => null]);
+                }
+                $used = $open->update(['invite_hash' => null, 'invite_expires_at' => null] + $columns);
                 if ($used === 0) {
                     return false;
                 }
-                $this->audit->record('agents.joined', $agent->user, [], [], ['consent_version' => AgentAgreement::version()], ['actor' => $agent->user]);
+                $this->audit->record('agents.joined', $agent->user, [], [], ['consent_version' => AgentAgreement::version()] + ($former !== null ? ['former_agent_id' => $former->id] : []), ['actor' => $agent->user]);
                 $this->messages->joined($agent);
                 // So that a link that reached somebody else is noticed
-                $this->office->send("RIZQIM agenti ilovaga kirdi: {$agent->user->name}" . ($columns['telegram_username'] !== null ? " (Telegram: @{$columns['telegram_username']})" : '') . '.');
+                $this->office->send("RIZQIM agenti ilovaga kirdi: {$agent->user->name}" . ($columns['telegram_username'] !== null ? " (Telegram: @{$columns['telegram_username']})" : '') . '.'
+                    . ($former !== null ? " Diqqat: bu Telegram hisobi bloklangan agentniki edi: {$former->user->name}." : ''));
 
                 return true;
             });

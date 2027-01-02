@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Agents;
 
+use App\Domain\Agents\Models\Agent;
 use App\Models\AuditLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -88,7 +89,6 @@ class AgentSessionTest extends TestCase
         $this->assertNotNull($this->enter($this->launch(7001, $used), 'test')->json('data.token'));
         [, $expired] = $this->invitedAgent(['invite_expires_at' => now()->subSecond()]);
         $blocked = $this->makeAgent(['blocked_at' => now(), 'blocked_by' => $this->office->id]);
-        [, $fresh] = $this->invitedAgent();
 
         AgentContract::assertAnswers('agents.session.403.not_invited', $this->enter($this->launch(7002)));
         AgentContract::assertAnswers('agents.session.403.not_invited', $this->enter($this->launch(7002, 'kampaniya')));
@@ -96,8 +96,35 @@ class AgentSessionTest extends TestCase
         AgentContract::assertAnswers('agents.session.403.invite_used', $this->enter($this->launch(7002, $used), 'test'));
         AgentContract::assertAnswers('agents.session.403.invite_expired', $this->enter($this->launch(7002, $expired), 'test'));
         AgentContract::assertAnswers('agents.session.403.blocked', $this->enter($this->launch($blocked->telegram_id), 'test'));
-        // Nor by another agent's link
-        AgentContract::assertAnswers('agents.session.403.blocked', $this->enter($this->launch($blocked->telegram_id, $fresh), 'test'));
+        // Nor by a link that opens nothing
+        foreach ([$used, $expired] as $dead) {
+            AgentContract::assertAnswers('agents.session.403.blocked', $this->enter($this->launch($blocked->telegram_id, $dead), 'test'));
+        }
+        $this->assertNotNull($blocked->refresh()->telegram_id);
+    }
+
+    /** A new number, the same Telegram (docs/OPERATIONS.md, 59.4): the office has invited them anew, the blocked row lets the account go */
+    public function test_a_blocked_agent_comes_back_by_a_new_invitation(): void
+    {
+        $former = $this->makeAgent(['telegram_username' => 'eski', 'blocked_at' => now(), 'blocked_by' => $this->office->id, 'block_reason' => 'Telefoni'], 'Eski Agent');
+        [$agent, $start] = $this->invitedAgent();
+        $launch = $this->launch($telegram = (int) $former->telegram_id, $start, user: ['username' => 'sardor_a']);
+
+        // The agreement first, and nothing is changed by asking
+        AgentContract::assertAnswers('agents.session.needs_consent', $this->enter($launch));
+        $this->assertSame($telegram, $former->refresh()->telegram_id);
+        $this->enter($launch, 'test')->assertOk()->assertJsonPath('data.agent.id', $agent->id);
+
+        $this->assertSame([$telegram, null], [$agent->refresh()->telegram_id, $agent->invite_hash]);
+        $this->assertSame([null, null, null, null, null], array_values($former->refresh()->only(['telegram_id', 'telegram_username', 'joined_at', 'consent_at', 'consent_version'])));
+        $this->assertSame(['blocked', 'Telefoni'], [$former->state()->value, $former->block_reason]);
+        // A link that was passed on is noticed
+        Http::assertSent(fn (Request $request) => $request['chat_id'] === '900' && str_contains($request['text'], "bloklangan agentniki edi: Eski Agent"));
+        $this->assertSame($former->id, AuditLog::query()->where('action', 'agents.joined')->sole()->payload_json['former_agent_id'] ?? null);
+        // The next launch is the new one's; the old number is still no restaurant's
+        $this->enter($this->launch($telegram))->assertOk()->assertJsonPath('data.agent.id', $agent->id);
+        $this->assertTrue(Agent::hasPhone($former->phone));
+        $this->assertTrue(Agent::hasPhone($agent->phone));
     }
 
     public function test_only_a_launch_of_the_agents_own_bot_counts(): void
