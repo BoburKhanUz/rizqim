@@ -2,9 +2,12 @@
 
 namespace App\Domain\Agents\Http\Controllers;
 
+use App\Domain\Agents\Agents;
 use App\Domain\Agents\Enums\AgentPlaceStep;
 use App\Domain\Agents\Http\AgentShapes;
-use App\Domain\Agents\Http\AgentStub;
+use App\Domain\Agents\People\AgentPages;
+use App\Domain\Agents\People\AgentSignIn;
+use App\Domain\Agents\Places\PlacePresenter;
 use App\Http\Controllers\Api\V1\GeocodeController;
 use App\Support\UzValidation;
 use Dedoc\Scramble\Attributes\Group;
@@ -30,14 +33,14 @@ class AgentPeopleController extends AgentController
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . AgentShapes::SESSION . '}')]
     #[ApiDocResponse(403, 'not_invited, invite_used, invite_expired, blocked', type: AgentShapes::ERROR)]
     #[ApiDocResponse(422, 'launch_invalid', type: AgentShapes::ERROR)]
-    public function session(Request $request): JsonResponse
+    public function session(Request $request, AgentSignIn $signIn): JsonResponse
     {
-        $request->validate([
+        $data = $request->validate([
             'init_data' => 'required|string|max:8192',
             'accept' => 'nullable|string|max:32',
         ], UzValidation::messages());
 
-        return AgentStub::answer('agents.session');
+        return $this->success($signIn->enter($data['init_data'], $data['accept'] ?? null));
     }
 
     /**
@@ -47,11 +50,9 @@ class AgentPeopleController extends AgentController
      * `commission`: per cent, as a new restaurant pays today.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . AgentShapes::ME . '}')]
-    public function me(Request $request): JsonResponse
+    public function me(Request $request, AgentPages $pages): JsonResponse
     {
-        $this->agent($request);
-
-        return AgentStub::answer('agents.me');
+        return $this->success($pages->me($this->agent($request)));
     }
 
     /**
@@ -60,11 +61,9 @@ class AgentPeopleController extends AgentController
      * `go`: approved, returned, given by the office (`lead`), begun (`draft`), in this order, then by `due_on`.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . AgentShapes::TODAY . '}')]
-    public function today(Request $request): JsonResponse
+    public function today(Request $request, AgentPages $pages): JsonResponse
     {
-        $this->agent($request);
-
-        return AgentStub::answer('agents.today');
+        return $this->success($pages->today($this->agent($request)));
     }
 
     /**
@@ -73,15 +72,15 @@ class AgentPeopleController extends AgentController
      * Newest first, 50 per page. `q`: a part of the name. `counts` are of all the places, whatever is asked.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . AgentShapes::PLACES . '}')]
-    public function places(Request $request): JsonResponse
+    public function places(Request $request, AgentPages $pages): JsonResponse
     {
-        $request->validate([
+        $data = $request->validate([
             'step' => ['nullable', Rule::enum(AgentPlaceStep::class)],
             'q' => 'nullable|string|max:100',
             'page' => 'nullable|integer|min:1|max:1000',
         ], UzValidation::messages());
 
-        return AgentStub::answer('agents.places');
+        return $this->success($pages->places($this->agent($request), AgentPlaceStep::tryFrom((string) ($data['step'] ?? '')), (string) ($data['q'] ?? ''), (int) ($data['page'] ?? 1)));
     }
 
     /**
@@ -93,7 +92,9 @@ class AgentPeopleController extends AgentController
     #[ApiDocResponse(404, "not_found: another agent's place as well", type: AgentShapes::ERROR)]
     public function place(Request $request, string $uuid): JsonResponse
     {
-        return AgentStub::answer('agents.place.agreed');
+        $place = $this->ownPlace($request, $uuid);
+
+        return $this->success(Agents::rows(fn () => PlacePresenter::place($place)));
     }
 
     /**
