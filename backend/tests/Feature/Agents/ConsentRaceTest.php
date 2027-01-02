@@ -1,0 +1,154 @@
+<?php
+
+namespace Tests\Feature\Agents;
+
+use App\Domain\Agents\AgentRefusal;
+use App\Domain\Agents\Agents;
+use App\Domain\Agents\Consent\OwnerConsent;
+use App\Domain\Agents\Enums\AgentConsentChannel;
+use App\Domain\Agents\Models\Agent;
+use App\Domain\Agents\Models\AgentPlace;
+use App\Domain\Agents\Places\PlaceDraft;
+use App\Models\StoreApplication;
+use App\Models\User;
+use App\Services\Auth\PhoneOtpService;
+use App\Services\Sms\SmsServiceInterface;
+use Illuminate\Cache\RateLimiter as Limiter;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
+use Tests\Feature\Fleet\FleetRaces;
+use Tests\Feature\PosBooking\FakeSmsService;
+use Tests\TestCase;
+
+/** Plan 6, no. 7, and the draft: two agents, or two phones of one, at the same moment, each on a connection of its own. */
+class ConsentRaceTest extends TestCase
+{
+    use AgentFixtures;
+    use FleetRaces;
+
+    private string $phone;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->setUpRaces(fn () => $this->setUpAgents());
+        $this->phone = '+99893' . random_int(1_000_000, 9_999_999);
+        config(['agents.limits.consent' => ['phone' => ['minute' => 2, 'hour' => 3, 'day' => 3], 'agent' => ['hour' => 9, 'day' => 9], 'place' => 9, 'resend_seconds' => 1, 'denied_days' => 2]]);
+    }
+
+    protected function tearDown(): void
+    {
+        if (isset($this->office)) {
+            $people = [...Agent::query()->pluck('user_id')->all(), $this->office->id];
+            $applications = StoreApplication::query()->where('region_id', $this->region->id)->pluck('id');
+            foreach (['agent_place_events', 'agent_places', 'agents'] as $table) {
+                DB::table($table)->delete();
+            }
+            StoreApplication::query()->whereKey($applications)->delete();
+            $this->withoutAuditLogGuard(fn () => DB::table('audit_logs')->whereIn('user_id', $people)->orWhere('action', 'like', 'agents.%')->delete());
+            DB::table('phone_verifications')->where('phone', $this->phone)->delete();
+            User::query()->whereKey($people)->get()->each->forceDelete();
+            $this->district->delete();
+            $this->region->delete();
+        }
+        $this->tearDownRaces();
+        parent::tearDown();
+    }
+
+    private function draft(): AgentPlace
+    {
+        return $this->makePlace($this->makeAgent(), ['owner_phone' => $this->phone, 'district_id' => $this->district->id]);
+    }
+
+    /** Both have a code of the owner and type it at once: one of them has the restaurant, the other is told so. */
+    public function test_two_verified_codes_of_one_owner(): void
+    {
+        foreach (range(1, 3) as $round) {
+            $places = [$this->draft(), $this->draft()];
+            $codes = array_map(function (AgentPlace $place) {
+                app(PhoneOtpService::class)->keep($this->phone, $code = PhoneOtpService::newCode(), $place->consentPurpose());
+
+                return $code;
+            }, $places);
+            $at = microtime(true) + 0.7;
+            $results = $this->race(2, function (int $i) use ($places, $codes, $at) {
+                time_sleep_until(max($at, microtime(true) + 0.001));
+                try {
+                    return app(OwnerConsent::class)->give($places[$i]->agent, $places[$i], $codes[$i])->step()->value;
+                } catch (AgentRefusal $e) {
+                    return $e->reason->value;
+                }
+            }, fn () => null, 0);
+            sort($results);
+            $this->assertSame(['agreed', 'phone_reserved'], $results, "round {$round}");
+            $this->assertSame(1, AgentPlace::query()->where('owner_phone', $this->phone)->whereNotNull('consent_at')->count());
+            // The refused one left nothing behind
+            $this->assertSame(1, StoreApplication::query()->where('phone', $this->phone)->count());
+            StoreApplication::query()->where('phone', $this->phone)->update(['phone' => '+998930000000']);
+            AgentPlace::query()->where('owner_phone', $this->phone)->update(['owner_phone' => null]);
+        }
+    }
+
+    /** Two agents ask one phone at the same moment: one message goes. */
+    public function test_two_messages_to_one_phone(): void
+    {
+        $places = [$this->draft(), $this->draft()];
+        $this->app->instance(SmsServiceInterface::class, new FakeSmsService());
+        // A count both processes see, as in Redis
+        config(['agents.limits.consent.resend_seconds' => 40, 'cache.limiter' => 'database']);
+        $this->app->forgetInstance(Limiter::class);
+        RateLimiter::clearResolvedInstances();
+        $at = microtime(true) + 0.7;
+        $results = $this->race(2, function (int $i) use ($places, $at) {
+            time_sleep_until(max($at, microtime(true) + 0.001));
+            try {
+                app(OwnerConsent::class)->send($places[$i]->agent, $places[$i], AgentConsentChannel::AUTO);
+
+                return 'sent';
+            } catch (AgentRefusal $e) {
+                return $e->reason->value;
+            }
+        }, fn () => null, 0);
+        sort($results);
+        DB::table('cache')->where('key', 'like', '%agents:consent:%')->delete();
+        $this->assertSame(['sent', 'too_many_codes'], $results);
+    }
+
+    /** One new place sent twice side by side is one place; the last one the day allows is not two. */
+    public function test_a_new_place_sent_twice_at_once(): void
+    {
+        $agent = $this->makeAgent();
+        $save = function (string $uuid, string $name) use ($agent): string {
+            try {
+                return 'v' . app(PlaceDraft::class)->save($agent, $uuid, ['name' => $name, 'kind' => 'cafe'])->version;
+            } catch (AgentRefusal $e) {
+                return $e->reason->value;
+            }
+        };
+        $held = fn () => Agents::rows(fn () => Agent::query()->whereKey($agent->id)->lockForUpdate()->first());
+        $uuid = (string) Str::uuid();
+        $this->assertSame(['v1', 'v1'], $this->race(2, fn () => $save($uuid, 'Joy'), $held));
+        $this->assertSame([1, 1], [AgentPlace::query()->where('agent_id', $agent->id)->count(), $agent->places()->sole()->events()->count()]);
+
+        config(['agents.limits.places_per_day' => 2]);
+        $results = $this->race(2, fn (int $i) => $save((string) Str::uuid(), "Joy {$i}"), $held);
+        sort($results);
+        $this->assertSame(['too_many_places', 'v1'], $results);
+    }
+
+    /** Two phones of one agent change the same version: one change is kept, the other is told. */
+    public function test_two_changes_over_one_version(): void
+    {
+        $place = $this->draft();
+        $results = $this->race(2, function (int $i) use ($place) {
+            try {
+                return 'v' . app(PlaceDraft::class)->save($place->agent, $place->uuid, ['version' => 1, 'address' => "Manzil {$i}"])->version;
+            } catch (AgentRefusal $e) {
+                return $e->reason->value;
+            }
+        }, fn () => AgentPlace::query()->whereKey($place->id)->lockForUpdate()->first());
+        sort($results);
+        $this->assertSame(['v2', 'version_changed'], $results);
+    }
+}

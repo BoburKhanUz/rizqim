@@ -24,7 +24,8 @@ use Illuminate\Support\Facades\RateLimiter;
  * (PURPOSE_PARTNER_SMS_PHONE). Each kind sees only its own codes, wherever they are looked for, spent, cleaned up or
  * counted: such a code signs nobody in and proves no account's phone, a sign-in code confirms no number of a store, and
  * guesses at one kind take none from the other. Without a purpose: signing in and proving a phone, as ever.
- * The customer app's codes that the Telegram bot sends (CustomerApp\Identity\BotCode) are such kinds too, one an account.
+ * The customer app's codes that the Telegram bot sends (CustomerApp\Identity\BotCode) are such kinds too, one an account;
+ * and a restaurant owner's consent to RIZQIM's field agent (Agents\Consent\OwnerConsent), one a place.
  */
 class PhoneOtpService
 {
@@ -59,16 +60,18 @@ class PhoneOtpService
      * `rate_limited`: not sent because the platform-wide budget is used up, or because the SMS gateway's own limit
      * refused it (429); the endpoints answer it like their own throttle.
      *
+     * @param  (\Closure(string): string)|null  $text  the whole SMS with the code in it, where the code needs words of its own
+     *                                                 (the consent of a restaurant's owner, App\Domain\Agents\Consent\ConsentText)
      * @return array{sent: bool, code: string, rate_limited: bool}
      */
-    public function send(string $phone, ?string $purpose = null): array
+    public function send(string $phone, ?string $purpose = null, ?\Closure $text = null): array
     {
         $prepared = $this->prepare($phone, $purpose);
         if ($prepared['rate_limited']) {
             return ['sent' => false, 'code' => $prepared['code'], 'rate_limited' => true];
         }
 
-        return ['code' => $prepared['code']] + $this->deliver($phone, $prepared['code'], $purpose);
+        return ['code' => $prepared['code']] + $this->deliver($phone, $prepared['code'], $purpose, $text);
     }
 
     /**
@@ -173,12 +176,14 @@ class PhoneOtpService
      *
      * @return array{sent: bool, rate_limited: bool}
      */
-    private function deliver(string $phone, string $code, ?string $purpose = null): array
+    private function deliver(string $phone, string $code, ?string $purpose = null, ?\Closure $words = null): array
     {
         // Whoever holds the phone reads what the code is for before saying it to anybody (6.8)
-        $text = $purpose === self::PURPOSE_PARTNER_SMS_PHONE
-            ? "RIZQIM: raqamingizga buyurtma haqida SMS kelishi uchun kod: {$code}. O'zingiz so'ramagan bo'lsangiz, hech kimga aytmang."
-            : "RIZQIM tasdiqlash kodi: {$code}";
+        $text = match (true) {
+            $words !== null => $words($code),
+            $purpose === self::PURPOSE_PARTNER_SMS_PHONE => "RIZQIM: raqamingizga buyurtma haqida SMS kelishi uchun kod: {$code}. O'zingiz so'ramagan bo'lsangiz, hech kimga aytmang.",
+            default => "RIZQIM tasdiqlash kodi: {$code}",
+        };
         $failures = app(SmsFailures::class);
         $failures->clearLast();
         $sent = $this->sms->send($phone, $text, self::CODE_TTL_SECONDS);

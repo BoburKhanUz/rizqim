@@ -2,9 +2,9 @@
 
 namespace App\Domain\Agents\Http\Controllers;
 
+use App\Domain\Agents\Consent\OwnerConsent;
 use App\Domain\Agents\Enums\AgentConsentChannel;
 use App\Domain\Agents\Http\AgentShapes;
-use App\Domain\Agents\Http\AgentStub;
 use App\Support\UzValidation;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
@@ -26,11 +26,13 @@ class AgentConsentController extends AgentController
     #[ApiDocResponse(422, 'phone_invalid, own_phone', type: AgentShapes::ERROR)]
     #[ApiDocResponse(429, 'too_many_codes', type: AgentShapes::ERROR_WAIT)]
     #[ApiDocResponse(503, 'sms_unavailable', type: AgentShapes::ERROR)]
-    public function send(Request $request, string $uuid): JsonResponse
+    public function send(Request $request, string $uuid, OwnerConsent $consent): JsonResponse
     {
-        $request->validate(['channel' => ['required', Rule::enum(AgentConsentChannel::class)]], UzValidation::messages());
+        $data = $request->validate(['channel' => ['required', Rule::enum(AgentConsentChannel::class)]], UzValidation::messages());
 
-        return AgentStub::answer('agents.consent_send');
+        $consent->send($this->agent($request), $this->ownPlace($request, $uuid), AgentConsentChannel::from((string) $data['channel']));
+
+        return $this->success(['sent' => true, 'resend_in' => (int) config('agents.limits.consent.resend_seconds')], 'Kod yuborildi.');
     }
 
     /**
@@ -41,10 +43,10 @@ class AgentConsentController extends AgentController
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . AgentShapes::PLACE . '}')]
     #[ApiDocResponse(409, 'phone_reserved, not_editable', type: AgentShapes::ERROR)]
     #[ApiDocResponse(422, 'code_invalid, code_expired', type: AgentShapes::ERROR)]
-    public function give(Request $request, string $uuid): JsonResponse
+    public function give(Request $request, string $uuid, OwnerConsent $consent): JsonResponse
     {
-        $request->validate(['code' => ['required', 'string', 'regex:/^\d{6}$/']], UzValidation::messages());
+        $data = $request->validate(['code' => ['required', 'string', 'regex:/^\d{6}$/']], UzValidation::messages());
 
-        return AgentStub::answer('agents.consent');
+        return $this->place($consent->give($this->agent($request), $this->ownPlace($request, $uuid), (string) $data['code']));
     }
 }
