@@ -7,23 +7,11 @@ part of 'data416.dart';
 // **************************************************************************
 
 Data416 _$Data416FromJson(Map<String, dynamic> json) => Data416(
-  event: Event4.fromJson(json['event'] as Map<String, dynamic>),
-  summary: Summary12.fromJson(json['summary'] as Map<String, dynamic>),
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows13.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  entries: (json['entries'] as List<dynamic>)
-      .map((e) => Entries7.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  cancellation: json['cancellation'] == null
-      ? null
-      : Cancellation2.fromJson(json['cancellation'] as Map<String, dynamic>),
+  bill: Bill5.fromJson(json['bill'] as Map<String, dynamic>),
+  order: Order8.fromJson(json['order'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data416ToJson(Data416 instance) => <String, dynamic>{
-  'event': instance.event,
-  'summary': instance.summary,
-  'rows': instance.rows,
-  'entries': instance.entries,
-  'cancellation': instance.cancellation,
+  'bill': instance.bill,
+  'order': instance.order,
 };

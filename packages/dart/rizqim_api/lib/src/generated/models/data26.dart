@@ -4,44 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'user.dart';
-import 'device2.dart';
-import 'deletion2.dart';
-
 part 'data26.g.dart';
 
 @JsonSerializable()
 class Data26 {
-  const Data26({
-    required this.token,
-    required this.tokenExpiresAt,
-    required this.refreshToken,
-    required this.refreshTokenExpiresAt,
-    required this.user,
-    required this.store,
-    required this.smsVerificationRequired,
-    required this.isNewUser,
-    required this.device,
-    required this.deletion,
-  });
+  const Data26({this.due, this.attemptsLeft, this.waitS});
 
   factory Data26.fromJson(Map<String, Object?> json) => _$Data26FromJson(json);
 
-  final String token;
-  @JsonKey(name: 'token_expires_at')
-  final String tokenExpiresAt;
-  @JsonKey(name: 'refresh_token')
-  final String refreshToken;
-  @JsonKey(name: 'refresh_token_expires_at')
-  final String refreshTokenExpiresAt;
-  final User user;
-  final dynamic store;
-  @JsonKey(name: 'sms_verification_required')
-  final bool smsVerificationRequired;
-  @JsonKey(name: 'is_new_user')
-  final bool isNewUser;
-  final Device2 device;
-  final Deletion2? deletion;
+  final String? due;
+  @JsonKey(name: 'attempts_left')
+  final int? attemptsLeft;
+  @JsonKey(name: 'wait_s')
+  final int? waitS;
 
   Map<String, Object?> toJson() => _$Data26ToJson(this);
 }

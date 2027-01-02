@@ -7,17 +7,25 @@ part of 'data216.dart';
 // **************************************************************************
 
 Data216 _$Data216FromJson(Map<String, dynamic> json) => Data216(
-  driver: json['driver'] as String?,
-  tin: json['tin'] as String?,
-  tinSet: json['tin_set'] as bool,
-  tills: (json['tills'] as List<dynamic>)
-      .map((e) => Tills.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  id: (json['id'] as num).toInt(),
+  branchId: (json['branch_id'] as num).toInt(),
+  name: json['name'] as String,
+  kind: json['kind'] as String,
+  kindLabel: json['kind_label'] as String,
+  sortOrder: (json['sort_order'] as num).toInt(),
+  isActive: json['is_active'] as bool,
+  showOnKds: json['show_on_kds'] as bool,
+  targetSeconds: (json['target_seconds'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Data216ToJson(Data216 instance) => <String, dynamic>{
-  'driver': instance.driver,
-  'tin': instance.tin,
-  'tin_set': instance.tinSet,
-  'tills': instance.tills,
+  'id': instance.id,
+  'branch_id': instance.branchId,
+  'name': instance.name,
+  'kind': instance.kind,
+  'kind_label': instance.kindLabel,
+  'sort_order': instance.sortOrder,
+  'is_active': instance.isActive,
+  'show_on_kds': instance.showOnKds,
+  'target_seconds': instance.targetSeconds,
 };

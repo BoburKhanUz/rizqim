@@ -4,42 +4,36 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'order_alert_state.dart';
-import 'acked_by.dart';
-import 'order_alert_ack_via.dart';
-import 'order_alert_ack_reason.dart';
+import 'source.dart';
+import 'target.dart';
+import 'lost_waived.dart';
 
 part 'data492.g.dart';
 
 @JsonSerializable()
 class Data492 {
   const Data492({
-    required this.id,
-    required this.orderUuid,
-    required this.state,
-    required this.ackedAt,
-    required this.ackedBy,
-    required this.ackVia,
-    required this.ackReason,
-    required this.version,
+    required this.source,
+    required this.target,
+    required this.itemId,
+    required this.sourceClosed,
+    required this.lostDiscount,
+    required this.lostWaived,
   });
 
   factory Data492.fromJson(Map<String, Object?> json) =>
       _$Data492FromJson(json);
 
-  final int id;
-  @JsonKey(name: 'order_uuid')
-  final String orderUuid;
-  final OrderAlertState state;
-  @JsonKey(name: 'acked_at')
-  final String? ackedAt;
-  @JsonKey(name: 'acked_by')
-  final AckedBy? ackedBy;
-  @JsonKey(name: 'ack_via')
-  final OrderAlertAckVia? ackVia;
-  @JsonKey(name: 'ack_reason')
-  final OrderAlertAckReason? ackReason;
-  final int version;
+  final Source source;
+  final Target target;
+  @JsonKey(name: 'item_id')
+  final int itemId;
+  @JsonKey(name: 'source_closed')
+  final bool sourceClosed;
+  @JsonKey(name: 'lost_discount')
+  final String? lostDiscount;
+  @JsonKey(name: 'lost_waived')
+  final List<LostWaived> lostWaived;
 
   Map<String, Object?> toJson() => _$Data492ToJson(this);
 }

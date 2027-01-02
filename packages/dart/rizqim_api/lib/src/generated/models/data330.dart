@@ -4,32 +4,71 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period13.dart';
-import 'products10.dart';
-import 'combo_parts.dart';
+import 'warnings3.dart';
+import 'lines18.dart';
+import 'open_shifts.dart';
 
 part 'data330.g.dart';
 
 @JsonSerializable()
 class Data330 {
   const Data330({
-    required this.period,
+    required this.uuid,
     required this.branchId,
-    required this.sort,
-    required this.products,
-    required this.comboParts,
+    required this.period,
+    required this.periodLabel,
+    required this.periodFrom,
+    required this.periodTo,
+    required this.status,
+    required this.statusLabel,
+    required this.grossTotal,
+    required this.payableTotal,
+    required this.paidTotal,
+    required this.linesCount,
+    required this.warnings,
+    required this.computedAt,
+    required this.closedAt,
+    required this.version,
+    required this.createdAt,
+    required this.lines,
+    required this.openShifts,
   });
 
   factory Data330.fromJson(Map<String, Object?> json) =>
       _$Data330FromJson(json);
 
-  final Period13 period;
+  final String uuid;
   @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final String sort;
-  final List<Products10> products;
-  @JsonKey(name: 'combo_parts')
-  final List<ComboParts> comboParts;
+  final int branchId;
+  final String period;
+  @JsonKey(name: 'period_label')
+  final String periodLabel;
+  @JsonKey(name: 'period_from')
+  final String periodFrom;
+  @JsonKey(name: 'period_to')
+  final String periodTo;
+  final String status;
+  @JsonKey(name: 'status_label')
+  final String statusLabel;
+  @JsonKey(name: 'gross_total')
+  final String grossTotal;
+  @JsonKey(name: 'payable_total')
+  final String payableTotal;
+  @JsonKey(name: 'paid_total')
+  final String paidTotal;
+  @JsonKey(name: 'lines_count')
+  final int linesCount;
+  final List<Warnings3> warnings;
+  @JsonKey(name: 'computed_at')
+  final String? computedAt;
+  @JsonKey(name: 'closed_at')
+  final String? closedAt;
+  final int version;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
+  final List<Lines18> lines;
+  @JsonKey(name: 'open_shifts')
+  final List<OpenShifts> openShifts;
 
   Map<String, Object?> toJson() => _$Data330ToJson(this);
 }

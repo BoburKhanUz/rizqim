@@ -7,15 +7,31 @@ part of 'data241.dart';
 // **************************************************************************
 
 Data241 _$Data241FromJson(Map<String, dynamic> json) => Data241(
-  links: Links7.fromJson(json['links'] as Map<String, dynamic>),
-  counts: Counts6.fromJson(json['counts'] as Map<String, dynamic>),
-  totals: Totals2.fromJson(json['totals'] as Map<String, dynamic>),
-  collecting: json['collecting'] as bool,
+  id: (json['id'] as num).toInt(),
+  amount: json['amount'] as String,
+  card: json['card'] as String,
+  status: Status5.fromJson(json['status'] as String),
+  notes: json['notes'] as String?,
+  resolutionNotes: json['resolution_notes'] as String?,
+  processedAt: json['processed_at'] as String?,
+  createdAt: json['created_at'] as String,
+  storeId: (json['store_id'] as num).toInt(),
+  cardNumber: json['card_number'] as String,
+  processedBy: (json['processed_by'] as num?)?.toInt(),
+  updatedAt: json['updated_at'] as String?,
 );
 
 Map<String, dynamic> _$Data241ToJson(Data241 instance) => <String, dynamic>{
-  'links': instance.links,
-  'counts': instance.counts,
-  'totals': instance.totals,
-  'collecting': instance.collecting,
+  'id': instance.id,
+  'amount': instance.amount,
+  'card': instance.card,
+  'status': instance.status,
+  'notes': instance.notes,
+  'resolution_notes': instance.resolutionNotes,
+  'processed_at': instance.processedAt,
+  'created_at': instance.createdAt,
+  'store_id': instance.storeId,
+  'card_number': instance.cardNumber,
+  'processed_by': instance.processedBy,
+  'updated_at': instance.updatedAt,
 };

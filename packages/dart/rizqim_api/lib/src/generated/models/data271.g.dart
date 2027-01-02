@@ -7,31 +7,21 @@ part of 'data271.dart';
 // **************************************************************************
 
 Data271 _$Data271FromJson(Map<String, dynamic> json) => Data271(
-  id: (json['id'] as num).toInt(),
-  uuid: json['uuid'] as String,
-  name: json['name'] as String,
-  perPersonPrice: json['per_person_price'] as String,
-  minimumGuests: (json['minimum_guests'] as num).toInt(),
-  included: (json['included'] as List<dynamic>)
-      .map((e) => e as String)
+  branchId: (json['branch_id'] as num).toInt(),
+  enabled: json['enabled'] as bool,
+  locked: json['locked'] as bool,
+  orderTypes: (json['order_types'] as List<dynamic>)
+      .map((e) => OrderTypes2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  description: json['description'] as String?,
-  isActive: json['is_active'] as bool,
-  sortOrder: (json['sort_order'] as num).toInt(),
-  items: (json['items'] as List<dynamic>)
-      .map((e) => Items20.fromJson(e as Map<String, dynamic>))
+  rows: (json['rows'] as List<dynamic>)
+      .map((e) => Rows5.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data271ToJson(Data271 instance) => <String, dynamic>{
-  'id': instance.id,
-  'uuid': instance.uuid,
-  'name': instance.name,
-  'per_person_price': instance.perPersonPrice,
-  'minimum_guests': instance.minimumGuests,
-  'included': instance.included,
-  'description': instance.description,
-  'is_active': instance.isActive,
-  'sort_order': instance.sortOrder,
-  'items': instance.items,
+  'branch_id': instance.branchId,
+  'enabled': instance.enabled,
+  'locked': instance.locked,
+  'order_types': instance.orderTypes,
+  'rows': instance.rows,
 };

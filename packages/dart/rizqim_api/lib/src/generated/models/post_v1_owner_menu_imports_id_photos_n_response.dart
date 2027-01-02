@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data250.dart';
+import 'data232.dart';
 
 part 'post_v1_owner_menu_imports_id_photos_n_response.g.dart';
 
@@ -22,7 +22,7 @@ class PostV1OwnerMenuImportsIdPhotosNResponse {
 
   final bool success;
   final String message;
-  final Data250 data;
+  final Data232 data;
 
   Map<String, Object?> toJson() =>
       _$PostV1OwnerMenuImportsIdPhotosNResponseToJson(this);

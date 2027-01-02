@@ -6,7 +6,7 @@ import 'package:json_annotation/json_annotation.dart';
 
 import 'courier_sync_status.dart';
 import 'courier_sync_reject_reason.dart';
-import 'data44.dart';
+import 'data26.dart';
 import 'delivery.dart';
 
 part 'results.g.dart';
@@ -28,7 +28,7 @@ class Results {
   final String opId;
   final CourierSyncStatus status;
   final CourierSyncRejectReason? reason;
-  final Data44? data;
+  final Data26? data;
   final Delivery? delivery;
 
   Map<String, Object?> toJson() => _$ResultsToJson(this);

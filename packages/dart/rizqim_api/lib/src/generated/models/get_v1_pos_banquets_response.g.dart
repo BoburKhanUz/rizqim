@@ -11,7 +11,7 @@ GetV1PosBanquetsResponse _$GetV1PosBanquetsResponseFromJson(
 ) => GetV1PosBanquetsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data402.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data384.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1PosBanquetsResponseToJson(

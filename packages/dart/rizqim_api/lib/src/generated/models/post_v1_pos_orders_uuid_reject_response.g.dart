@@ -11,7 +11,7 @@ PostV1PosOrdersUuidRejectResponse _$PostV1PosOrdersUuidRejectResponseFromJson(
 ) => PostV1PosOrdersUuidRejectResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data524.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data506.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1PosOrdersUuidRejectResponseToJson(

@@ -7,11 +7,11 @@ part of 'data430.dart';
 // **************************************************************************
 
 Data430 _$Data430FromJson(Map<String, dynamic> json) => Data430(
-  requests: (json['requests'] as List<dynamic>)
-      .map((e) => Requests.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  channel: Channel.fromJson(json['channel'] as String),
+  queued: json['queued'] as bool,
 );
 
 Map<String, dynamic> _$Data430ToJson(Data430 instance) => <String, dynamic>{
-  'requests': instance.requests,
+  'channel': instance.channel,
+  'queued': instance.queued,
 };

@@ -4,40 +4,54 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'modifiers6.dart';
+import 'product_rules.dart';
+
 part 'data234.g.dart';
 
 @JsonSerializable()
 class Data234 {
   const Data234({
     required this.id,
-    required this.branchId,
+    required this.uuid,
     required this.name,
-    required this.kind,
-    required this.kindLabel,
+    required this.nameI18n,
+    required this.minSelect,
+    required this.maxSelect,
+    required this.isRequired,
+    required this.displayMode,
     required this.sortOrder,
     required this.isActive,
-    required this.showOnKds,
-    required this.targetSeconds,
+    required this.modifiers,
+    required this.productIds,
+    required this.productRules,
   });
 
   factory Data234.fromJson(Map<String, Object?> json) =>
       _$Data234FromJson(json);
 
   final int id;
-  @JsonKey(name: 'branch_id')
-  final int branchId;
+  final String uuid;
   final String name;
-  final String kind;
-  @JsonKey(name: 'kind_label')
-  final String kindLabel;
+  @JsonKey(name: 'name_i18n')
+  final Map<String, String>? nameI18n;
+  @JsonKey(name: 'min_select')
+  final int minSelect;
+  @JsonKey(name: 'max_select')
+  final int? maxSelect;
+  @JsonKey(name: 'is_required')
+  final bool isRequired;
+  @JsonKey(name: 'display_mode')
+  final String displayMode;
   @JsonKey(name: 'sort_order')
   final int sortOrder;
   @JsonKey(name: 'is_active')
   final bool isActive;
-  @JsonKey(name: 'show_on_kds')
-  final bool showOnKds;
-  @JsonKey(name: 'target_seconds')
-  final int? targetSeconds;
+  final List<Modifiers6> modifiers;
+  @JsonKey(name: 'product_ids')
+  final List<int> productIds;
+  @JsonKey(name: 'product_rules')
+  final ProductRules productRules;
 
   Map<String, Object?> toJson() => _$Data234ToJson(this);
 }

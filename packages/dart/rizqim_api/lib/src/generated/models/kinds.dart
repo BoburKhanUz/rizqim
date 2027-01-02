@@ -4,17 +4,15 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'store_format.dart';
-
 part 'kinds.g.dart';
 
 @JsonSerializable()
 class Kinds {
-  const Kinds({required this.key, required this.label});
+  const Kinds({required this.value, required this.label});
 
   factory Kinds.fromJson(Map<String, Object?> json) => _$KindsFromJson(json);
 
-  final StoreFormat key;
+  final String value;
   final String label;
 
   Map<String, Object?> toJson() => _$KindsToJson(this);

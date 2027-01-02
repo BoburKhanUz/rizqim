@@ -4,45 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'locks.dart';
-import 'module_rows.dart';
-import 'profiles.dart';
-import 'template.dart';
+import 'tips.dart';
 
 part 'data279.g.dart';
 
 @JsonSerializable()
 class Data279 {
-  const Data279({
-    required this.branchId,
-    required this.profile,
-    required this.profileLabel,
-    required this.mode,
-    required this.firstScreen,
-    required this.modules,
-    required this.locks,
-    required this.moduleRows,
-    required this.profiles,
-    required this.template,
-  });
+  const Data279({required this.tips, required this.truncated});
 
   factory Data279.fromJson(Map<String, Object?> json) =>
       _$Data279FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String profile;
-  @JsonKey(name: 'profile_label')
-  final String profileLabel;
-  final String mode;
-  @JsonKey(name: 'first_screen')
-  final String firstScreen;
-  final List<String> modules;
-  final Locks locks;
-  @JsonKey(name: 'module_rows')
-  final List<ModuleRows> moduleRows;
-  final List<Profiles> profiles;
-  final Template template;
+  final List<Tips> tips;
+  final bool truncated;
 
   Map<String, Object?> toJson() => _$Data279ToJson(this);
 }

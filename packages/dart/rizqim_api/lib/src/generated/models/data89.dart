@@ -9,20 +9,19 @@ part 'data89.g.dart';
 @JsonSerializable()
 class Data89 {
   const Data89({
-    required this.address,
-    required this.lat,
-    required this.lng,
-    required this.district,
-    required this.region,
+    required this.paymentUrl,
+    required this.paymentMethod,
+    required this.expiresAt,
   });
 
   factory Data89.fromJson(Map<String, Object?> json) => _$Data89FromJson(json);
 
-  final String address;
-  final num lat;
-  final num lng;
-  final String? district;
-  final String? region;
+  @JsonKey(name: 'payment_url')
+  final String paymentUrl;
+  @JsonKey(name: 'payment_method')
+  final String paymentMethod;
+  @JsonKey(name: 'expires_at')
+  final String? expiresAt;
 
   Map<String, Object?> toJson() => _$Data89ToJson(this);
 }

@@ -11,7 +11,7 @@ PatchV1OwnerHallsIdResponse _$PatchV1OwnerHallsIdResponseFromJson(
 ) => PatchV1OwnerHallsIdResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data221.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data203.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PatchV1OwnerHallsIdResponseToJson(

@@ -7,23 +7,31 @@ part of 'data284.dart';
 // **************************************************************************
 
 Data284 _$Data284FromJson(Map<String, dynamic> json) => Data284(
-  branchId: (json['branch_id'] as num).toInt(),
-  keyId: (json['key_id'] as num).toInt(),
-  rotatedAt: json['rotated_at'] as String?,
-  port: (json['port'] as num).toInt(),
-  hub: json['hub'] == null
-      ? null
-      : Hub3.fromJson(json['hub'] as Map<String, dynamic>),
-  candidates: (json['candidates'] as List<dynamic>)
-      .map((e) => Candidates3.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  from: json['from'] as String,
+  to: json['to'] as String,
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  sold: Sold.fromJson(json['sold'] as Map<String, dynamic>),
+  redeemed: Redeemed.fromJson(json['redeemed'] as Map<String, dynamic>),
+  refunded: Refunded.fromJson(json['refunded'] as Map<String, dynamic>),
+  netChange: json['net_change'] as String,
+  outstanding: Outstanding.fromJson(
+    json['outstanding'] as Map<String, dynamic>,
+  ),
+  blocked: Blocked2.fromJson(json['blocked'] as Map<String, dynamic>),
+  expired: Expired.fromJson(json['expired'] as Map<String, dynamic>),
+  asOf: json['as_of'] as String,
 );
 
 Map<String, dynamic> _$Data284ToJson(Data284 instance) => <String, dynamic>{
+  'from': instance.from,
+  'to': instance.to,
   'branch_id': instance.branchId,
-  'key_id': instance.keyId,
-  'rotated_at': instance.rotatedAt,
-  'port': instance.port,
-  'hub': instance.hub,
-  'candidates': instance.candidates,
+  'sold': instance.sold,
+  'redeemed': instance.redeemed,
+  'refunded': instance.refunded,
+  'net_change': instance.netChange,
+  'outstanding': instance.outstanding,
+  'blocked': instance.blocked,
+  'expired': instance.expired,
+  'as_of': instance.asOf,
 };

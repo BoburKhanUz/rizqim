@@ -4,41 +4,46 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'products2.dart';
+import 'layout6.dart';
 
 part 'data173.g.dart';
 
 @JsonSerializable()
 class Data173 {
   const Data173({
+    required this.id,
     required this.branchId,
-    required this.date,
-    required this.businessDate,
-    required this.enforced,
-    required this.setValue,
-    required this.productIds,
-    required this.previousDate,
-    required this.products,
+    required this.hallId,
+    required this.name,
+    required this.kind,
+    required this.seats,
+    required this.layout,
+    required this.sortOrder,
+    required this.isActive,
+    required this.minSpend,
+    required this.minSpendMode,
   });
 
   factory Data173.fromJson(Map<String, Object?> json) =>
       _$Data173FromJson(json);
 
+  final int id;
   @JsonKey(name: 'branch_id')
   final int branchId;
-  final String? date;
-  @JsonKey(name: 'business_date')
-  final String businessDate;
-  final bool enforced;
-
-  /// The name has been replaced because it contains a keyword. Original name: `set`.
-  @JsonKey(name: 'set')
-  final bool setValue;
-  @JsonKey(name: 'product_ids')
-  final Map<String, int> productIds;
-  @JsonKey(name: 'previous_date')
-  final String? previousDate;
-  final List<Products2> products;
+  @JsonKey(name: 'hall_id')
+  final int hallId;
+  final String name;
+  final String kind;
+  final int? seats;
+  final Layout6 layout;
+  @JsonKey(name: 'sort_order')
+  final int sortOrder;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  @JsonKey(name: 'min_spend')
+  final String? minSpend;
+  @JsonKey(name: 'min_spend_mode')
+  final String minSpendMode;
 
   Map<String, Object?> toJson() => _$Data173ToJson(this);
 }

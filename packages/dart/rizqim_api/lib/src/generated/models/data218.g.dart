@@ -7,25 +7,17 @@ part of 'data218.dart';
 // **************************************************************************
 
 Data218 _$Data218FromJson(Map<String, dynamic> json) => Data218(
-  id: (json['id'] as num).toInt(),
-  branchId: (json['branch_id'] as num).toInt(),
-  name: json['name'] as String,
-  sortOrder: (json['sort_order'] as num).toInt(),
-  isActive: json['is_active'] as bool,
-  serviceFee: json['service_fee'] == null
-      ? null
-      : ServiceFee.fromJson(json['service_fee'] as Map<String, dynamic>),
-  tables: (json['tables'] as List<dynamic>)
-      .map((e) => Tables2.fromJson(e as Map<String, dynamic>))
+  data: (json['data'] as List<dynamic>)
+      .map((e) => Data217.fromJson(e as Map<String, dynamic>))
       .toList(),
+  limit: (json['limit'] as num).toInt(),
+  totalLimit: (json['total_limit'] as num).toInt(),
+  collecting: json['collecting'] as bool,
 );
 
 Map<String, dynamic> _$Data218ToJson(Data218 instance) => <String, dynamic>{
-  'id': instance.id,
-  'branch_id': instance.branchId,
-  'name': instance.name,
-  'sort_order': instance.sortOrder,
-  'is_active': instance.isActive,
-  'service_fee': instance.serviceFee,
-  'tables': instance.tables,
+  'data': instance.data,
+  'limit': instance.limit,
+  'total_limit': instance.totalLimit,
+  'collecting': instance.collecting,
 };

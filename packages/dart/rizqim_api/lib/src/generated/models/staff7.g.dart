@@ -7,13 +7,17 @@ part of 'staff7.dart';
 // **************************************************************************
 
 Staff7 _$Staff7FromJson(Map<String, dynamic> json) => Staff7(
-  self: json['self'] as bool,
-  name: json['name'] as String?,
-  phone: json['phone'] as String?,
+  id: (json['id'] as num).toInt(),
+  name: json['name'] as String,
+  role: json['role'] as String,
+  roleLabel: json['role_label'] as String,
+  branchId: (json['branch_id'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Staff7ToJson(Staff7 instance) => <String, dynamic>{
-  'self': instance.self,
+  'id': instance.id,
   'name': instance.name,
-  'phone': instance.phone,
+  'role': instance.role,
+  'role_label': instance.roleLabel,
+  'branch_id': instance.branchId,
 };

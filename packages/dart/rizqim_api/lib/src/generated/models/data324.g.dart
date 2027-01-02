@@ -7,21 +7,11 @@ part of 'data324.dart';
 // **************************************************************************
 
 Data324 _$Data324FromJson(Map<String, dynamic> json) => Data324(
-  period: Period8.fromJson(json['period'] as Map<String, dynamic>),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  hours: (json['hours'] as List<dynamic>)
-      .map((e) => Hours.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  peak: json['peak'] == null
-      ? null
-      : Peak.fromJson(json['peak'] as Map<String, dynamic>),
-  totals: Totals6.fromJson(json['totals'] as Map<String, dynamic>),
+  staff: Staff6.fromJson(json['staff'] as Map<String, dynamic>),
+  inviteLink: json['invite_link'] as String,
 );
 
 Map<String, dynamic> _$Data324ToJson(Data324 instance) => <String, dynamic>{
-  'period': instance.period,
-  'branch_id': instance.branchId,
-  'hours': instance.hours,
-  'peak': instance.peak,
-  'totals': instance.totals,
+  'staff': instance.staff,
+  'invite_link': instance.inviteLink,
 };

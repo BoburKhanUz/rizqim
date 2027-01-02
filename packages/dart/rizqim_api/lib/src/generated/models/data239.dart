@@ -4,8 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'links6.dart';
-import 'counts5.dart';
+import 'status5.dart';
 
 part 'data239.g.dart';
 
@@ -13,17 +12,12 @@ part 'data239.g.dart';
 class Data239 {
   const Data239({
     required this.id,
-    required this.code,
-    required this.name,
-    required this.channel,
-    required this.channelLabel,
-    required this.startsAt,
-    required this.endsAt,
-    required this.isActive,
+    required this.amount,
+    required this.card,
     required this.status,
-    required this.statusLabel,
-    required this.links,
-    required this.counts,
+    required this.notes,
+    required this.resolutionNotes,
+    required this.processedAt,
     required this.createdAt,
   });
 
@@ -31,24 +25,16 @@ class Data239 {
       _$Data239FromJson(json);
 
   final int id;
-  final String code;
-  final String name;
-  final dynamic channel;
-  @JsonKey(name: 'channel_label')
-  final String channelLabel;
-  @JsonKey(name: 'starts_at')
-  final String? startsAt;
-  @JsonKey(name: 'ends_at')
-  final String? endsAt;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
-  final String status;
-  @JsonKey(name: 'status_label')
-  final String statusLabel;
-  final Links6 links;
-  final Counts5 counts;
+  final String amount;
+  final String card;
+  final Status5 status;
+  final String? notes;
+  @JsonKey(name: 'resolution_notes')
+  final String? resolutionNotes;
+  @JsonKey(name: 'processed_at')
+  final String? processedAt;
   @JsonKey(name: 'created_at')
-  final String? createdAt;
+  final String createdAt;
 
   Map<String, Object?> toJson() => _$Data239ToJson(this);
 }

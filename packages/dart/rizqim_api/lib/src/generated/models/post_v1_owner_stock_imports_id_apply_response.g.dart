@@ -11,7 +11,7 @@ _$PostV1OwnerStockImportsIdApplyResponseFromJson(Map<String, dynamic> json) =>
     PostV1OwnerStockImportsIdApplyResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data376.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data358.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$PostV1OwnerStockImportsIdApplyResponseToJson(

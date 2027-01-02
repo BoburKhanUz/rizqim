@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data30.dart';
+import 'data12.dart';
 
 part 'post_v1_auth_refresh_response.g.dart';
 
@@ -21,7 +21,7 @@ class PostV1AuthRefreshResponse {
 
   final bool success;
   final String message;
-  final Data30 data;
+  final Data12 data;
 
   Map<String, Object?> toJson() => _$PostV1AuthRefreshResponseToJson(this);
 }

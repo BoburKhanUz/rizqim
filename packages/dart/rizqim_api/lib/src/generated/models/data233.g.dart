@@ -8,24 +8,24 @@ part of 'data233.dart';
 
 Data233 _$Data233FromJson(Map<String, dynamic> json) => Data233(
   id: (json['id'] as num).toInt(),
-  branchId: (json['branch_id'] as num).toInt(),
-  name: json['name'] as String,
-  kind: json['kind'] as String,
-  kindLabel: json['kind_label'] as String,
-  sortOrder: (json['sort_order'] as num).toInt(),
-  isActive: json['is_active'] as bool,
-  showOnKds: json['show_on_kds'] as bool,
-  targetSeconds: (json['target_seconds'] as num?)?.toInt(),
+  status: MenuImportStatus.fromJson(json['status'] as String),
+  createdAt: json['created_at'] as String,
+  photos: (json['photos'] as List<dynamic>)
+      .map((e) => Photos6.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  items: (json['items'] as List<dynamic>)
+      .map((e) => Items18.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  result: json['result'] == null
+      ? null
+      : Result6.fromJson(json['result'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data233ToJson(Data233 instance) => <String, dynamic>{
   'id': instance.id,
-  'branch_id': instance.branchId,
-  'name': instance.name,
-  'kind': instance.kind,
-  'kind_label': instance.kindLabel,
-  'sort_order': instance.sortOrder,
-  'is_active': instance.isActive,
-  'show_on_kds': instance.showOnKds,
-  'target_seconds': instance.targetSeconds,
+  'status': instance.status,
+  'created_at': instance.createdAt,
+  'photos': instance.photos,
+  'items': instance.items,
+  'result': instance.result,
 };

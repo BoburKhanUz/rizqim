@@ -4,38 +4,37 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data200.dart';
+import 'service_fee2.dart';
+import 'tables3.dart';
 
 part 'data201.g.dart';
 
 @JsonSerializable()
 class Data201 {
   const Data201({
-    required this.data,
-    required this.currentPage,
-    required this.lastPage,
-    required this.perPage,
-    required this.total,
-    required this.from,
-    required this.to,
-    this.rizqimDelivery,
+    required this.id,
+    required this.branchId,
+    required this.name,
+    required this.sortOrder,
+    required this.isActive,
+    required this.serviceFee,
+    required this.tables,
   });
 
   factory Data201.fromJson(Map<String, Object?> json) =>
       _$Data201FromJson(json);
 
-  final List<Data200> data;
-  @JsonKey(name: 'current_page')
-  final int currentPage;
-  @JsonKey(name: 'last_page')
-  final int lastPage;
-  @JsonKey(name: 'per_page')
-  final int perPage;
-  final int total;
-  final int? from;
-  final int? to;
-  @JsonKey(name: 'rizqim_delivery')
-  final bool? rizqimDelivery;
+  final int id;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final String name;
+  @JsonKey(name: 'sort_order')
+  final int sortOrder;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  @JsonKey(name: 'service_fee')
+  final ServiceFee2? serviceFee;
+  final List<Tables3> tables;
 
   Map<String, Object?> toJson() => _$Data201ToJson(this);
 }

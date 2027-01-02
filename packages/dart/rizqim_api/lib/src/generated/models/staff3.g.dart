@@ -6,14 +6,10 @@ part of 'staff3.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Staff3 _$Staff3FromJson(Map<String, dynamic> json) => Staff3(
-  self: json['self'] as bool?,
-  name: json['name'] as String?,
-  phone: json['phone'] as String?,
-);
+Staff3 _$Staff3FromJson(Map<String, dynamic> json) =>
+    Staff3(id: (json['id'] as num).toInt(), name: json['name'] as String?);
 
 Map<String, dynamic> _$Staff3ToJson(Staff3 instance) => <String, dynamic>{
-  'self': instance.self,
+  'id': instance.id,
   'name': instance.name,
-  'phone': instance.phone,
 };

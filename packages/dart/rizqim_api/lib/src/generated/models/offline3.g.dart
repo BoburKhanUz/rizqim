@@ -16,7 +16,7 @@ Offline3 _$Offline3FromJson(Map<String, dynamic> json) => Offline3(
       .map((e) => Fees.fromJson(e as Map<String, dynamic>))
       .toList(),
   places: (json['places'] as List<dynamic>)
-      .map((e) => Places3.fromJson(e as Map<String, dynamic>))
+      .map((e) => Places.fromJson(e as Map<String, dynamic>))
       .toList(),
   guestItems: (json['guest_items'] as List<dynamic>)
       .map((e) => GuestItems.fromJson(e as Map<String, dynamic>))

@@ -7,19 +7,11 @@ part of 'data412.dart';
 // **************************************************************************
 
 Data412 _$Data412FromJson(Map<String, dynamic> json) => Data412(
-  contractNo: json['contract_no'] as String?,
-  text: json['text'] as String,
-  lines: (json['lines'] as List<dynamic>).map((e) => e as String).toList(),
-  fields: Map<String, String>.from(json['fields'] as Map),
-  warnings: (json['warnings'] as List<dynamic>)
-      .map((e) => Warnings13.fromJson(e as Map<String, dynamic>))
+  requests: (json['requests'] as List<dynamic>)
+      .map((e) => Requests.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data412ToJson(Data412 instance) => <String, dynamic>{
-  'contract_no': instance.contractNo,
-  'text': instance.text,
-  'lines': instance.lines,
-  'fields': instance.fields,
-  'warnings': instance.warnings,
+  'requests': instance.requests,
 };

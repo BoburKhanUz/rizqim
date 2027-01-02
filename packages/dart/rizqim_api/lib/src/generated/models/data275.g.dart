@@ -7,23 +7,29 @@ part of 'data275.dart';
 // **************************************************************************
 
 Data275 _$Data275FromJson(Map<String, dynamic> json) => Data275(
-  scheduleTemplate: (json['schedule_template'] as List<dynamic>)
-      .map((e) => ScheduleTemplate2.fromJson(e as Map<String, dynamic>))
+  branchId: (json['branch_id'] as num).toInt(),
+  from: json['from'] as String,
+  to: json['to'] as String,
+  totals: Totals4.fromJson(json['totals'] as Map<String, dynamic>),
+  byDay: (json['by_day'] as List<dynamic>)
+      .map((e) => ByDay.fromJson(e as Map<String, dynamic>))
       .toList(),
-  cancellationRules: (json['cancellation_rules'] as List<dynamic>)
-      .map((e) => CancellationRules2.fromJson(e as Map<String, dynamic>))
+  byStaff: (json['by_staff'] as List<dynamic>)
+      .map((e) => ByStaff2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  reminderDays: (json['reminder_days'] as List<dynamic>)
-      .map((e) => (e as num).toInt())
+  undistributed: json['undistributed'] as String,
+  staff: (json['staff'] as List<dynamic>)
+      .map((e) => Staff.fromJson(e as Map<String, dynamic>))
       .toList(),
-  overdueReminders: json['overdue_reminders'] as bool,
-  version: (json['version'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data275ToJson(Data275 instance) => <String, dynamic>{
-  'schedule_template': instance.scheduleTemplate,
-  'cancellation_rules': instance.cancellationRules,
-  'reminder_days': instance.reminderDays,
-  'overdue_reminders': instance.overdueReminders,
-  'version': instance.version,
+  'branch_id': instance.branchId,
+  'from': instance.from,
+  'to': instance.to,
+  'totals': instance.totals,
+  'by_day': instance.byDay,
+  'by_staff': instance.byStaff,
+  'undistributed': instance.undistributed,
+  'staff': instance.staff,
 };

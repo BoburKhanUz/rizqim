@@ -11,7 +11,7 @@ _$GetV1PosShiftsUuidCourierCashResponseFromJson(Map<String, dynamic> json) =>
     GetV1PosShiftsUuidCourierCashResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data546.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data528.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$GetV1PosShiftsUuidCourierCashResponseToJson(

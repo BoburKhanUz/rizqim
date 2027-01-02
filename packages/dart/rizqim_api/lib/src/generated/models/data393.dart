@@ -4,30 +4,32 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'subscription.dart';
-import 'terminals.dart';
-import 'next_invoice.dart';
+import 'event.dart';
+import 'summary11.dart';
+import 'rows11.dart';
+import 'entries6.dart';
+import 'cancellation.dart';
 
 part 'data393.g.dart';
 
 @JsonSerializable()
 class Data393 {
   const Data393({
-    required this.subscription,
-    required this.commissionRate,
-    required this.terminals,
-    required this.nextInvoice,
+    required this.event,
+    required this.summary,
+    required this.rows,
+    required this.entries,
+    required this.cancellation,
   });
 
   factory Data393.fromJson(Map<String, Object?> json) =>
       _$Data393FromJson(json);
 
-  final Subscription? subscription;
-  @JsonKey(name: 'commission_rate')
-  final num commissionRate;
-  final Terminals terminals;
-  @JsonKey(name: 'next_invoice')
-  final NextInvoice? nextInvoice;
+  final Event event;
+  final Summary11 summary;
+  final List<Rows11> rows;
+  final List<Entries6> entries;
+  final Cancellation? cancellation;
 
   Map<String, Object?> toJson() => _$Data393ToJson(this);
 }

@@ -8,13 +8,15 @@ part 'categories.g.dart';
 
 @JsonSerializable()
 class Categories {
-  const Categories({required this.id, required this.name});
+  const Categories({required this.categoryId, required this.stationId});
 
   factory Categories.fromJson(Map<String, Object?> json) =>
       _$CategoriesFromJson(json);
 
-  final int id;
-  final String name;
+  @JsonKey(name: 'category_id')
+  final int categoryId;
+  @JsonKey(name: 'station_id')
+  final int stationId;
 
   Map<String, Object?> toJson() => _$CategoriesToJson(this);
 }

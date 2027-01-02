@@ -4,42 +4,110 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'channels5.dart';
-import 'debt_reminder_refusal.dart';
+import 'hall7.dart';
+import 'table7.dart';
+import 'waiter8.dart';
+import 'queue6.dart';
+import 'pickup14.dart';
+import 'online2.dart';
 
 part 'data477.g.dart';
 
 @JsonSerializable()
 class Data477 {
   const Data477({
-    required this.text,
-    required this.channels,
-    required this.enabled,
-    required this.cooldownDays,
-    required this.canSend,
-    required this.reason,
-    required this.reasonText,
-    required this.lastRemindedAt,
-    required this.nextAllowedAt,
+    required this.uuid,
+    required this.shortCode,
+    required this.status,
+    required this.channel,
+    required this.type,
+    required this.branchId,
+    required this.version,
+    required this.hall,
+    required this.table,
+    required this.hallRef,
+    required this.tableRef,
+    required this.tableLabel,
+    required this.guestsCount,
+    required this.waiter,
+    required this.itemsCount,
+    required this.subtotal,
+    required this.totalPrice,
+    required this.paymentStatus,
+    required this.billLocked,
+    required this.billRequested,
+    required this.fiscalPending,
+    required this.bookingId,
+    required this.businessDate,
+    required this.queue,
+    required this.pickup,
+    required this.openedAt,
+    required this.closedAt,
+    required this.updatedAt,
+    required this.online,
+    this.awaitsSeen,
+    this.tillPayable,
+    this.tillRefundDue,
+    this.localNumber,
   });
 
   factory Data477.fromJson(Map<String, Object?> json) =>
       _$Data477FromJson(json);
 
-  final String? text;
-  final Channels5 channels;
-  final bool enabled;
-  @JsonKey(name: 'cooldown_days')
-  final int cooldownDays;
-  @JsonKey(name: 'can_send')
-  final bool canSend;
-  final DebtReminderRefusal? reason;
-  @JsonKey(name: 'reason_text')
-  final String? reasonText;
-  @JsonKey(name: 'last_reminded_at')
-  final String? lastRemindedAt;
-  @JsonKey(name: 'next_allowed_at')
-  final String? nextAllowedAt;
+  final String uuid;
+  @JsonKey(name: 'short_code')
+  final String? shortCode;
+  final String status;
+  final String channel;
+  final String type;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final int version;
+  final Hall7? hall;
+  final Table7? table;
+  @JsonKey(name: 'hall_ref')
+  final String? hallRef;
+  @JsonKey(name: 'table_ref')
+  final String? tableRef;
+  @JsonKey(name: 'table_label')
+  final String? tableLabel;
+  @JsonKey(name: 'guests_count')
+  final int? guestsCount;
+  final Waiter8? waiter;
+  @JsonKey(name: 'items_count')
+  final int itemsCount;
+  final String subtotal;
+  @JsonKey(name: 'total_price')
+  final String totalPrice;
+  @JsonKey(name: 'payment_status')
+  final String paymentStatus;
+  @JsonKey(name: 'bill_locked')
+  final bool billLocked;
+  @JsonKey(name: 'bill_requested')
+  final bool billRequested;
+  @JsonKey(name: 'fiscal_pending')
+  final bool fiscalPending;
+  @JsonKey(name: 'booking_id')
+  final int? bookingId;
+  @JsonKey(name: 'business_date')
+  final String? businessDate;
+  final Queue6? queue;
+  final Pickup14? pickup;
+  @JsonKey(name: 'opened_at')
+  final String? openedAt;
+  @JsonKey(name: 'closed_at')
+  final String? closedAt;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
+  final Online2? online;
+  @JsonKey(name: 'awaits_seen')
+  final bool? awaitsSeen;
+  @JsonKey(name: 'till_payable')
+  final bool? tillPayable;
+  @JsonKey(name: 'till_refund_due')
+  final String? tillRefundDue;
+  @JsonKey(name: 'local_number')
+  final String? localNumber;
 
   Map<String, Object?> toJson() => _$Data477ToJson(this);
 }

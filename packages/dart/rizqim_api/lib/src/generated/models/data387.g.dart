@@ -7,35 +7,25 @@ part of 'data387.dart';
 // **************************************************************************
 
 Data387 _$Data387FromJson(Map<String, dynamic> json) => Data387(
-  branchId: (json['branch_id'] as num).toInt(),
-  seesMoney: json['sees_money'] as bool,
-  from: json['from'] as String,
-  to: json['to'] as String,
-  ingredients: (json['ingredients'] as List<dynamic>)
-      .map((e) => Ingredients6.fromJson(e as Map<String, dynamic>))
+  packages: (json['packages'] as List<dynamic>)
+      .map((e) => Packages2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  dishes: (json['dishes'] as List<dynamic>)
-      .map((e) => Dishes5.fromJson(e as Map<String, dynamic>))
+  extras: (json['extras'] as List<dynamic>)
+      .map((e) => Extras3.fromJson(e as Map<String, dynamic>))
       .toList(),
-  ingredientsAmount: json['ingredients_amount'] as String?,
-  ingredientsAmountPartial: json['ingredients_amount_partial'] as bool?,
-  dishesAmount: json['dishes_amount'] as String?,
-  dishesAmountPartial: json['dishes_amount_partial'] as bool?,
-  unsoldAmount: json['unsold_amount'] as String?,
-  unsoldAmountPartial: json['unsold_amount_partial'] as bool?,
+  halls: (json['halls'] as List<dynamic>)
+      .map((e) => Halls6.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  settings: Settings8.fromJson(json['settings'] as Map<String, dynamic>),
+  eventTypes: (json['event_types'] as List<dynamic>)
+      .map((e) => EventTypes2.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data387ToJson(Data387 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'sees_money': instance.seesMoney,
-  'from': instance.from,
-  'to': instance.to,
-  'ingredients': instance.ingredients,
-  'dishes': instance.dishes,
-  'ingredients_amount': instance.ingredientsAmount,
-  'ingredients_amount_partial': instance.ingredientsAmountPartial,
-  'dishes_amount': instance.dishesAmount,
-  'dishes_amount_partial': instance.dishesAmountPartial,
-  'unsold_amount': instance.unsoldAmount,
-  'unsold_amount_partial': instance.unsoldAmountPartial,
+  'packages': instance.packages,
+  'extras': instance.extras,
+  'halls': instance.halls,
+  'settings': instance.settings,
+  'event_types': instance.eventTypes,
 };

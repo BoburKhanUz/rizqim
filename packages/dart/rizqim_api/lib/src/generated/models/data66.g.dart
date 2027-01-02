@@ -6,14 +6,9 @@ part of 'data66.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data66 _$Data66FromJson(Map<String, dynamic> json) => Data66(
-  uuid: json['uuid'] as String,
-  state: DeliveryState.fromJson(json['state'] as String),
-  version: (json['version'] as num).toInt(),
-);
+Data66 _$Data66FromJson(Map<String, dynamic> json) =>
+    Data66(shift: Shift6.fromJson(json['shift'] as Map<String, dynamic>));
 
 Map<String, dynamic> _$Data66ToJson(Data66 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'state': instance.state,
-  'version': instance.version,
+  'shift': instance.shift,
 };

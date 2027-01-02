@@ -8,40 +8,32 @@ part of 'data374.dart';
 
 Data374 _$Data374FromJson(Map<String, dynamic> json) => Data374(
   id: (json['id'] as num).toInt(),
-  status: MenuImportStatus.fromJson(json['status'] as String),
   branchId: (json['branch_id'] as num).toInt(),
-  createdAt: json['created_at'] as String,
-  seesMoney: json['sees_money'] as bool,
-  photos: (json['photos'] as List<dynamic>)
-      .map((e) => Photos9.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  paper: Paper3.fromJson(json['paper'] as Map<String, dynamic>),
-  total: json['total'] as String,
-  sameAs: json['same_as'] == null
+  type: StopListSubject.fromJson(json['type'] as String),
+  subjectId: (json['subject_id'] as num).toInt(),
+  subjectUuid: json['subject_uuid'] as String?,
+  name: json['name'] as String?,
+  reason: json['reason'] as String?,
+  until: json['until'] as String?,
+  createdBy: (json['created_by'] as num?)?.toInt(),
+  createdByName: json['created_by_name'] as String?,
+  createdAt: json['created_at'] as String?,
+  closes: json['closes'] == null
       ? null
-      : SameAs3.fromJson(json['same_as'] as Map<String, dynamic>),
-  lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines33.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  linesMax: (json['lines_max'] as num).toInt(),
-  linesCut: (json['lines_cut'] as num).toInt(),
-  result: json['result'] == null
-      ? null
-      : Result9.fromJson(json['result'] as Map<String, dynamic>),
+      : Closes2.fromJson(json['closes'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data374ToJson(Data374 instance) => <String, dynamic>{
   'id': instance.id,
-  'status': instance.status,
   'branch_id': instance.branchId,
+  'type': instance.type,
+  'subject_id': instance.subjectId,
+  'subject_uuid': instance.subjectUuid,
+  'name': instance.name,
+  'reason': instance.reason,
+  'until': instance.until,
+  'created_by': instance.createdBy,
+  'created_by_name': instance.createdByName,
   'created_at': instance.createdAt,
-  'sees_money': instance.seesMoney,
-  'photos': instance.photos,
-  'paper': instance.paper,
-  'total': instance.total,
-  'same_as': instance.sameAs,
-  'lines': instance.lines,
-  'lines_max': instance.linesMax,
-  'lines_cut': instance.linesCut,
-  'result': instance.result,
+  'closes': instance.closes,
 };

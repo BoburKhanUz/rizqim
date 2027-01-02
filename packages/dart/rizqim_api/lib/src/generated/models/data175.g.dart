@@ -7,11 +7,11 @@ part of 'data175.dart';
 // **************************************************************************
 
 Data175 _$Data175FromJson(Map<String, dynamic> json) => Data175(
-  branchId: (json['branch_id'] as num).toInt(),
-  productIds: json['product_ids'] as List<dynamic>,
+  employee: User.fromJson(json['employee'] as Map<String, dynamic>),
+  inviteLink: json['invite_link'] as String,
 );
 
 Map<String, dynamic> _$Data175ToJson(Data175 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'product_ids': instance.productIds,
+  'employee': instance.employee,
+  'invite_link': instance.inviteLink,
 };

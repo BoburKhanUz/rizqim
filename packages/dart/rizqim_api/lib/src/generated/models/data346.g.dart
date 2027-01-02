@@ -7,15 +7,17 @@ part of 'data346.dart';
 // **************************************************************************
 
 Data346 _$Data346FromJson(Map<String, dynamic> json) => Data346(
-  period: json['period'] as String,
-  periodLabel: json['period_label'] as String,
-  salesAttribution: json['sales_attribution'] as String,
-  salesAttributionLabel: json['sales_attribution_label'] as String,
+  count: Count2.fromJson(json['count'] as Map<String, dynamic>),
+  lines: (json['lines'] as List<dynamic>)
+      .map((e) => Lines25.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  ingredients: (json['ingredients'] as List<dynamic>)
+      .map((e) => Ingredients5.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data346ToJson(Data346 instance) => <String, dynamic>{
-  'period': instance.period,
-  'period_label': instance.periodLabel,
-  'sales_attribution': instance.salesAttribution,
-  'sales_attribution_label': instance.salesAttributionLabel,
+  'count': instance.count,
+  'lines': instance.lines,
+  'ingredients': instance.ingredients,
 };

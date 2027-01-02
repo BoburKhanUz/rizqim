@@ -4,46 +4,32 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'layout2.dart';
+import 'products_missing_mxik.dart';
 
 part 'data188.g.dart';
 
 @JsonSerializable()
 class Data188 {
   const Data188({
-    required this.id,
-    required this.branchId,
-    required this.hallId,
-    required this.name,
-    required this.kind,
-    required this.seats,
-    required this.layout,
-    required this.sortOrder,
-    required this.isActive,
-    required this.minSpend,
-    required this.minSpendMode,
+    required this.enabled,
+    required this.tinSet,
+    required this.taxRegime,
+    required this.productsMissingMxik,
+    required this.chargesMissingMxik,
   });
 
   factory Data188.fromJson(Map<String, Object?> json) =>
       _$Data188FromJson(json);
 
-  final int id;
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'hall_id')
-  final int hallId;
-  final String name;
-  final String kind;
-  final int? seats;
-  final Layout2 layout;
-  @JsonKey(name: 'sort_order')
-  final int sortOrder;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
-  @JsonKey(name: 'min_spend')
-  final String? minSpend;
-  @JsonKey(name: 'min_spend_mode')
-  final String minSpendMode;
+  final bool enabled;
+  @JsonKey(name: 'tin_set')
+  final bool tinSet;
+  @JsonKey(name: 'tax_regime')
+  final String? taxRegime;
+  @JsonKey(name: 'products_missing_mxik')
+  final List<ProductsMissingMxik> productsMissingMxik;
+  @JsonKey(name: 'charges_missing_mxik')
+  final List<String> chargesMissingMxik;
 
   Map<String, Object?> toJson() => _$Data188ToJson(this);
 }

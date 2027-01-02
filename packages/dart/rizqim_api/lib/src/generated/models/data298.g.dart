@@ -7,11 +7,21 @@ part of 'data298.dart';
 // **************************************************************************
 
 Data298 _$Data298FromJson(Map<String, dynamic> json) => Data298(
-  settings: Settings5.fromJson(json['settings'] as Map<String, dynamic>),
-  options: Options6.fromJson(json['options'] as Map<String, dynamic>),
+  timezone: json['timezone'] as String,
+  months: (json['months'] as num).toInt(),
+  collecting: json['collecting'] as bool,
+  computedAt: json['computed_at'] as String?,
+  basis: ReportBasis.fromJson(json['basis'] as String),
+  cohorts: (json['cohorts'] as List<dynamic>)
+      .map((e) => Cohorts.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data298ToJson(Data298 instance) => <String, dynamic>{
-  'settings': instance.settings,
-  'options': instance.options,
+  'timezone': instance.timezone,
+  'months': instance.months,
+  'collecting': instance.collecting,
+  'computed_at': instance.computedAt,
+  'basis': instance.basis,
+  'cohorts': instance.cohorts,
 };

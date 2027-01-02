@@ -4,20 +4,31 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'shift12.dart';
-import 'report3.dart';
+import 'type10.dart';
 
 part 'data548.g.dart';
 
 @JsonSerializable()
 class Data548 {
-  const Data548({required this.shift, required this.report});
+  const Data548({
+    required this.id,
+    required this.code,
+    required this.type,
+    required this.amount,
+    required this.discountAmount,
+    required this.description,
+  });
 
   factory Data548.fromJson(Map<String, Object?> json) =>
       _$Data548FromJson(json);
 
-  final Shift12 shift;
-  final Report3 report;
+  final int id;
+  final String code;
+  final Type10 type;
+  final num amount;
+  @JsonKey(name: 'discount_amount')
+  final num? discountAmount;
+  final String description;
 
   Map<String, Object?> toJson() => _$Data548ToJson(this);
 }

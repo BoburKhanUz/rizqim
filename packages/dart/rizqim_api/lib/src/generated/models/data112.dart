@@ -11,12 +11,17 @@ class Data112 {
   const Data112({
     required this.id,
     required this.branchId,
-    required this.hallId,
-    required this.productVariantId,
-    required this.productName,
-    required this.variantName,
+    required this.name,
+    required this.basis,
+    required this.basisLabel,
+    required this.categoryId,
+    required this.productId,
+    required this.quantity,
+    required this.unitPrice,
+    required this.mxik,
+    required this.packageCode,
     required this.unit,
-    required this.quantityPerGuest,
+    required this.orderTypes,
     required this.isActive,
     required this.sortOrder,
   });
@@ -27,17 +32,23 @@ class Data112 {
   final int id;
   @JsonKey(name: 'branch_id')
   final int branchId;
-  @JsonKey(name: 'hall_id')
-  final int? hallId;
-  @JsonKey(name: 'product_variant_id')
-  final int productVariantId;
-  @JsonKey(name: 'product_name')
-  final String? productName;
-  @JsonKey(name: 'variant_name')
-  final String? variantName;
-  final String? unit;
-  @JsonKey(name: 'quantity_per_guest')
-  final num quantityPerGuest;
+  final String name;
+  final String basis;
+  @JsonKey(name: 'basis_label')
+  final String basisLabel;
+  @JsonKey(name: 'category_id')
+  final int? categoryId;
+  @JsonKey(name: 'product_id')
+  final int? productId;
+  final int quantity;
+  @JsonKey(name: 'unit_price')
+  final String unitPrice;
+  final String? mxik;
+  @JsonKey(name: 'package_code')
+  final String? packageCode;
+  final String unit;
+  @JsonKey(name: 'order_types')
+  final List<String> orderTypes;
   @JsonKey(name: 'is_active')
   final bool isActive;
   @JsonKey(name: 'sort_order')

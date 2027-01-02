@@ -4,12 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'menu_import_status.dart';
-import 'photos9.dart';
-import 'paper3.dart';
-import 'same_as3.dart';
-import 'lines33.dart';
-import 'result9.dart';
+import 'stop_list_subject.dart';
+import 'closes2.dart';
 
 part 'data374.g.dart';
 
@@ -17,42 +13,40 @@ part 'data374.g.dart';
 class Data374 {
   const Data374({
     required this.id,
-    required this.status,
     required this.branchId,
+    required this.type,
+    required this.subjectId,
+    required this.subjectUuid,
+    required this.name,
+    required this.reason,
+    required this.until,
+    required this.createdBy,
+    required this.createdByName,
     required this.createdAt,
-    required this.seesMoney,
-    required this.photos,
-    required this.paper,
-    required this.total,
-    required this.sameAs,
-    required this.lines,
-    required this.linesMax,
-    required this.linesCut,
-    required this.result,
+    this.closes,
   });
 
   factory Data374.fromJson(Map<String, Object?> json) =>
       _$Data374FromJson(json);
 
   final int id;
-  final MenuImportStatus status;
   @JsonKey(name: 'branch_id')
   final int branchId;
+  final StopListSubject type;
+  @JsonKey(name: 'subject_id')
+  final int subjectId;
+  @JsonKey(name: 'subject_uuid')
+  final String? subjectUuid;
+  final String? name;
+  final String? reason;
+  final String? until;
+  @JsonKey(name: 'created_by')
+  final int? createdBy;
+  @JsonKey(name: 'created_by_name')
+  final String? createdByName;
   @JsonKey(name: 'created_at')
-  final String createdAt;
-  @JsonKey(name: 'sees_money')
-  final bool seesMoney;
-  final List<Photos9> photos;
-  final Paper3 paper;
-  final String total;
-  @JsonKey(name: 'same_as')
-  final SameAs3? sameAs;
-  final List<Lines33> lines;
-  @JsonKey(name: 'lines_max')
-  final int linesMax;
-  @JsonKey(name: 'lines_cut')
-  final int linesCut;
-  final Result9? result;
+  final String? createdAt;
+  final Closes2? closes;
 
   Map<String, Object?> toJson() => _$Data374ToJson(this);
 }

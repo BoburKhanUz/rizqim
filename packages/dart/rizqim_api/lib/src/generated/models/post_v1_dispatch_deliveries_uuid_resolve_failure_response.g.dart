@@ -12,7 +12,7 @@ _$PostV1DispatchDeliveriesUuidResolveFailureResponseFromJson(
 ) => PostV1DispatchDeliveriesUuidResolveFailureResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data69.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data51.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1DispatchDeliveriesUuidResolveFailureResponseToJson(

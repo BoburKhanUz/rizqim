@@ -4,17 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'shift4.dart';
+import 'delivery_state.dart';
 
 part 'data63.g.dart';
 
 @JsonSerializable()
 class Data63 {
-  const Data63({required this.shift});
+  const Data63({required this.state, required this.version});
 
   factory Data63.fromJson(Map<String, Object?> json) => _$Data63FromJson(json);
 
-  final Shift4 shift;
+  final DeliveryState state;
+  final int version;
 
   Map<String, Object?> toJson() => _$Data63ToJson(this);
 }

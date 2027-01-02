@@ -6,9 +6,12 @@ part of 'data530.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data530 _$Data530FromJson(Map<String, dynamic> json) =>
-    Data530(bill: Bill7.fromJson(json['bill'] as Map<String, dynamic>));
+Data530 _$Data530FromJson(Map<String, dynamic> json) => Data530(
+  shift: Shift12.fromJson(json['shift'] as Map<String, dynamic>),
+  report: Report3.fromJson(json['report'] as Map<String, dynamic>),
+);
 
 Map<String, dynamic> _$Data530ToJson(Data530 instance) => <String, dynamic>{
-  'bill': instance.bill,
+  'shift': instance.shift,
+  'report': instance.report,
 };

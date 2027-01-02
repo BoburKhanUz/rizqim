@@ -7,15 +7,15 @@ part of 'data139.dart';
 // **************************************************************************
 
 Data139 _$Data139FromJson(Map<String, dynamic> json) => Data139(
-  staff: (json['staff'] as num).toInt(),
-  devices: (json['devices'] as num).toInt(),
-  zones: (json['zones'] as num).toInt(),
-  openOrders: (json['open_orders'] as num).toInt(),
+  changed: (json['changed'] as List<dynamic>)
+      .map((e) => (e as num).toInt())
+      .toList(),
+  unchanged: (json['unchanged'] as List<dynamic>)
+      .map((e) => (e as num).toInt())
+      .toList(),
 );
 
 Map<String, dynamic> _$Data139ToJson(Data139 instance) => <String, dynamic>{
-  'staff': instance.staff,
-  'devices': instance.devices,
-  'zones': instance.zones,
-  'open_orders': instance.openOrders,
+  'changed': instance.changed,
+  'unchanged': instance.unchanged,
 };

@@ -11,7 +11,7 @@ PostV1PosRefundsResponse _$PostV1PosRefundsResponseFromJson(
 ) => PostV1PosRefundsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data537.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data519.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1PosRefundsResponseToJson(

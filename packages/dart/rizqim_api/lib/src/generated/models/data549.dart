@@ -4,38 +4,34 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'results4.dart';
-import 'unreadable.dart';
-import 'device24.dart';
+import 'poll_seconds.dart';
+import 'reverb.dart';
 
 part 'data549.g.dart';
 
 @JsonSerializable()
 class Data549 {
   const Data549({
-    required this.serverTime,
-    required this.clockSkewSeconds,
-    required this.clockWarning,
-    required this.stoppedAt,
-    required this.results,
-    required this.unreadable,
-    required this.device,
+    required this.status,
+    required this.live,
+    required this.heartbeatSeconds,
+    required this.silenceSeconds,
+    required this.pollSeconds,
+    required this.reverb,
   });
 
   factory Data549.fromJson(Map<String, Object?> json) =>
       _$Data549FromJson(json);
 
-  @JsonKey(name: 'server_time')
-  final String serverTime;
-  @JsonKey(name: 'clock_skew_seconds')
-  final int? clockSkewSeconds;
-  @JsonKey(name: 'clock_warning')
-  final bool clockWarning;
-  @JsonKey(name: 'stopped_at')
-  final int? stoppedAt;
-  final List<Results4> results;
-  final List<Unreadable> unreadable;
-  final Device24 device;
+  final String status;
+  final bool live;
+  @JsonKey(name: 'heartbeat_seconds')
+  final int heartbeatSeconds;
+  @JsonKey(name: 'silence_seconds')
+  final int silenceSeconds;
+  @JsonKey(name: 'poll_seconds')
+  final PollSeconds pollSeconds;
+  final Reverb? reverb;
 
   Map<String, Object?> toJson() => _$Data549ToJson(this);
 }

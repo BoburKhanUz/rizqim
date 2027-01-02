@@ -7,11 +7,15 @@ part of 'data342.dart';
 // **************************************************************************
 
 Data342 _$Data342FromJson(Map<String, dynamic> json) => Data342(
-  staff: Staff16.fromJson(json['staff'] as Map<String, dynamic>),
-  inviteLink: json['invite_link'] as String,
+  id: (json['id'] as num).toInt(),
+  name: json['name'] as String,
+  role: UserRole.fromJson(json['role'] as String),
+  branchId: (json['branch_id'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Data342ToJson(Data342 instance) => <String, dynamic>{
-  'staff': instance.staff,
-  'invite_link': instance.inviteLink,
+  'id': instance.id,
+  'name': instance.name,
+  'role': instance.role,
+  'branch_id': instance.branchId,
 };

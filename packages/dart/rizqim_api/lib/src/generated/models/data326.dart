@@ -4,34 +4,44 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period9.dart';
-import 'products9.dart';
+import 'components2.dart';
 
 part 'data326.g.dart';
 
 @JsonSerializable()
 class Data326 {
   const Data326({
-    required this.period,
-    required this.collecting,
-    required this.dataSince,
-    required this.minGroup,
-    required this.suppressedWeeks,
-    required this.products,
+    required this.uuid,
+    required this.branchId,
+    required this.userId,
+    required this.userName,
+    required this.role,
+    required this.roleLabel,
+    required this.effectiveFrom,
+    required this.components,
+    required this.note,
+    required this.updatedAt,
   });
 
   factory Data326.fromJson(Map<String, Object?> json) =>
       _$Data326FromJson(json);
 
-  final Period9 period;
-  final bool collecting;
-  @JsonKey(name: 'data_since')
-  final String? dataSince;
-  @JsonKey(name: 'min_group')
-  final int minGroup;
-  @JsonKey(name: 'suppressed_weeks')
-  final int suppressedWeeks;
-  final List<Products9> products;
+  final String uuid;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'user_id')
+  final int? userId;
+  @JsonKey(name: 'user_name')
+  final String? userName;
+  final String? role;
+  @JsonKey(name: 'role_label')
+  final String? roleLabel;
+  @JsonKey(name: 'effective_from')
+  final String effectiveFrom;
+  final List<Components2> components;
+  final String? note;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
 
   Map<String, Object?> toJson() => _$Data326ToJson(this);
 }

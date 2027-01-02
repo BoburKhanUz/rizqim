@@ -7,33 +7,39 @@ part of 'data307.dart';
 // **************************************************************************
 
 Data307 _$Data307FromJson(Map<String, dynamic> json) => Data307(
-  id: (json['id'] as num).toInt(),
   branchId: (json['branch_id'] as num).toInt(),
-  name: json['name'] as String,
-  purpose: json['purpose'] as String,
-  connection: json['connection'] as String,
-  address: json['address'] as String?,
-  port: (json['port'] as num?)?.toInt(),
-  paperWidth: (json['paper_width'] as num).toInt(),
+  from: json['from'] as String,
+  to: json['to'] as String,
+  timezone: json['timezone'] as String,
+  dayStartsAt: json['day_starts_at'] as String,
   stationId: (json['station_id'] as num?)?.toInt(),
-  deviceId: json['device_id'] as String?,
-  isActive: json['is_active'] as bool,
-  encoding: json['encoding'] as String?,
-  printAsImage: json['print_as_image'] as bool,
+  summary: Summary7.fromJson(json['summary'] as Map<String, dynamic>),
+  orders: Orders.fromJson(json['orders'] as Map<String, dynamic>),
+  stations: (json['stations'] as List<dynamic>)
+      .map((e) => Stations10.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  products: (json['products'] as List<dynamic>)
+      .map((e) => Products8.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  hours: (json['hours'] as List<dynamic>)
+      .map((e) => Hours2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  expo: json['expo'] == null
+      ? null
+      : Expo.fromJson(json['expo'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data307ToJson(Data307 instance) => <String, dynamic>{
-  'id': instance.id,
   'branch_id': instance.branchId,
-  'name': instance.name,
-  'purpose': instance.purpose,
-  'connection': instance.connection,
-  'address': instance.address,
-  'port': instance.port,
-  'paper_width': instance.paperWidth,
+  'from': instance.from,
+  'to': instance.to,
+  'timezone': instance.timezone,
+  'day_starts_at': instance.dayStartsAt,
   'station_id': instance.stationId,
-  'device_id': instance.deviceId,
-  'is_active': instance.isActive,
-  'encoding': instance.encoding,
-  'print_as_image': instance.printAsImage,
+  'summary': instance.summary,
+  'orders': instance.orders,
+  'stations': instance.stations,
+  'products': instance.products,
+  'hours': instance.hours,
+  'expo': instance.expo,
 };

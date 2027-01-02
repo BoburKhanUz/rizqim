@@ -4,8 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'links3.dart';
-import 'counts2.dart';
+import 'modifiers7.dart';
+import 'product_rules2.dart';
 
 part 'data235.g.dart';
 
@@ -13,42 +13,45 @@ part 'data235.g.dart';
 class Data235 {
   const Data235({
     required this.id,
-    required this.code,
+    required this.uuid,
     required this.name,
-    required this.channel,
-    required this.channelLabel,
-    required this.startsAt,
-    required this.endsAt,
+    required this.nameI18n,
+    required this.minSelect,
+    required this.maxSelect,
+    required this.isRequired,
+    required this.displayMode,
+    required this.sortOrder,
     required this.isActive,
-    required this.status,
-    required this.statusLabel,
-    required this.links,
-    required this.counts,
-    required this.createdAt,
+    required this.modifiers,
+    required this.productIds,
+    required this.productRules,
   });
 
   factory Data235.fromJson(Map<String, Object?> json) =>
       _$Data235FromJson(json);
 
   final int id;
-  final String code;
+  final String uuid;
   final String name;
-  final dynamic channel;
-  @JsonKey(name: 'channel_label')
-  final String channelLabel;
-  @JsonKey(name: 'starts_at')
-  final String? startsAt;
-  @JsonKey(name: 'ends_at')
-  final String? endsAt;
+  @JsonKey(name: 'name_i18n')
+  final Map<String, String>? nameI18n;
+  @JsonKey(name: 'min_select')
+  final int minSelect;
+  @JsonKey(name: 'max_select')
+  final int? maxSelect;
+  @JsonKey(name: 'is_required')
+  final bool isRequired;
+  @JsonKey(name: 'display_mode')
+  final String displayMode;
+  @JsonKey(name: 'sort_order')
+  final int sortOrder;
   @JsonKey(name: 'is_active')
   final bool isActive;
-  final String status;
-  @JsonKey(name: 'status_label')
-  final String statusLabel;
-  final Links3 links;
-  final Counts2 counts;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  final List<Modifiers7> modifiers;
+  @JsonKey(name: 'product_ids')
+  final List<int> productIds;
+  @JsonKey(name: 'product_rules')
+  final ProductRules2 productRules;
 
   Map<String, Object?> toJson() => _$Data235ToJson(this);
 }

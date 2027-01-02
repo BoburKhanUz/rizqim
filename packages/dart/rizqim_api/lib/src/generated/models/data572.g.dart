@@ -7,29 +7,21 @@ part of 'data572.dart';
 // **************************************************************************
 
 Data572 _$Data572FromJson(Map<String, dynamic> json) => Data572(
-  id: (json['id'] as num).toInt(),
-  orderUuid: json['order_uuid'] as String,
-  state: OrderAlertState.fromJson(json['state'] as String),
-  ackedAt: json['acked_at'] as String?,
-  ackedBy: json['acked_by'] == null
+  user: User.fromJson(json['user'] as Map<String, dynamic>),
+  store: json['store'] == null
       ? null
-      : AckedBy2.fromJson(json['acked_by'] as Map<String, dynamic>),
-  ackVia: json['ack_via'] == null
+      : Store.fromJson(json['store'] as Map<String, dynamic>),
+  smsVerificationRequired: json['sms_verification_required'] as bool,
+  deletion: json['deletion'] == null
       ? null
-      : OrderAlertAckVia.fromJson(json['ack_via'] as String),
-  ackReason: json['ack_reason'] == null
-      ? null
-      : OrderAlertAckReason.fromJson(json['ack_reason'] as String),
-  version: (json['version'] as num).toInt(),
+      : Deletion6.fromJson(json['deletion'] as Map<String, dynamic>),
+  accountDeletion: json['account_deletion'] as bool?,
 );
 
 Map<String, dynamic> _$Data572ToJson(Data572 instance) => <String, dynamic>{
-  'id': instance.id,
-  'order_uuid': instance.orderUuid,
-  'state': instance.state,
-  'acked_at': instance.ackedAt,
-  'acked_by': instance.ackedBy,
-  'ack_via': instance.ackVia,
-  'ack_reason': instance.ackReason,
-  'version': instance.version,
+  'user': instance.user,
+  'store': instance.store,
+  'sms_verification_required': instance.smsVerificationRequired,
+  'deletion': instance.deletion,
+  'account_deletion': instance.accountDeletion,
 };

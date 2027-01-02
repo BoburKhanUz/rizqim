@@ -4,26 +4,42 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'session2.dart';
+import 'channels5.dart';
+import 'debt_reminder_refusal.dart';
 
 part 'data459.g.dart';
 
 @JsonSerializable()
 class Data459 {
   const Data459({
-    required this.session,
-    required this.todayMinutes,
-    required this.businessDate,
+    required this.text,
+    required this.channels,
+    required this.enabled,
+    required this.cooldownDays,
+    required this.canSend,
+    required this.reason,
+    required this.reasonText,
+    required this.lastRemindedAt,
+    required this.nextAllowedAt,
   });
 
   factory Data459.fromJson(Map<String, Object?> json) =>
       _$Data459FromJson(json);
 
-  final Session2? session;
-  @JsonKey(name: 'today_minutes')
-  final int todayMinutes;
-  @JsonKey(name: 'business_date')
-  final String businessDate;
+  final String? text;
+  final Channels5 channels;
+  final bool enabled;
+  @JsonKey(name: 'cooldown_days')
+  final int cooldownDays;
+  @JsonKey(name: 'can_send')
+  final bool canSend;
+  final DebtReminderRefusal? reason;
+  @JsonKey(name: 'reason_text')
+  final String? reasonText;
+  @JsonKey(name: 'last_reminded_at')
+  final String? lastRemindedAt;
+  @JsonKey(name: 'next_allowed_at')
+  final String? nextAllowedAt;
 
   Map<String, Object?> toJson() => _$Data459ToJson(this);
 }

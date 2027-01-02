@@ -7,25 +7,21 @@ part of 'data108.dart';
 // **************************************************************************
 
 Data108 _$Data108FromJson(Map<String, dynamic> json) => Data108(
-  state: TrackingState.fromJson(json['state'] as String),
-  courier: json['courier'] == null
-      ? null
-      : Courier9.fromJson(json['courier'] as Map<String, dynamic>),
-  position: json['position'] == null
-      ? null
-      : Position2.fromJson(json['position'] as Map<String, dynamic>),
-  pickup: json['pickup'] == null
-      ? null
-      : Pickup8.fromJson(json['pickup'] as Map<String, dynamic>),
-  etaMinutes: (json['eta_minutes'] as num?)?.toInt(),
-  nextPollS: (json['next_poll_s'] as num).toInt(),
+  productId: (json['product_id'] as num).toInt(),
+  name: json['name'] as String,
+  description: json['description'] as String?,
+  imageUrl: json['image_url'] as String?,
+  batchTracked: json['batch_tracked'] as bool,
+  variants: (json['variants'] as List<dynamic>)
+      .map((e) => Variants.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data108ToJson(Data108 instance) => <String, dynamic>{
-  'state': instance.state,
-  'courier': instance.courier,
-  'position': instance.position,
-  'pickup': instance.pickup,
-  'eta_minutes': instance.etaMinutes,
-  'next_poll_s': instance.nextPollS,
+  'product_id': instance.productId,
+  'name': instance.name,
+  'description': instance.description,
+  'image_url': instance.imageUrl,
+  'batch_tracked': instance.batchTracked,
+  'variants': instance.variants,
 };

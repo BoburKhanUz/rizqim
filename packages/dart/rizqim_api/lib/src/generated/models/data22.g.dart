@@ -7,17 +7,17 @@ part of 'data22.dart';
 // **************************************************************************
 
 Data22 _$Data22FromJson(Map<String, dynamic> json) => Data22(
-  available: json['available'] as bool,
-  requested: json['requested'] as bool,
-  lat: json['lat'] as String,
-  lng: json['lng'] as String,
-  createdAt: json['created_at'] as String?,
+  accepted: (json['accepted'] as num).toInt(),
+  uploadS: (json['upload_s'] as num).toInt(),
+  sampleS: (json['sample_s'] as num).toInt(),
+  rev: json['rev'] as String?,
+  shift: IngestShift.fromJson(json['shift'] as String),
 );
 
 Map<String, dynamic> _$Data22ToJson(Data22 instance) => <String, dynamic>{
-  'available': instance.available,
-  'requested': instance.requested,
-  'lat': instance.lat,
-  'lng': instance.lng,
-  'created_at': instance.createdAt,
+  'accepted': instance.accepted,
+  'upload_s': instance.uploadS,
+  'sample_s': instance.sampleS,
+  'rev': instance.rev,
+  'shift': instance.shift,
 };

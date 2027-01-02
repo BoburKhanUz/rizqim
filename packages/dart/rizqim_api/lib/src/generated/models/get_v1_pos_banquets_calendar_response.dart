@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data404.dart';
+import 'data386.dart';
 
 part 'get_v1_pos_banquets_calendar_response.g.dart';
 
@@ -22,7 +22,7 @@ class GetV1PosBanquetsCalendarResponse {
 
   final bool success;
   final String message;
-  final Data404 data;
+  final Data386 data;
 
   Map<String, Object?> toJson() =>
       _$GetV1PosBanquetsCalendarResponseToJson(this);

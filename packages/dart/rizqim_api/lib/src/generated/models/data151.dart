@@ -4,21 +4,41 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'combos.dart';
-import 'combo_fiscal_mode.dart';
+import 'recipe3.dart';
+import 'inherited3.dart';
+import 'versions3.dart';
 
 part 'data151.g.dart';
 
 @JsonSerializable()
 class Data151 {
-  const Data151({required this.combos, required this.fiscalMode});
+  const Data151({
+    required this.saved,
+    required this.target,
+    required this.targetId,
+    required this.name,
+    required this.yieldUnit,
+    required this.yieldInBatchUnits,
+    required this.recipe,
+    required this.inherited,
+    required this.versions,
+  });
 
   factory Data151.fromJson(Map<String, Object?> json) =>
       _$Data151FromJson(json);
 
-  final List<Combos> combos;
-  @JsonKey(name: 'fiscal_mode')
-  final ComboFiscalMode fiscalMode;
+  final bool saved;
+  final String target;
+  @JsonKey(name: 'target_id')
+  final int targetId;
+  final String name;
+  @JsonKey(name: 'yield_unit')
+  final String yieldUnit;
+  @JsonKey(name: 'yield_in_batch_units')
+  final bool yieldInBatchUnits;
+  final Recipe3? recipe;
+  final Inherited3? inherited;
+  final List<Versions3> versions;
 
   Map<String, Object?> toJson() => _$Data151ToJson(this);
 }

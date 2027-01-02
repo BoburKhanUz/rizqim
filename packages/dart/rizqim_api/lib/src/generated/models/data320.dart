@@ -8,19 +8,13 @@ part 'data320.g.dart';
 
 @JsonSerializable()
 class Data320 {
-  const Data320({
-    required this.queued,
-    required this.businessDate,
-    required this.chats,
-  });
+  const Data320({required this.hallId});
 
   factory Data320.fromJson(Map<String, Object?> json) =>
       _$Data320FromJson(json);
 
-  final bool queued;
-  @JsonKey(name: 'business_date')
-  final String businessDate;
-  final int chats;
+  @JsonKey(name: 'hall_id')
+  final int hallId;
 
   Map<String, Object?> toJson() => _$Data320ToJson(this);
 }

@@ -4,56 +4,49 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'plan.dart';
-import 'current_period.dart';
-import 'devices.dart';
-import 'notice2.dart';
-
 part 'data125.g.dart';
 
 @JsonSerializable()
 class Data125 {
   const Data125({
-    required this.plan,
-    required this.legacy,
-    required this.period,
-    required this.status,
-    required this.trialEndsAt,
-    required this.currentPeriod,
-    required this.termEndsAt,
-    required this.lockedSince,
-    required this.lockAt,
-    required this.settingsLocked,
-    required this.features,
-    required this.requiredPlans,
-    required this.devices,
-    required this.notice,
+    required this.branchId,
+    required this.configured,
+    required this.size,
+    required this.sizeLabel,
+    required this.widthMm,
+    required this.heightMm,
+    required this.scope,
+    required this.scopeLabel,
+    required this.categoryIds,
+    required this.perUnit,
+    required this.bagLabel,
+    required this.updatedAt,
   });
 
   factory Data125.fromJson(Map<String, Object?> json) =>
       _$Data125FromJson(json);
 
-  final Plan? plan;
-  final bool legacy;
-  final String? period;
-  final String status;
-  @JsonKey(name: 'trial_ends_at')
-  final String? trialEndsAt;
-  @JsonKey(name: 'current_period')
-  final CurrentPeriod? currentPeriod;
-  @JsonKey(name: 'term_ends_at')
-  final String? termEndsAt;
-  @JsonKey(name: 'locked_since')
-  final String? lockedSince;
-  @JsonKey(name: 'lock_at')
-  final String? lockAt;
-  @JsonKey(name: 'settings_locked')
-  final bool settingsLocked;
-  final Map<String, bool> features;
-  @JsonKey(name: 'required_plans')
-  final Map<String, String?> requiredPlans;
-  final Devices devices;
-  final Notice2? notice;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final bool configured;
+  final String size;
+  @JsonKey(name: 'size_label')
+  final String sizeLabel;
+  @JsonKey(name: 'width_mm')
+  final int widthMm;
+  @JsonKey(name: 'height_mm')
+  final int heightMm;
+  final String scope;
+  @JsonKey(name: 'scope_label')
+  final String scopeLabel;
+  @JsonKey(name: 'category_ids')
+  final List<int> categoryIds;
+  @JsonKey(name: 'per_unit')
+  final bool perUnit;
+  @JsonKey(name: 'bag_label')
+  final bool bagLabel;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
 
   Map<String, Object?> toJson() => _$Data125ToJson(this);
 }

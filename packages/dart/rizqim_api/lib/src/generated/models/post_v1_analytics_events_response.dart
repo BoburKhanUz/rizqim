@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data19.dart';
+import 'data.dart';
 
 part 'post_v1_analytics_events_response.g.dart';
 
@@ -21,7 +21,7 @@ class PostV1AnalyticsEventsResponse {
 
   final bool success;
   final String message;
-  final Data19 data;
+  final Data data;
 
   Map<String, Object?> toJson() => _$PostV1AnalyticsEventsResponseToJson(this);
 }

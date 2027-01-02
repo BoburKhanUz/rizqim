@@ -7,19 +7,13 @@ part of 'data313.dart';
 // **************************************************************************
 
 Data313 _$Data313FromJson(Map<String, dynamic> json) => Data313(
-  productId: (json['product_id'] as num).toInt(),
-  quickMultipliers: (json['quick_multipliers'] as List<dynamic>?)
-      ?.map((e) => (e as num).toInt())
+  calendar: Calendar.fromJson(json['calendar'] as Map<String, dynamic>),
+  tariffs: (json['tariffs'] as List<dynamic>)
+      .map((e) => Tariffs.fromJson(e as Map<String, dynamic>))
       .toList(),
-  waitMinutes: (json['wait_minutes'] as num?)?.toInt(),
-  weightMode: json['weight_mode'] == null
-      ? null
-      : WeightBasis.fromJson(json['weight_mode'] as String),
 );
 
 Map<String, dynamic> _$Data313ToJson(Data313 instance) => <String, dynamic>{
-  'product_id': instance.productId,
-  'quick_multipliers': instance.quickMultipliers,
-  'wait_minutes': instance.waitMinutes,
-  'weight_mode': instance.weightMode,
+  'calendar': instance.calendar,
+  'tariffs': instance.tariffs,
 };

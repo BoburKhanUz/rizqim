@@ -4,34 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'hub2.dart';
-import 'candidates2.dart';
+import 'vouchers.dart';
+import 'meta.dart';
 
 part 'data283.g.dart';
 
 @JsonSerializable()
 class Data283 {
-  const Data283({
-    required this.branchId,
-    required this.keyId,
-    required this.rotatedAt,
-    required this.port,
-    required this.hub,
-    required this.candidates,
-  });
+  const Data283({required this.vouchers, required this.meta});
 
   factory Data283.fromJson(Map<String, Object?> json) =>
       _$Data283FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'key_id')
-  final int keyId;
-  @JsonKey(name: 'rotated_at')
-  final String? rotatedAt;
-  final int port;
-  final Hub2? hub;
-  final List<Candidates2> candidates;
+  final List<Vouchers> vouchers;
+  final Meta meta;
 
   Map<String, Object?> toJson() => _$Data283ToJson(this);
 }

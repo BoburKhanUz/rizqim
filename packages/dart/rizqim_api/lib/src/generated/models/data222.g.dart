@@ -7,13 +7,19 @@ part of 'data222.dart';
 // **************************************************************************
 
 Data222 _$Data222FromJson(Map<String, dynamic> json) => Data222(
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  ingredients: (json['ingredients'] as List<dynamic>)
-      .map((e) => e as String)
+  campaign: Campaign.fromJson(json['campaign'] as Map<String, dynamic>),
+  period: Period3.fromJson(json['period'] as Map<String, dynamic>),
+  collecting: json['collecting'] as bool,
+  totals: Totals.fromJson(json['totals'] as Map<String, dynamic>),
+  series: (json['series'] as List<dynamic>)
+      .map((e) => Series.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data222ToJson(Data222 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'ingredients': instance.ingredients,
+  'campaign': instance.campaign,
+  'period': instance.period,
+  'collecting': instance.collecting,
+  'totals': instance.totals,
+  'series': instance.series,
 };

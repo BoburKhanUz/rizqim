@@ -14,7 +14,7 @@ Results2 _$Results2FromJson(Map<String, dynamic> json) => Results2(
       : CourierSyncRejectReason.fromJson(json['reason'] as String),
   data: json['data'] == null
       ? null
-      : Data86.fromJson(json['data'] as Map<String, dynamic>),
+      : Data68.fromJson(json['data'] as Map<String, dynamic>),
   delivery: json['delivery'] == null
       ? null
       : Delivery2.fromJson(json['delivery'] as Map<String, dynamic>),

@@ -7,13 +7,27 @@ part of 'data97.dart';
 // **************************************************************************
 
 Data97 _$Data97FromJson(Map<String, dynamic> json) => Data97(
-  subscriptions: (json['subscriptions'] as List<dynamic>)
-      .map((e) => Subscriptions.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  awayUntil: json['away_until'] as String?,
+  id: (json['id'] as num).toInt(),
+  branchId: (json['branch_id'] as num).toInt(),
+  hallId: (json['hall_id'] as num?)?.toInt(),
+  productVariantId: (json['product_variant_id'] as num).toInt(),
+  productName: json['product_name'] as String?,
+  variantName: json['variant_name'] as String?,
+  unit: json['unit'] as String?,
+  quantityPerGuest: json['quantity_per_guest'] as num,
+  isActive: json['is_active'] as bool,
+  sortOrder: (json['sort_order'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data97ToJson(Data97 instance) => <String, dynamic>{
-  'subscriptions': instance.subscriptions,
-  'away_until': instance.awayUntil,
+  'id': instance.id,
+  'branch_id': instance.branchId,
+  'hall_id': instance.hallId,
+  'product_variant_id': instance.productVariantId,
+  'product_name': instance.productName,
+  'variant_name': instance.variantName,
+  'unit': instance.unit,
+  'quantity_per_guest': instance.quantityPerGuest,
+  'is_active': instance.isActive,
+  'sort_order': instance.sortOrder,
 };

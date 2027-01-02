@@ -12,7 +12,7 @@ _$DeleteV1OwnerMenuImportsIdPhotosNResponseFromJson(
 ) => DeleteV1OwnerMenuImportsIdPhotosNResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data251.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data233.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$DeleteV1OwnerMenuImportsIdPhotosNResponseToJson(

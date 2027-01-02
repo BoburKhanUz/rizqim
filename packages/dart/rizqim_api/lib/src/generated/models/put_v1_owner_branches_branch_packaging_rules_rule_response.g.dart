@@ -12,7 +12,7 @@ _$PutV1OwnerBranchesBranchPackagingRulesRuleResponseFromJson(
 ) => PutV1OwnerBranchesBranchPackagingRulesRuleResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data132.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data114.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PutV1OwnerBranchesBranchPackagingRulesRuleResponseToJson(

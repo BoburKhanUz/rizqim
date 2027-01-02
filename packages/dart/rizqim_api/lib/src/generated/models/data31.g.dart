@@ -7,33 +7,33 @@ part of 'data31.dart';
 // **************************************************************************
 
 Data31 _$Data31FromJson(Map<String, dynamic> json) => Data31(
-  token: json['token'] as String,
-  user: json['user'],
-  store: json['store'] == null
+  uuid: json['uuid'] as String,
+  type: json['type'] as String,
+  name: json['name'] as String,
+  platform: json['platform'] as String?,
+  appVersion: json['app_version'] as String?,
+  storeId: (json['store_id'] as num?)?.toInt(),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  user: json['user'] == null
       ? null
-      : Store.fromJson(json['store'] as Map<String, dynamic>),
-  smsVerificationRequired: json['sms_verification_required'] as bool,
-  start: Start.fromJson(json['start'] as Map<String, dynamic>),
-  deletion: json['deletion'] == null
-      ? null
-      : Deletion5.fromJson(json['deletion'] as Map<String, dynamic>),
-  tokenExpiresAt: json['token_expires_at'] as String?,
-  refreshToken: json['refresh_token'] as String?,
-  refreshTokenExpiresAt: json['refresh_token_expires_at'] as String?,
-  device: json['device'] == null
-      ? null
-      : Device8.fromJson(json['device'] as Map<String, dynamic>),
+      : User6.fromJson(json['user'] as Map<String, dynamic>),
+  hasPushToken: json['has_push_token'] as bool,
+  lastSeenAt: json['last_seen_at'] as String?,
+  revokedAt: json['revoked_at'] as String?,
+  createdAt: json['created_at'] as String?,
 );
 
 Map<String, dynamic> _$Data31ToJson(Data31 instance) => <String, dynamic>{
-  'token': instance.token,
+  'uuid': instance.uuid,
+  'type': instance.type,
+  'name': instance.name,
+  'platform': instance.platform,
+  'app_version': instance.appVersion,
+  'store_id': instance.storeId,
+  'branch_id': instance.branchId,
   'user': instance.user,
-  'store': instance.store,
-  'sms_verification_required': instance.smsVerificationRequired,
-  'start': instance.start,
-  'deletion': instance.deletion,
-  'token_expires_at': instance.tokenExpiresAt,
-  'refresh_token': instance.refreshToken,
-  'refresh_token_expires_at': instance.refreshTokenExpiresAt,
-  'device': instance.device,
+  'has_push_token': instance.hasPushToken,
+  'last_seen_at': instance.lastSeenAt,
+  'revoked_at': instance.revokedAt,
+  'created_at': instance.createdAt,
 };

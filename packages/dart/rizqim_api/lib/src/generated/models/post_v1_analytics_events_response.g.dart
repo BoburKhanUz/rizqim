@@ -11,7 +11,7 @@ PostV1AnalyticsEventsResponse _$PostV1AnalyticsEventsResponseFromJson(
 ) => PostV1AnalyticsEventsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data19.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1AnalyticsEventsResponseToJson(

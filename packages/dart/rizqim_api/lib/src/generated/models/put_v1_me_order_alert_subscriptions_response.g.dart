@@ -11,7 +11,7 @@ _$PutV1MeOrderAlertSubscriptionsResponseFromJson(Map<String, dynamic> json) =>
     PutV1MeOrderAlertSubscriptionsResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data98.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data80.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$PutV1MeOrderAlertSubscriptionsResponseToJson(

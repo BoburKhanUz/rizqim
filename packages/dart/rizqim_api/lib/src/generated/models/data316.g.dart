@@ -6,22 +6,9 @@ part of 'data316.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data316 _$Data316FromJson(Map<String, dynamic> json) => Data316(
-  timezone: json['timezone'] as String,
-  months: (json['months'] as num).toInt(),
-  collecting: json['collecting'] as bool,
-  computedAt: json['computed_at'] as String?,
-  basis: ReportBasis.fromJson(json['basis'] as String),
-  cohorts: (json['cohorts'] as List<dynamic>)
-      .map((e) => Cohorts.fromJson(e as Map<String, dynamic>))
-      .toList(),
-);
+Data316 _$Data316FromJson(Map<String, dynamic> json) =>
+    Data316(id: (json['id'] as num).toInt());
 
 Map<String, dynamic> _$Data316ToJson(Data316 instance) => <String, dynamic>{
-  'timezone': instance.timezone,
-  'months': instance.months,
-  'collecting': instance.collecting,
-  'computed_at': instance.computedAt,
-  'basis': instance.basis,
-  'cohorts': instance.cohorts,
+  'id': instance.id,
 };

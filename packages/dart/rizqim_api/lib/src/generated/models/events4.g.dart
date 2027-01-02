@@ -7,13 +7,21 @@ part of 'events4.dart';
 // **************************************************************************
 
 Events4 _$Events4FromJson(Map<String, dynamic> json) => Events4(
-  kind: AgentPlaceEventKind.fromJson(json['kind'] as String),
-  label: json['label'] as String,
-  at: json['at'] as String,
+  uuid: json['uuid'] as String,
+  title: json['title'] as String?,
+  eventType: json['event_type'] as String,
+  eventDate: json['event_date'] as String,
+  slot: json['slot'] as String,
+  status: json['status'] as String,
+  plannedGuests: (json['planned_guests'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Events4ToJson(Events4 instance) => <String, dynamic>{
-  'kind': instance.kind,
-  'label': instance.label,
-  'at': instance.at,
+  'uuid': instance.uuid,
+  'title': instance.title,
+  'event_type': instance.eventType,
+  'event_date': instance.eventDate,
+  'slot': instance.slot,
+  'status': instance.status,
+  'planned_guests': instance.plannedGuests,
 };

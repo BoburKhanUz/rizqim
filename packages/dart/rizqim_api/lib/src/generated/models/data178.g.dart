@@ -7,13 +7,27 @@ part of 'data178.dart';
 // **************************************************************************
 
 Data178 _$Data178FromJson(Map<String, dynamic> json) => Data178(
-  km: (json['km'] as num).toInt(),
-  fee: json['fee'] as String,
-  reachable: json['reachable'] as bool?,
+  id: (json['id'] as num).toInt(),
+  type: json['type'] as String,
+  amount: json['amount'] as String,
+  balanceBefore: json['balance_before'] as String,
+  balanceAfter: json['balance_after'] as String,
+  order: json['order'] == null
+      ? null
+      : Order.fromJson(json['order'] as Map<String, dynamic>),
+  referenceId: json['reference_id'] as String?,
+  notes: json['notes'] as String?,
+  createdAt: json['created_at'] as String,
 );
 
 Map<String, dynamic> _$Data178ToJson(Data178 instance) => <String, dynamic>{
-  'km': instance.km,
-  'fee': instance.fee,
-  'reachable': instance.reachable,
+  'id': instance.id,
+  'type': instance.type,
+  'amount': instance.amount,
+  'balance_before': instance.balanceBefore,
+  'balance_after': instance.balanceAfter,
+  'order': instance.order,
+  'reference_id': instance.referenceId,
+  'notes': instance.notes,
+  'created_at': instance.createdAt,
 };

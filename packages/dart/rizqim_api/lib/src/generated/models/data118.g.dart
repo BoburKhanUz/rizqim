@@ -8,26 +8,28 @@ part of 'data118.dart';
 
 Data118 _$Data118FromJson(Map<String, dynamic> json) => Data118(
   branchId: (json['branch_id'] as num).toInt(),
-  from: json['from'] as String,
-  to: json['to'] as String,
-  batches: (json['batches'] as List<dynamic>)
-      .map((e) => Batches2.fromJson(e as Map<String, dynamic>))
+  cardMode: json['card_mode'] == null
+      ? null
+      : CardMode.fromJson(json['card_mode'] as String?),
+  cardModeLabel: json['card_mode_label'] as String?,
+  checklist: (json['checklist'] as List<dynamic>)
+      .map((e) => Checklist.fromJson(e as Map<String, dynamic>))
       .toList(),
-  days: (json['days'] as List<dynamic>)
-      .map((e) => Days3.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  writeOffs: (json['write_offs'] as List<dynamic>)
-      .map((e) => WriteOffs2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  inSets: json['in_sets'] as List<dynamic>,
+  checklistComplete: json['checklist_complete'] as bool,
+  differenceThreshold: json['difference_threshold'] as String,
+  askBankTotal: json['ask_bank_total'] as bool,
+  sharedTerminal: json['shared_terminal'] as bool,
+  updatedAt: json['updated_at'] as String?,
 );
 
 Map<String, dynamic> _$Data118ToJson(Data118 instance) => <String, dynamic>{
   'branch_id': instance.branchId,
-  'from': instance.from,
-  'to': instance.to,
-  'batches': instance.batches,
-  'days': instance.days,
-  'write_offs': instance.writeOffs,
-  'in_sets': instance.inSets,
+  'card_mode': instance.cardMode,
+  'card_mode_label': instance.cardModeLabel,
+  'checklist': instance.checklist,
+  'checklist_complete': instance.checklistComplete,
+  'difference_threshold': instance.differenceThreshold,
+  'ask_bank_total': instance.askBankTotal,
+  'shared_terminal': instance.sharedTerminal,
+  'updated_at': instance.updatedAt,
 };

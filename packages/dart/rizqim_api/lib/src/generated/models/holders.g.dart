@@ -10,7 +10,7 @@ Holders _$HoldersFromJson(Map<String, dynamic> json) => Holders(
   mode: json['mode'] as String,
   staff: json['staff'] == null
       ? null
-      : Staff13.fromJson(json['staff'] as Map<String, dynamic>),
+      : Staff3.fromJson(json['staff'] as Map<String, dynamic>),
   amount: json['amount'] as String,
 );
 

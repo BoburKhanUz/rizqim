@@ -7,13 +7,11 @@ part of 'data397.dart';
 // **************************************************************************
 
 Data397 _$Data397FromJson(Map<String, dynamic> json) => Data397(
-  phone: json['phone'] as String,
-  expiresIn: (json['expires_in'] as num).toInt(),
-  resendIn: (json['resend_in'] as num).toInt(),
+  event: Event2.fromJson(json['event'] as Map<String, dynamic>),
+  settlement: Settlement2.fromJson(json['settlement'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data397ToJson(Data397 instance) => <String, dynamic>{
-  'phone': instance.phone,
-  'expires_in': instance.expiresIn,
-  'resend_in': instance.resendIn,
+  'event': instance.event,
+  'settlement': instance.settlement,
 };

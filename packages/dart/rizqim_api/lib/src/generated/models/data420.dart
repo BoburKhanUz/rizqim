@@ -4,26 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'schedule2.dart';
-import 'entry2.dart';
-import 'fiscal22.dart';
+import 'qr.dart';
 
 part 'data420.g.dart';
 
 @JsonSerializable()
 class Data420 {
-  const Data420({
-    required this.schedule,
-    required this.entry,
-    required this.fiscal,
-  });
+  const Data420({required this.qr});
 
   factory Data420.fromJson(Map<String, Object?> json) =>
       _$Data420FromJson(json);
 
-  final Schedule2 schedule;
-  final Entry2 entry;
-  final Fiscal22 fiscal;
+  final Qr qr;
 
   Map<String, Object?> toJson() => _$Data420ToJson(this);
 }

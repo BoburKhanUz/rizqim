@@ -7,17 +7,15 @@ part of 'data267.dart';
 // **************************************************************************
 
 Data267 _$Data267FromJson(Map<String, dynamic> json) => Data267(
-  hallId: (json['hall_id'] as num).toInt(),
-  hallName: json['hall_name'] as String,
-  branchId: (json['branch_id'] as num).toInt(),
-  isActive: json['is_active'] as bool,
-  rates: Rates5.fromJson(json['rates'] as Map<String, dynamic>),
+  settings: Settings3.fromJson(json['settings'] as Map<String, dynamic>),
+  merchants: (json['merchants'] as List<dynamic>)
+      .map((e) => Merchants.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  options: Options4.fromJson(json['options'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data267ToJson(Data267 instance) => <String, dynamic>{
-  'hall_id': instance.hallId,
-  'hall_name': instance.hallName,
-  'branch_id': instance.branchId,
-  'is_active': instance.isActive,
-  'rates': instance.rates,
+  'settings': instance.settings,
+  'merchants': instance.merchants,
+  'options': instance.options,
 };

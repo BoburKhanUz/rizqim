@@ -7,15 +7,13 @@ part of 'data460.dart';
 // **************************************************************************
 
 Data460 _$Data460FromJson(Map<String, dynamic> json) => Data460(
-  session: json['session'] == null
-      ? null
-      : Session3.fromJson(json['session'] as Map<String, dynamic>),
-  todayMinutes: (json['today_minutes'] as num).toInt(),
-  businessDate: json['business_date'] as String,
+  channel: json['channel'] as String,
+  lastRemindedAt: json['last_reminded_at'] as String,
+  nextAllowedAt: json['next_allowed_at'] as String,
 );
 
 Map<String, dynamic> _$Data460ToJson(Data460 instance) => <String, dynamic>{
-  'session': instance.session,
-  'today_minutes': instance.todayMinutes,
-  'business_date': instance.businessDate,
+  'channel': instance.channel,
+  'last_reminded_at': instance.lastRemindedAt,
+  'next_allowed_at': instance.nextAllowedAt,
 };

@@ -4,30 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'weight_basis.dart';
+import 'calendar.dart';
+import 'tariffs.dart';
 
 part 'data313.g.dart';
 
 @JsonSerializable()
 class Data313 {
-  const Data313({
-    required this.productId,
-    required this.quickMultipliers,
-    required this.waitMinutes,
-    required this.weightMode,
-  });
+  const Data313({required this.calendar, required this.tariffs});
 
   factory Data313.fromJson(Map<String, Object?> json) =>
       _$Data313FromJson(json);
 
-  @JsonKey(name: 'product_id')
-  final int productId;
-  @JsonKey(name: 'quick_multipliers')
-  final List<int>? quickMultipliers;
-  @JsonKey(name: 'wait_minutes')
-  final int? waitMinutes;
-  @JsonKey(name: 'weight_mode')
-  final WeightBasis? weightMode;
+  final Calendar calendar;
+  final List<Tariffs> tariffs;
 
   Map<String, Object?> toJson() => _$Data313ToJson(this);
 }

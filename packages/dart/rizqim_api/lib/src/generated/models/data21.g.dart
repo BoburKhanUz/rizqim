@@ -7,17 +7,17 @@ part of 'data21.dart';
 // **************************************************************************
 
 Data21 _$Data21FromJson(Map<String, dynamic> json) => Data21(
-  available: json['available'] as bool,
-  requested: json['requested'] as bool,
-  lat: json['lat'] as String,
-  lng: json['lng'] as String,
-  createdAt: json['created_at'] as String?,
+  total: json['total'] as String,
+  deliveries: (json['deliveries'] as num).toInt(),
+  cashCollected: json['cash_collected'] as String,
+  days: (json['days'] as List<dynamic>)
+      .map((e) => Days.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data21ToJson(Data21 instance) => <String, dynamic>{
-  'available': instance.available,
-  'requested': instance.requested,
-  'lat': instance.lat,
-  'lng': instance.lng,
-  'created_at': instance.createdAt,
+  'total': instance.total,
+  'deliveries': instance.deliveries,
+  'cash_collected': instance.cashCollected,
+  'days': instance.days,
 };

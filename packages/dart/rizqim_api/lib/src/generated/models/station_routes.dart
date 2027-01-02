@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'categories2.dart';
+import 'categories.dart';
 import 'products11.dart';
 
 part 'station_routes.g.dart';
@@ -16,7 +16,7 @@ class StationRoutes {
   factory StationRoutes.fromJson(Map<String, Object?> json) =>
       _$StationRoutesFromJson(json);
 
-  final List<Categories2> categories;
+  final List<Categories> categories;
   final List<Products11> products;
 
   Map<String, Object?> toJson() => _$StationRoutesToJson(this);

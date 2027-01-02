@@ -7,25 +7,25 @@ part of 'data201.dart';
 // **************************************************************************
 
 Data201 _$Data201FromJson(Map<String, dynamic> json) => Data201(
-  data: (json['data'] as List<dynamic>)
-      .map((e) => Data200.fromJson(e as Map<String, dynamic>))
+  id: (json['id'] as num).toInt(),
+  branchId: (json['branch_id'] as num).toInt(),
+  name: json['name'] as String,
+  sortOrder: (json['sort_order'] as num).toInt(),
+  isActive: json['is_active'] as bool,
+  serviceFee: json['service_fee'] == null
+      ? null
+      : ServiceFee2.fromJson(json['service_fee'] as Map<String, dynamic>),
+  tables: (json['tables'] as List<dynamic>)
+      .map((e) => Tables3.fromJson(e as Map<String, dynamic>))
       .toList(),
-  currentPage: (json['current_page'] as num).toInt(),
-  lastPage: (json['last_page'] as num).toInt(),
-  perPage: (json['per_page'] as num).toInt(),
-  total: (json['total'] as num).toInt(),
-  from: (json['from'] as num?)?.toInt(),
-  to: (json['to'] as num?)?.toInt(),
-  rizqimDelivery: json['rizqim_delivery'] as bool?,
 );
 
 Map<String, dynamic> _$Data201ToJson(Data201 instance) => <String, dynamic>{
-  'data': instance.data,
-  'current_page': instance.currentPage,
-  'last_page': instance.lastPage,
-  'per_page': instance.perPage,
-  'total': instance.total,
-  'from': instance.from,
-  'to': instance.to,
-  'rizqim_delivery': instance.rizqimDelivery,
+  'id': instance.id,
+  'branch_id': instance.branchId,
+  'name': instance.name,
+  'sort_order': instance.sortOrder,
+  'is_active': instance.isActive,
+  'service_fee': instance.serviceFee,
+  'tables': instance.tables,
 };

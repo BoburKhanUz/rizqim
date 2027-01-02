@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data245.dart';
+import 'data227.dart';
 
 part 'post_v1_owner_menu_imports_response.g.dart';
 
@@ -21,7 +21,7 @@ class PostV1OwnerMenuImportsResponse {
 
   final bool success;
   final String message;
-  final Data245 data;
+  final Data227 data;
 
   Map<String, Object?> toJson() => _$PostV1OwnerMenuImportsResponseToJson(this);
 }

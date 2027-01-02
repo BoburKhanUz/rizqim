@@ -7,15 +7,17 @@ part of 'data87.dart';
 // **************************************************************************
 
 Data87 _$Data87FromJson(Map<String, dynamic> json) => Data87(
-  results: (json['results'] as List<dynamic>)
-      .map((e) => Results2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  rev: json['rev'] as String,
-  serverTime: json['server_time'] as String,
+  orderUuid: json['order_uuid'] as String,
+  orderNumber: json['order_number'] as String?,
+  status: json['status'] as String,
+  paymentUrl: json['payment_url'] as String?,
+  paymentExpiresAt: json['payment_expires_at'] as String?,
 );
 
 Map<String, dynamic> _$Data87ToJson(Data87 instance) => <String, dynamic>{
-  'results': instance.results,
-  'rev': instance.rev,
-  'server_time': instance.serverTime,
+  'order_uuid': instance.orderUuid,
+  'order_number': instance.orderNumber,
+  'status': instance.status,
+  'payment_url': instance.paymentUrl,
+  'payment_expires_at': instance.paymentExpiresAt,
 };

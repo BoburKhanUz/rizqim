@@ -7,23 +7,17 @@ part of 'data536.dart';
 // **************************************************************************
 
 Data536 _$Data536FromJson(Map<String, dynamic> json) => Data536(
-  numbers: json['numbers'] as bool,
-  calling: json['calling'] as bool,
-  businessDate: json['business_date'] as String,
-  blockSize: (json['block_size'] as num).toInt(),
-  lowWater: (json['low_water'] as num).toInt(),
-  blocks: (json['blocks'] as List<dynamic>)
-      .map((e) => Blocks2.fromJson(e as Map<String, dynamic>))
+  serverTime: json['server_time'] as String,
+  device: Device27.fromJson(json['device'] as Map<String, dynamic>),
+  errors: (json['errors'] as List<dynamic>)
+      .map((e) => Errors2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  nextNumber: (json['next_number'] as num?)?.toInt(),
+  errorsCount: (json['errors_count'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data536ToJson(Data536 instance) => <String, dynamic>{
-  'numbers': instance.numbers,
-  'calling': instance.calling,
-  'business_date': instance.businessDate,
-  'block_size': instance.blockSize,
-  'low_water': instance.lowWater,
-  'blocks': instance.blocks,
-  'next_number': instance.nextNumber,
+  'server_time': instance.serverTime,
+  'device': instance.device,
+  'errors': instance.errors,
+  'errors_count': instance.errorsCount,
 };

@@ -4,17 +4,22 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'shift2.dart';
-
 part 'data42.g.dart';
 
 @JsonSerializable()
 class Data42 {
-  const Data42({required this.shift});
+  const Data42({
+    required this.handoverUuid,
+    required this.balance,
+    required this.held,
+  });
 
   factory Data42.fromJson(Map<String, Object?> json) => _$Data42FromJson(json);
 
-  final Shift2 shift;
+  @JsonKey(name: 'handover_uuid')
+  final String handoverUuid;
+  final String balance;
+  final String held;
 
   Map<String, Object?> toJson() => _$Data42ToJson(this);
 }

@@ -7,31 +7,29 @@ part of 'data169.dart';
 // **************************************************************************
 
 Data169 _$Data169FromJson(Map<String, dynamic> json) => Data169(
-  saved: json['saved'] as bool,
-  target: json['target'] as String,
-  targetId: (json['target_id'] as num).toInt(),
+  id: (json['id'] as num).toInt(),
+  branchId: (json['branch_id'] as num).toInt(),
+  hallId: (json['hall_id'] as num).toInt(),
   name: json['name'] as String,
-  yieldUnit: json['yield_unit'] as String,
-  yieldInBatchUnits: json['yield_in_batch_units'] as bool,
-  recipe: json['recipe'] == null
-      ? null
-      : Recipe3.fromJson(json['recipe'] as Map<String, dynamic>),
-  inherited: json['inherited'] == null
-      ? null
-      : Inherited3.fromJson(json['inherited'] as Map<String, dynamic>),
-  versions: (json['versions'] as List<dynamic>)
-      .map((e) => Versions3.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  kind: json['kind'] as String,
+  seats: (json['seats'] as num?)?.toInt(),
+  layout: Layout.fromJson(json['layout'] as Map<String, dynamic>),
+  sortOrder: (json['sort_order'] as num).toInt(),
+  isActive: json['is_active'] as bool,
+  minSpend: json['min_spend'] as String?,
+  minSpendMode: json['min_spend_mode'] as String,
 );
 
 Map<String, dynamic> _$Data169ToJson(Data169 instance) => <String, dynamic>{
-  'saved': instance.saved,
-  'target': instance.target,
-  'target_id': instance.targetId,
+  'id': instance.id,
+  'branch_id': instance.branchId,
+  'hall_id': instance.hallId,
   'name': instance.name,
-  'yield_unit': instance.yieldUnit,
-  'yield_in_batch_units': instance.yieldInBatchUnits,
-  'recipe': instance.recipe,
-  'inherited': instance.inherited,
-  'versions': instance.versions,
+  'kind': instance.kind,
+  'seats': instance.seats,
+  'layout': instance.layout,
+  'sort_order': instance.sortOrder,
+  'is_active': instance.isActive,
+  'min_spend': instance.minSpend,
+  'min_spend_mode': instance.minSpendMode,
 };

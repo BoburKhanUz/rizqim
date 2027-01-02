@@ -4,27 +4,26 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'count2.dart';
+import 'lines25.dart';
+import 'ingredients5.dart';
+
 part 'data346.g.dart';
 
 @JsonSerializable()
 class Data346 {
   const Data346({
-    required this.period,
-    required this.periodLabel,
-    required this.salesAttribution,
-    required this.salesAttributionLabel,
+    required this.count,
+    required this.lines,
+    required this.ingredients,
   });
 
   factory Data346.fromJson(Map<String, Object?> json) =>
       _$Data346FromJson(json);
 
-  final String period;
-  @JsonKey(name: 'period_label')
-  final String periodLabel;
-  @JsonKey(name: 'sales_attribution')
-  final String salesAttribution;
-  @JsonKey(name: 'sales_attribution_label')
-  final String salesAttributionLabel;
+  final Count2 count;
+  final List<Lines25> lines;
+  final List<Ingredients5> ingredients;
 
   Map<String, Object?> toJson() => _$Data346ToJson(this);
 }

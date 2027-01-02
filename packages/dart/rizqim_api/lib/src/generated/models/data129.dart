@@ -4,8 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'business_day.dart';
-import 'days4.dart';
+import 'pos_settings2.dart';
+import 'kitchen_output2.dart';
 
 part 'data129.g.dart';
 
@@ -13,8 +13,10 @@ part 'data129.g.dart';
 class Data129 {
   const Data129({
     required this.branchId,
-    required this.businessDay,
-    required this.days,
+    required this.timezone,
+    required this.businessDayStartsAt,
+    required this.posSettings,
+    required this.kitchenOutput,
   });
 
   factory Data129.fromJson(Map<String, Object?> json) =>
@@ -22,9 +24,13 @@ class Data129 {
 
   @JsonKey(name: 'branch_id')
   final int branchId;
-  @JsonKey(name: 'business_day')
-  final BusinessDay businessDay;
-  final List<Days4> days;
+  final String timezone;
+  @JsonKey(name: 'business_day_starts_at')
+  final String businessDayStartsAt;
+  @JsonKey(name: 'pos_settings')
+  final PosSettings2 posSettings;
+  @JsonKey(name: 'kitchen_output')
+  final KitchenOutput2 kitchenOutput;
 
   Map<String, Object?> toJson() => _$Data129ToJson(this);
 }

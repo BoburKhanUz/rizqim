@@ -4,48 +4,32 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'period8.dart';
+import 'hours.dart';
+import 'peak.dart';
+import 'totals6.dart';
+
 part 'data306.g.dart';
 
 @JsonSerializable()
 class Data306 {
   const Data306({
-    required this.id,
+    required this.period,
     required this.branchId,
-    required this.name,
-    required this.purpose,
-    required this.connection,
-    required this.address,
-    required this.port,
-    required this.paperWidth,
-    required this.stationId,
-    required this.deviceId,
-    required this.isActive,
-    required this.encoding,
-    required this.printAsImage,
+    required this.hours,
+    required this.peak,
+    required this.totals,
   });
 
   factory Data306.fromJson(Map<String, Object?> json) =>
       _$Data306FromJson(json);
 
-  final int id;
+  final Period8 period;
   @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String name;
-  final String purpose;
-  final String connection;
-  final String? address;
-  final int? port;
-  @JsonKey(name: 'paper_width')
-  final int paperWidth;
-  @JsonKey(name: 'station_id')
-  final int? stationId;
-  @JsonKey(name: 'device_id')
-  final String? deviceId;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
-  final String? encoding;
-  @JsonKey(name: 'print_as_image')
-  final bool printAsImage;
+  final int? branchId;
+  final List<Hours> hours;
+  final Peak? peak;
+  final Totals6 totals;
 
   Map<String, Object?> toJson() => _$Data306ToJson(this);
 }

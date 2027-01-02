@@ -4,35 +4,32 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'variants.dart';
+import 'branch_status.dart';
+import 'pause5.dart';
 
 part 'data126.g.dart';
 
 @JsonSerializable()
 class Data126 {
   const Data126({
-    required this.productId,
-    required this.name,
-    required this.description,
-    required this.imageUrl,
-    required this.batchTracked,
-    required this.variants,
+    required this.branchId,
+    required this.status,
+    required this.isOpenNow,
+    required this.pause,
+    required this.serverTime,
   });
 
   factory Data126.fromJson(Map<String, Object?> json) =>
       _$Data126FromJson(json);
 
-  @JsonKey(name: 'product_id')
-  final int productId;
-  final String name;
-  final String? description;
-  @JsonKey(name: 'image_url')
-  final String? imageUrl;
-
-  /// P2-30: sold from a batch (kazan): without an open batch on the branch it is sold out (docs/MENU.md §4)
-  @JsonKey(name: 'batch_tracked')
-  final bool batchTracked;
-  final List<Variants> variants;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final BranchStatus status;
+  @JsonKey(name: 'is_open_now')
+  final bool isOpenNow;
+  final Pause5? pause;
+  @JsonKey(name: 'server_time')
+  final String serverTime;
 
   Map<String, Object?> toJson() => _$Data126ToJson(this);
 }

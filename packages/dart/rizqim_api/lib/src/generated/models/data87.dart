@@ -4,24 +4,31 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'results2.dart';
-
 part 'data87.g.dart';
 
 @JsonSerializable()
 class Data87 {
   const Data87({
-    required this.results,
-    required this.rev,
-    required this.serverTime,
+    required this.orderUuid,
+    required this.orderNumber,
+    required this.status,
+    required this.paymentUrl,
+    required this.paymentExpiresAt,
   });
 
   factory Data87.fromJson(Map<String, Object?> json) => _$Data87FromJson(json);
 
-  final List<Results2> results;
-  final String rev;
-  @JsonKey(name: 'server_time')
-  final String serverTime;
+  @JsonKey(name: 'order_uuid')
+  final String orderUuid;
+  @JsonKey(name: 'order_number')
+  final String? orderNumber;
+  final String status;
+  @JsonKey(name: 'payment_url')
+  final String? paymentUrl;
+
+  /// Audit au4 F2: until when an online order waits for its payment (ISO 8601; null otherwise)
+  @JsonKey(name: 'payment_expires_at')
+  final String? paymentExpiresAt;
 
   Map<String, Object?> toJson() => _$Data87ToJson(this);
 }

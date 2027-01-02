@@ -7,21 +7,15 @@ part of 'data223.dart';
 // **************************************************************************
 
 Data223 _$Data223FromJson(Map<String, dynamic> json) => Data223(
-  entryId: (json['entry_id'] as num).toInt(),
-  branchId: (json['branch_id'] as num).toInt(),
-  ingredientId: (json['ingredient_id'] as num).toInt(),
-  reason: json['reason'] as String,
-  until: json['until'] as String?,
-  closedProductIds: (json['closed_product_ids'] as List<dynamic>)
-      .map((e) => (e as num).toInt())
-      .toList(),
+  links: Links7.fromJson(json['links'] as Map<String, dynamic>),
+  counts: Counts5.fromJson(json['counts'] as Map<String, dynamic>),
+  totals: Totals2.fromJson(json['totals'] as Map<String, dynamic>),
+  collecting: json['collecting'] as bool,
 );
 
 Map<String, dynamic> _$Data223ToJson(Data223 instance) => <String, dynamic>{
-  'entry_id': instance.entryId,
-  'branch_id': instance.branchId,
-  'ingredient_id': instance.ingredientId,
-  'reason': instance.reason,
-  'until': instance.until,
-  'closed_product_ids': instance.closedProductIds,
+  'links': instance.links,
+  'counts': instance.counts,
+  'totals': instance.totals,
+  'collecting': instance.collecting,
 };

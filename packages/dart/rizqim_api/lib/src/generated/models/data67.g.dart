@@ -7,13 +7,13 @@ part of 'data67.dart';
 // **************************************************************************
 
 Data67 _$Data67FromJson(Map<String, dynamic> json) => Data67(
-  uuid: json['uuid'] as String,
-  state: DeliveryState.fromJson(json['state'] as String),
-  version: (json['version'] as num).toInt(),
+  shift: Shift7.fromJson(json['shift'] as Map<String, dynamic>),
+  ingest: json['ingest'],
+  gps: json['gps'],
 );
 
 Map<String, dynamic> _$Data67ToJson(Data67 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'state': instance.state,
-  'version': instance.version,
+  'shift': instance.shift,
+  'ingest': instance.ingest,
+  'gps': instance.gps,
 };

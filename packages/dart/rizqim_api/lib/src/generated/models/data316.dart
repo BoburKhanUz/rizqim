@@ -4,32 +4,16 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'report_basis.dart';
-import 'cohorts.dart';
-
 part 'data316.g.dart';
 
 @JsonSerializable()
 class Data316 {
-  const Data316({
-    required this.timezone,
-    required this.months,
-    required this.collecting,
-    required this.computedAt,
-    required this.basis,
-    required this.cohorts,
-  });
+  const Data316({required this.id});
 
   factory Data316.fromJson(Map<String, Object?> json) =>
       _$Data316FromJson(json);
 
-  final String timezone;
-  final int months;
-  final bool collecting;
-  @JsonKey(name: 'computed_at')
-  final String? computedAt;
-  final ReportBasis basis;
-  final List<Cohorts> cohorts;
+  final int id;
 
   Map<String, Object?> toJson() => _$Data316ToJson(this);
 }

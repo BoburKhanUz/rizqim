@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'events10.dart';
+import 'events.dart';
 
 part 'v1_analytics_events_request_body.g.dart';
 
@@ -37,7 +37,7 @@ class V1AnalyticsEventsRequestBody {
   final String? startParam;
 
   /// 1-50 events: {uid, name, at, store_id?, product_id?, category_id?, props?}.
-  final List<Events10> events;
+  final List<Events> events;
 
   Map<String, Object?> toJson() => _$V1AnalyticsEventsRequestBodyToJson(this);
 }

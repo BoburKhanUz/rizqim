@@ -8,32 +8,40 @@ part of 'data235.dart';
 
 Data235 _$Data235FromJson(Map<String, dynamic> json) => Data235(
   id: (json['id'] as num).toInt(),
-  code: json['code'] as String,
+  uuid: json['uuid'] as String,
   name: json['name'] as String,
-  channel: json['channel'],
-  channelLabel: json['channel_label'] as String,
-  startsAt: json['starts_at'] as String?,
-  endsAt: json['ends_at'] as String?,
+  nameI18n: (json['name_i18n'] as Map<String, dynamic>?)?.map(
+    (k, e) => MapEntry(k, e as String),
+  ),
+  minSelect: (json['min_select'] as num).toInt(),
+  maxSelect: (json['max_select'] as num?)?.toInt(),
+  isRequired: json['is_required'] as bool,
+  displayMode: json['display_mode'] as String,
+  sortOrder: (json['sort_order'] as num).toInt(),
   isActive: json['is_active'] as bool,
-  status: json['status'] as String,
-  statusLabel: json['status_label'] as String,
-  links: Links3.fromJson(json['links'] as Map<String, dynamic>),
-  counts: Counts2.fromJson(json['counts'] as Map<String, dynamic>),
-  createdAt: json['created_at'] as String?,
+  modifiers: (json['modifiers'] as List<dynamic>)
+      .map((e) => Modifiers7.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  productIds: (json['product_ids'] as List<dynamic>)
+      .map((e) => (e as num).toInt())
+      .toList(),
+  productRules: ProductRules2.fromJson(
+    json['product_rules'] as Map<String, dynamic>,
+  ),
 );
 
 Map<String, dynamic> _$Data235ToJson(Data235 instance) => <String, dynamic>{
   'id': instance.id,
-  'code': instance.code,
+  'uuid': instance.uuid,
   'name': instance.name,
-  'channel': instance.channel,
-  'channel_label': instance.channelLabel,
-  'starts_at': instance.startsAt,
-  'ends_at': instance.endsAt,
+  'name_i18n': instance.nameI18n,
+  'min_select': instance.minSelect,
+  'max_select': instance.maxSelect,
+  'is_required': instance.isRequired,
+  'display_mode': instance.displayMode,
+  'sort_order': instance.sortOrder,
   'is_active': instance.isActive,
-  'status': instance.status,
-  'status_label': instance.statusLabel,
-  'links': instance.links,
-  'counts': instance.counts,
-  'created_at': instance.createdAt,
+  'modifiers': instance.modifiers,
+  'product_ids': instance.productIds,
+  'product_rules': instance.productRules,
 };

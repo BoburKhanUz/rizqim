@@ -7,13 +7,29 @@ part of 'data150.dart';
 // **************************************************************************
 
 Data150 _$Data150FromJson(Map<String, dynamic> json) => Data150(
-  rates: (json['rates'] as List<dynamic>)
-      .map((e) => Rates2.fromJson(e as Map<String, dynamic>))
+  target: json['target'] as String,
+  targetId: (json['target_id'] as num).toInt(),
+  name: json['name'] as String,
+  yieldUnit: json['yield_unit'] as String,
+  yieldInBatchUnits: json['yield_in_batch_units'] as bool,
+  recipe: json['recipe'] == null
+      ? null
+      : Recipe2.fromJson(json['recipe'] as Map<String, dynamic>),
+  inherited: json['inherited'] == null
+      ? null
+      : Inherited2.fromJson(json['inherited'] as Map<String, dynamic>),
+  versions: (json['versions'] as List<dynamic>)
+      .map((e) => Versions2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  channels: json['channels'] as List<dynamic>,
 );
 
 Map<String, dynamic> _$Data150ToJson(Data150 instance) => <String, dynamic>{
-  'rates': instance.rates,
-  'channels': instance.channels,
+  'target': instance.target,
+  'target_id': instance.targetId,
+  'name': instance.name,
+  'yield_unit': instance.yieldUnit,
+  'yield_in_batch_units': instance.yieldInBatchUnits,
+  'recipe': instance.recipe,
+  'inherited': instance.inherited,
+  'versions': instance.versions,
 };

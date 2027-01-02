@@ -8,13 +8,20 @@ part 'alarm.g.dart';
 
 @JsonSerializable()
 class Alarm {
-  const Alarm({required this.done, required this.staffName});
+  const Alarm({
+    required this.answeredCount,
+    required this.missedCount,
+    required this.medianSeconds,
+  });
 
   factory Alarm.fromJson(Map<String, Object?> json) => _$AlarmFromJson(json);
 
-  final bool done;
-  @JsonKey(name: 'staff_name')
-  final String? staffName;
+  @JsonKey(name: 'answered_count')
+  final int answeredCount;
+  @JsonKey(name: 'missed_count')
+  final int missedCount;
+  @JsonKey(name: 'median_seconds')
+  final int? medianSeconds;
 
   Map<String, Object?> toJson() => _$AlarmToJson(this);
 }

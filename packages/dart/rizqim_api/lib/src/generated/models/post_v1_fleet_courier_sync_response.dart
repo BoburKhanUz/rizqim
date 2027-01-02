@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data87.dart';
+import 'data69.dart';
 
 part 'post_v1_fleet_courier_sync_response.g.dart';
 
@@ -21,7 +21,7 @@ class PostV1FleetCourierSyncResponse {
 
   final bool success;
   final String message;
-  final Data87 data;
+  final Data69 data;
 
   Map<String, Object?> toJson() => _$PostV1FleetCourierSyncResponseToJson(this);
 }

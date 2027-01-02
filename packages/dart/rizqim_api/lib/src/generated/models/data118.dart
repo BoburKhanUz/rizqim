@@ -4,9 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'batches2.dart';
-import 'days3.dart';
-import 'write_offs2.dart';
+import 'card_mode.dart';
+import 'checklist.dart';
 
 part 'data118.g.dart';
 
@@ -14,12 +13,14 @@ part 'data118.g.dart';
 class Data118 {
   const Data118({
     required this.branchId,
-    required this.from,
-    required this.to,
-    required this.batches,
-    required this.days,
-    required this.writeOffs,
-    required this.inSets,
+    required this.cardMode,
+    required this.cardModeLabel,
+    required this.checklist,
+    required this.checklistComplete,
+    required this.differenceThreshold,
+    required this.askBankTotal,
+    required this.sharedTerminal,
+    required this.updatedAt,
   });
 
   factory Data118.fromJson(Map<String, Object?> json) =>
@@ -27,14 +28,21 @@ class Data118 {
 
   @JsonKey(name: 'branch_id')
   final int branchId;
-  final String from;
-  final String to;
-  final List<Batches2> batches;
-  final List<Days3> days;
-  @JsonKey(name: 'write_offs')
-  final List<WriteOffs2> writeOffs;
-  @JsonKey(name: 'in_sets')
-  final List<dynamic> inSets;
+  @JsonKey(name: 'card_mode')
+  final CardMode? cardMode;
+  @JsonKey(name: 'card_mode_label')
+  final String? cardModeLabel;
+  final List<Checklist> checklist;
+  @JsonKey(name: 'checklist_complete')
+  final bool checklistComplete;
+  @JsonKey(name: 'difference_threshold')
+  final String differenceThreshold;
+  @JsonKey(name: 'ask_bank_total')
+  final bool askBankTotal;
+  @JsonKey(name: 'shared_terminal')
+  final bool sharedTerminal;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
 
   Map<String, Object?> toJson() => _$Data118ToJson(this);
 }

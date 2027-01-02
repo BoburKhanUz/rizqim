@@ -4,39 +4,46 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'recipe4.dart';
-import 'inherited4.dart';
-import 'versions4.dart';
+import 'layout2.dart';
 
 part 'data170.g.dart';
 
 @JsonSerializable()
 class Data170 {
   const Data170({
-    required this.target,
-    required this.targetId,
+    required this.id,
+    required this.branchId,
+    required this.hallId,
     required this.name,
-    required this.yieldUnit,
-    required this.yieldInBatchUnits,
-    required this.recipe,
-    required this.inherited,
-    required this.versions,
+    required this.kind,
+    required this.seats,
+    required this.layout,
+    required this.sortOrder,
+    required this.isActive,
+    required this.minSpend,
+    required this.minSpendMode,
   });
 
   factory Data170.fromJson(Map<String, Object?> json) =>
       _$Data170FromJson(json);
 
-  final String target;
-  @JsonKey(name: 'target_id')
-  final int targetId;
+  final int id;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'hall_id')
+  final int hallId;
   final String name;
-  @JsonKey(name: 'yield_unit')
-  final String yieldUnit;
-  @JsonKey(name: 'yield_in_batch_units')
-  final bool yieldInBatchUnits;
-  final Recipe4? recipe;
-  final Inherited4? inherited;
-  final List<Versions4> versions;
+  final String kind;
+  final int? seats;
+  final Layout2 layout;
+  @JsonKey(name: 'sort_order')
+  final int sortOrder;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  @JsonKey(name: 'min_spend')
+  final String? minSpend;
+  @JsonKey(name: 'min_spend_mode')
+  final String minSpendMode;
 
   Map<String, Object?> toJson() => _$Data170ToJson(this);
 }

@@ -4,44 +4,35 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'opening_hours.dart';
+import 'slots2.dart';
 
 part 'data134.g.dart';
 
 @JsonSerializable()
 class Data134 {
   const Data134({
-    required this.branchId,
-    required this.configured,
-    required this.pickupMinLeadMinutes,
-    required this.pickupSlotMinutes,
-    required this.pickupMaxDaysAhead,
-    required this.pickupPrepMinutes,
-    required this.roundTheClock,
-    required this.openingHours,
-    required this.updatedAt,
+    required this.id,
+    required this.uuid,
+    required this.productId,
+    required this.productName,
+    required this.prices,
+    required this.isActive,
+    required this.slots,
   });
 
   factory Data134.fromJson(Map<String, Object?> json) =>
       _$Data134FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final bool configured;
-  @JsonKey(name: 'pickup_min_lead_minutes')
-  final int pickupMinLeadMinutes;
-  @JsonKey(name: 'pickup_slot_minutes')
-  final int pickupSlotMinutes;
-  @JsonKey(name: 'pickup_max_days_ahead')
-  final int pickupMaxDaysAhead;
-  @JsonKey(name: 'pickup_prep_minutes')
-  final int pickupPrepMinutes;
-  @JsonKey(name: 'round_the_clock')
-  final bool roundTheClock;
-  @JsonKey(name: 'opening_hours')
-  final OpeningHours openingHours;
-  @JsonKey(name: 'updated_at')
-  final String? updatedAt;
+  final int id;
+  final String uuid;
+  @JsonKey(name: 'product_id')
+  final int productId;
+  @JsonKey(name: 'product_name')
+  final String? productName;
+  final List<String> prices;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  final List<Slots2> slots;
 
   Map<String, Object?> toJson() => _$Data134ToJson(this);
 }

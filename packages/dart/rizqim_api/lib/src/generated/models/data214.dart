@@ -4,33 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'tax_regime.dart';
-import 'fiscal_settings2.dart';
-import 'tax_regimes2.dart';
+import 'kinds.dart';
+import 'stations6.dart';
 
 part 'data214.g.dart';
 
 @JsonSerializable()
 class Data214 {
-  const Data214({
-    required this.tin,
-    required this.taxRegime,
-    required this.fiscalSettings,
-    required this.drivers,
-    required this.taxRegimes,
-  });
+  const Data214({required this.kinds, required this.stations});
 
   factory Data214.fromJson(Map<String, Object?> json) =>
       _$Data214FromJson(json);
 
-  final String? tin;
-  @JsonKey(name: 'tax_regime')
-  final TaxRegime? taxRegime;
-  @JsonKey(name: 'fiscal_settings')
-  final FiscalSettings2 fiscalSettings;
-  final List<String> drivers;
-  @JsonKey(name: 'tax_regimes')
-  final List<TaxRegimes2> taxRegimes;
+  final List<Kinds> kinds;
+  final List<Stations6> stations;
 
   Map<String, Object?> toJson() => _$Data214ToJson(this);
 }

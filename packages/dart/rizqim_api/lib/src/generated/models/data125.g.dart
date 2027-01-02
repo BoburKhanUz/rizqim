@@ -7,41 +7,33 @@ part of 'data125.dart';
 // **************************************************************************
 
 Data125 _$Data125FromJson(Map<String, dynamic> json) => Data125(
-  plan: json['plan'] == null
-      ? null
-      : Plan.fromJson(json['plan'] as Map<String, dynamic>),
-  legacy: json['legacy'] as bool,
-  period: json['period'] as String?,
-  status: json['status'] as String,
-  trialEndsAt: json['trial_ends_at'] as String?,
-  currentPeriod: json['current_period'] == null
-      ? null
-      : CurrentPeriod.fromJson(json['current_period'] as Map<String, dynamic>),
-  termEndsAt: json['term_ends_at'] as String?,
-  lockedSince: json['locked_since'] as String?,
-  lockAt: json['lock_at'] as String?,
-  settingsLocked: json['settings_locked'] as bool,
-  features: Map<String, bool>.from(json['features'] as Map),
-  requiredPlans: Map<String, String?>.from(json['required_plans'] as Map),
-  devices: Devices.fromJson(json['devices'] as Map<String, dynamic>),
-  notice: json['notice'] == null
-      ? null
-      : Notice2.fromJson(json['notice'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num).toInt(),
+  configured: json['configured'] as bool,
+  size: json['size'] as String,
+  sizeLabel: json['size_label'] as String,
+  widthMm: (json['width_mm'] as num).toInt(),
+  heightMm: (json['height_mm'] as num).toInt(),
+  scope: json['scope'] as String,
+  scopeLabel: json['scope_label'] as String,
+  categoryIds: (json['category_ids'] as List<dynamic>)
+      .map((e) => (e as num).toInt())
+      .toList(),
+  perUnit: json['per_unit'] as bool,
+  bagLabel: json['bag_label'] as bool,
+  updatedAt: json['updated_at'] as String?,
 );
 
 Map<String, dynamic> _$Data125ToJson(Data125 instance) => <String, dynamic>{
-  'plan': instance.plan,
-  'legacy': instance.legacy,
-  'period': instance.period,
-  'status': instance.status,
-  'trial_ends_at': instance.trialEndsAt,
-  'current_period': instance.currentPeriod,
-  'term_ends_at': instance.termEndsAt,
-  'locked_since': instance.lockedSince,
-  'lock_at': instance.lockAt,
-  'settings_locked': instance.settingsLocked,
-  'features': instance.features,
-  'required_plans': instance.requiredPlans,
-  'devices': instance.devices,
-  'notice': instance.notice,
+  'branch_id': instance.branchId,
+  'configured': instance.configured,
+  'size': instance.size,
+  'size_label': instance.sizeLabel,
+  'width_mm': instance.widthMm,
+  'height_mm': instance.heightMm,
+  'scope': instance.scope,
+  'scope_label': instance.scopeLabel,
+  'category_ids': instance.categoryIds,
+  'per_unit': instance.perUnit,
+  'bag_label': instance.bagLabel,
+  'updated_at': instance.updatedAt,
 };

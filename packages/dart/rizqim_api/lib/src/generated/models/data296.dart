@@ -4,61 +4,35 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'closed_by3.dart';
-import 'lines17.dart';
+import 'period4.dart';
+import 'previous_period.dart';
+import 'branches7.dart';
+import 'totals5.dart';
 
 part 'data296.g.dart';
 
 @JsonSerializable()
 class Data296 {
   const Data296({
-    required this.uuid,
+    required this.period,
     required this.branchId,
-    required this.businessDate,
-    required this.shiftUuid,
-    required this.rule,
-    required this.roles,
-    required this.roleWeights,
-    required this.poolAmount,
-    required this.tipsCount,
-    required this.distributed,
-    required this.status,
-    required this.computedAt,
-    required this.closedAt,
-    required this.closedBy,
-    required this.manualParticipants,
-    required this.lines,
+    required this.compare,
+    required this.previousPeriod,
+    required this.branches,
+    required this.totals,
   });
 
   factory Data296.fromJson(Map<String, Object?> json) =>
       _$Data296FromJson(json);
 
-  final String uuid;
+  final Period4 period;
   @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'business_date')
-  final String businessDate;
-  @JsonKey(name: 'shift_uuid')
-  final String? shiftUuid;
-  final String rule;
-  final List<String> roles;
-  @JsonKey(name: 'role_weights')
-  final Map<String, String> roleWeights;
-  @JsonKey(name: 'pool_amount')
-  final String poolAmount;
-  @JsonKey(name: 'tips_count')
-  final int tipsCount;
-  final String distributed;
-  final String status;
-  @JsonKey(name: 'computed_at')
-  final String? computedAt;
-  @JsonKey(name: 'closed_at')
-  final String? closedAt;
-  @JsonKey(name: 'closed_by')
-  final ClosedBy3? closedBy;
-  @JsonKey(name: 'manual_participants')
-  final bool manualParticipants;
-  final List<Lines17> lines;
+  final int? branchId;
+  final String? compare;
+  @JsonKey(name: 'previous_period')
+  final PreviousPeriod? previousPeriod;
+  final List<Branches7> branches;
+  final Totals5 totals;
 
   Map<String, Object?> toJson() => _$Data296ToJson(this);
 }

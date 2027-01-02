@@ -4,18 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'qr4.dart';
+import 'errors.dart';
+import 'meta8.dart';
 
 part 'data532.g.dart';
 
 @JsonSerializable()
 class Data532 {
-  const Data532({required this.qr});
+  const Data532({required this.errors, required this.meta});
 
   factory Data532.fromJson(Map<String, Object?> json) =>
       _$Data532FromJson(json);
 
-  final Qr4 qr;
+  final List<Errors> errors;
+  final Meta8 meta;
 
   Map<String, Object?> toJson() => _$Data532ToJson(this);
 }

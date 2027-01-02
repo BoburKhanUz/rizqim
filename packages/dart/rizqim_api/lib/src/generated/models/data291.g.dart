@@ -7,15 +7,11 @@ part of 'data291.dart';
 // **************************************************************************
 
 Data291 _$Data291FromJson(Map<String, dynamic> json) => Data291(
-  enforce: json['enforce'] as bool,
-  signingTills: (json['signing_tills'] as num).toInt(),
-  unsignedTills: (json['unsigned_tills'] as List<dynamic>)
-      .map((e) => UnsignedTills2.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  changed: json['changed'] as String,
+  brandId: (json['brand_id'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Data291ToJson(Data291 instance) => <String, dynamic>{
-  'enforce': instance.enforce,
-  'signing_tills': instance.signingTills,
-  'unsigned_tills': instance.unsignedTills,
+  'changed': instance.changed,
+  'brand_id': instance.brandId,
 };

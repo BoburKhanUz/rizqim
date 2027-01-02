@@ -7,8 +7,8 @@ part of 'data84.dart';
 // **************************************************************************
 
 Data84 _$Data84FromJson(Map<String, dynamic> json) =>
-    Data84(shift: Shift6.fromJson(json['shift'] as Map<String, dynamic>));
+    Data84(state: json['state'] as String);
 
 Map<String, dynamic> _$Data84ToJson(Data84 instance) => <String, dynamic>{
-  'shift': instance.shift,
+  'state': instance.state,
 };

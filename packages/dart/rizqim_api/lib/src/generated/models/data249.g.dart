@@ -7,13 +7,17 @@ part of 'data249.dart';
 // **************************************************************************
 
 Data249 _$Data249FromJson(Map<String, dynamic> json) => Data249(
-  created: (json['created'] as num).toInt(),
-  repriced: (json['repriced'] as num).toInt(),
-  already: json['already'] as bool,
+  hallId: (json['hall_id'] as num).toInt(),
+  hallName: json['hall_name'] as String,
+  branchId: (json['branch_id'] as num).toInt(),
+  isActive: json['is_active'] as bool,
+  rates: Rates5.fromJson(json['rates'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data249ToJson(Data249 instance) => <String, dynamic>{
-  'created': instance.created,
-  'repriced': instance.repriced,
-  'already': instance.already,
+  'hall_id': instance.hallId,
+  'hall_name': instance.hallName,
+  'branch_id': instance.branchId,
+  'is_active': instance.isActive,
+  'rates': instance.rates,
 };

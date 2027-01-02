@@ -4,19 +4,34 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'regions.dart';
-import 'districts2.dart';
+import 'tracking_state.dart';
+import 'courier9.dart';
+import 'position2.dart';
+import 'pickup8.dart';
 
 part 'data90.g.dart';
 
 @JsonSerializable()
 class Data90 {
-  const Data90({required this.regions, required this.districts});
+  const Data90({
+    required this.state,
+    required this.courier,
+    required this.position,
+    required this.pickup,
+    required this.etaMinutes,
+    required this.nextPollS,
+  });
 
   factory Data90.fromJson(Map<String, Object?> json) => _$Data90FromJson(json);
 
-  final List<Regions> regions;
-  final List<Districts2> districts;
+  final TrackingState state;
+  final Courier9? courier;
+  final Position2? position;
+  final Pickup8? pickup;
+  @JsonKey(name: 'eta_minutes')
+  final int? etaMinutes;
+  @JsonKey(name: 'next_poll_s')
+  final int nextPollS;
 
   Map<String, Object?> toJson() => _$Data90ToJson(this);
 }

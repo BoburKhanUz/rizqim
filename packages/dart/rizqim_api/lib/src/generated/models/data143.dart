@@ -4,49 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'ingredient2.dart';
+import 'prices2.dart';
+
 part 'data143.g.dart';
 
 @JsonSerializable()
 class Data143 {
-  const Data143({
-    required this.branchId,
-    required this.configured,
-    required this.size,
-    required this.sizeLabel,
-    required this.widthMm,
-    required this.heightMm,
-    required this.scope,
-    required this.scopeLabel,
-    required this.categoryIds,
-    required this.perUnit,
-    required this.bagLabel,
-    required this.updatedAt,
-  });
+  const Data143({required this.ingredient, required this.prices});
 
   factory Data143.fromJson(Map<String, Object?> json) =>
       _$Data143FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final bool configured;
-  final String size;
-  @JsonKey(name: 'size_label')
-  final String sizeLabel;
-  @JsonKey(name: 'width_mm')
-  final int widthMm;
-  @JsonKey(name: 'height_mm')
-  final int heightMm;
-  final String scope;
-  @JsonKey(name: 'scope_label')
-  final String scopeLabel;
-  @JsonKey(name: 'category_ids')
-  final List<int> categoryIds;
-  @JsonKey(name: 'per_unit')
-  final bool perUnit;
-  @JsonKey(name: 'bag_label')
-  final bool bagLabel;
-  @JsonKey(name: 'updated_at')
-  final String? updatedAt;
+  final Ingredient2 ingredient;
+  final List<Prices2> prices;
 
   Map<String, Object?> toJson() => _$Data143ToJson(this);
 }

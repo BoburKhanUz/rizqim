@@ -11,7 +11,7 @@ GetV1OwnerMarketingLinkResponse _$GetV1OwnerMarketingLinkResponseFromJson(
 ) => GetV1OwnerMarketingLinkResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data241.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data223.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OwnerMarketingLinkResponseToJson(

@@ -7,21 +7,15 @@ part of 'data147.dart';
 // **************************************************************************
 
 Data147 _$Data147FromJson(Map<String, dynamic> json) => Data147(
-  branchId: (json['branch_id'] as num).toInt(),
-  timezone: json['timezone'] as String,
-  businessDayStartsAt: json['business_day_starts_at'] as String,
-  posSettings: PosSettings2.fromJson(
-    json['pos_settings'] as Map<String, dynamic>,
-  ),
-  kitchenOutput: KitchenOutput2.fromJson(
-    json['kitchen_output'] as Map<String, dynamic>,
-  ),
+  copied: (json['copied'] as List<dynamic>)
+      .map((e) => Copied.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  skipped: (json['skipped'] as List<dynamic>)
+      .map((e) => Skipped.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data147ToJson(Data147 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'timezone': instance.timezone,
-  'business_day_starts_at': instance.businessDayStartsAt,
-  'pos_settings': instance.posSettings,
-  'kitchen_output': instance.kitchenOutput,
+  'copied': instance.copied,
+  'skipped': instance.skipped,
 };

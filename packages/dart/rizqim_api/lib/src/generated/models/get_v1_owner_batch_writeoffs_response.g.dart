@@ -11,7 +11,7 @@ GetV1OwnerBatchWriteoffsResponse _$GetV1OwnerBatchWriteoffsResponseFromJson(
 ) => GetV1OwnerBatchWriteoffsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data117.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data99.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OwnerBatchWriteoffsResponseToJson(

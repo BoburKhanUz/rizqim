@@ -11,7 +11,7 @@ _$PutV1DispatchCashCourierIdLimitResponseFromJson(Map<String, dynamic> json) =>
     PutV1DispatchCashCourierIdLimitResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data57.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data39.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$PutV1DispatchCashCourierIdLimitResponseToJson(

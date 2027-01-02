@@ -7,27 +7,51 @@ part of 'data335.dart';
 // **************************************************************************
 
 Data335 _$Data335FromJson(Map<String, dynamic> json) => Data335(
-  id: (json['id'] as num).toInt(),
+  uuid: json['uuid'] as String,
   branchId: (json['branch_id'] as num).toInt(),
-  diningTableId: (json['dining_table_id'] as num?)?.toInt(),
-  diningTableName: json['dining_table_name'] as String?,
-  hallId: (json['hall_id'] as num?)?.toInt(),
-  tableKind: json['table_kind'] as String?,
-  dayType: json['day_type'] as String,
-  price: json['price'] as String,
-  validFrom: json['valid_from'] as String?,
-  validTo: json['valid_to'] as String?,
+  period: json['period'] as String,
+  periodLabel: json['period_label'] as String,
+  periodFrom: json['period_from'] as String,
+  periodTo: json['period_to'] as String,
+  status: json['status'] as String,
+  statusLabel: json['status_label'] as String,
+  grossTotal: json['gross_total'] as String,
+  payableTotal: json['payable_total'] as String,
+  paidTotal: json['paid_total'] as String,
+  linesCount: (json['lines_count'] as num).toInt(),
+  warnings: (json['warnings'] as List<dynamic>)
+      .map((e) => Warnings8.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  computedAt: json['computed_at'] as String?,
+  closedAt: json['closed_at'] as String?,
+  version: (json['version'] as num).toInt(),
+  createdAt: json['created_at'] as String?,
+  lines: (json['lines'] as List<dynamic>)
+      .map((e) => Lines23.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  openShifts: (json['open_shifts'] as List<dynamic>)
+      .map((e) => OpenShifts6.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data335ToJson(Data335 instance) => <String, dynamic>{
-  'id': instance.id,
+  'uuid': instance.uuid,
   'branch_id': instance.branchId,
-  'dining_table_id': instance.diningTableId,
-  'dining_table_name': instance.diningTableName,
-  'hall_id': instance.hallId,
-  'table_kind': instance.tableKind,
-  'day_type': instance.dayType,
-  'price': instance.price,
-  'valid_from': instance.validFrom,
-  'valid_to': instance.validTo,
+  'period': instance.period,
+  'period_label': instance.periodLabel,
+  'period_from': instance.periodFrom,
+  'period_to': instance.periodTo,
+  'status': instance.status,
+  'status_label': instance.statusLabel,
+  'gross_total': instance.grossTotal,
+  'payable_total': instance.payableTotal,
+  'paid_total': instance.paidTotal,
+  'lines_count': instance.linesCount,
+  'warnings': instance.warnings,
+  'computed_at': instance.computedAt,
+  'closed_at': instance.closedAt,
+  'version': instance.version,
+  'created_at': instance.createdAt,
+  'lines': instance.lines,
+  'open_shifts': instance.openShifts,
 };

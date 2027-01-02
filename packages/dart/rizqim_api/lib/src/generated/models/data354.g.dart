@@ -7,51 +7,41 @@ part of 'data354.dart';
 // **************************************************************************
 
 Data354 _$Data354FromJson(Map<String, dynamic> json) => Data354(
-  uuid: json['uuid'] as String,
+  id: (json['id'] as num).toInt(),
+  status: MenuImportStatus.fromJson(json['status'] as String),
   branchId: (json['branch_id'] as num).toInt(),
-  period: json['period'] as String,
-  periodLabel: json['period_label'] as String,
-  periodFrom: json['period_from'] as String,
-  periodTo: json['period_to'] as String,
-  status: json['status'] as String,
-  statusLabel: json['status_label'] as String,
-  grossTotal: json['gross_total'] as String,
-  payableTotal: json['payable_total'] as String,
-  paidTotal: json['paid_total'] as String,
-  linesCount: (json['lines_count'] as num).toInt(),
-  warnings: (json['warnings'] as List<dynamic>)
-      .map((e) => Warnings9.fromJson(e as Map<String, dynamic>))
+  createdAt: json['created_at'] as String,
+  seesMoney: json['sees_money'] as bool,
+  photos: (json['photos'] as List<dynamic>)
+      .map((e) => Photos7.fromJson(e as Map<String, dynamic>))
       .toList(),
-  computedAt: json['computed_at'] as String?,
-  closedAt: json['closed_at'] as String?,
-  version: (json['version'] as num).toInt(),
-  createdAt: json['created_at'] as String?,
+  paper: Paper.fromJson(json['paper'] as Map<String, dynamic>),
+  total: json['total'] as String,
+  sameAs: json['same_as'] == null
+      ? null
+      : SameAs.fromJson(json['same_as'] as Map<String, dynamic>),
   lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines24.fromJson(e as Map<String, dynamic>))
+      .map((e) => Lines31.fromJson(e as Map<String, dynamic>))
       .toList(),
-  openShifts: (json['open_shifts'] as List<dynamic>)
-      .map((e) => OpenShifts7.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  linesMax: (json['lines_max'] as num).toInt(),
+  linesCut: (json['lines_cut'] as num).toInt(),
+  result: json['result'] == null
+      ? null
+      : Result7.fromJson(json['result'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data354ToJson(Data354 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'branch_id': instance.branchId,
-  'period': instance.period,
-  'period_label': instance.periodLabel,
-  'period_from': instance.periodFrom,
-  'period_to': instance.periodTo,
+  'id': instance.id,
   'status': instance.status,
-  'status_label': instance.statusLabel,
-  'gross_total': instance.grossTotal,
-  'payable_total': instance.payableTotal,
-  'paid_total': instance.paidTotal,
-  'lines_count': instance.linesCount,
-  'warnings': instance.warnings,
-  'computed_at': instance.computedAt,
-  'closed_at': instance.closedAt,
-  'version': instance.version,
+  'branch_id': instance.branchId,
   'created_at': instance.createdAt,
+  'sees_money': instance.seesMoney,
+  'photos': instance.photos,
+  'paper': instance.paper,
+  'total': instance.total,
+  'same_as': instance.sameAs,
   'lines': instance.lines,
-  'open_shifts': instance.openShifts,
+  'lines_max': instance.linesMax,
+  'lines_cut': instance.linesCut,
+  'result': instance.result,
 };

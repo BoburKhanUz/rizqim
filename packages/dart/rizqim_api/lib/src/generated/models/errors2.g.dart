@@ -18,7 +18,7 @@ Errors2 _$Errors2FromJson(Map<String, dynamic> json) => Errors2(
   staffContinued: json['staff_continued'] as bool,
   staff: json['staff'] == null
       ? null
-      : Staff43.fromJson(json['staff'] as Map<String, dynamic>),
+      : Staff33.fromJson(json['staff'] as Map<String, dynamic>),
   device: json['device'] == null
       ? null
       : Device28.fromJson(json['device'] as Map<String, dynamic>),

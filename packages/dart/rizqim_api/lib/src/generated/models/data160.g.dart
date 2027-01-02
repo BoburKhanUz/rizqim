@@ -7,11 +7,13 @@ part of 'data160.dart';
 // **************************************************************************
 
 Data160 _$Data160FromJson(Map<String, dynamic> json) => Data160(
-  changed: json['changed'] as bool,
-  ingredient: Ingredient.fromJson(json['ingredient'] as Map<String, dynamic>),
+  km: (json['km'] as num).toInt(),
+  fee: json['fee'] as String,
+  reachable: json['reachable'] as bool?,
 );
 
 Map<String, dynamic> _$Data160ToJson(Data160 instance) => <String, dynamic>{
-  'changed': instance.changed,
-  'ingredient': instance.ingredient,
+  'km': instance.km,
+  'fee': instance.fee,
+  'reachable': instance.reachable,
 };

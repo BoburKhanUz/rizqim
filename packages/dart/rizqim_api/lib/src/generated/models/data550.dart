@@ -4,20 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'errors.dart';
-import 'meta8.dart';
+import 'alerts5.dart';
 
 part 'data550.g.dart';
 
 @JsonSerializable()
 class Data550 {
-  const Data550({required this.errors, required this.meta});
+  const Data550({required this.alerts, required this.serverTime});
 
   factory Data550.fromJson(Map<String, Object?> json) =>
       _$Data550FromJson(json);
 
-  final List<Errors> errors;
-  final Meta8 meta;
+  final List<Alerts5> alerts;
+  @JsonKey(name: 'server_time')
+  final String serverTime;
 
   Map<String, Object?> toJson() => _$Data550ToJson(this);
 }

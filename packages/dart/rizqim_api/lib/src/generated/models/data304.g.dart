@@ -7,49 +7,37 @@ part of 'data304.dart';
 // **************************************************************************
 
 Data304 _$Data304FromJson(Map<String, dynamic> json) => Data304(
-  uuid: json['uuid'] as String,
-  code: json['code'] as String,
-  kind: json['kind'] as String,
-  faceValue: json['face_value'] as String,
-  balance: json['balance'] as String,
-  currency: json['currency'] as String,
-  validFrom: json['valid_from'] as String,
-  validUntil: json['valid_until'] as String?,
-  status: json['status'] as String,
-  statusLabel: json['status_label'] as String,
-  branch: json['branch'] == null
-      ? null
-      : Branch12.fromJson(json['branch'] as Map<String, dynamic>),
-  sale: Sale3.fromJson(json['sale'] as Map<String, dynamic>),
-  buyer: Buyer3.fromJson(json['buyer'] as Map<String, dynamic>),
-  note: json['note'] as String?,
-  fiscal: Fiscal6.fromJson(json['fiscal'] as Map<String, dynamic>),
-  blocked: json['blocked'] == null
-      ? null
-      : Blocked4.fromJson(json['blocked'] as Map<String, dynamic>),
-  print: json['print'] == null
-      ? null
-      : Print3.fromJson(json['print'] as Map<String, dynamic>),
-  createdAt: json['created_at'] as String?,
+  date: json['date'] as String,
+  state: StoryState.fromJson(json['state'] as String),
+  holiday: json['holiday'] as bool,
+  mode: StoryMode.fromJson(json['mode'] as String),
+  value: json['value'] as String?,
+  coveragePercent: json['coverage_percent'] as String?,
+  comparedValue: json['compared_value'] as String?,
+  refunded: json['refunded'] as String?,
+  baseDate: json['base_date'] as String?,
+  baseValue: json['base_value'] as String?,
+  difference: json['difference'] as String?,
+  direction: StoryDirection.fromJson(json['direction'] as String),
+  reasons: (json['reasons'] as List<dynamic>)
+      .map((e) => Reasons.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  other: json['other'] as String?,
 );
 
 Map<String, dynamic> _$Data304ToJson(Data304 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'code': instance.code,
-  'kind': instance.kind,
-  'face_value': instance.faceValue,
-  'balance': instance.balance,
-  'currency': instance.currency,
-  'valid_from': instance.validFrom,
-  'valid_until': instance.validUntil,
-  'status': instance.status,
-  'status_label': instance.statusLabel,
-  'branch': instance.branch,
-  'sale': instance.sale,
-  'buyer': instance.buyer,
-  'note': instance.note,
-  'fiscal': instance.fiscal,
-  'blocked': instance.blocked,
-  'print': instance.print,
-  'created_at': instance.createdAt,
+  'date': instance.date,
+  'state': instance.state,
+  'holiday': instance.holiday,
+  'mode': instance.mode,
+  'value': instance.value,
+  'coverage_percent': instance.coveragePercent,
+  'compared_value': instance.comparedValue,
+  'refunded': instance.refunded,
+  'base_date': instance.baseDate,
+  'base_value': instance.baseValue,
+  'difference': instance.difference,
+  'direction': instance.direction,
+  'reasons': instance.reasons,
+  'other': instance.other,
 };

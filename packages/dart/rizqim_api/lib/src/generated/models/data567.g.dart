@@ -7,23 +7,17 @@ part of 'data567.dart';
 // **************************************************************************
 
 Data567 _$Data567FromJson(Map<String, dynamic> json) => Data567(
-  status: json['status'] as String,
-  live: json['live'] as bool,
-  heartbeatSeconds: (json['heartbeat_seconds'] as num).toInt(),
-  silenceSeconds: (json['silence_seconds'] as num).toInt(),
-  pollSeconds: PollSeconds.fromJson(
-    json['poll_seconds'] as Map<String, dynamic>,
-  ),
-  reverb: json['reverb'] == null
-      ? null
-      : Reverb.fromJson(json['reverb'] as Map<String, dynamic>),
+  enabled: json['enabled'] as bool,
+  minLeadMinutes: (json['min_lead_minutes'] as num).toInt(),
+  slotMinutes: (json['slot_minutes'] as num).toInt(),
+  slots: (json['slots'] as List<dynamic>)
+      .map((e) => Slots11.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data567ToJson(Data567 instance) => <String, dynamic>{
-  'status': instance.status,
-  'live': instance.live,
-  'heartbeat_seconds': instance.heartbeatSeconds,
-  'silence_seconds': instance.silenceSeconds,
-  'poll_seconds': instance.pollSeconds,
-  'reverb': instance.reverb,
+  'enabled': instance.enabled,
+  'min_lead_minutes': instance.minLeadMinutes,
+  'slot_minutes': instance.slotMinutes,
+  'slots': instance.slots,
 };

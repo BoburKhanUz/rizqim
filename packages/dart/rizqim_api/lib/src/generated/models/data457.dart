@@ -4,35 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'channel8.dart';
-import 'branch19.dart';
-import 'category.dart';
-import 'products.dart';
-import 'availability.dart';
+import 'members2.dart';
 
 part 'data457.g.dart';
 
 @JsonSerializable()
 class Data457 {
-  const Data457({
-    required this.channel,
-    required this.menuVersion,
-    required this.branch,
-    required this.categories,
-    required this.products,
-    required this.availability,
-  });
+  const Data457({required this.created, required this.members});
 
   factory Data457.fromJson(Map<String, Object?> json) =>
       _$Data457FromJson(json);
 
-  final Channel8 channel;
-  @JsonKey(name: 'menu_version')
-  final String menuVersion;
-  final Branch19 branch;
-  final List<Category> categories;
-  final List<Products> products;
-  final Availability availability;
+  final int created;
+  final List<Members2> members;
 
   Map<String, Object?> toJson() => _$Data457ToJson(this);
 }
