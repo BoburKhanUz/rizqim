@@ -96,15 +96,11 @@ class PlaceSweep
             if (!$stillOver) {
                 return false;
             }
-            $work = $place->work;
-            if (isset($work['staff'])) {
-                $work['staff'] = ['self' => $work['staff']['self'], 'name' => null, 'phone' => null];
-            }
             // The files first: a row without its path would leave them for good
             Storage::disk(AgentPlace::PHOTO_DISK)->delete(array_values(array_filter([$place->photo_path, $place->stand_photo_path])));
 
             return $place->update([
-                'owner_phone' => null, 'owner_name' => null, 'work' => $work, 'seen_lat' => null, 'seen_lng' => null, 'seen_accuracy_m' => null, 'seen_at' => null,
+                'owner_phone' => null, 'owner_name' => null, 'work' => $place->workWithoutStaff(), 'seen_lat' => null, 'seen_lng' => null, 'seen_accuracy_m' => null, 'seen_at' => null,
                 'photo_path' => null, 'photo_at' => null, 'stand_photo_path' => null, 'stand_photo_at' => null, 'version' => $place->version + 1,
             ]);
         });

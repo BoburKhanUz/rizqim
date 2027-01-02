@@ -108,7 +108,7 @@ final class ErasureInventory
         'user_attributions.user_id' => 'deleted by AnalyticsErasure::forget: the first-touch row',
         'pending_attributions.telegram_id' => "deleted by AnalyticsErasure::forget: the links parked for the account's Telegram id",
         'client_error_reports.user_id' => 'set NULL by ClientErrorErasure::forget: the error samples are untied from the account',
-        'agent_places.owner_phone' => "set NULL, and owner_name with it, on the places RIZQIM's field agents entered with the account's number",
+        'agent_places.owner_phone' => "set NULL, and owner_name with it, on the places RIZQIM's field agents entered with the account's number; the same number and its name as the staff who take the orders (agent_places.work, `staff`) go too",
         'users.name' => "overwritten with StoreRating::DELETED_AUTHOR — EXCEPT on a row with staff history (a former cashier, waiter or courier: AccountEraser::hasStaffHistory), where the name alone stays: the store's shifts, cash movements, payments, refunds, pay records and couriers' cash accounts name that row, and the store must still read who was at the till and which former courier owes it money (accounting and labour records). Everything else of the row is erased. LAWYER: confirm the legal basis and the period",
         'users.email' => 'set NULL on the users row by the erasure',
         'users.email_verified_at' => 'set NULL on the users row by the erasure',

@@ -39,11 +39,11 @@ final class AdminAgentShapes
         . ' menu: list<array{key: string, name: string, price: string|null, category_id: int|null, category: string|null}>, work: ' . AgentShapes::WORK . '|null,'
         . ' photo: bool, stand_photo: bool, submitted_at: string|null, returned_at: string|null, return_reason: string|null, reserved_until: string|null,'
         . ' facts: array{'
-        . 'consent: array{ok: bool, at: string|null, via: string|null, words: string|null, phone_had_consent_before: bool},'
+        . 'consent: array{ok: bool, at: string|null, via: string|null, words: string|null, phone_had_consent_before: bool, applicant: array{name: string, phone: string}|null},'
         . ' point: array{ok: bool, metres: int|null, accuracy_m: int|null, seen_at: string|null},'
         . ' menu: array{ok: bool, dishes: int, with_price: int, min: int|null},'
         . ' duplicates: array{ok: bool, rows: list<array{kind: string, name: string, address: string|null, metres: int|null, same: list<string>}>},'
-        . ' staff: array{ok: bool, self: bool, name: string|null, phone: string|null, employee_elsewhere: bool}},'
+        . ' staff: array{ok: bool, self: bool, name: string|null, phone: string|null, employee_elsewhere: bool, is_agent: bool}},'
         . ' events: list<array{kind: \App\Domain\Agents\Enums\AgentPlaceEventKind, label: string, at: string, by: string|null}>}';
 
     public const APPROVED = 'array{store_id: int, step: \App\Domain\Agents\Enums\AgentPlaceStep}';

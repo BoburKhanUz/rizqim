@@ -5,7 +5,9 @@ namespace App\Domain\Agents\Opening;
 use App\Domain\Agents\Http\AgentShapes;
 use App\Domain\Agents\Models\AgentPlace;
 use App\Domain\Partner\Alerts\AlertAudience;
+use App\Enums\UserRole;
 use App\Models\Branch;
+use App\Models\User;
 use App\Support\Tenancy\TenantContext;
 
 /**
@@ -25,7 +27,6 @@ final class OpeningChecks
      */
     public static function of(AgentPlace $place): array
     {
-        $staff = $place->work['staff'] ?? null;
         $trained = $place->staff_trained_at !== null;
         $stand = $place->stand_photo_at !== null;
         $passed = $place->test_passed_at !== null;
@@ -33,11 +34,23 @@ final class OpeningChecks
 
         return [
             'staff_trained' => ['done' => $trained, 'at' => $place->staff_trained_at?->toIso8601String()],
-            'alarm' => ['done' => $alarm, 'staff_name' => ($staff['self'] ?? true) ? $place->owner_name : $staff['name']],
+            'alarm' => ['done' => $alarm, 'staff_name' => self::staffName($place)],
             'stand' => ['done' => $stand, 'at' => $place->stand_photo_at?->toIso8601String()],
             'test_order' => app(OpeningTest::class)->state($place),
             'can_open' => $trained && $alarm && $stand && $passed,
         ];
+    }
+
+    /** Who takes the orders: as the agent wrote it, and once there is a restaurant, as its manager's account says. */
+    public static function staffName(AgentPlace $place): ?string
+    {
+        $staff = $place->work['staff'] ?? null;
+        if ($staff['self'] ?? true) {
+            return $place->owner_name;
+        }
+        $storeId = $place->application?->store_id;
+
+        return $staff['name'] ?? ($storeId !== null ? User::query()->where('store_id', $storeId)->where('role', UserRole::MANAGER)->orderBy('id')->value('name') : null);
     }
 
     /**

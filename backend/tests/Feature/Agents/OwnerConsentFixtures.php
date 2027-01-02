@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Agents;
 
+use App\Domain\Agents\Consent\ConsentButton;
 use App\Domain\Agents\Models\Agent;
 use App\Domain\Agents\Models\AgentPlace;
 use App\Services\Sms\SmsServiceInterface;
@@ -71,6 +72,7 @@ trait OwnerConsentFixtures
         return $match[1];
     }
 
+    /** Under the message that went to self::OWNER, whatever the place has now */
     protected function pressNotMe(AgentPlace $place, int|string $from, ?string $data = null): TestResponse
     {
         static $update = 100;
@@ -79,7 +81,7 @@ trait OwnerConsentFixtures
 
         return $this->postJson('/api/v1/telegram/webhook', ['update_id' => ++$update, 'callback_query' => [
             'id' => "cb-{$update}", 'from' => ['id' => (int) $from, 'first_name' => 'Karim', 'is_bot' => false],
-            'message' => ['message_id' => 1001, 'chat' => ['id' => (int) $from, 'type' => 'private']], 'data' => $data ?? "agd:{$place->uuid}",
+            'message' => ['message_id' => 1001, 'chat' => ['id' => (int) $from, 'type' => 'private']], 'data' => $data ?? ConsentButton::under($place, self::OWNER)[0][0]['callback_data'],
         ]], ['X-Telegram-Bot-Api-Secret-Token' => 'customer-app-secret']);
     }
 

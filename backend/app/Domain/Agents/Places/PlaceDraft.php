@@ -94,8 +94,8 @@ class PlaceDraft
     }
 
     /**
-     * The consent was of whoever has the phone: with another phone there is none, nor a reservation. The application waits with the
-     * new number, unticked, so nothing moves it on.
+     * The consent was of whoever has the phone: with another phone there is none, nor a reservation. The application waits unticked, so
+     * nothing moves it on; the agent's own with the new number.
      */
     private function endConsent(AgentPlace $place, ?string $phone, Agent $agent): void
     {
@@ -106,7 +106,7 @@ class PlaceDraft
         }
         if ($place->application !== null) {
             $phone = ApplicationPipeline::normalizePhone((string) $phone);
-            $this->pipeline->update($place->application, $phone !== null ? ['phone' => $phone] : []);
+            $this->pipeline->update($place->application, $phone !== null && !$place->fromSite() ? ['phone' => $phone] : []);
             $place->setRelation('application', $this->pipeline->tick($place->application, 'contacted', false, $agent->user));
         }
         $this->audit->record('agents.consent_ended', $place, [], [], ['why' => 'phone_changed']);

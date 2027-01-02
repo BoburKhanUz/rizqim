@@ -89,6 +89,17 @@ class AgentOfficeTest extends TestCase
         $this->assertSame([1, 1, 1], [Agent::query()->count(), User::query()->where('role', 'agent')->count(), count($this->sms)]);
     }
 
+    /** The same person may do both: two accounts, and the restaurant's is as it was. Their phone is no place's staff from then on (PlaceStepsTest) */
+    public function test_somebody_who_works_at_a_restaurant_may_be_invited(): void
+    {
+        $staff = User::factory()->create(['role' => UserRole::MANAGER, 'phone' => '+998935550033']);
+        $before = $staff->refresh()->getAttributes();
+        $this->office('POST', '/agents', $this->newcomer())->assertCreated();
+        $agent = Agent::query()->sole();
+        $this->assertSame([$before, '+998935550033', null], [$staff->refresh()->getAttributes(), $agent->phone, $agent->user->phone]);
+        $this->assertNotSame($staff->id, $agent->user_id);
+    }
+
     public function test_what_cannot_be_an_invitation(): void
     {
         $other = District::query()->create(['region_id' => Region::query()->create(['name_uz' => 'Begona viloyat'])->id, 'name_uz' => 'Begona tuman']);

@@ -146,6 +146,19 @@ describe('4: how it works', () => {
     expect(screen.getByRole('button', { name: /Yetkazish narxi/ })).toHaveTextContent('Yozing');
     fill("So'mda, bepul bo'lsa 0", '0');
     expect(screen.getByRole('button', { name: /Yetkazish narxi/ })).toHaveTextContent('Bepul');
+    press('Tayyor');
+    await waitFor(() => expect(server.to('PUT', uuid).at(-1)?.body).toMatchObject({ work: { delivery_fee: '0' } }), { timeout: 5000 });
+  });
+
+  it("says that the staff's number is an agent's", async () => {
+    const returned = answer<Place>('agents.place.returned');
+    serve({ ...returned, missing: [{ key: 'staff_phone', label: 'Xodimning raqami RIZQIM agentiniki' }] });
+    openApp(`/joylar/${uuid}/4`);
+    await screen.findByText('Ish tartibi');
+    press('Tekshirishga yuborish');
+    press(/Buyurtma kimga keladi/);
+    expect(await screen.findByText('Bu RIZQIM agentining raqami. Xodimning raqamini yozing.')).toBeInTheDocument();
+    expect(server.to('POST', '/submit')).toHaveLength(0);
   });
 
   it('sends a whole place, and says it is sent', async () => {

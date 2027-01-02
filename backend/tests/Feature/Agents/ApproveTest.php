@@ -80,6 +80,20 @@ class ApproveTest extends TestCase
         $this->assertStringNotContainsString('SMS', $answer->json('message'));
     }
 
+    /** The manager's account has them from now on: the place keeps no copy, for nobody to read or to forget to erase */
+    public function test_the_staffs_name_and_phone_leave_the_place_with_the_approval(): void
+    {
+        $agent = $this->makeAgent();
+        $place = $this->approvedPlace($agent);
+        $this->assertEquals(['self' => false, 'name' => null, 'phone' => null], $place->work['staff']);
+        $answer = $this->agentJson($agent, 'GET', "places/{$place->uuid}")->assertOk();
+        $this->assertStringNotContainsString('+99893700', (string) $answer->getContent());
+        // Whom to teach the agent is still told, and the office whom it has called about
+        $this->assertSame('Dilnoza', $answer->json('data.checks.alarm.staff_name'));
+        $staff = $this->adminJson('GET', "/agent-places/{$place->uuid}", $this->signIn($this->makeMember()))->json('data.facts.staff');
+        $this->assertSame(['Dilnoza', null, true], [$staff['name'], $staff['phone'], $staff['ok']]);
+    }
+
     public function test_an_owner_who_works_alone_and_gives_orders_out_at_the_door(): void
     {
         $place = $this->sentPlace($this->makeAgent(), work: ['delivery' => false, 'delivery_fee' => null, 'staff' => ['self' => true, 'name' => null, 'phone' => null]]);
@@ -124,6 +138,21 @@ class ApproveTest extends TestCase
         foreach ([['consent_at' => now(), 'submitted_at' => null, 'application_id' => null], ['released_at' => now(), 'release_reason' => AgentPlaceRelease::OFFICE]] as $with) {
             $this->approve($this->sentPlace($agent, $with), $token)->assertStatus(409)->assertJsonPath('code', 'not_in_review');
         }
+    }
+
+    /** Invited after the place was sent, or the place was written past the app */
+    public function test_no_agent_becomes_a_restaurants_staff_or_owner(): void
+    {
+        $token = $this->confirmedSession($this->makeMember());
+        $place = $this->sentPlace($this->makeAgent());
+        $former = $this->makeAgent(['phone' => $place->work['staff']['phone'], 'blocked_at' => now(), 'blocked_by' => $this->office->id, 'block_reason' => 'x']);
+        $before = User::query()->count();
+        AgentContract::assertAnswers('admin.agent_place_approved.409.agent_phone', $this->approve($place, $token));
+        $former->update(['phone' => $place->owner_phone]);
+        $this->approve($place, $token)->assertStatus(409)->assertJsonPath('code', 'agent_phone');
+        $this->assertSame([$before, 0, AgentPlaceStep::IN_REVIEW], [User::query()->count(), Store::query()->count(), $place->refresh()->step()]);
+        $former->update(['phone' => '+998930000009']);
+        $this->approve($place, $token)->assertOk();
     }
 
     public function test_the_same_restaurant_is_not_made_twice(): void

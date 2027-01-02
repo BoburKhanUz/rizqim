@@ -10,6 +10,7 @@ use App\Domain\Agents\Enums\AgentPlaceEventKind;
 use App\Domain\Agents\Enums\AgentReason;
 use App\Domain\Agents\Models\Agent;
 use App\Domain\Agents\Models\AgentPlace;
+use App\Domain\Agents\Models\AgentPlaceEvent;
 use App\Domain\Agents\Places\PlaceSteps;
 use App\Domain\CustomerApp\Identity\BotCode;
 use App\Services\Admin\Stores\ApplicationPipeline;
@@ -37,8 +38,8 @@ class OwnerConsent
 {
     private const UNIQUE = 'agent_places_owner_unique';
 
-    /** How long the codes of one place are counted */
-    private const PLACE_SECONDS = 30 * 86400;
+    /** How long the codes of one place are counted, and the longest count of one phone */
+    private const MONTH_SECONDS = 30 * 86400;
 
     public function __construct(
         private readonly PhoneOtpService $codes,
@@ -61,21 +62,21 @@ class OwnerConsent
             if ($place->consent_at !== null) {
                 throw new AgentRefusal(AgentReason::ALREADY_AGREED);
             }
+            self::try($agent, $place);
             $phone = self::freePhone($place);
-            if (self::denied($phone)) {
-                throw new AgentRefusal(AgentReason::TOO_MANY_CODES, ['retry_in' => null]);
-            }
             $counted = self::count($agent, $place, $phone, $channel);
 
             $text = ConsentText::of($place->name, (string) $agent->user->name, $this->commission);
             $byBot = $channel === AgentConsentChannel::AUTO && $this->byBot($place, $phone, $text);
             if (!$byBot) {
                 $sent = $this->codes->send($phone, $place->consentPurpose(), $text->sms(...));
-                if ($sent['rate_limited']) {
+                if (!$sent['sent'] && $channel === AgentConsentChannel::AUTO) {
+                    // To say so would be to say that the phone has no Telegram. A code that nobody has answers a guess as one that
+                    // went does; the SMS, asked for next, says it
+                    $sent['rate_limited'] && $this->codes->keep($phone, $sent['code'], $place->consentPurpose());
+                } elseif (!$sent['sent']) {
                     // Nothing went: neither this phone nor this agent has had a code
-                    self::giveBack($counted);
-                }
-                if (!$sent['sent']) {
+                    $sent['rate_limited'] && self::giveBack($counted);
                     throw new AgentRefusal(AgentReason::SMS_UNAVAILABLE);
                 }
             }
@@ -102,6 +103,10 @@ class OwnerConsent
             if ($place->consent_at !== null) {
                 // The answer was lost: what they ask for is done
                 return $place;
+            }
+            if ($place->consent_asked_at === null) {
+                // Nothing went to this phone, and nothing is said of it: that takes a try of send()
+                throw new AgentRefusal(AgentReason::CODE_EXPIRED);
             }
             $phone = self::freePhone($place);
             try {
@@ -144,7 +149,7 @@ class OwnerConsent
 
         $days = AgentSettings::reserveDays();
         $until = $days !== null ? PlatformStats::now()->addDays($days)->endOfDay()->setTimezone((string) config('app.timezone')) : null;
-        $place->update(['owner_phone' => $phone, 'consent_at' => now(), 'consent_denied_at' => null, 'reserved_until' => $until]);
+        $place->update(['owner_phone' => $phone, 'consent_at' => now(), 'reserved_until' => $until]);
         if ($place->application === null) {
             $this->steps->takeFromSite($place, $phone, $agent->user);
         }
@@ -163,8 +168,7 @@ class OwnerConsent
     private static function freePhone(AgentPlace $place): string
     {
         $phone = ApplicationPipeline::normalizePhone((string) $place->owner_phone) ?? throw new AgentRefusal(AgentReason::PHONE_INVALID);
-        // Any agent's, a former one's too: none of them agrees for a restaurant
-        if (Agent::query()->where('phone', $phone)->exists()) {
+        if (Agent::hasPhone($phone)) {
             throw new AgentRefusal(AgentReason::OWN_PHONE);
         }
         // As StoreProvisioner asks at the approval: what it would refuse there is said before anybody has worked on it
@@ -189,13 +193,13 @@ class OwnerConsent
     /** "Bu men emasman" was said at this phone, to whichever agent: nobody writes there for a while. */
     private static function denied(string $phone): bool
     {
-        return AgentPlace::query()->where('owner_phone', $phone)->where('consent_denied_at', '>', now()->subDays((int) config('agents.limits.consent.denied_days')))->exists();
+        return AgentPlaceEvent::query()->denied($phone)->where('created_at', '>', now()->subDays((int) config('agents.limits.consent.denied_days')))->exists();
     }
 
     /**
      * One more code, if everybody's limits have room: the phone's own, whichever agents ask, the agent's and the place's. The
      * minute is counted for each channel, so that an SMS may follow half a minute after a first code whichever way that one went,
-     * and the refusal says nothing about it.
+     * and the refusal says nothing about it. Nor does it say that somebody there has said no: their phone has no code left today.
      *
      * @return list<string> what was counted
      *
@@ -205,16 +209,43 @@ class OwnerConsent
     {
         $limits = (array) config('agents.limits.consent');
         $holder = 'agents:consent:phone:' . PhoneOtpService::phoneKey($phone);
-        $counted = [];
-        foreach ([
+
+        return self::hit([
             ["{$holder}:gap", 1, (int) $limits['resend_seconds']],
             ["{$holder}:minute:{$channel->value}", (int) $limits['phone']['minute'], 60],
             ["{$holder}:hour", (int) $limits['phone']['hour'], 3600],
-            ["{$holder}:day", (int) $limits['phone']['day'], 86400],
+            ["{$holder}:day", self::denied($phone) ? 0 : (int) $limits['phone']['day'], 86400],
+            ["{$holder}:month", (int) $limits['phone']['month'], self::MONTH_SECONDS],
             ["agents:consent:agent:{$agent->id}:hour", (int) $limits['agent']['hour'], 3600],
             ["agents:consent:agent:{$agent->id}:day", (int) $limits['agent']['day'], 86400],
-            ["agents:consent:place:{$place->id}", (int) $limits['place'], self::PLACE_SECONDS],
-        ] as [$key, $most, $seconds]) {
+            ["agents:consent:place:{$place->id}", (int) $limits['place'], self::MONTH_SECONDS],
+        ]);
+    }
+
+    /**
+     * Before any word about the phone, whatever the word is: each tells the agent something about its holder.
+     *
+     * @throws AgentRefusal too_many_codes
+     */
+    private static function try(Agent $agent, AgentPlace $place): void
+    {
+        $limits = (array) config('agents.limits.consent.tries');
+        self::hit([
+            ["agents:consent:tries:place:{$place->id}", (int) $limits['place'], 86400],
+            ["agents:consent:tries:agent:{$agent->id}", (int) $limits['agent'], 86400],
+        ]);
+    }
+
+    /**
+     * @param  list<array{string, int, int}>  $limits  key, how many, in how many seconds
+     * @return list<string> what was counted
+     *
+     * @throws AgentRefusal too_many_codes, and nothing is counted
+     */
+    private static function hit(array $limits): array
+    {
+        $counted = [];
+        foreach ($limits as [$key, $most, $seconds]) {
             $counted[] = $key;
             // An atomic increment: requests side by side do not go past it either
             if (RateLimiter::hit($key, $seconds) > $most) {
@@ -256,7 +287,7 @@ class OwnerConsent
                 'chat_id' => (string) $holder->telegram_id,
                 'text' => $words,
                 'entities' => json_encode([$entity]),
-                'reply_markup' => json_encode(['inline_keyboard' => ConsentButton::under($place)]),
+                'reply_markup' => json_encode(['inline_keyboard' => ConsentButton::under($place, $phone)]),
             ], null, max(1.0, (float) config('customer_app.bot_code.timeout', 2.5)));
         } catch (\Throwable $e) {
             // No chat, text or token in the log (a transport error quotes the URL with the token)

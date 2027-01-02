@@ -8,6 +8,7 @@ use App\Domain\Agents\Bot\AgentMessages;
 use App\Domain\Agents\Enums\AgentPlaceEventKind;
 use App\Domain\Agents\Enums\AgentPlaceStep;
 use App\Domain\Agents\Enums\AgentReason;
+use App\Domain\Agents\Models\Agent;
 use App\Domain\Agents\Models\AgentPlace;
 use App\Domain\MenuPhoto\MenuImports;
 use App\Enums\StoreApplicationStage;
@@ -70,8 +71,14 @@ class PlaceApproval
                     throw new AgentRefusal(AgentReason::VERSION_CHANGED);
                 }
                 $place->fill(['tin' => $tin, ...array_filter(array_intersect_key($data, ['name' => 1, 'address' => 1, 'district_id' => 1]), filled(...))]);
-                if ($place->lat === null || $place->district_id === null || blank($place->address) || ($place->menu ?? []) === [] || $place->work === null) {
+                if ($place->lat === null || $place->district_id === null || blank($place->address) || ($place->menu ?? []) === [] || $place->work === null
+                    // Somebody who has deleted their account since is no longer written here (AccountEraser)
+                    || $place->owner_phone === null || (!$place->work['staff']['self'] && self::staffPhone($place) === null)) {
                     throw new AgentRefusal(AgentReason::INCOMPLETE);
+                }
+                // The app says it before; somebody may have become an agent since
+                if (Agent::hasPhone($place->owner_phone, self::staffPhone($place))) {
+                    throw new AgentRefusal(AgentReason::AGENT_PHONE);
                 }
                 $twin = PlaceDuplicates::certain($place);
                 if ($twin !== null) {
@@ -155,8 +162,10 @@ class PlaceApproval
                 'name' => $work['staff']['name'],
                 'role' => UserRole::MANAGER->value,
                 'branch_id' => (int) Branch::query()->where('store_id', $store->id)->sole()->id,
-                'phone' => ApplicationPipeline::normalizePhone((string) $work['staff']['phone']),
+                'phone' => self::staffPhone($place),
             ], null, sendInvite: false);
+            // The account has them now, and its holder can have them erased there
+            $place->update(['work' => $place->workWithoutStaff()]);
         }
         $this->flags->set($store, Features::PARTNER_APP, true);
         if ($work['delivery']) {
@@ -195,6 +204,14 @@ class PlaceApproval
         $place = AgentPlace::query()->where('uuid', strtolower($uuid))->lockForUpdate()->first() ?? throw AgentRefusal::notFound();
 
         return $place->step() === AgentPlaceStep::IN_REVIEW ? $place : throw new AgentRefusal(AgentReason::NOT_IN_REVIEW);
+    }
+
+    /** Who takes the orders, if it is not the owner */
+    private static function staffPhone(AgentPlace $place): ?string
+    {
+        $staff = $place->work['staff'];
+
+        return $staff['self'] ? null : ApplicationPipeline::normalizePhone((string) $staff['phone']);
     }
 
     private static function duplicate(?Store $store): AgentRefusal

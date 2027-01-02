@@ -3,6 +3,8 @@
 namespace App\Domain\Agents\Models;
 
 use App\Domain\Agents\Enums\AgentPlaceEventKind;
+use App\Services\Auth\PhoneOtpService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -34,6 +36,16 @@ class AgentPlaceEvent extends Model
             'data' => 'array',
             'created_at' => 'datetime',
         ];
+    }
+
+    /**
+     * "Bu men emasman" said at this phone: `data.phone` holds a keyed hash of it.
+     *
+     * @param  Builder<AgentPlaceEvent>  $query
+     */
+    public function scopeDenied(Builder $query, string $phone): void
+    {
+        $query->where('kind', AgentPlaceEventKind::DENIED)->whereRaw("data->>'phone' = ?", [PhoneOtpService::phoneKey($phone)]);
     }
 
     /**

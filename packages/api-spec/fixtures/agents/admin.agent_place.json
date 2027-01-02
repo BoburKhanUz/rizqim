@@ -87,7 +87,8 @@
                     "at": "2027-02-02T10:12:00+00:00",
                     "via": "sms",
                     "words": "Namuna matn: restoran egasiga yuborilgan gap shu yerda turadi.",
-                    "phone_had_consent_before": false
+                    "phone_had_consent_before": false,
+                    "applicant": null
                 },
                 "point": {
                     "ok": true,
@@ -110,7 +111,8 @@
                     "self": false,
                     "name": "Dilnoza",
                     "phone": "+998 93 *** ** 22",
-                    "employee_elsewhere": false
+                    "employee_elsewhere": false,
+                    "is_agent": false
                 }
             },
             "events": [

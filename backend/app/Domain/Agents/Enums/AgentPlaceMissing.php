@@ -17,6 +17,7 @@ enum AgentPlaceMissing: string
     case HOURS = 'hours';
     case WAY = 'way';
     case STAFF = 'staff';
+    case STAFF_PHONE = 'staff_phone';
 
     public function label(): string
     {
@@ -33,6 +34,7 @@ enum AgentPlaceMissing: string
             self::HOURS => 'Ish vaqti',
             self::WAY => 'Yetkazib berish yoki olib ketish',
             self::STAFF => 'Buyurtma kimga kelishi',
+            self::STAFF_PHONE => 'Xodimning raqami RIZQIM agentiniki',
         };
     }
 }

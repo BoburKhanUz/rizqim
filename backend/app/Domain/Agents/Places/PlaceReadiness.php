@@ -4,6 +4,7 @@ namespace App\Domain\Agents\Places;
 
 use App\Domain\Agents\AgentSettings;
 use App\Domain\Agents\Enums\AgentPlaceMissing;
+use App\Domain\Agents\Models\Agent;
 use App\Domain\Agents\Models\AgentPlace;
 use App\Services\Admin\Stores\ApplicationPipeline;
 
@@ -18,6 +19,8 @@ final class PlaceReadiness
         $menu = $place->menu ?? [];
         $work = $place->work;
         $staff = $work['staff'] ?? null;
+        // The office makes an account of this phone: one that is no phone is as good as none
+        $staffPhone = $staff !== null && !$staff['self'] ? ApplicationPipeline::normalizePhone((string) ($staff['phone'] ?? '')) : null;
         $without = [
             AgentPlaceMissing::POINT->value => $place->lat === null,
             AgentPlaceMissing::ADDRESS->value => blank($place->address),
@@ -31,8 +34,8 @@ final class PlaceReadiness
             AgentPlaceMissing::DELIVERY->value => ($work['delivery'] ?? false) && blank($work['delivery_fee'] ?? null),
             AgentPlaceMissing::HOURS->value => blank($work['open'] ?? null) || blank($work['close'] ?? null),
             AgentPlaceMissing::WAY->value => !($work['delivery'] ?? false) && !($work['pickup'] ?? false),
-            // The office makes an account of this phone: one that is no phone is as good as none
-            AgentPlaceMissing::STAFF->value => $staff === null || (!$staff['self'] && (blank($staff['name'] ?? null) || ApplicationPipeline::normalizePhone((string) ($staff['phone'] ?? '')) === null)),
+            AgentPlaceMissing::STAFF->value => $staff === null || (!$staff['self'] && (blank($staff['name'] ?? null) || $staffPhone === null)),
+            AgentPlaceMissing::STAFF_PHONE->value => Agent::hasPhone($staffPhone),
         ];
 
         return array_map(AgentPlaceMissing::from(...), array_keys(array_filter($without)));
