@@ -283,10 +283,11 @@ class AgentOfficeTest extends TestCase
         $draft = $this->makePlace($from, ['name' => 'Birinchi']);
         $second = $this->makePlace($from, ['name' => 'Ikkinchi']);
         $open = $this->makePlace($from, ['application_id' => $this->makeApplication(StoreApplicationStage::ACTIVE)->id]);
+        $gone = $this->makePlace($from, ['released_at' => now(), 'release_reason' => 'given_up']);
         $foreign = $this->makePlace($this->makeAgent());
         $move = fn (array $data, ?int $of = null) => $this->office('POST', '/agents/' . ($of ?? $from->id) . '/move-places', $data);
 
-        $moved = $move(['to_agent_id' => $to->id, 'place_uuids' => [strtoupper($draft->uuid), $open->uuid, $foreign->uuid]]);
+        $moved = $move(['to_agent_id' => $to->id, 'place_uuids' => [strtoupper($draft->uuid), $gone->uuid, $foreign->uuid]]);
         AgentContract::assertAnswers('admin.agents_moved', $moved);
         $this->assertSame(1, $moved->json('data.moved'));
         $this->assertSame([$to->id, $from->id, $from->id], [$draft->refresh()->agent_id, $second->refresh()->agent_id, $open->refresh()->agent_id]);
@@ -296,7 +297,7 @@ class AgentOfficeTest extends TestCase
         $this->assertSame([$to->telegram_id], Http::recorded()->map(fn (array $pair) => $pair[0]['chat_id'])->all());
         $this->agentJson($to, 'GET', "places/{$draft->uuid}")->assertOk();
 
-        $this->assertSame(1, $move(['to_agent_id' => $to->id, 'all' => true])->assertOk()->json('data.moved'));
+        $this->assertSame(2, $move(['to_agent_id' => $to->id, 'all' => true])->assertOk()->json('data.moved'), 'the open one too');
         $this->assertSame(0, $move(['to_agent_id' => $to->id, 'all' => true])->assertOk()->json('data.moved'));
 
         AgentContract::assertAnswers('admin.agents_moved.409.target_not_active', $move(['to_agent_id' => $from->id, 'all' => true], $to->id));

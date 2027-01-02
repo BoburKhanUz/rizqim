@@ -122,8 +122,7 @@ class AdminDeliveryPayoutController extends AdminController
         $data = $request->validate([
             'courier_id' => 'required|integer|min:1|max:999999999999999999',
             'way' => ['required', Rule::in(FleetPayouts::WAYS)],
-            // 16 digits in a row, with or without blanks: a card, which has no business here
-            'ref' => ['required', 'string', 'max:40', 'not_regex:/(?:\d[ -]?){16}/'],
+            'ref' => AdminRules::transferRef(),
         ], UzValidation::messages(['ref.required' => "To'lov raqamini yozing.", 'ref.not_regex' => "Karta raqamini emas, to'lov raqamini yozing.", 'ref.max' => "To'lov raqami 40 belgigacha bo'lsin."]));
 
         return $this->step($request, function () use ($request, $id, $data) {

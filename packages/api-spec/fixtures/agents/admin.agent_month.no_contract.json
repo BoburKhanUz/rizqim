@@ -1,0 +1,87 @@
+{
+    "name": "admin.agent_month.no_contract",
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/admin/agents/11/pay",
+        "query": null,
+        "headers": null,
+        "body": null
+    },
+    "status": 200,
+    "response": {
+        "success": true,
+        "message": "",
+        "data": {
+            "agent": {
+                "id": 11,
+                "name": "Kamola Namunayeva",
+                "state": "active"
+            },
+            "pay": {
+                "month": "2027-02",
+                "months": [
+                    "2027-02"
+                ],
+                "today": "2027-02-20",
+                "total": "0.00",
+                "contract": null,
+                "opening": {
+                    "set": true,
+                    "sum_each": "7777.00",
+                    "orders": 44,
+                    "days": 99,
+                    "count": 0,
+                    "sum": "0.00"
+                },
+                "share": {
+                    "set": true,
+                    "percent": "33.33",
+                    "first_months": 7,
+                    "later_percent": "22.22",
+                    "sum": "0.00",
+                    "places": 0
+                },
+                "floor": null,
+                "corrections": [],
+                "next": null,
+                "debt": null,
+                "paid": [],
+                "places": [
+                    {
+                        "uuid": "0198c0de-0000-4000-8000-000000000033",
+                        "name": "Namuna kafesi",
+                        "kind": "cafe",
+                        "orders": 0,
+                        "sum": "0.00",
+                        "opening": {
+                            "state": "no_contract",
+                            "counted": null,
+                            "need": null,
+                            "left_days": null,
+                            "sum": null
+                        }
+                    },
+                    {
+                        "uuid": "0198c0de-0000-4000-8000-000000000037",
+                        "name": "Namuna milliy taomlar",
+                        "kind": "restaurant",
+                        "orders": 0,
+                        "sum": "0.00",
+                        "opening": {
+                            "state": "no_contract",
+                            "counted": null,
+                            "need": null,
+                            "left_days": null,
+                            "sum": null
+                        }
+                    }
+                ],
+                "disputes": [],
+                "dispute_days": 9
+            },
+            "contracts": [],
+            "entries": []
+        }
+    },
+    "note": null
+}

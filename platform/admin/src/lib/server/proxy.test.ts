@@ -424,6 +424,16 @@ describe('admin proxy', () => {
       timeout.mockRestore();
     });
 
+    it('waits for a list of the agents\' pay while it is being made, and for nothing else of it', async () => {
+      const timeout = vi.spyOn(AbortSignal, 'timeout');
+      stubBackend(() => reply({ success: true, data: {} }));
+      await forward(request('POST', 'v1/admin/agent-pay/lists', { cookie: 'tok', body: {} }), ['v1', 'admin', 'agent-pay', 'lists']);
+      await forward(request('POST', 'v1/admin/agent-pay/lists/7/approve', { cookie: 'tok', body: {} }), ['v1', 'admin', 'agent-pay', 'lists', '7', 'approve']);
+      await forward(request('GET', 'v1/admin/agent-pay/lists/7', { cookie: 'tok' }), ['v1', 'admin', 'agent-pay', 'lists', '7']);
+      expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([285_000, 20_000, 20_000]);
+      timeout.mockRestore();
+    });
+
     // The test SMS: the backend tries the gateway up to 3 times (10 s each), so its own answer must not be cut at 20 s
     it('gives the test SMS a 60 s timeout', async () => {
       const timeout = vi.spyOn(AbortSignal, 'timeout');

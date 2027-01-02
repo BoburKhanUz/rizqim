@@ -72,6 +72,18 @@ final class AgentMessages
         $this->send($to->id, "Sizga {$what} o'tkazildi. «Joylarim» bo'limida ko'ring.");
     }
 
+    /** The transfer of their pay was made. Without the sum: a chat is read over the shoulder. */
+    public function paid(Agent $agent): void
+    {
+        $this->send($agent->id, "Haqingiz to'landi. Qancha ekanini ilovada, «Haqim» bo'limida ko'ring.");
+    }
+
+    /** The office answered what they wrote about their pay. */
+    public function disputeAnswered(Agent $agent): void
+    {
+        $this->send($agent->id, "Ofis e'tirozingizga javob berdi. Javobni ilovada, «Haqim» bo'limida o'qing.");
+    }
+
     private function toHolder(AgentPlace $place, string $text): void
     {
         $this->send($place->agent_id, $text);

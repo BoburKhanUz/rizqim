@@ -1,0 +1,23 @@
+{
+    "name": "admin.agent_pay_list_created.409.list_exists",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/admin/agent-pay/lists",
+        "query": null,
+        "headers": {
+            "Idempotency-Key": "0198c0de-0000-7000-8000-00000000b001"
+        },
+        "body": null
+    },
+    "status": 409,
+    "response": {
+        "success": false,
+        "message": "1–15-fevral uchun ro'yxat tuzilgan.",
+        "code": "list_exists",
+        "data": {
+            "reason": "list_exists",
+            "list_id": 88
+        }
+    },
+    "note": "Somebody made it a moment ago. The message names its days: the screen may stand on the next period already."
+}

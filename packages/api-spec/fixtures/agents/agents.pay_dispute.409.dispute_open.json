@@ -1,0 +1,25 @@
+{
+    "name": "agents.pay_dispute.409.dispute_open",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/agents/pay/disputes",
+        "query": null,
+        "headers": null,
+        "body": {
+            "uuid": "0198c0de-0000-4000-8000-000000000065",
+            "month": "2027-02",
+            "place_uuid": "0198c0de-0000-4000-8000-000000000033",
+            "kind": "orders",
+            "text": null
+        }
+    },
+    "status": 409,
+    "response": {
+        "success": false,
+        "message": "Bu haqda yozgansiz. Ofis javobini kuting.",
+        "data": {
+            "reason": "dispute_open"
+        }
+    },
+    "note": "The same kind, month and place, under another `uuid`."
+}

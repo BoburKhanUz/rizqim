@@ -126,6 +126,8 @@ final class TenantRls
         'fleet_payout_lists', 'fleet_payouts', 'fleet_payout_entries',
         // RIZQIM's field agents and the places they bring
         'agents', 'agent_places', 'agent_place_events',
+        // What those agents earn, by which contract, and what they were paid
+        'agent_contracts', 'agent_pay_terms', 'agent_payout_lists', 'agent_payouts', 'agent_disputes', 'agent_entries',
     ];
 
     /** The policy's expression, as the migration writes it (setupProblems() compares what the catalog holds with it) */

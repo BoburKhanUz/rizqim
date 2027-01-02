@@ -1,0 +1,156 @@
+{
+    "name": "admin.agent_pay.period_open",
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/admin/agent-pay",
+        "query": null,
+        "headers": null,
+        "body": null
+    },
+    "status": 200,
+    "response": {
+        "success": true,
+        "message": "",
+        "data": {
+            "next": {
+                "period_from": "2027-02-16",
+                "period_to": "2027-02-28",
+                "pays_on": "2027-03-06",
+                "totals": {
+                    "agents": 1,
+                    "openings": 0,
+                    "opening_sum": "0.00",
+                    "share_sum": "14912.00",
+                    "floor_sum": "0.00",
+                    "correction_sum": "0.00",
+                    "gross": "14912.00",
+                    "tax": "1159.00",
+                    "net": "13753.00",
+                    "social": "1324.00",
+                    "cost": "16236.00"
+                },
+                "payouts": [
+                    {
+                        "id": null,
+                        "agent": {
+                            "id": 7,
+                            "name": "Sardor Namunayev"
+                        },
+                        "contract": {
+                            "id": 302,
+                            "kind": "gpx",
+                            "number": "NAMUNA-7",
+                            "starts_on": "2027-01-11",
+                            "typed_at": "2027-01-14T06:20:00+00:00",
+                            "typed_by": {
+                                "id": 503,
+                                "name": "Ofis Namunayeva"
+                            },
+                            "typed_late": true
+                        },
+                        "openings": 0,
+                        "opening_sum": "0.00",
+                        "share_sum": "14912.00",
+                        "floor_sum": "0.00",
+                        "correction_sum": "0.00",
+                        "gross": "14912.00",
+                        "tax_percent": "7.77",
+                        "tax": "1159.00",
+                        "net": "13753.00",
+                        "social_percent": "8.88",
+                        "social": "1324.00",
+                        "paid": null
+                    }
+                ]
+            },
+            "why_not": {
+                "reason": "period_open",
+                "text": "Bu davr hali tugamagan. Ro'yxat davr tugagandan keyin tuziladi."
+            },
+            "unset": {
+                "payday": false,
+                "tax": false
+            },
+            "no_contract": [],
+            "ending_soon": [],
+            "debts": [],
+            "openings_given_back": [],
+            "open_disputes": 2,
+            "lists": [
+                {
+                    "id": 88,
+                    "period_from": "2027-02-01",
+                    "period_to": "2027-02-15",
+                    "pays_on": "2027-02-27",
+                    "state": "pending",
+                    "state_label": "Tasdiq kutmoqda",
+                    "totals": {
+                        "agents": 3,
+                        "openings": 2,
+                        "opening_sum": "15554.00",
+                        "share_sum": "41727.00",
+                        "floor_sum": "54321.00",
+                        "correction_sum": "-2033.00",
+                        "gross": "109569.00",
+                        "tax": "7402.00",
+                        "net": "102167.00",
+                        "social": "8458.00",
+                        "cost": "118027.00"
+                    },
+                    "paid": {
+                        "payouts": 0,
+                        "of": 4,
+                        "net": "0.00"
+                    },
+                    "created_by": {
+                        "id": 501,
+                        "name": "Moliya Namunayeva"
+                    },
+                    "created_at": "2027-02-16T05:10:00+00:00",
+                    "decided_by": null,
+                    "decided_at": null,
+                    "reject_reason": null
+                },
+                {
+                    "id": 80,
+                    "period_from": "2027-01-16",
+                    "period_to": "2027-01-31",
+                    "pays_on": "2027-02-06",
+                    "state": "approved",
+                    "state_label": "Tasdiqlangan",
+                    "totals": {
+                        "agents": 1,
+                        "openings": 1,
+                        "opening_sum": "7777.00",
+                        "share_sum": "11233.00",
+                        "floor_sum": "80989.00",
+                        "correction_sum": "0.00",
+                        "gross": "99999.00",
+                        "tax": "7770.00",
+                        "net": "92229.00",
+                        "social": "8880.00",
+                        "cost": "108879.00"
+                    },
+                    "paid": {
+                        "payouts": 1,
+                        "of": 1,
+                        "net": "92229.00"
+                    },
+                    "created_by": {
+                        "id": 501,
+                        "name": "Moliya Namunayeva"
+                    },
+                    "created_at": "2027-02-01T05:00:00+00:00",
+                    "decided_by": {
+                        "id": 502,
+                        "name": "Rahbar Namunayev"
+                    },
+                    "decided_at": "2027-02-01T09:00:00+00:00",
+                    "reject_reason": null
+                }
+            ],
+            "next_cursor": null
+        }
+    },
+    "note": "The last period has its list, which waits; `next` is the one that runs, as it stands today."
+}

@@ -84,7 +84,62 @@ export interface Place extends Row {
   from_site: boolean;
   due_on: string | null;
   events: { kind: string; label: string; at: string }[];
+  /** Of an open place, for the month of today. */
+  pay: PayPlace | null;
   created_at: string;
+}
+
+export interface PayPlace {
+  uuid: string;
+  name: string;
+  kind: string;
+  orders: number;
+  /** From the orders alone: the pay for the opening is in `opening.sum`. */
+  sum: string;
+  opening: {
+    state: 'unset' | 'no_contract' | 'counting' | 'earned' | 'missed' | 'office' | 'other_agent';
+    counted: number | null;
+    need: number | null;
+    left_days: number | null;
+    sum: string | null;
+  };
+}
+
+export type DisputeKind = 'orders' | 'opening' | 'other';
+
+export interface Dispute {
+  uuid: string;
+  kind: DisputeKind;
+  kind_label: string;
+  place: { uuid: string; name: string } | null;
+  month: string;
+  text: string | null;
+  state: 'open' | 'answered';
+  answer: string | null;
+  created_at: string;
+  answered_at: string | null;
+  due_on: string | null;
+}
+
+/** One month (YYYY-MM) of the agent's pay. Sums may be below zero; `set` false: the office has not said how much. */
+export interface Pay {
+  month: string;
+  months: string[];
+  today: string;
+  total: string;
+  contract: { kind: 'gpx' | 'yatt'; state: 'ahead' | 'running' | 'ended' | 'cancelled'; starts_on: string; ends_on: string | null } | null;
+  opening: { set: boolean; sum_each: string | null; orders: number | null; days: number | null; count: number; sum: string };
+  share: { set: boolean; percent: string | null; first_months: number | null; later_percent: string | null; sum: string; places: number };
+  floor: { sum: string; filled: string | null; needs: { key: string; label: string; have: number; need: number }[]; month_no: number; months: number } | null;
+  corrections: { on: string; amount: string; reason: string; place: { uuid: string; name: string } | null }[];
+  /** `tax` and `net` null: a tax there is, of how much the office has not said. `late`: its day is over, the money is not sent. */
+  next: { pays_on: string; late: boolean; from: string; to: string; gross: string; tax: string | null; net: string | null } | null;
+  /** What the months before left below zero; a `next` beside it has it taken off already. */
+  debt: string | null;
+  paid: { from: string; to: string; net: string; tax: string; paid_on: string }[];
+  places: PayPlace[];
+  disputes: Dispute[];
+  dispute_days: number | null;
 }
 
 export interface Me {

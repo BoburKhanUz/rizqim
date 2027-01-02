@@ -38,8 +38,9 @@ class AgentWallTest extends TestCase
 
     /** What the wall opens, all of it. A new line here is a decision about a person who belongs to no store */
     private const OPEN = [
-        'GET api/v1/agents/geocode/reverse', 'GET api/v1/agents/me', 'GET api/v1/agents/places', 'GET api/v1/agents/places/{uuid}', 'GET api/v1/agents/places/{uuid}/photo/{kind}',
+        'GET api/v1/agents/geocode/reverse', 'GET api/v1/agents/me', 'GET api/v1/agents/pay', 'GET api/v1/agents/places', 'GET api/v1/agents/places/{uuid}', 'GET api/v1/agents/places/{uuid}/photo/{kind}',
         'GET api/v1/agents/similar', 'GET api/v1/agents/today',
+        'POST api/v1/agents/pay/disputes',
         'POST api/v1/agents/places/{uuid}/checks', 'POST api/v1/agents/places/{uuid}/consent', 'POST api/v1/agents/places/{uuid}/consent/send', 'POST api/v1/agents/places/{uuid}/contacted',
         'POST api/v1/agents/places/{uuid}/give-up', 'POST api/v1/agents/places/{uuid}/open', 'POST api/v1/agents/places/{uuid}/photo', 'POST api/v1/agents/places/{uuid}/pos-wanted',
         'POST api/v1/agents/places/{uuid}/submit', 'POST api/v1/agents/places/{uuid}/test-order', 'POST api/v1/agents/session',
@@ -148,7 +149,7 @@ class AgentWallTest extends TestCase
                 $routes[] = [$route->methods()[0], '/' . $this->address($route)];
             }
         }
-        $this->assertCount(18, $routes);
+        $this->assertCount(20, $routes);
 
         return $routes;
     }
@@ -199,7 +200,7 @@ class AgentWallTest extends TestCase
             $first = array_values(array_slice(array_diff($sorted, [SetApiLocale::class]), 0, 2));
             $this->assertSame($bot ? EnterAgents::class : [EnterAgents::class, CourierEnvelope::class], $bot ? $first[0] : $first, $route->uri());
         }
-        $this->assertSame(20, $found);
+        $this->assertSame(22, $found);
     }
 
     /** A handler that forgot to name a store finds nothing of any, by a model or past it; their own rows have one door. */
@@ -240,6 +241,6 @@ class AgentWallTest extends TestCase
     /** FleetWallTest proves it for every table of the constant; that theirs are in it is said here. */
     public function test_their_tables_are_the_platforms_alone(): void
     {
-        $this->assertSame([], array_diff(['agents', 'agent_places', 'agent_place_events'], TenantRls::PLATFORM_ONLY));
+        $this->assertSame([], array_diff(['agents', 'agent_places', 'agent_place_events', 'agent_contracts', 'agent_pay_terms', 'agent_payout_lists', 'agent_payouts', 'agent_disputes', 'agent_entries'], TenantRls::PLATFORM_ONLY));
     }
 }

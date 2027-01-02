@@ -1,0 +1,22 @@
+{
+    "name": "admin.agent_dispute_answered.409.dispute_answered",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/admin/agent-disputes/0198c0de-0000-4000-8000-000000000062/answer",
+        "query": null,
+        "headers": null,
+        "body": {
+            "answer": "Tekshirdik: uchta buyurtma hisobga olinmagan ekan, tuzatish yozdik."
+        }
+    },
+    "status": 409,
+    "response": {
+        "success": false,
+        "message": "Bu e'tirozga javob berilgan.",
+        "code": "dispute_answered",
+        "data": {
+            "reason": "dispute_answered"
+        }
+    },
+    "note": null
+}

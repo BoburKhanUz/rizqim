@@ -36,6 +36,9 @@ export class AgentsApi {
   me: Json = dataOf('agents.me')
   today: Json = dataOf('agents.today')
   similar: Json = dataOf('agents.similar')
+  /** This month's pay, and the one before it. */
+  pay: Json = dataOf('agents.pay')
+  paidMonth: Json = dataOf('agents.pay.past')
   /** Answers given once in place of the usual one: "PUT /places" -> a fixture's name. */
   next = new Map<string, string>()
   /** The paths of a PUT the server finds wrong ("menu.1.price"): it takes nothing of it then. */
@@ -79,6 +82,15 @@ export class AgentsApi {
     if (path === '/me') return ok(this.me)
     if (path === '/today') return ok(this.today)
     if (path === '/similar') return ok(this.similar)
+    if (path === '/pay') return ok(query.get('month') === this.paidMonth.month ? this.paidMonth : this.pay)
+    if (path === '/pay/disputes') {
+      const same = this.pay.disputes.find(({ uuid }: Json) => uuid === body.uuid)
+      const place = this.pay.places.find(({ uuid }: Json) => uuid === body.place_uuid)
+      const labels: Record<string, string> = { orders: 'Buyurtma kam yozilgan', opening: 'Ochilgan joy haqi yozilmagan', other: 'Boshqa' }
+      const sent = same ?? { ...dataOf('agents.pay_dispute'), uuid: body.uuid, kind: body.kind, kind_label: labels[body.kind], month: body.month, text: body.text, place: place ? { uuid: place.uuid, name: place.name } : null }
+      if (!same) this.pay.disputes.unshift(sent)
+      return [201, { success: true, message: '', data: sent }]
+    }
     if (path === '/geocode/reverse') return ok({ address: "Navoiy ko'chasi, 24", lat: Number(query.get('lat')), lng: Number(query.get('lng')), district: 'Chilonzor tumani', region: null })
     if (path === '/places') {
       const q = (query.get('q') ?? '').toLowerCase()

@@ -2,10 +2,13 @@
 
 namespace App\Services\Admin\System;
 
+use App\Domain\Agents\Enums\AgentPayKey;
 use App\Domain\Agents\Agents;
+use App\Domain\Agents\Pay\AgentPayTerms;
 use App\Models\Setting;
 use App\Support\SettingSecrets;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /**
  * P4-31 Tizim → Sozlamalar: the platform settings the old superadmin panel edited (the `settings` table, read by the
@@ -27,6 +30,12 @@ final class SystemSettings
 {
     /** Shown and written only while the field agents are switched on */
     private const AGENTS = 'agents';
+
+    /** Said beside each term of the agents' pay (AgentPayTerms::changed()) */
+    private const AGENTS_TERM = " Bunday haq hali hech kimga yozilmagan bo'lsa, qiymat boshidan beri hisoblanadi. Yozilgan bo'lsa, yangi qiymat keyingi oyning birinchi kunidan hisoblanadi.";
+
+    /** The comma people write is stored as a point */
+    private const PERCENT = 'regex:/^(0|[1-9]\d?)([.,]\d{1,2})?$/';
 
     public const GROUPS = [
         'sms' => 'SMS',
@@ -80,21 +89,21 @@ final class SystemSettings
         'agents_reserve_days' => [
             'group' => self::AGENTS,
             'label' => 'Joy necha kunga band qilinadi',
-            'description' => "Restoran egasi rozi bo'lgandan keyin joy shu agentda qoladigan kunlar soni. Bo'sh bo'lsa muddat yo'q.",
+            'description' => "Restoran egasi rozi bo'lgandan keyin joy shu agentda qoladigan kunlar soni. Bo'sh bo'lsa muddat yo'q. 1 dan 999 gacha butun son.",
             'type' => 'text',
             'rules' => ['regex:/^[1-9]\d{0,2}$/'],
         ],
         'agents_min_dishes' => [
             'group' => self::AGENTS,
             'label' => 'Kamida nechta taom kerak',
-            'description' => "Agent joyni tekshirishga yuborishi uchun menyuda bo'lishi kerak bo'lgan taomlar soni. Bo'sh bo'lsa bittasi yetarli.",
+            'description' => "Agent joyni tekshirishga yuborishi uchun menyuda bo'lishi kerak bo'lgan taomlar soni. Bo'sh bo'lsa bittasi yetarli. 1 dan 999 gacha butun son.",
             'type' => 'text',
             'rules' => ['regex:/^[1-9]\d{0,2}$/'],
         ],
         'agents_point_radius_m' => [
             'group' => self::AGENTS,
             'label' => 'Joydan uzoqlik chegarasi, metr',
-            'description' => "Agent xaritadagi nuqtadan shundan uzoqda turgan bo'lsa, tekshiruvda ogohlantirish chiqadi. Agentga aytilmaydi. Bo'sh bo'lsa ogohlantirish yo'q.",
+            'description' => "Agent xaritadagi nuqtadan shundan uzoqda turgan bo'lsa, tekshiruvda ogohlantirish chiqadi. Agentga aytilmaydi. Bo'sh bo'lsa ogohlantirish yo'q. 1 dan 99 999 gacha butun son.",
             'type' => 'text',
             'rules' => ['regex:/^[1-9]\d{0,4}$/'],
         ],
@@ -111,6 +120,106 @@ final class SystemSettings
             'description' => "Agent savol bilan murojaat qiladigan telefon raqami yoki Telegram nomi (@ bilan). Bo'sh bo'lsa ilovada ko'rinmaydi.",
             'type' => 'text',
             'rules' => ['max:64', 'regex:/^(\+998\d{9}|@[A-Za-z0-9_]{5,32})$/'],
+        ],
+        // What the agents' pay is worked out by: a value is counted from a month on, each change is a row of agent_pay_terms (AgentPayKey)
+        'agents_opening_sum' => [
+            'group' => self::AGENTS,
+            'label' => "Ochilgan joy uchun haq, so'm",
+            'description' => "Agent ochgan joyda kerakli mijozlar yig'ilganda bir marta yoziladigan summa. Ochilgan joy haqining uchala qiymati kiritilmaguncha bunday haq yozilmaydi. 1 dan 999 999 999 gacha butun son." . self::AGENTS_TERM,
+            'type' => 'text',
+            'rules' => ['regex:/^[1-9]\d{0,8}$/'],
+        ],
+        'agents_opening_orders' => [
+            'group' => self::AGENTS,
+            'label' => 'Joy haqi uchun nechta mijoz kerak',
+            'description' => 'Ochilgan joyda buyurtma bergan har xil mijozlar soni. Bitta mijoz yoki bitta manzil bir marta sanaladi. 1 dan 99 gacha butun son.' . self::AGENTS_TERM,
+            'type' => 'text',
+            'rules' => ['regex:/^[1-9]\d?$/'],
+        ],
+        'agents_opening_days' => [
+            'group' => self::AGENTS,
+            'label' => "Mijozlar necha kunda yig'iladi",
+            'description' => 'Joy ochilgan kundan boshlab shu kunlar ichida yetkazilgan buyurtmalar sanaladi. 1 dan 999 gacha butun son.' . self::AGENTS_TERM,
+            'type' => 'text',
+            'rules' => ['regex:/^[1-9]\d{0,2}$/'],
+        ],
+        'agents_share_first' => [
+            'group' => self::AGENTS,
+            'label' => 'Buyurtmalardan foiz, birinchi oylarda',
+            'description' => 'RIZQIM komissiyasining agentga beriladigan qismi, foizda. Foizning uchala qiymati kiritilmaguncha foiz yozilmaydi. 0 dan 99 gacha son, kasri ham mumkin.' . self::AGENTS_TERM,
+            'type' => 'text',
+            'rules' => [self::PERCENT],
+        ],
+        'agents_share_first_months' => [
+            'group' => self::AGENTS,
+            'label' => 'Birinchi oylar soni',
+            'description' => 'Joy ochilgandan keyin birinchi foiz shuncha oy beriladi, undan keyin keyingi foiz. 1 dan 99 gacha butun son.' . self::AGENTS_TERM,
+            'type' => 'text',
+            'rules' => ['regex:/^[1-9]\d?$/'],
+        ],
+        'agents_share_later' => [
+            'group' => self::AGENTS,
+            'label' => 'Buyurtmalardan foiz, keyingi oylarda',
+            'description' => 'Birinchi oylar tugagandan keyingi foiz. 0 dan 99 gacha son, kasri ham mumkin.' . self::AGENTS_TERM,
+            'type' => 'text',
+            'rules' => [self::PERCENT],
+        ],
+        'agents_floor_sum' => [
+            'group' => self::AGENTS,
+            'label' => "Oylik kafolat, so'm",
+            'description' => "Shart bajarilgan oyda agentning haqi shundan kam bo'lsa, farqini RIZQIM qo'shadi. Kafolatning uchala qiymati kiritilmaguncha kafolat yo'q. 1 dan 999 999 999 gacha butun son." . self::AGENTS_TERM,
+            'type' => 'text',
+            'rules' => ['regex:/^[1-9]\d{0,8}$/'],
+        ],
+        'agents_floor_months' => [
+            'group' => self::AGENTS,
+            'label' => 'Kafolat necha oy beriladi',
+            'description' => 'Agentning birinchi shartnomasi boshlangan kundan hisoblanadi. 1 dan 99 gacha butun son.' . self::AGENTS_TERM,
+            'type' => 'text',
+            'rules' => ['regex:/^[1-9]\d?$/'],
+        ],
+        'agents_floor_places' => [
+            'group' => self::AGENTS,
+            'label' => 'Kafolat uchun oyda nechta joy ochiladi',
+            'description' => 'Shuncha joy ochilmagan oyda kafolat berilmaydi. 1 dan 99 gacha butun son.' . self::AGENTS_TERM,
+            'type' => 'text',
+            'rules' => ['regex:/^[1-9]\d?$/'],
+        ],
+        // Read at the moment they are needed, and kept on each payout
+        'agents_tax_percent' => [
+            'group' => self::AGENTS,
+            'label' => "Daromad solig'i, foiz",
+            'description' => "Fuqarolik-huquqiy shartnoma bo'yicha agentning haqidan ushlanadi. YaTT agentlaridan ushlanmaydi. Bo'sh bo'lsa bunday agentlar bor ro'yxat tuzilmaydi. 0 dan 99 gacha son, kasri ham mumkin.",
+            'type' => 'text',
+            'rules' => [self::PERCENT],
+        ],
+        'agents_social_percent' => [
+            'group' => self::AGENTS,
+            'label' => 'Ijtimoiy soliq, foiz',
+            'description' => "Fuqarolik-huquqiy shartnoma bo'yicha RIZQIM haq ustiga to'laydi. Bo'sh bo'lsa bunday agentlar bor ro'yxat tuzilmaydi. 0 dan 99 gacha son, kasri ham mumkin.",
+            'type' => 'text',
+            'rules' => [self::PERCENT],
+        ],
+        'agents_payday_mid' => [
+            'group' => self::AGENTS,
+            'label' => "Oyning birinchi yarmi uchun to'lov kuni",
+            'description' => "Shu oyning qaysi kuni to'lanadi. Bo'sh bo'lsa haq oyiga bir marta to'lanadi. 16 dan 28 gacha butun son.",
+            'type' => 'text',
+            'rules' => ['regex:/^(1[6-9]|2[0-8])$/'],
+        ],
+        'agents_payday_end' => [
+            'group' => self::AGENTS,
+            'label' => "Oy oxiri uchun to'lov kuni",
+            'description' => "Keyingi oyning qaysi kuni to'lanadi. Bo'sh bo'lsa to'lov ro'yxati tuzilmaydi. 1 dan 28 gacha butun son.",
+            'type' => 'text',
+            'rules' => ['regex:/^([1-9]|1\d|2[0-8])$/'],
+        ],
+        'agents_dispute_days' => [
+            'group' => self::AGENTS,
+            'label' => "E'tirozga necha kunda javob beriladi",
+            'description' => "Agentga shu muddat aytiladi. Bo'sh bo'lsa ilovada muddat yozilmaydi. 1 dan 99 gacha butun son.",
+            'type' => 'text',
+            'rules' => ['regex:/^[1-9]\d?$/'],
         ],
     ];
 
@@ -141,6 +250,7 @@ final class SystemSettings
     {
         $editable = self::editable();
         $rows = Setting::query()->whereIn('key', array_keys($editable))->get()->keyBy('key');
+        $terms = self::isThere(self::AGENTS) ? AgentPayTerms::load() : null;
 
         $groups = [];
         foreach (array_filter(self::GROUPS, self::isThere(...), ARRAY_FILTER_USE_KEY) as $group => $label) {
@@ -148,7 +258,7 @@ final class SystemSettings
         }
 
         foreach ($editable as $key => $definition) {
-            $groups[$definition['group']]['items'][] = $this->editableItem($key, $definition, $rows->get($key));
+            $groups[$definition['group']]['items'][] = $this->editableItem($key, $definition, $rows->get($key), $terms);
         }
         foreach (self::SERVER as $key => $definition) {
             $groups[$definition['group']]['items'][] = $this->serverItem($key, $definition);
@@ -213,12 +323,14 @@ final class SystemSettings
 
     /**
      * Saves the plain settings that changed. An empty value removes the stored one (the .env value or the default
-     * applies again). Switching SMS to Eskiz needs its email and password set, to Onlinegroup its API key.
+     * applies again). Switching SMS to Eskiz needs its email and password set, to Onlinegroup its API key. What the agents' pay is
+     * worked out by gets a version that counts from the next month (AgentPayTerms).
      *
      * @param  array<string, string|null>  $values  key => value, already validated
+     * @param  int|null  $userId  who saves them
      * @return array{before: array<string, string|null>, after: array<string, string|null>}
      */
-    public function update(array $values): array
+    public function update(array $values, ?int $userId = null): array
     {
         foreach (array_keys($values) as $key) {
             if (!array_key_exists($key, self::editable())) {
@@ -233,6 +345,9 @@ final class SystemSettings
         $after = [];
         foreach ($values as $key => $value) {
             $value = $value === null || trim($value) === '' ? null : trim($value);
+            if ($value !== null && in_array(self::PERCENT, self::EDITABLE[$key]['rules'] ?? [], true)) {
+                $value = str_replace(',', '.', $value);
+            }
             $current = $this->stored($key);
             if ($current === $value) {
                 continue;
@@ -255,8 +370,16 @@ final class SystemSettings
             throw new SystemAdminException('Onlinegroup uchun avval API kalitini kiriting.', 'onlinegroup_not_configured');
         }
 
-        foreach ($after as $key => $value) {
-            $this->write($key, $value);
+        DB::transaction(function () use ($after, $userId) {
+            // First: it takes the lock of the agents' pay
+            AgentPayTerms::changed($after, $userId);
+            foreach ($after as $key => $value) {
+                $this->write($key, $value);
+            }
+        });
+        // Again: whoever read a setting before the commit has the old value in the cache
+        foreach (array_keys($after) as $key) {
+            Cache::forget("setting_{$key}");
         }
 
         return ['before' => $before, 'after' => $after];
@@ -351,7 +474,7 @@ final class SystemSettings
      * @param  array{group: string, label: string, description: string, type: string, default?: string, options?: array<string, string>, rules?: list<string>}  $definition
      * @return array<string, mixed>
      */
-    private function editableItem(string $key, array $definition, ?Setting $row): array
+    private function editableItem(string $key, array $definition, ?Setting $row, ?AgentPayTerms $terms): array
     {
         [$value, $source] = $this->resolve($key, $row);
         $secret = $definition['type'] === 'secret';
@@ -371,6 +494,7 @@ final class SystemSettings
             'default' => $definition['default'] ?? null,
             'options' => isset($definition['options']) ? array_map(fn (string $option, string $label) => ['value' => $option, 'label' => $label], array_keys($definition['options']), $definition['options']) : null,
             'updated_at' => $row?->updated_at?->toIso8601String(),
+            ...(($term = AgentPayKey::ofSetting($key)) !== null ? ['waits' => $terms?->waits($term)] : []),
         ];
     }
 

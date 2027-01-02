@@ -30,7 +30,7 @@ class AgentsOffTest extends TestCase
 
     private function uri(\Illuminate\Routing\Route $route): string
     {
-        return '/' . str_replace(['{uuid}', '{id}', '{kind}'], [(string) Str::uuid(), '1', 'stand'], $route->uri());
+        return '/' . str_replace(['{uuid}', '{id}', '{contract}', '{kind}'], [(string) Str::uuid(), '1', '1', 'stand'], $route->uri());
     }
 
     public function test_off_is_the_default(): void
@@ -46,7 +46,7 @@ class AgentsOffTest extends TestCase
         $token = $this->agentToken($this->makeAgent());
         config(['agents.enabled' => false]);
         $routes = $this->routes('#^api/v1/(agents/|telegram/agents/)#');
-        $this->assertCount(20, $routes);
+        $this->assertCount(22, $routes);
         foreach ($routes as $route) {
             foreach ([$token, $this->office->createToken('t')->plainTextToken, null] as $with) {
                 $this->app['auth']->forgetGuards();
@@ -66,11 +66,11 @@ class AgentsOffTest extends TestCase
         $application = StoreApplication::query()->create(['name' => 'Sinov', 'format' => 'cafe', 'owner_name' => 'Ega', 'phone' => '+998935550011', 'source' => 'website', 'stage' => 'application']);
         $asked = [];
         DB::listen(function ($query) use (&$asked) {
-            if (preg_match('/\bagent(s|_places|_place_events)\b/', $query->sql) === 1) {
+            if (preg_match('/\bagent(s|_places|_place_events|_contracts|_pay_terms|_payout_lists|_payouts|_disputes|_entries)\b/', $query->sql) === 1) {
                 $asked[] = $query->sql;
             }
         });
-        foreach ($this->routes('#^api/v1/admin/(agents|agent-places|store-applications/\{uuid\}/agent$)#') as $route) {
+        foreach ($this->routes('#^api/v1/admin/(agents|agent-places|agent-pay|agent-disputes|exports/agent-pay|store-applications/\{uuid\}/agent$)#') as $route) {
             $this->adminJson($route->methods()[0], Str::after($this->uri($route), '/api/v1/admin'), $root)->assertNotFound()->assertJsonPath('data.reason', 'not_found');
         }
         $this->assertArrayNotHasKey('agents', $this->adminJson('GET', '/me', $root)->assertOk()->json('data'));

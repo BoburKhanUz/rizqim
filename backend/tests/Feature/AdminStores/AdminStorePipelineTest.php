@@ -169,6 +169,7 @@ class AdminStorePipelineTest extends TestCase
             && str_contains($job->params['text'], 'ariza #' . $application->id));
 
         $this->assertSame($store->id, (int) $application->fresh()->store_id);
+        $this->assertTrue($application->fresh()->converted_at->isSameMinute(now()), 'a moment, not the clock of Tashkent');
         $audit = AuditLog::where('action', 'admin.stores.applications.converted')->sole();
         $this->assertSame($store->id, (int) $audit->store_id);
         $this->assertStringNotContainsString('invite_', json_encode([$audit->before, $audit->after, $audit->payload_json]));

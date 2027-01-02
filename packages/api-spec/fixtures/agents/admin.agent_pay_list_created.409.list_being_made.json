@@ -1,0 +1,22 @@
+{
+    "name": "admin.agent_pay_list_created.409.list_being_made",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/admin/agent-pay/lists",
+        "query": null,
+        "headers": {
+            "Idempotency-Key": "0198c0de-0000-7000-8000-00000000b001"
+        },
+        "body": null
+    },
+    "status": 409,
+    "response": {
+        "success": false,
+        "message": "Ro'yxat tuzilyapti, bir daqiqadan keyin qarang.",
+        "code": "list_being_made",
+        "data": {
+            "reason": "list_being_made"
+        }
+    },
+    "note": "Somebody pressed a moment ago: nothing was started by this one."
+}

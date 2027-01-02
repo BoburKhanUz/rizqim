@@ -1,0 +1,22 @@
+{
+    "name": "admin.agent_pay_list_created.422.payday_unset",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/admin/agent-pay/lists",
+        "query": null,
+        "headers": {
+            "Idempotency-Key": "0198c0de-0000-7000-8000-00000000b001"
+        },
+        "body": null
+    },
+    "status": 422,
+    "response": {
+        "success": false,
+        "message": "To'lov kuni belgilanmagan. Uni Tizim sozlamalarida, Agentlar bo'limida kiriting.",
+        "code": "payday_unset",
+        "data": {
+            "reason": "payday_unset"
+        }
+    },
+    "note": null
+}

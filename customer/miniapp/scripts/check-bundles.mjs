@@ -153,6 +153,7 @@ for (const [what, pattern] of [
 for (const [what, pattern] of [
   ['the agents\' drafts', /rizqim-agents:/],
   ['the agents\' screens', /Yangi joy qo'shish/],
+  ['the agents\' pay', /Buyurtmalardan haq/],
 ]) {
   for (const [name, build] of [['Telegram', telegram], ['app', app]]) {
     const files = holding(build, pattern)

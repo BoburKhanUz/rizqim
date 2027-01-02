@@ -4,12 +4,17 @@ namespace Tests\Feature\Agents;
 
 use App\Domain\Agents\Enums\AgentPlaceRelease;
 use App\Domain\Agents\Enums\AgentPlaceStep;
+use App\Domain\Agents\Pay\OpenedPlace;
 use App\Enums\StoreApplicationStage;
+use App\Enums\StoreStatus;
 use App\Models\Store;
+use App\Models\StoreApplication;
 use App\Services\Admin\Stores\ApplicationPipeline;
 use App\Services\Admin\Stores\StoreAdminException;
+use App\Services\Admin\Today\PlatformStats;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -73,6 +78,60 @@ class AgentPipelineTest extends TestCase
         $this->assertSame(self::SITE['review'], $this->required($pipeline->checklist($theirs))['review']);
         $pipeline->reject($theirs, $this->office, 'Sinov');
         $this->assertSame([], array_values(array_filter($asked, fn (string $sql) => str_contains($sql, 'agent'))));
+    }
+
+    /** The clock of Tashkent is for days alone: a place opened by hand in the evening of the last day of a month was of the next one. */
+    public function test_the_moments_of_an_application_are_written_in_utc(): void
+    {
+        $this->setUpAgents();
+        $pipeline = app(ApplicationPipeline::class);
+        $now = function (string $moment): string {
+            $this->travelTo($moment);
+
+            return Carbon::parse($moment)->toIso8601String();
+        };
+        $of = fn (StoreApplication $application, string ...$columns): array => array_map(fn (string $column) => $application->refresh()->{$column}?->toIso8601String(), $columns);
+
+        $at = $now('2027-01-10T21:00:00Z');
+        $application = $pipeline->create(['name' => 'Sinov', 'format' => 'canteen', 'region_id' => $this->region->id, 'owner_name' => 'Karim aka', 'phone' => '+998935550012'], 'website', null);
+        $this->assertSame([$at, $at], $of($application, 'stage_changed_at', 'created_at'));
+        $this->assertSame('2027-01-11', substr(PlatformStats::now()->toIso8601String(), 0, 10));
+        $at = $now('2027-01-12T20:30:00Z');
+        $pipeline->reject($application, $this->office, 'Sinov');
+        $this->assertSame([$at, $at], $of($application, 'stage_changed_at', 'rejected_at'));
+        $at = $now('2027-01-13T20:30:00Z');
+        $pipeline->move($application, StoreApplicationStage::REVIEW, $this->office);
+        $this->assertSame([$at, null, '2027-01-16'], [...$of($application, 'stage_changed_at', 'rejected_at'), $application->due_on->toDateString()], 'a day is counted in Tashkent');
+
+        // The office opens it, with no event of the agent's
+        $agent = $this->makeAgent();
+        $store = Store::query()->create(['name' => 'Sinov', 'slug' => 'sinov-utc', 'status' => StoreStatus::PENDING, 'phone' => '+998711234567']);
+        $theirs = $this->makeApplication(StoreApplicationStage::TRIAL);
+        $theirs->forceFill(['store_id' => $store->id])->save();
+        $place = $this->makePlace($agent, ['application_id' => $theirs->id, 'consent_at' => now()]);
+        $at = $now('2027-01-31T15:00:00Z');
+        $pipeline->move($pipeline->tick($theirs, 'owner_confirmed', true, $this->office), StoreApplicationStage::ACTIVE, $this->office);
+        $this->assertSame([$at, $at], $of($theirs, 'stage_changed_at', 'activated_at'));
+        $opened = OpenedPlace::load()->get($place->id);
+        $this->assertSame(['2027-01-31', $at], [$opened->day, Carbon::instance($opened->at)->utc()->toIso8601String()]);
+    }
+
+    /** What was written before: each of the four five hours back, and nothing else of the row. */
+    public function test_the_moments_written_before_are_put_right_once(): void
+    {
+        $this->setUpAgents();
+        $open = $this->makeApplication(StoreApplicationStage::ACTIVE);
+        $new = $this->makeApplication();
+        DB::table('store_applications')->where('id', $open->id)->update(['stage_changed_at' => '2027-02-01 01:00:00', 'converted_at' => '2027-01-20 03:00:00', 'activated_at' => '2027-02-01 01:00:00', 'updated_at' => '2027-01-31 20:00:00']);
+        $row = fn (StoreApplication $application): array => (array) DB::table('store_applications')->find($application->id);
+        [$before, $untouched] = [$row($open), $row($new)];
+        $migration = require database_path('migrations/2027_01_27_100100_store_application_moments_in_utc.php');
+        $migration->up();
+        $this->assertSame(['stage_changed_at' => '2027-01-31 20:00:00', 'converted_at' => '2027-01-19 22:00:00', 'activated_at' => '2027-01-31 20:00:00', 'rejected_at' => null] + $before, array_replace(['stage_changed_at' => 0, 'converted_at' => 0, 'activated_at' => 0, 'rejected_at' => 0], $row($open)));
+        $this->assertSame([null, null, null], [$row($new)['converted_at'], $row($new)['activated_at'], $row($new)['rejected_at']]);
+        $this->assertSame($untouched['updated_at'], $row($new)['updated_at']);
+        $migration->down();
+        $this->assertSame([$before, $untouched], [$row($open), $row($new)]);
     }
 
     public function test_the_bank_account_holds_the_sites_alone(): void

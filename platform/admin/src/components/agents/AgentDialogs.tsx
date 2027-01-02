@@ -109,8 +109,8 @@ function ChooseAgentDialog({ title, text, label, submitLabel, except, busy, erro
   );
 }
 
-// Every place of `agent` that is not open yet, or `place` alone, goes to another agent
-export function MovePlacesDialog({ agent, place, count, onClose, onDone }: { agent: { id: number; name: string }; place?: { uuid: string; name: string }; count?: number; onClose: () => void; onDone: (message: string) => void }) {
+// Every place of `agent`, or `place` alone, goes to another agent; `open`: how many of them work already, and earn for who holds them
+export function MovePlacesDialog({ agent, place, count = 0, open = 0, onClose, onDone }: { agent: { id: number; name: string }; place?: { uuid: string; name: string }; count?: number; open?: number; onClose: () => void; onDone: (message: string) => void }) {
   const t = useT();
   const move = useMovePlaces();
   const [key, setKey] = useState(idempotencyKey);
@@ -119,7 +119,7 @@ export function MovePlacesDialog({ agent, place, count, onClose, onDone }: { age
   return (
     <ChooseAgentDialog
       title={place ? t('agents_moveOne') : `${t('agents_move')}: ${agent.name}`}
-      text={place ? t('agents_moveOneText', { name: place.name }) : t('agents_moveAllText', { count: count ?? 0 })}
+      text={place ? t('agents_moveOneText', { name: place.name }) : [t('agents_moveAllText', { count }), open > 0 && t('agents_moveOpenText', { count: open })].filter(Boolean).join(' ')}
       label={t('agents_moveTo')}
       submitLabel={t('agents_moveConfirm')}
       except={agent.id}

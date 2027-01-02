@@ -12,6 +12,9 @@ use App\Domain\Agents\Enums\AgentState;
 use App\Domain\Agents\Http\AdminAgentShapes;
 use App\Domain\Agents\Models\Agent;
 use App\Domain\Agents\Models\AgentPlace;
+use App\Domain\Agents\Pay\AgentContracts;
+use App\Domain\Agents\Pay\AgentPayRun;
+use App\Domain\Agents\Pay\Models\AgentEntry;
 use App\Domain\Agents\Places\PlacePresenter;
 use App\Domain\Pos\Booking\UzPhone;
 use App\Enums\UserRole;
@@ -25,6 +28,7 @@ use App\Services\Admin\Stores\ApplicationPipeline;
 use App\Services\Admin\Today\PlatformStats;
 use App\Services\Auth\TokenService;
 use App\Services\Sms\SmsServiceInterface;
+use App\Support\Money;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -36,7 +40,7 @@ use Illuminate\Support\Str;
  */
 final class AgentOffice
 {
-    /** Locks: agents (Agent::LOCK), places by id, a place's application. */
+    /** Locks: the run of the pay (AgentPayRun::lock()) where whose day it is changes, agents (Agent::LOCK), places by id, a place's application. */
     public function __construct(
         private readonly AdminPii $pii,
         private readonly TokenService $tokens,
@@ -56,10 +60,11 @@ final class AgentOffice
             $states = array_flip(array_column([AgentState::ACTIVE, AgentState::INVITED, AgentState::BLOCKED], 'value'));
             $agents = $agents->sortBy(fn (Agent $agent) => $states[$agent->state()->value])->values();
             $counts = $this->counts($agents);
+            $pay = self::payThisMonth($agents);
             $inState = fn (AgentState $state) => $agents->filter(fn (Agent $agent) => $agent->state() === $state);
 
             return [
-                'agents' => $agents->map(fn (Agent $agent) => $this->row($agent, $viewer, $counts[$agent->id] ?? null))->all(),
+                'agents' => $agents->map(fn (Agent $agent) => $this->row($agent, $viewer, $counts[$agent->id] ?? null, $pay[$agent->id] ?? null))->all(),
                 'totals' => [
                     'active' => $inState(AgentState::ACTIVE)->count(),
                     'invited' => $inState(AgentState::INVITED)->count(),
@@ -127,7 +132,8 @@ final class AgentOffice
     }
 
     /**
-     * Signed out everywhere at once; an invitation not used yet dies too. Their places stay theirs until moved.
+     * Signed out everywhere at once; an invitation not used yet dies too. Their places stay theirs until moved. Their contract ends with this
+     * day: what they earned stays and is paid, and unblocking does not bring it back.
      *
      * @return array<string, mixed> AdminAgentShapes::AGENT
      */
@@ -135,8 +141,10 @@ final class AgentOffice
     {
         return Agents::rows(function () use ($id, $reason, $by) {
             $agent = DB::transaction(function () use ($id, $reason, $by) {
+                AgentPayRun::lock();
                 $agent = self::locked($id);
                 if ($agent->state() !== AgentState::BLOCKED) {
+                    AgentContracts::close($agent);
                     $agent->update(['blocked_at' => now(), 'blocked_by' => $by->id, 'block_reason' => $reason, 'invite_hash' => null, 'invite_expires_at' => null]);
                 }
                 AdminAudit::for()->subject($agent->user);
@@ -151,13 +159,15 @@ final class AgentOffice
     }
 
     /**
-     * Those of $uuids, or all, that the agent still works on.
+     * Those of $uuids, or all: what the agent works on, and the open ones, whose orders are the other agent's from this moment.
      *
      * @param  list<string>|null  $uuids  null: all
      */
     public function movePlaces(int $fromId, int $toId, ?array $uuids, User $by): int
     {
         return Agents::rows(fn () => DB::transaction(function () use ($fromId, $toId, $uuids, $by) {
+            // A run sees the place with this agent or with the other, never a delivery between the two
+            AgentPayRun::lock();
             $agents = Agent::query()->whereKey([$fromId, $toId])->orderBy('id')->lock(Agent::LOCK)->get()->keyBy('id');
             $from = $agents->get($fromId) ?? throw AgentRefusal::notFound();
             $to = $agents->get($toId);
@@ -166,7 +176,7 @@ final class AgentOffice
             }
             $places = AgentPlace::query()->where('agent_id', $fromId)->when($uuids !== null, fn ($query) => $query->whereIn('uuid', array_map(strtolower(...), $uuids ?? [])))
                 ->orderBy('id')->lockForUpdate()->get()->load('application')
-                ->reject(fn (AgentPlace $place) => in_array($place->step(), [AgentPlaceStep::OPEN, AgentPlaceStep::RELEASED], true));
+                ->reject(fn (AgentPlace $place) => $place->step() === AgentPlaceStep::RELEASED);
             self::notTheirs($to, $places->flatMap(fn (AgentPlace $place) => [$place->owner_phone, $place->work['staff']['phone'] ?? null, $place->application?->phone])->all(), $places->pluck('application.store_id')->all());
             foreach ($places as $place) {
                 // First: the line says who held the place at that moment
@@ -271,7 +281,9 @@ final class AgentOffice
     {
         $agent = Agent::query()->with(['user:id,name', 'region', 'district'])->findOrFail($agent->id);
 
-        return $this->row($agent, $viewer, $this->counts(new Collection([$agent]))[$agent->id] ?? null);
+        $one = new Collection([$agent]);
+
+        return $this->row($agent, $viewer, $this->counts($one)[$agent->id] ?? null, self::payThisMonth($one)[$agent->id] ?? null);
     }
 
     /**
@@ -280,7 +292,7 @@ final class AgentOffice
      *
      * @see AdminAgentShapes::AGENT
      */
-    private function row(Agent $agent, User $viewer, ?array $counts): array
+    private function row(Agent $agent, User $viewer, ?array $counts, ?string $pay): array
     {
         $state = $agent->state();
 
@@ -300,7 +312,22 @@ final class AgentOffice
             'blocked_at' => $agent->blocked_at?->toIso8601String(),
             'block_reason' => $agent->block_reason,
             'places' => $counts ?? ['all' => 0, 'in_progress' => 0, 'open' => 0, 'opened_this_month' => 0],
+            'pay_this_month' => $pay ?? '0.00',
         ];
+    }
+
+    /**
+     * What is dated in this month, as "Haqim" adds it up.
+     *
+     * @param  Collection<int, Agent>  $agents
+     * @return array<int, string> by agent
+     */
+    private static function payThisMonth(Collection $agents): array
+    {
+        $month = now(PlatformStats::TIMEZONE);
+
+        return AgentEntry::query()->whereIn('agent_id', $agents->modelKeys())->whereBetween('earned_on', [$month->copy()->startOfMonth()->toDateString(), $month->copy()->endOfMonth()->toDateString()])
+            ->groupBy('agent_id')->toBase()->selectRaw('agent_id, sum(amount) AS sum')->pluck('sum', 'agent_id')->map(fn ($sum) => Money::of((string) $sum)->toString())->all();
     }
 
     /**

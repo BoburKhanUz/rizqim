@@ -16,10 +16,11 @@ class AgentRefusal extends RuntimeException implements ShouldntReport
 {
     /**
      * @param  array<string, mixed>  $data  what `data` carries besides the reason: never a phone, a name of a person or a limit
+     * @param  string|null  $text  the reason's own sentence with what it is about
      */
-    public function __construct(public readonly AgentReason $reason, public readonly array $data = [])
+    public function __construct(public readonly AgentReason $reason, public readonly array $data = [], ?string $text = null)
     {
-        parent::__construct($reason->text());
+        parent::__construct($text ?? $reason->text());
     }
 
     public function render(Request $request): JsonResponse

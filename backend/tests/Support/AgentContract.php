@@ -46,6 +46,8 @@ final class AgentContract
         'agents.checks' => App::CHECKS,
         'agents.test_order' => App::TEST,
         'agents.open' => App::PLACE,
+        'agents.pay' => App::PAY,
+        'agents.pay_dispute' => App::DISPUTE,
         'admin.agents' => Office::AGENTS,
         'admin.agents_invited' => Office::INVITED,
         'admin.agents_invited_again' => Office::INVITED,
@@ -57,6 +59,18 @@ final class AgentContract
         'admin.agent_place_approved' => Office::APPROVED,
         'admin.agent_place_returned' => Office::RETURNED,
         'admin.application_given' => Office::APPLICATION_AGENT,
+        'admin.agent_pay' => Office::PAY,
+        'admin.agent_pay_list' => Office::PAY_LIST,
+        'admin.agent_pay_list_created' => Office::PAY_LIST,
+        'admin.agent_pay_list_approved' => Office::PAY_LIST,
+        'admin.agent_pay_list_rejected' => Office::PAY_LIST,
+        'admin.agent_pay_list_paid' => Office::PAY_LIST,
+        'admin.agent_month' => Office::AGENT_PAY,
+        'admin.agent_contract_added' => Office::CONTRACTS,
+        'admin.agent_contract_changed' => Office::CONTRACTS,
+        'admin.agent_corrected' => Office::CORRECTED,
+        'admin.agent_disputes' => Office::DISPUTES,
+        'admin.agent_dispute_answered' => Office::DISPUTE,
     ];
 
     /** The whole refusal where its `data` holds more than the reason */
@@ -66,6 +80,7 @@ final class AgentContract
         'agents.open.422.checks_missing' => App::ERROR_CHECKS,
         'agents.consent_send.429.too_many_codes' => App::ERROR_WAIT,
         'admin.agent_place_approved.409.duplicate' => Office::ERROR_DUPLICATE,
+        'admin.agent_pay_list_created.409.list_exists' => Office::ERROR_LIST,
     ];
 
     public static function dir(): string
@@ -120,7 +135,7 @@ final class AgentContract
         Assert::assertSame($fixture['status'], $response->getStatusCode(), "[{$name}] " . mb_substr((string) $response->getContent(), 0, 500));
         self::assertShape(self::envelope($name), $response->json(), $name);
         if ($fixture['status'] >= 400) {
-            Assert::assertSame([$fixture['response']['data']['reason'], $fixture['response']['message']], [$response->json('data.reason'), $response->json('message')], $name);
+            Assert::assertSame([$fixture['response']['data']['reason'], self::sentence($fixture['response']['message'])], [$response->json('data.reason'), self::sentence($response->json('message'))], $name);
         }
     }
 
@@ -128,6 +143,12 @@ final class AgentContract
     {
         $problem = self::problem(self::parse($type), $value, '$');
         Assert::assertNull($problem, trim("{$what}: {$problem}", ' :'));
+    }
+
+    /** The sentence of a refusal as AgentReason has it: list_exists says which days it is about, "1–15-fevral" */
+    public static function sentence(mixed $message): string
+    {
+        return (string) preg_replace('/^(\d+–)?\d+-[a-z]+ uchun/u', 'Bu davr uchun', (string) $message);
     }
 
     /** A shape as the parser sees it; a type it cannot read fails here. */

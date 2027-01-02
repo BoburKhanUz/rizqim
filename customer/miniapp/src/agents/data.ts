@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { QueryClient, useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { call, isGone, picture, Refusal, type PhotoKind, type Place, type Places, type Today } from './api';
+import { call, isGone, picture, Refusal, type Pay, type PhotoKind, type Place, type Places, type Today } from './api';
 import { adopt, lose, onPlace, useDrafts } from './drafts/store';
 
 // What the server tells, as the screens read it
@@ -13,9 +13,20 @@ export const queries = new QueryClient({
 
 const TODAY = ['today'];
 const PLACES = ['places'];
+const PAY = ['pay'];
 const placeKey = (uuid: string) => ['place', uuid];
 
 export const useToday = () => useQuery({ queryKey: TODAY, queryFn: ({ signal }) => call<Today>('GET', '/today', { signal }) });
+
+/** The pay of a month, null for this one. */
+export const usePay = (month: string | null = null) =>
+  useQuery({ queryKey: [...PAY, month], queryFn: ({ signal }) => call<Pay>('GET', '/pay', { query: { month }, signal }) });
+
+/** The months to choose from, as last heard: a month that does not load is left for another. */
+export const payMonths = (): Pick<Pay, 'months' | 'today'> | undefined =>
+  queries.getQueriesData<Pay>({ queryKey: PAY }).find(([, pay]) => pay)?.[1];
+
+export const askPay = () => queries.invalidateQueries({ queryKey: PAY });
 
 export const usePlaces = (step: string | null, q: string) =>
   useInfiniteQuery({

@@ -88,7 +88,7 @@ class AdminAgentController extends AdminController
     /**
      * Block an agent
      *
-     * They are signed out everywhere at once; their places stay theirs until moved. Step-up required.
+     * They are signed out everywhere at once; their places stay theirs until moved, their contract ends with this day. Step-up required.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . AdminAgentShapes::AGENT . '}')]
     public function block(Request $request, string $id): JsonResponse
@@ -117,7 +117,7 @@ class AdminAgentController extends AdminController
     /**
      * Move an agent's places to another agent
      *
-     * `place_uuids`, or `all`: every place that is not open or given up. Step-up required; an Idempotency-Key is honoured.
+     * `place_uuids`, or `all`: every place that is not given up. Of an open one the orders from now on are the other agent's. Step-up required; an Idempotency-Key is honoured.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . AdminAgentShapes::MOVED . '}')]
     #[ApiDocResponse(409, 'target_not_active; own_place: one of them is the restaurant of the agent who would get it', type: AdminAgentShapes::ERROR)]

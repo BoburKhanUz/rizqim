@@ -10,6 +10,7 @@ use App\Domain\Agents\Http\AgentShapes;
 use App\Domain\Agents\Models\AgentPlace;
 use App\Domain\Agents\Models\AgentPlaceEvent;
 use App\Domain\Agents\Opening\OpeningChecks;
+use App\Domain\Agents\Pay\AgentPayPage;
 use App\Enums\StoreFormat;
 use App\Models\District;
 use App\Models\StoreApplication;
@@ -86,6 +87,7 @@ final class PlacePresenter
             'from_site' => $place->fromSite(),
             'due_on' => self::dueOn($place),
             'events' => $place->events->map(fn (AgentPlaceEvent $event) => ['kind' => $event->kind->value, 'label' => $event->kind->label(), 'at' => $event->created_at->toIso8601String()])->values()->all(),
+            'pay' => $step === AgentPlaceStep::OPEN ? AgentPayPage::ofPlace($place) : null,
             'created_at' => self::iso($place->created_at),
         ];
     }

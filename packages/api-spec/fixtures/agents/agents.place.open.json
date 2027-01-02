@@ -112,6 +112,20 @@
                     "at": "2027-02-03T09:35:00+00:00"
                 }
             ],
+            "pay": {
+                "uuid": "0198c0de-0000-4000-8000-000000000007",
+                "name": "Namuna qahvaxonasi",
+                "kind": "coffee_shop",
+                "orders": 0,
+                "sum": "0.00",
+                "opening": {
+                    "state": "counting",
+                    "counted": 0,
+                    "need": 44,
+                    "left_days": 99,
+                    "sum": null
+                }
+            },
             "created_at": "2027-02-02T10:00:00+00:00"
         }
     },

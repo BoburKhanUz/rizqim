@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\DB;
 final class PlaceDuplicates
 {
     /** One doorstep: what two phones' positions of the same place differ by */
-    private const SAME_POINT_M = 50;
+    public const SAME_POINT_M = 50;
 
     /** Within this the same name is worth a look; "Osh markazi" across the town is not */
     private const SAME_NAME_M = 1000;

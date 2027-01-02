@@ -9,7 +9,7 @@ import { drop, useDrafts } from '../drafts/store';
 import { Icon, type IconName } from '../icons';
 import { useMe } from '../session';
 import { Failed, Late, ListRow, MainButton, Part, Picture, Screen, Sheet, SmallButton, Sun, Tag, TextButton, TextField, Wrong } from '../ui';
-import { dayText, GONE, pictureOf, STEP_TONE, untilText } from '../words';
+import { dayText, GONE, monthText, number, openingText, pictureOf, STEP_TONE, sum, today, untilText } from '../words';
 
 const TILE = 'flex min-h-18 flex-1 flex-col items-center justify-center gap-1.5 rounded-button bg-soft px-2 py-2 text-center text-note leading-[1.29] font-bold';
 
@@ -22,6 +22,33 @@ const since = (place: Place): string => {
   const opened = place.events.find(({ kind }) => kind === 'opened');
   return opened ? `${dayText(opened.at)}da ochilgan` : `${dayText(place.created_at)}da qo'shilgan`;
 };
+
+/** What the place has brought its agent this month, and how far the pay for opening it is. */
+function Earned({ pay }: { pay: NonNullable<Place['pay']> }) {
+  const now = today();
+  const [opening, more] = openingText(pay.opening);
+  const any = pay.orders !== 0 || Number(pay.sum) !== 0;
+  return (
+    <section className="rounded-button bg-soft p-3.5">
+      {any && (
+        <>
+          <p className="text-note text-fg-muted">{monthText(now.slice(0, 7), now)}, {Number(now.slice(8))} kun</p>
+          <dl className="mt-1 mb-3 flex flex-wrap gap-x-3 gap-y-1 border-b border-line pb-3">
+            {[[`${number(pay.orders)} ta`, 'buyurtma'], [sum(pay.sum), 'sizning haqingiz']].map(([value, name]) => (
+              <div key={name} className="flex min-w-[min-content] flex-1 flex-col-reverse justify-end">
+                <dt className="text-note text-fg-muted">{name}</dt>
+                <dd className="text-step font-extrabold tracking-[-0.3px]">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
+      <p className="text-note text-fg-muted">Ochilgan joy haqi</p>
+      <p className="text-item font-bold">{opening}</p>
+      {more && <p className="mt-0.5 text-note text-fg-muted">{more}</p>}
+    </section>
+  );
+}
 
 /** What the page says above all else, by the step. */
 function Said({ place, minDishes, opened }: { place: Place; minDishes: number | null; opened: boolean }) {
@@ -105,6 +132,7 @@ export function PlacePage() {
       {wrong && !leaving && <Wrong>{wrong}</Wrong>}
       <Late uuid={uuid} />
       <Said place={place} minDishes={texts.min_dishes} opened={state?.opened === true} />
+      {place.step === 'open' && place.pay && <Earned pay={place.pay} />}
       <Part title="Tarix" />
       <div className="-mt-1.5">
         {[...place.events].reverse().map(({ kind, label, at }, index) => (

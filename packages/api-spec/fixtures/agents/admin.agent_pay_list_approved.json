@@ -1,0 +1,455 @@
+{
+    "name": "admin.agent_pay_list_approved",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/admin/agent-pay/lists/88/approve",
+        "query": null,
+        "headers": {
+            "Idempotency-Key": "0198c0de-0000-7000-8000-00000000b001"
+        },
+        "body": null
+    },
+    "status": 200,
+    "response": {
+        "success": true,
+        "message": "Ro'yxat tasdiqlandi.",
+        "data": {
+            "id": 88,
+            "period_from": "2027-02-01",
+            "period_to": "2027-02-15",
+            "pays_on": "2027-02-27",
+            "state": "approved",
+            "state_label": "Tasdiqlangan",
+            "totals": {
+                "agents": 3,
+                "openings": 2,
+                "opening_sum": "15554.00",
+                "share_sum": "41727.00",
+                "floor_sum": "54321.00",
+                "correction_sum": "-2033.00",
+                "gross": "109569.00",
+                "tax": "7402.00",
+                "net": "102167.00",
+                "social": "8458.00",
+                "cost": "118027.00"
+            },
+            "paid": {
+                "payouts": 0,
+                "of": 4,
+                "net": "0.00"
+            },
+            "created_by": {
+                "id": 501,
+                "name": "Moliya Namunayeva"
+            },
+            "created_at": "2027-02-16T05:10:00+00:00",
+            "decided_by": {
+                "id": 502,
+                "name": "Rahbar Namunayev"
+            },
+            "decided_at": "2027-02-16T10:45:00+00:00",
+            "reject_reason": null,
+            "approve_why_not": {
+                "reason": "list_decided",
+                "text": "Bu ro'yxat bo'yicha qaror qilingan."
+            },
+            "payouts": [
+                {
+                    "id": 901,
+                    "agent": {
+                        "id": 9,
+                        "name": "Jasur Namunayev"
+                    },
+                    "contract": {
+                        "id": 301,
+                        "kind": "gpx",
+                        "number": "NAMUNA-9",
+                        "starts_on": "2027-01-11",
+                        "typed_at": "2027-01-14T06:20:00+00:00",
+                        "typed_by": {
+                            "id": 503,
+                            "name": "Ofis Namunayeva"
+                        },
+                        "typed_late": true
+                    },
+                    "openings": 0,
+                    "opening_sum": "0.00",
+                    "share_sum": "4321.00",
+                    "floor_sum": "54321.00",
+                    "correction_sum": "-3333.00",
+                    "gross": "55309.00",
+                    "tax_percent": "7.77",
+                    "tax": "4298.00",
+                    "net": "51011.00",
+                    "social_percent": "8.88",
+                    "social": "4911.00",
+                    "paid": null,
+                    "entries": [
+                        {
+                            "id": 7001,
+                            "kind": "floor",
+                            "kind_label": "Kafolat farqi",
+                            "amount": "54321.00",
+                            "earned_on": "2027-01-31",
+                            "month": "2027-01",
+                            "place": null,
+                            "reason": null,
+                            "by": null,
+                            "marks": null,
+                            "counted_now": null,
+                            "floor": {
+                                "opened": 8,
+                                "without_orders": 7
+                            },
+                            "list_id": 88,
+                            "created_at": "2027-01-31T22:10:00+00:00"
+                        },
+                        {
+                            "id": 7002,
+                            "kind": "correction",
+                            "kind_label": "Tuzatish",
+                            "amount": "-3333.00",
+                            "earned_on": "2027-02-02",
+                            "month": "2027-02",
+                            "place": {
+                                "uuid": "0198c0de-0000-4000-8000-000000000041",
+                                "name": "Namuna qahvaxonasi"
+                            },
+                            "reason": "Ikkita buyurtma bekor bo'lgan, haqi qaytarib olindi.",
+                            "by": {
+                                "id": 503,
+                                "name": "Ofis Namunayeva"
+                            },
+                            "marks": null,
+                            "counted_now": null,
+                            "floor": null,
+                            "list_id": 88,
+                            "created_at": "2027-02-02T22:10:00+00:00"
+                        }
+                    ],
+                    "shares": [
+                        {
+                            "place": {
+                                "uuid": "0198c0de-0000-4000-8000-000000000041",
+                                "name": "Namuna qahvaxonasi"
+                            },
+                            "orders": 14,
+                            "customers": 11,
+                            "amount": "4321.00",
+                            "debt": "61700.00",
+                            "debt_over_limit": false
+                        }
+                    ],
+                    "moved_in": [
+                        {
+                            "place": {
+                                "uuid": "0198c0de-0000-4000-8000-000000000041",
+                                "name": "Namuna qahvaxonasi"
+                            },
+                            "from": {
+                                "id": 12,
+                                "name": "Nodir Namunayev"
+                            },
+                            "at": "2027-02-03T09:15:00+00:00",
+                            "by": {
+                                "id": 503,
+                                "name": "Ofis Namunayeva"
+                            }
+                        }
+                    ]
+                },
+                {
+                    "id": 900,
+                    "agent": {
+                        "id": 7,
+                        "name": "Sardor Namunayev"
+                    },
+                    "contract": {
+                        "id": 302,
+                        "kind": "gpx",
+                        "number": "NAMUNA-7",
+                        "starts_on": "2027-01-11",
+                        "typed_at": "2027-01-14T06:20:00+00:00",
+                        "typed_by": {
+                            "id": 503,
+                            "name": "Ofis Namunayeva"
+                        },
+                        "typed_late": true
+                    },
+                    "openings": 1,
+                    "opening_sum": "7777.00",
+                    "share_sum": "26542.00",
+                    "floor_sum": "0.00",
+                    "correction_sum": "1300.00",
+                    "gross": "35619.00",
+                    "tax_percent": "7.77",
+                    "tax": "2768.00",
+                    "net": "32851.00",
+                    "social_percent": "8.88",
+                    "social": "3163.00",
+                    "paid": null,
+                    "entries": [
+                        {
+                            "id": 7003,
+                            "kind": "opening",
+                            "kind_label": "Ochilgan joy",
+                            "amount": "7777.00",
+                            "earned_on": "2027-02-09",
+                            "month": "2027-02",
+                            "place": {
+                                "uuid": "0198c0de-0000-4000-8000-000000000031",
+                                "name": "Namuna oshxonasi"
+                            },
+                            "reason": null,
+                            "by": null,
+                            "marks": {
+                                "counted": 44,
+                                "joined": 2,
+                                "left_out": 1,
+                                "near": 0,
+                                "elsewhere": 0,
+                                "new_accounts": 3,
+                                "cash_pickup": 1,
+                                "first_at": "2027-01-26T07:40:00+00:00",
+                                "last_at": "2027-02-09T13:05:00+00:00",
+                                "debt_over_limit": false
+                            },
+                            "counted_now": 44,
+                            "floor": null,
+                            "list_id": 88,
+                            "created_at": "2027-02-09T22:10:00+00:00"
+                        },
+                        {
+                            "id": 7004,
+                            "kind": "correction",
+                            "kind_label": "Tuzatish",
+                            "amount": "2500.00",
+                            "earned_on": "2027-02-11",
+                            "month": "2027-02",
+                            "place": null,
+                            "reason": "Yanvarda bitta buyurtma hisobga olinmagan edi.",
+                            "by": {
+                                "id": 503,
+                                "name": "Ofis Namunayeva"
+                            },
+                            "marks": null,
+                            "counted_now": null,
+                            "floor": null,
+                            "list_id": 88,
+                            "created_at": "2027-02-11T22:10:00+00:00"
+                        },
+                        {
+                            "id": 7005,
+                            "kind": "correction",
+                            "kind_label": "Tuzatish",
+                            "amount": "-1200.00",
+                            "earned_on": "2027-02-13",
+                            "month": "2027-02",
+                            "place": {
+                                "uuid": "0198c0de-0000-4000-8000-000000000034",
+                                "name": "Namuna somsaxonasi"
+                            },
+                            "reason": "Ikki marta yozilgan haq qaytarib olindi.",
+                            "by": {
+                                "id": 503,
+                                "name": "Ofis Namunayeva"
+                            },
+                            "marks": null,
+                            "counted_now": null,
+                            "floor": null,
+                            "list_id": 88,
+                            "created_at": "2027-02-13T22:10:00+00:00"
+                        }
+                    ],
+                    "shares": [
+                        {
+                            "place": {
+                                "uuid": "0198c0de-0000-4000-8000-000000000032",
+                                "name": "Namuna choyxonasi"
+                            },
+                            "orders": 40,
+                            "customers": 37,
+                            "amount": "15432.00",
+                            "debt": "61700.00",
+                            "debt_over_limit": false
+                        },
+                        {
+                            "place": {
+                                "uuid": "0198c0de-0000-4000-8000-000000000031",
+                                "name": "Namuna oshxonasi"
+                            },
+                            "orders": 29,
+                            "customers": 26,
+                            "amount": "8888.00",
+                            "debt": "0.00",
+                            "debt_over_limit": false
+                        },
+                        {
+                            "place": {
+                                "uuid": "0198c0de-0000-4000-8000-000000000033",
+                                "name": "Namuna kafesi"
+                            },
+                            "orders": 6,
+                            "customers": 3,
+                            "amount": "1111.00",
+                            "debt": "0.00",
+                            "debt_over_limit": false
+                        },
+                        {
+                            "place": {
+                                "uuid": "0198c0de-0000-4000-8000-000000000034",
+                                "name": "Namuna somsaxonasi"
+                            },
+                            "orders": 11,
+                            "customers": 8,
+                            "amount": "1111.00",
+                            "debt": "0.00",
+                            "debt_over_limit": false
+                        }
+                    ],
+                    "moved_in": [
+                        {
+                            "place": {
+                                "uuid": "0198c0de-0000-4000-8000-000000000032",
+                                "name": "Namuna choyxonasi"
+                            },
+                            "from": {
+                                "id": 12,
+                                "name": "Nodir Namunayev"
+                            },
+                            "at": "2027-02-03T09:15:00+00:00",
+                            "by": {
+                                "id": 503,
+                                "name": "Ofis Namunayeva"
+                            }
+                        }
+                    ]
+                },
+                {
+                    "id": 903,
+                    "agent": {
+                        "id": 10,
+                        "name": "Dilshod Namunayev"
+                    },
+                    "contract": {
+                        "id": 304,
+                        "kind": "yatt",
+                        "number": "NAMUNA-10/2",
+                        "starts_on": "2027-01-11",
+                        "typed_at": "2027-01-10T06:20:00+00:00",
+                        "typed_by": {
+                            "id": 503,
+                            "name": "Ofis Namunayeva"
+                        },
+                        "typed_late": false
+                    },
+                    "openings": 1,
+                    "opening_sum": "7777.00",
+                    "share_sum": "6543.00",
+                    "floor_sum": "0.00",
+                    "correction_sum": "0.00",
+                    "gross": "14320.00",
+                    "tax_percent": null,
+                    "tax": "0.00",
+                    "net": "14320.00",
+                    "social_percent": null,
+                    "social": "0.00",
+                    "paid": null,
+                    "entries": [
+                        {
+                            "id": 7006,
+                            "kind": "opening",
+                            "kind_label": "Ochilgan joy",
+                            "amount": "7777.00",
+                            "earned_on": "2027-02-10",
+                            "month": "2027-02",
+                            "place": {
+                                "uuid": "0198c0de-0000-4000-8000-000000000042",
+                                "name": "Namuna lavashxonasi"
+                            },
+                            "reason": null,
+                            "by": null,
+                            "marks": {
+                                "counted": 44,
+                                "joined": 21,
+                                "left_out": 1,
+                                "near": 0,
+                                "elsewhere": 16,
+                                "new_accounts": 39,
+                                "cash_pickup": 42,
+                                "first_at": "2027-02-10T08:00:00+00:00",
+                                "last_at": "2027-02-10T11:20:00+00:00",
+                                "debt_over_limit": true
+                            },
+                            "counted_now": 44,
+                            "floor": null,
+                            "list_id": 88,
+                            "created_at": "2027-02-10T22:10:00+00:00"
+                        }
+                    ],
+                    "shares": [
+                        {
+                            "place": {
+                                "uuid": "0198c0de-0000-4000-8000-000000000042",
+                                "name": "Namuna lavashxonasi"
+                            },
+                            "orders": 26,
+                            "customers": 23,
+                            "amount": "6543.00",
+                            "debt": "61700.00",
+                            "debt_over_limit": false
+                        }
+                    ],
+                    "moved_in": []
+                },
+                {
+                    "id": 902,
+                    "agent": {
+                        "id": 10,
+                        "name": "Dilshod Namunayev"
+                    },
+                    "contract": {
+                        "id": 303,
+                        "kind": "gpx",
+                        "number": "NAMUNA-10",
+                        "starts_on": "2027-01-11",
+                        "typed_at": "2027-01-10T06:20:00+00:00",
+                        "typed_by": {
+                            "id": 503,
+                            "name": "Ofis Namunayeva"
+                        },
+                        "typed_late": false
+                    },
+                    "openings": 0,
+                    "opening_sum": "0.00",
+                    "share_sum": "4321.00",
+                    "floor_sum": "0.00",
+                    "correction_sum": "0.00",
+                    "gross": "4321.00",
+                    "tax_percent": "7.77",
+                    "tax": "336.00",
+                    "net": "3985.00",
+                    "social_percent": "8.88",
+                    "social": "384.00",
+                    "paid": null,
+                    "entries": [],
+                    "shares": [
+                        {
+                            "place": {
+                                "uuid": "0198c0de-0000-4000-8000-000000000042",
+                                "name": "Namuna lavashxonasi"
+                            },
+                            "orders": 15,
+                            "customers": 12,
+                            "amount": "4321.00",
+                            "debt": "61700.00",
+                            "debt_over_limit": false
+                        }
+                    ],
+                    "moved_in": []
+                }
+            ]
+        }
+    },
+    "note": null
+}

@@ -1,0 +1,27 @@
+{
+    "name": "admin.agent_corrected.403.only_superadmin",
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/admin/agents/11/pay/corrections",
+        "query": null,
+        "headers": {
+            "Idempotency-Key": "0198c0de-0000-7000-8000-00000000b001"
+        },
+        "body": {
+            "amount": "2500",
+            "place_uuid": null,
+            "dispute_uuid": null,
+            "reason": "Namuna sabab"
+        }
+    },
+    "status": 403,
+    "response": {
+        "success": false,
+        "message": "Hozir superadmin faqat siz: ro'yxatni siz tasdiqlaysiz, shuning uchun tuzatishni boshqa xodim yozishi kerak.",
+        "code": "only_superadmin",
+        "data": {
+            "reason": "only_superadmin"
+        }
+    },
+    "note": null
+}

@@ -314,6 +314,12 @@ final class RevisionMap
         'agents' => [[self::NONE, "who RIZQIM's field agents are: no screen of a store or a customer"]],
         'agent_places' => [[self::NONE, 'the places an agent works on, until and after the store opens: no screen of a store or a customer']],
         'agent_place_events' => [[self::NONE, 'the history of an agent\'s place: no screen of a store or a customer']],
+        'agent_contracts' => [[self::NONE, "the days a field agent is paid for: their Mini App and the control centre read live"]],
+        'agent_pay_terms' => [[self::NONE, 'what the field agents\' pay is worked out by: the control centre\'s']],
+        'agent_payout_lists' => [[self::NONE, "what the field agents are paid: the control centre's"]],
+        'agent_payouts' => [[self::NONE, "what a field agent is paid: their Mini App and the control centre read live"]],
+        'agent_disputes' => [[self::NONE, "what a field agent says is wrong with their pay: their Mini App and the control centre read live"]],
+        'agent_entries' => [[self::NONE, "what a field agent earned: their Mini App and the control centre read live"]],
 
         // Not shown on any polled or live screen of a store, branch or customer
         'admin_login_challenges' => [[self::NONE, 'RIZQIM team sign-in challenges']],

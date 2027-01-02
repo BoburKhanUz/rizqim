@@ -496,7 +496,8 @@ o'zgarsa, markaz qayta tekshirishni so'raydi.
 
 **Agentlar** bo'limi — yangi joylarni ulaydigan RIZQIM agentlari va ular olib kelgan joylar. Bo'lim faqat funksiya serverda
 yoqilganda ko'rinadi. Ko'rish uchun «Agentlarni ko'rish», o'zgartirish uchun «Agentlar va ular olib kelgan joylarni boshqarish»
-ruxsati kerak (standartda Superadmin va Sotuv). Yoqish: texnik jamoa ([OPERATIONS.md](../OPERATIONS.md), 59).
+ruxsati kerak (standartda ko'rish: Superadmin, Sotuv, Operator va faqat ko'ruvchi; o'zgartirish: Superadmin va Sotuv). Faqat to'lov bilan
+ishlaydigan xodim (Moliya) bo'limda **To'lov** yorlig'ini ko'radi. Yoqish: texnik jamoa ([OPERATIONS.md](../OPERATIONS.md), 59).
 
 Agent o'z telefonida, Telegramdagi alohida ilovada ishlaydi: joyni yozadi, restoran egasidan kod bilan rozilik oladi va
 tekshirishga yuboradi. **Restoran siz tasdiqlamaguningizcha yaratilmaydi**, tasdiqlaganingizdan keyin ham agent ochmaguncha
@@ -547,12 +548,84 @@ qayta oching va qaytadan qarang.
 Agentni bosing → **Bloklash** (sabab va kod). U ilovadan darhol chiqariladi. Qaytarish: **Blokdan chiqarish** — yangi havola
 boradi, agent shu havola bilan qayta kiradi. Telefoni yo'qolsa ham shunday qiling.
 
+Bloklangan kuni agentning shartnomasi tugaydi. Blokdan chiqargach haq yozilishi uchun yangi shartnoma kiriting.
+
 ### Joylarni ko'chirish
 
-- Agentning hamma ochilmagan joylari: agent kartasida **Joylarini ko'chirish → Qaysi agentga → O'tkazish**.
+- Agentning hamma joylari, ochilganlari ham: agent kartasida **Joylarini ko'chirish → Qaysi agentga → O'tkazish**.
 - Bloklangan agentning bitta joyi: **Yangi joylar → Agentsiz qolgan** → joy → **Boshqa agentga berish**.
 
-Faqat ilovaga kirgan, bloklanmagan agentga berish mumkin. Ochilgan restoranlar ko'chirilmaydi.
+Faqat ilovaga kirgan, bloklanmagan agentga berish mumkin. Ochilgan joy ko'chirilsa, shu paytdan keyin yetkazilgan buyurtmalardan foiz
+yangi agentga yoziladi; ochilgan joy haqi uni ochgan agentda qoladi.
+
+### Agentlar haqi qanday yoziladi
+
+Haqni tizim o'zi hisoblaydi: ochilgan joy uchun bir martalik summa, buyurtmalar komissiyasidan foiz va shartlar bajarilgan oyda kafolat
+farqi ([batafsil](../AGENTS.md)). **Shartnomasi yo'q kunlar uchun hech narsa yozilmaydi.** Miqdorlar **Tizim sozlamalari → Agentlar** da
+kiritiladi (Superadmin). Joy haqi, foiz va kafolatning qiymati bunday haq hali hech kimga yozilmagan bo'lsa boshidan beri, yozilgan bo'lsa
+keyingi oyning birinchi kunidan hisoblanadi; kutayotgan maydon ostida «…dan» deb yoziladi.
+
+Agentning bir oyi: **Agentlar → Umumiy** → agent → **Haqi**. U yerda agent ilovada ko'rgan summalar turadi.
+
+### Shartnoma kiritish
+
+1. **Agentlar → Umumiy** → agent → **Shartnoma** → **Yangi shartnoma**.
+2. **Turi** (fuqarolik-huquqiy yoki YaTT), **Raqami**, **Boshlanadi** va bo'lsa **Tugaydi** ni qog'ozdagidek yozing, **Saqlash** ni bosing
+   (kod so'raydi). Muddatsiz bo'lsa **Tugaydi** ni bo'sh qoldiring.
+3. Boshlanish kuni o'tgan bo'lsa ham haqiqiy sanani yozing: shu kundan beri yozilmagan haq tunda yoki ro'yxat tuzilganda qo'shiladi.
+
+Xato kiritilgan bo'lsa **O'zgartirish**. Shartnoma bo'yicha to'lov bo'lgan bo'lsa, turi va raqami o'zgarmaydi; haq yozilgan kunlar
+va ro'yxatga kirgan kafolat farqining kunlari shartnomadan tashqarida qolmaydi. Hali haq yozilmagan shartnomani **Shartnomani bekor qilish** mumkin. Ikki shartnomaning kunlari
+ustma-ust tushmaydi.
+
+### To'lov yorlig'i
+
+**Agentlar → To'lov.** Yuqorida keyingi to'lov davri, to'lov kuni, jami summalar va agentlar jadvali turadi. Sariq ogohlantirishlarni avval
+hal qiling:
+
+- to'lov kunlari yoki soliq foizlari kiritilmagan;
+- shartnomasi yo'q yoki yaqinda tugaydigan agentlar (yangi shartnomasi kiritilgan bo'lsa, qaysi kundan boshlanishi yoziladi);
+- **Eski shartnoma bo'yicha qarzi:** agentga ortiqcha yozilgan haq o'zi ayirilmaydi. Ustiga bosing va tuzatish yozing;
+- **Haqi noldan kam:** agent shu to'lovga kirmaydi, qarzi keyingi haqidan o'zi ayiriladi;
+- **Haqi to'langan joylarda buyurtmalar keyin qaytarilgan:** nechta mijozdan nechtasi qolgani yoziladi. Haqni ushlab qolish kerak bo'lsa,
+  ustiga bosing va tuzatish yozing.
+
+1. Davr tugagach **Ro'yxat tuzish** ni bosing (kod so'raydi). Oldingi davrlardan qolgan summalar ham kiradi. Jami summasi noldan katta
+   bo'lmagan agent ro'yxatga tushmaydi, uning yozuvlari keyingisiga o'tadi.
+2. **Ro'yxatni tekshiring:** har bir agent qatorini bosing. Ochilgan joy ostida ko'rib chiqishga arziydigan belgilar yoziladi: nechta
+   mijoz sanalgan, takrorlari, boshqa agent joyida ham sanalgan mijozlar, joy ochilgandan keyin hisob ochganlar, naqd to'lab o'zi olib
+   ketganlar, bir uyda yoki yonma-yon yashaydigan mijozlar, RIZQIM yoki restoran odamlarining sanalmagan buyurtmalari, restoranning
+   qarzi. Buyurtmalar ostida nechta turli mijoz borligi va restoranning RIZQIMga qarzi, kafolat farqida buyurtmasiz joylar soni
+   ko'rinadi. Sanalgan mijozlarning buyurtmasi keyin qaytarilgan bo'lsa, nechtasi qolgani ajratib yoziladi. Shu davrda boshqa agentdan o'tgan joylar (kim ko'chirgani bilan) va boshlangan kunidan keyin kiritilgan shartnoma ham
+   yoziladi. Aytadigan narsa bo'lmasa, yozilmaydi. Belgi ayblov emas: shubha bo'lsa so'rab bilib oling.
+3. **Tasdiqlash** (superadmin). Ro'yxatni tuzgan odam, unga tuzatish yozgan odam va o'z haqi ro'yxatda bo'lgan odam tasdiqlay olmaydi:
+   tugma o'rnida sababi yoziladi. Xato bo'lsa **Rad etish** va sababni yozing, keyin to'g'rilab yangi ro'yxat tuzing.
+4. **To'lash:** pulni bankda o'zingiz o'tkazing. So'ng ro'yxatda agent qatorini oching, **To'landi** ni bosing, **Qanday o'tkazildi**
+   (kartaga yoki bank hisobiga) va **O'tkazma raqami** ni yozing. Karta raqamini yozmang. Belgini keyin o'zgartirib bo'lmaydi. Agentga
+   xabar boradi (summasiz).
+5. **Excel yuklab olish** ro'yxat sahifasida («Eksport» ruxsati bilan): akt uchun barcha raqamlar shunda.
+
+### Tuzatish
+
+Hisob xato bo'lsa yoki shubhali haqni ushlab qolish kerak bo'lsa: **To'lov** yorlig'ida yoki ro'yxatda agent qatorini oching va
+**Tuzatish** ni bosing. Bu tugma agentning **Haqi** oynasida va e'tirozda ham bor.
+«Haqiga qo'shiladi» yoki «Haqidan ayiriladi», summa, kerak bo'lsa joy va sababni yozing (kod so'raydi). Sababni agent o'qiydi. Tuzatish
+yozilgan kun kiradigan davrning ro'yxatiga tushadi. U o'chirilmaydi: faqat teskari tuzatish bilan qaytariladi.
+
+Bu tugma uchun «Pul yechishni tasdiqlash» ruxsati kerak (standartda Superadmin va Moliya); **Haqi** oynasi va e'tirozda «Agentlarni
+ko'rish» ham. Tizimda bitta superadmin bo'lsa, u tuzatish yoza olmaydi (yozsa, ro'yxatni tasdiqlaydigan odam qolmaydi): tuzatishni
+boshqa xodim, masalan Moliya yozadi.
+
+### E'tirozlar
+
+Agent ilovadan haqidagi xatoni yozadi. Ro'yxat **To'lov** yorlig'ining pastida (to'lovni ko'rmaydigan xodimda yorliqning o'zi
+**E'tirozlar** deb ataladi), ochiqlari va muddati o'tganlari ko'rinib turadi.
+
+1. E'tirozni bosing va yozilganini o'qing. Agentning **Haqi** oynasi bilan solishtiring.
+2. Summa noto'g'ri bo'lsa **Tuzatish** yozing (ruxsatingiz bo'lsa; bo'lmasa shu ruxsati bor xodimdan so'rang).
+3. Javobni yozib yuboring. Javob bir marta yoziladi, agentga xabar boradi.
+
+E'tiroz to'lovni to'xtatmaydi.
 
 ### Saytdan kelgan arizani agentga berish
 
@@ -1280,6 +1353,11 @@ Kod bir marta ishlaydi: hozirgina ishlatilgan kodni qayta kiritsangiz, "keyingi 
 | Agentlar | bloklash, blokdan chiqarish | ha | ha | |
 | Agentlar | yangi joyni tasdiqlash | ha | yo'q | STIR va yuridik nomi |
 | Agentlar | qaytarish / arizani agentga berish | yo'q | qaytarishda | |
+| Agentlar | shartnoma kiritish, o'zgartirish | ha | yo'q | |
+| Agentlar | to'lov ro'yxati: tuzish, to'landi; tuzatish | ha | yo'q | «Pul yechishni tasdiqlash» |
+| Agentlar | to'lov ro'yxatini tasdiqlash | ha | yo'q | faqat superadmin, tuzgan odam emas |
+| Agentlar | to'lov ro'yxatini rad etish | ha | ha | |
+| Agentlar | e'tirozga javob | yo'q | yo'q | |
 | Restoranlar | to'xtatish, faollashtirish, kredit limiti, ko'rsatish, Telegram havola, restoran egasiga yozish | ha | ha | |
 | Restoranlar | restoran yaratish, arizani rad etish, "Faol" bosqichi, ommaviy e'lon | ha | ha | |
 | Restoranlar | izoh, vazifa, bosqichni ko'chirish, ro'yxat, ariza qo'shish | yo'q | yo'q | |

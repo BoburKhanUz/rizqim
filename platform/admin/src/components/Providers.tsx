@@ -16,6 +16,8 @@ export function Providers({ language, children }: { language: Language; children
         defaultOptions: {
           // A failed request is shown with a "Try again" button rather than retried behind the person's back
           queries: { retry: false, refetchOnWindowFocus: true, staleTime: 15_000 },
+          // Without internet a press fails and says so: by default it would wait unseen and be done by itself later
+          mutations: { networkMode: 'always' },
         },
       }),
   );

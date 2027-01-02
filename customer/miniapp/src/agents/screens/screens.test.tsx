@@ -91,7 +91,7 @@ describe('Bugun', () => {
     openApp('/');
     expect(await screen.findByText("Saytdan ariza, bugun bog'laning")).toBeInTheDocument();
     expect(screen.queryByText(/so'm/)).not.toBeInTheDocument();
-    expect(screen.getAllByRole('navigation')[0]).toHaveTextContent('BugunJoylarimYordam');
+    expect(screen.getAllByRole('navigation')[0]).toHaveTextContent('BugunJoylarimHaqimYordam');
   });
 });
 

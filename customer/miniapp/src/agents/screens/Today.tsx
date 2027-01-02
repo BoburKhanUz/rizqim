@@ -1,16 +1,18 @@
+import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { cx, Skeleton } from '@rizqim/ui';
 import { mapRouteUrl } from '../../lib/openMap';
 import { platform } from '../../platform';
 import plate from '../../pictures/plate.webp';
 import { call, sayRefusal, type Place, type Row } from '../api';
-import { useToday } from '../data';
-import { useDrafts } from '../drafts/store';
+import { usePay, useToday } from '../data';
+import { notes, useDrafts } from '../drafts/store';
 import { Icon } from '../icons';
 import { useSpot, type Spot } from '../position';
-import { Failed, ListRow, MainButton, Part, Picture, Rows, Screen, SmallButton, Sun } from '../ui';
+import { Bar, Failed, ListRow, MainButton, NIGHT, Part, Picture, Rows, Screen, SmallButton, Sun } from '../ui';
 import { wayTo } from '../ways';
-import { dayAndWeekday, GONE, noteOf, pictureOf, wayText } from '../words';
+import { dayAndWeekday, GONE, monthText, noteOf, payIsSet, pictureOf, sum, today, wayText } from '../words';
 
 interface Item {
   uuid: string;
@@ -21,8 +23,6 @@ interface Item {
   to: string;
   place: Row | null;
 }
-
-const today = () => new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10);
 
 function First({ item, spot }: { item: Item; spot: Spot | null }) {
   const { place } = item;
@@ -57,6 +57,37 @@ function First({ item, spot }: { item: Item; spot: Spot | null }) {
         )}
       </div>
     </section>
+  );
+}
+
+/** This month's pay in short. Not there until the office has set any of it. */
+function Haq() {
+  const { data, error } = usePay();
+  const shown = data ? data.contract !== null && data.contract.state !== 'cancelled' && payIsSet(data) : null;
+  useEffect(() => {
+    if (shown !== null) notes.write('haq', shown);
+  }, [shown]);
+  // Its room is kept for an agent who had it the last time: the list under it does not jump
+  if (!data) return !error && notes.read('haq', false) ? <Skeleton className="h-35 w-full rounded-photo" /> : null;
+  if (!shown) return null;
+  const places = data.floor?.needs.find(({ key }) => key === 'places');
+  return (
+    <Link to="/haqim" className={cx(NIGHT, 'block px-4.5 py-4')}>
+      <span className="flex items-center gap-3 text-note text-night-muted">
+        <span className="flex-1">{monthText(data.month, data.month)} oyidagi haqingiz</span>
+        <Icon name="right" size={20} />
+      </span>
+      <b className="mt-0.5 block text-[clamp(24px,7.7vw,30px)] leading-9 font-extrabold tracking-[-0.5px]">{sum(data.total)}</b>
+      {places && (
+        <span className="mt-3.5 block">
+          <Bar label="Shu oyda ochilgan joy" have={places.have} need={places.need} look="bg-action" track="bg-on-night/15" />
+          <span className="mt-2 flex gap-3 text-note text-night-muted">
+            <span className="flex-1">Shu oyda ochilgan joy</span>
+            <b className="font-extrabold text-on-night">{places.have} / {places.need}</b>
+          </span>
+        </span>
+      )}
+    </Link>
   );
 }
 
@@ -99,6 +130,7 @@ export function Today() {
       {Object.entries(news).filter(([, { what }]) => what === 'gone').map(([uuid, { name }]) => (
         <Sun key={uuid} title={`${name} endi sizda emas`}>{GONE} Yozganlaringiz telefondan o'chirildi.</Sun>
       ))}
+      <Haq />
       {first ? (
         <>
           <Part title="Borish kerak" side={`${items.length} ta joy`} />

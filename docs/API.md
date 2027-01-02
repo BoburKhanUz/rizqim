@@ -7960,7 +7960,7 @@ Balans: musbat — kuryer restoranga qarz, manfiy — restoran kuryerga qarz.
   (`data.couriers[]`), `force: true` va `reason` bilan majburan.
 - `courier_cash.manage` standart rollarda ega va menejerda; kuryerga berib bo'lmaydi.
 
-## RIZQIM agentlari (1-bosqich)
+## RIZQIM agentlari
 
 `AGENTS_ENABLED` o'chiq bo'lsa pastdagi hamma yo'l 404 `not_found`. Shakllar OpenAPI'da va `packages/api-spec/fixtures/agents/*.json`;
 rad sababi `data.reason` da. Qoidalar: [AGENTS.md](AGENTS.md).
@@ -7977,7 +7977,11 @@ Agent ilovasi (`/api/v1/agents/...`, `session` dan boshqasi agent tokeni bilan):
 | `POST …/{uuid}/consent/send`, `…/consent` | restoran egasiga kod (`channel`), kodni kiritish (`code`, `Idempotency-Key`) |
 | `POST …/{uuid}/submit`, `…/give-up`, `…/contacted`, `…/pos-wanted` | tekshirishga yuborish (`Idempotency-Key`), voz kechish (`reason`), qo'ng'iroq qilindi, kassa so'rashdi |
 | `POST …/{uuid}/checks`, `…/test-order`, `…/open` | `staff_trained`, sinov buyurtma, ochish (oxirgi ikkisida `Idempotency-Key`) |
+| `GET /agents/pay` (`month=YYYY-MM`) | oyning haqi: jami, joylar haqi, foiz, kafolat, tuzatishlar, keyingi to'lov, to'langanlar, joylar, e'tirozlar |
+| `POST /agents/pay/disputes` | e'tiroz (`uuid`, `month`, `place_uuid?`, `kind`: `orders`\|`opening`\|`other`, `text?`); ochig'i bor bo'lsa 409 `dispute_open` |
 | `POST /telegram/agents/webhook` | faqat Telegram (`X-Telegram-Bot-Api-Secret-Token`) |
+
+Ochilgan joyda `GET /agents/places/{uuid}` javobida `pay` kaliti bor (shu oydagi buyurtmalar, summa va ochilgan joy haqining holati), qolganida `null`.
 
 Boshqaruv markazi (`/api/v1/admin/...`; o'qish `admin.agents.view`, o'zgartirish `admin.agents.manage`):
 
@@ -7991,5 +7995,23 @@ Boshqaruv markazi (`/api/v1/admin/...`; o'qish `admin.agents.view`, o'zgartirish
 | `POST /admin/agent-places/{uuid}/approve` | tasdiqlash (`version`, `called`, `tin`, `legal_name`, `owner_is_employee?`); yana `admin.stores.manage` | ha |
 | `POST /admin/agent-places/{uuid}/return` | qaytarish (`reason`) | |
 | `POST /admin/store-applications/{uuid}/agent` | saytdan kelgan arizani agentga berish (`agent_id`) | |
+
+Haq (o'qish `admin.finance.view` yoki `admin.payouts.approve`; pul qadamlari `admin.payouts.approve`, qayta tasdiq va
+`Idempotency-Key` bilan). Qoidalar: [AGENTS.md](AGENTS.md), "Pay".
+
+| Yo'l | Nima uchun | Qayta tasdiq |
+|---|---|---|
+| `GET /admin/agent-pay` (`cursor`) | keyingi ro'yxat, nega tuzib bo'lmasligi, ro'yxatlar, shartnomasi yo'q agentlar (`starts_on`: kelgusisi qachon boshlanadi), qarzdorlar (`debts`; `old`: shartnomasi tugagan), to'langandan keyin buyurtmasi qaytarilgan ochilgan joylar (`openings_given_back`), ochiq e'tirozlar soni | |
+| `GET /admin/agent-pay/lists/{id}` | bitta ro'yxat tafsilotlari, `approve_why_not`; ochilgan joyda `counted_now`: sanalgan mijozlardan nechtasining buyurtmasi hali qaytarilmagan | |
+| `POST /admin/agent-pay/lists` | ro'yxat tuzish (280 soniyagacha); 409 `list_exists`, `list_being_made`, 422 `payday_unset`, `period_open`, `nothing_to_pay`, `tax_unset` | ha |
+| `POST /admin/agent-pay/lists/{id}/approve` | tasdiqlash (superadmin); 403 `superadmin_only`, `four_eyes`, `own_correction`, `own_pay` | ha |
+| `POST /admin/agent-pay/lists/{id}/reject` | rad etish (`reason`) | ha |
+| `POST /admin/agent-pay/lists/{id}/paid` | bitta to'lovni belgilash (`payout_id`, `way`: `card`\|`bank`, `ref`) | ha |
+| `POST /admin/agents/{id}/pay/corrections` | tuzatish (`amount`, manfiy ham; `reason`, `place_uuid?`, `dispute_uuid?`); 403 `only_superadmin`, 409 `no_contract` | ha |
+| `GET /admin/agents/{id}/pay` (`month`) | agentning oyi, shartnomalari va yozuvlari (`admin.agents.view` ham yetadi) | |
+| `POST /admin/agents/{id}/contracts`, `PUT …/{contract}` | shartnoma (`kind`: `gpx`\|`yatt`, `number`, `starts_on`, `ends_on?`, `cancel?`); `admin.agents.manage`; 409 `contract_overlap`, `contract_earned`, `blocked` | ha |
+| `GET /admin/agent-disputes` (`state`, `cursor`) | e'tirozlar (`admin.agents.view`) | |
+| `POST /admin/agent-disputes/{uuid}/answer` | javob (`answer`), bir marta: 409 `dispute_answered` (`admin.agents.manage`) | |
+| `GET /admin/exports/agent-pay` (`list_id` yoki `month`) | Excel; yana `admin.export` | |
 
 Yoqilganda `GET /admin/auth/me` da `agents: true`, ariza kartasida `agent` maydoni chiqadi.

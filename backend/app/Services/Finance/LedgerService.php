@@ -529,16 +529,30 @@ class LedgerService
      */
     public static function whereCommissionGivenBack($query)
     {
-        $commission = StoreTransactionType::COMMISSION->value;
-        $booked = '(COALESCE((SELECT SUM(d.amount) FROM store_transactions d WHERE d.store_id = orders.store_id AND d.order_id = orders.id AND d.type = ? AND (d.notes IS NULL OR d.notes NOT LIKE ?)), 0)'
-            . ' - COALESCE((SELECT SUM(w.amount) FROM store_wallet_transactions w WHERE w.store_id = orders.store_id AND w.order_id = orders.id AND w.type = ?), 0))';
-        $reversed = "COALESCE((SELECT SUM(COALESCE((r.components->>'commission_wallet')::numeric, 0) + COALESCE((r.components->>'commission_debt')::numeric, 0)) FROM order_ledger_reversals r WHERE r.order_id = orders.id), 0)";
-        $bindings = [$commission, self::REFERRAL_NOTE . '%', $commission];
+        ['booked' => $booked, 'reversed' => $reversed, 'bindings' => $bindings] = self::commissionSql();
 
         return $query->where(fn ($given) => $given
             ->whereExists(fn ($full) => $full->selectRaw('1')->from('order_ledger_reversals as full_reversal')
                 ->whereColumn('full_reversal.order_id', 'orders.id')->where('full_reversal.is_full', true))
             ->orWhereRaw("({$booked} > 0 AND {$reversed} >= {$booked})", [...$bindings, ...$bindings]));
+    }
+
+    /**
+     * Of a row of `orders`: the commission delivery booked and the part of it the refunds gave back so far. Booked less reversed is
+     * what RIZQIM kept (App\Domain\Agents\Pay\KeptCommission).
+     *
+     * @return array{booked: string, reversed: string, bindings: list<string>} the bindings of `booked`, `reversed` has none
+     */
+    public static function commissionSql(): array
+    {
+        $commission = StoreTransactionType::COMMISSION->value;
+
+        return [
+            'booked' => '(COALESCE((SELECT SUM(d.amount) FROM store_transactions d WHERE d.store_id = orders.store_id AND d.order_id = orders.id AND d.type = ? AND (d.notes IS NULL OR d.notes NOT LIKE ?)), 0)'
+                . ' - COALESCE((SELECT SUM(w.amount) FROM store_wallet_transactions w WHERE w.store_id = orders.store_id AND w.order_id = orders.id AND w.type = ?), 0))',
+            'reversed' => "COALESCE((SELECT SUM(COALESCE((r.components->>'commission_wallet')::numeric, 0) + COALESCE((r.components->>'commission_debt')::numeric, 0)) FROM order_ledger_reversals r WHERE r.order_id = orders.id), 0)",
+            'bindings' => [$commission, self::REFERRAL_NOTE . '%', $commission],
+        ];
     }
 
     private static function commissionGivenBack(\App\Models\Order $order): bool

@@ -128,11 +128,13 @@ describe('SystemView', () => {
 
   it('shows and saves a group it has no card of its own for (Agentlar) by its label', async () => {
     const user = userEvent.setup();
-    const agents = { key: 'agents', label: 'Agentlar', items: [item({ key: 'agents_office_contact', label: 'Ofis bilan aloqa', value: null }), item({ key: 'agents_min_dishes', label: 'Kamida nechta taom kerak' })] };
+    const agents = { key: 'agents', label: 'Agentlar', items: [item({ key: 'agents_office_contact', label: 'Ofis bilan aloqa', value: null }), item({ key: 'agents_min_dishes', label: 'Kamida nechta taom kerak', value: '77', waits: { from: '2027-03-01', now: null } }), item({ key: 'agents_opening_sum', label: 'Ochilgan joy uchun', value: '77777', waits: { from: '2027-03-01', now: '6666' } })] };
     const { callsTo } = mockFetch({ 'GET /auth/me': me(), 'GET /system/settings': () => ok({ groups: [...GROUPS, agents] }), 'PATCH /system/settings': () => ok({ groups: [...GROUPS, agents] }) });
     renderPage(<SystemView />);
     const group = await screen.findByRole('region', { name: 'Agentlar' });
     expect(within(group).getByLabelText('Kamida nechta taom kerak')).toHaveAttribute('inputmode', 'numeric');
+    expect(within(group).getByText('1-martdan: 77. Hozir: hali belgilanmagan.')).toBeInTheDocument();
+    expect(within(group).getByText(/^1-martdan: 77\s777\. Hozir: 6\s666\.$/)).toBeInTheDocument();
     expect(within(group).getByLabelText('Ofis bilan aloqa')).not.toHaveAttribute('inputmode');
     await user.type(within(group).getByLabelText('Ofis bilan aloqa'), '@namuna');
     await user.click(within(group).getByRole('button', { name: 'Saqlash' }));
