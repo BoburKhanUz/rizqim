@@ -1,0 +1,203 @@
+import type { Dish, Place, Work } from '../api';
+
+// A place being written down, as the phone holds it. Pure: what is stored and sent is decided here, drafts/store.ts does it.
+
+export interface Point {
+  lat: number;
+  lng: number;
+  /** Where the phone itself was; missing when it did not say. */
+  seen_lat?: number | null;
+  seen_lng?: number | null;
+}
+
+export interface Fields {
+  name: string;
+  kind: string | null;
+  point: Point | null;
+  address: string;
+  district_id: number | null;
+  owner_name: string;
+  /** As the server keeps it: "+998901234567", or the digits typed so far behind +998. */
+  owner_phone: string;
+  tin: string;
+  menu: Dish[];
+  work: Work | null;
+}
+
+export type FieldName = keyof Fields;
+
+export interface Draft {
+  uuid: string;
+  /** null: the server does not know the place yet. */
+  version: number | null;
+  fields: Fields;
+  /** What was changed here and is not on the server yet: the number of the change. */
+  dirty: Partial<Record<FieldName, number>>;
+  /** What the server would not take: not sent again until it is changed. */
+  held: Partial<Record<FieldName, number>>;
+  /** The last of the changes' numbers. */
+  stamp: number;
+  /** The place as the server last told it. */
+  place: Place | null;
+  /** A dish on its sheet, not saved into the menu yet. */
+  dish?: DishInput;
+  /** The code: whose phone it went to, when, from when another may be asked for, and what is typed of it. */
+  asked?: { phone: string; at: number; again: number; code: string };
+  /** "Tekshirishga yuborish" was pressed: the Idempotency-Key of it. */
+  submit?: string;
+  /** What the server said no with, in words. */
+  refused?: string;
+  made: number;
+}
+
+export interface DishInput {
+  /** null: a new one. */
+  key: string | null;
+  name: string;
+  price: string;
+  category_id: number | null;
+}
+
+const EMPTY: Fields = { name: '', kind: null, point: null, address: '', district_id: null, owner_name: '', owner_phone: '', tin: '', menu: [], work: null };
+
+export const NAME_MAX = 120;
+
+export const newDraft = (uuid: string, name: string, at = Date.now()): Draft =>
+  change({ uuid, version: null, fields: EMPTY, dirty: {}, held: {}, stamp: 0, place: null, made: at }, { name });
+
+const fieldsOf = (place: Place): Fields => ({
+  name: place.name,
+  kind: place.kind,
+  point: place.lat !== null && place.lng !== null ? { lat: place.lat, lng: place.lng } : null,
+  address: place.address ?? '',
+  district_id: place.district?.id ?? null,
+  owner_name: place.owner_name ?? '',
+  owner_phone: place.owner_phone ?? '',
+  tin: place.tin ?? '',
+  menu: place.menu,
+  work: place.work,
+});
+
+export const draftOf = (place: Place, at = Date.now()): Draft => ({
+  uuid: place.uuid,
+  version: place.version,
+  fields: fieldsOf(place),
+  dirty: {},
+  held: {},
+  stamp: 0,
+  place,
+  made: at,
+});
+
+export function change(draft: Draft, changes: Partial<Fields>): Draft {
+  const stamp = draft.stamp + 1;
+  const dirty = { ...draft.dirty };
+  for (const name of Object.keys(changes) as FieldName[]) dirty[name] = stamp;
+  return { ...draft, fields: { ...draft.fields, ...changes }, dirty, stamp, refused: undefined };
+}
+
+/** The server's newer state comes in; what was changed here and not sent stays as it is here. */
+export function receive(draft: Draft, place: Place, sent: Partial<Record<FieldName, number>> = {}): Draft {
+  const theirs = fieldsOf(place);
+  const fields = { ...draft.fields };
+  const dirty: Draft['dirty'] = {};
+  for (const name of Object.keys(theirs) as FieldName[]) {
+    const stamp = draft.dirty[name];
+    if (stamp !== undefined && stamp !== sent[name]) dirty[name] = stamp;
+    else (fields as Record<FieldName, unknown>)[name] = theirs[name];
+  }
+  return { ...draft, version: place.version, place, fields, dirty };
+}
+
+export const isPhone = (phone: string): boolean => /^\+998\d{9}$/.test(phone);
+const isTin = (tin: string): boolean => tin === '' || /^\d{9}$/.test(tin);
+
+// Half a phone number or half a TIN is kept here and not sent: the server takes whole ones
+function ready(name: FieldName, fields: Fields): boolean {
+  if (name === 'name') return fields.name.trim() !== '';
+  if (name === 'kind') return fields.kind !== null;
+  if (name === 'owner_phone') return isPhone(fields.owner_phone);
+  if (name === 'tin') return isTin(fields.tin);
+  return true;
+}
+
+/** The owner's yes: it was given for one phone number, and ends with it. */
+export const isAgreed = ({ place, fields }: Draft): boolean => Boolean(place?.consent.given_at) && (place?.owner_phone ?? '') === fields.owner_phone;
+
+const orNull = (text: string): string | null => text.trim() || null;
+
+function asSent(name: FieldName, fields: Fields): unknown {
+  if (name === 'name') return fields.name.trim().slice(0, NAME_MAX);
+  if (name === 'address' || name === 'owner_name' || name === 'owner_phone' || name === 'tin') return orNull(fields[name]);
+  return fields[name];
+}
+
+export interface Parcel {
+  body: Record<string, unknown>;
+  sent: Partial<Record<FieldName, number>>;
+}
+
+/** What goes to the server now; null: nothing. */
+export function toSend(draft: Draft): Parcel | null {
+  const { fields } = draft;
+  if (draft.version === null && !(ready('name', fields) && ready('kind', fields))) return null;
+  const body: Record<string, unknown> = { version: draft.version };
+  const sent: Parcel['sent'] = {};
+  for (const [name, stamp] of Object.entries(draft.dirty) as [FieldName, number][]) {
+    if (draft.held[name] === stamp || !ready(name, fields)) continue;
+    body[name] = asSent(name, fields);
+    sent[name] = stamp;
+  }
+  return Object.keys(sent).length > 0 ? { body, sent } : null;
+}
+
+/** The server found something wrong in these: kept here, not sent again as they are. */
+export function hold(draft: Draft, sent: Parcel['sent'], wrong: string[], words: string): Draft {
+  const named = new Set(wrong.map((path) => path.split('.')[0]));
+  const held = { ...draft.held };
+  const blamed = (Object.entries(sent) as [FieldName, number][]).filter(([name]) => named.has(name));
+  for (const [name, stamp] of blamed.length > 0 ? blamed : (Object.entries(sent) as [FieldName, number][])) held[name] = stamp;
+  return { ...draft, held, refused: words };
+}
+
+/** Everything typed is on the server (or there is nothing the server would take). */
+export const isSent = (draft: Draft): boolean => toSend(draft) === null;
+
+export type MissingKey = 'name' | 'kind' | 'point' | 'address' | 'district' | 'photo' | 'phone' | 'consent' | 'dishes' | 'dish_price' | 'dish_category' | 'hours' | 'way' | 'staff' | 'tin';
+
+export const STEP_OF: Record<MissingKey, 1 | 2 | 3 | 4> = {
+  name: 1, kind: 1, point: 1, address: 1, district: 1, photo: 1,
+  phone: 2, consent: 2,
+  dishes: 3, dish_price: 3, dish_category: 3,
+  hours: 4, way: 4, staff: 4, tin: 4,
+};
+
+/** What the office would send the place back for, counted here: the same list as the server's, and it works without internet. */
+export function missingIn(draft: Draft, { minDishes, photo }: { minDishes: number | null; photo: boolean }): MissingKey[] {
+  const { fields, place } = draft;
+  const { menu, work } = fields;
+  const staff = work?.staff;
+  const without: Partial<Record<MissingKey, boolean>> = {
+    name: fields.name.trim() === '',
+    kind: fields.kind === null,
+    point: fields.point === null,
+    address: fields.address.trim() === '',
+    district: fields.district_id === null,
+    photo: !photo && !place?.photo_at,
+    consent: !isAgreed(draft),
+    dishes: menu.length < (minDishes ?? 1),
+    dish_price: menu.some((dish) => dish.price === null),
+    dish_category: menu.some((dish) => dish.category_id === null),
+    way: !work?.delivery && !work?.pickup,
+    hours: !work?.open || !work.close,
+    staff: !staff || (!staff.self && (!staff.name?.trim() || !isPhone(staff.phone ?? ''))),
+    tin: !isTin(fields.tin),
+  };
+  return (Object.keys(without) as MissingKey[]).filter((key) => without[key]);
+}
+
+/** The first step with something left to do: where "Davom ettirish" goes. */
+export function nextStep(draft: Draft, rule: { minDishes: number | null; photo: boolean }): 1 | 2 | 3 | 4 {
+  const steps = missingIn(draft, rule).map((key) => STEP_OF[key]);
+  return steps.length > 0 ? (Math.min(...steps) as 1 | 2 | 3 | 4) : 4;
+}

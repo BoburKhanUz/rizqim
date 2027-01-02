@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "build:app": "tsc -b && vite build --mode app",
+    "build:agents": "tsc -b && vite build --mode agents",
     "check:platform": "node scripts/check-platform-boundary.mjs",
     "test:scripts": "node --test scripts/*.test.mjs",
     "check:bundles": "node scripts/check-bundles.mjs",

@@ -1,5 +1,8 @@
 @import "tailwindcss";
 @import "@rizqim/ui/styles.css";
+/* The agents' app has a stylesheet of its own (src/agents/agents.css): its classes are not the customers' */
+@source not "./agents";
+@source not "../e2e/agents";
 
 /* The keyboard leaves little of the screen (features/appshell/keyboard.ts, data-low) */
 @custom-variant low (:root[data-low] &);

@@ -12,6 +12,7 @@ dist
 dist-app
 dist-app-e2e
 dist-app-demo
+dist-agents
 dist-ssr
 *.local
 
