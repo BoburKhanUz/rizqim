@@ -15,7 +15,6 @@ use App\Domain\Agents\Http\Controllers\AgentDraftController;
 use App\Domain\Agents\Http\Controllers\AgentOpeningController;
 use App\Domain\Agents\Http\Controllers\AgentPeopleController;
 use App\Domain\Agents\Http\Controllers\AgentWebhookController;
-use App\Http\Controllers\Api\V1\GeocodeController;
 use App\Http\Middleware\EnsureIdempotency;
 use App\Http\Middleware\VerifyTelegramSecretToken;
 use Illuminate\Support\Facades\Route;
@@ -31,7 +30,7 @@ Route::prefix('agents')->middleware(['agents.enter', 'courier.envelope'])->group
         Route::get('/today', [AgentPeopleController::class, 'today']);
         Route::get('/places', [AgentPeopleController::class, 'places']);
         Route::get('/similar', [AgentDraftController::class, 'similar'])->middleware('throttle:agents-similar');
-        Route::get('/geocode/reverse', [GeocodeController::class, 'reverse'])->middleware('throttle:geocode');
+        Route::get('/geocode/reverse', [AgentPeopleController::class, 'address'])->middleware('throttle:geocode');
 
         Route::prefix('places/{uuid}')->whereUuid('uuid')->group(function () {
             Route::get('/', [AgentPeopleController::class, 'place']);

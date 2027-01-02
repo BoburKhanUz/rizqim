@@ -3,6 +3,7 @@
 namespace App\Domain\Agents\Http;
 
 use Illuminate\Http\JsonResponse;
+use RuntimeException;
 
 /**
  * For the time the agents' app is being built: a route whose work is not written yet answers its fixture
@@ -14,7 +15,7 @@ final class AgentStub
     {
         $path = base_path("../packages/api-spec/fixtures/agents/{$fixture}.json");
         if (!is_file($path)) {
-            return response()->json(['success' => false, 'message' => 'Bu amal hali tayyor emas.', 'data' => ['reason' => 'not_ready']], 501);
+            throw new RuntimeException("This route of the agents' app is not written yet, and its example {$fixture} is not here.");
         }
         $fixture = json_decode((string) file_get_contents($path), false, 512, JSON_THROW_ON_ERROR);
 

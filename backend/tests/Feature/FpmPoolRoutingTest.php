@@ -149,6 +149,7 @@ class FpmPoolRoutingTest extends TestCase
             // Phase 7 (K1): the courier app and the staff's dispatch routes share the panel's pool, never a till's
             'courier app: sync' => ['POST', '/api/v1/courier/sync', '', '', $customer, 'fpm_default'],
             'RIZQIM courier: sync' => ['POST', '/api/v1/fleet/courier/sync', '', '', $customer, 'fpm_default'],
+            "field agents' app: a read" => ['GET', '/api/v1/agents/places', '', '', $customer, 'fpm_default'],
             'courier app: polled list' => ['GET', '/api/v1/courier/deliveries', '', '', $customer, 'fpm_default'],
             // Phase 8 (H0): the alarm of a new order is with the staff board and the tills on purpose (PHASE8_PLAN.md
             // 6.2); a person's own settings are not

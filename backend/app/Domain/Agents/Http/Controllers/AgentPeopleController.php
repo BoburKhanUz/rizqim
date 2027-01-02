@@ -5,6 +5,7 @@ namespace App\Domain\Agents\Http\Controllers;
 use App\Domain\Agents\Enums\AgentPlaceStep;
 use App\Domain\Agents\Http\AgentShapes;
 use App\Domain\Agents\Http\AgentStub;
+use App\Http\Controllers\Api\V1\GeocodeController;
 use App\Support\UzValidation;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
@@ -93,5 +94,23 @@ class AgentPeopleController extends AgentController
     public function place(Request $request, string $uuid): JsonResponse
     {
         return AgentStub::answer('agents.place.agreed');
+    }
+
+    /**
+     * Address of a map point
+     *
+     * As GET /geocode/reverse of the customers' app, which an agent's token does not open.
+     */
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{address: string, lat: float, lng: float, district: string|null, region: string|null}}')]
+    #[ApiDocResponse(404, 'The point has no address', type: 'array{success: false, message: string}')]
+    #[ApiDocResponse(503, 'The map service does not answer: the address is typed', type: 'array{success: false, message: string}')]
+    public function address(Request $request): JsonResponse
+    {
+        $request->validate([
+            'lat' => 'required|numeric|between:-90,90',
+            'lng' => 'required|numeric|between:-180,180',
+        ], UzValidation::messages());
+
+        return app(GeocodeController::class)->reverse($request);
     }
 }
