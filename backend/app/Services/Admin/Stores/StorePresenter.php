@@ -263,8 +263,8 @@ class StorePresenter
             'activated_at' => $this->iso($application->activated_at),
             'checklist' => $this->pipeline->checklist($application),
             'crm' => $this->crm(null, $application),
-            // Who of RIZQIM's field agents works on it; no such key while they are switched off
-            ...(Agents::enabled() ? ['agent' => PlacePresenter::agentOf($application)] : []),
+            // Who of RIZQIM's field agents works on it; no such key for a member who may not see them, nor while they are switched off
+            ...(Agents::enabled() && $this->permissions->has($member, AdminPermission::AGENTS_VIEW) ? ['agent' => PlacePresenter::agentOf($application)] : []),
             'audit' => AuditLog::query()->with('user:id,name,role,platform_role,platform_roles')
                 ->where('model_type', $application->getMorphClass())->where('model_id', $application->id)
                 ->orderByDesc('id')->limit(50)->get()->map(fn (AuditLog $log) => $this->auditEntry($log))->values()->all(),
