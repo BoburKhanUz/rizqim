@@ -38,8 +38,8 @@ class OwnerConsent
 {
     private const UNIQUE = 'agent_places_owner_unique';
 
-    /** How long the codes of one place are counted */
-    private const PLACE_SECONDS = 30 * 86400;
+    /** How long the codes of one place are counted, and the longest count of one phone */
+    private const MONTH_SECONDS = 30 * 86400;
 
     public function __construct(
         private readonly PhoneOtpService $codes,
@@ -207,14 +207,16 @@ class OwnerConsent
     {
         $limits = (array) config('agents.limits.consent');
         $holder = 'agents:consent:phone:' . PhoneOtpService::phoneKey($phone);
+
         return self::hit([
             ["{$holder}:gap", 1, (int) $limits['resend_seconds']],
             ["{$holder}:minute:{$channel->value}", (int) $limits['phone']['minute'], 60],
             ["{$holder}:hour", (int) $limits['phone']['hour'], 3600],
             ["{$holder}:day", self::denied($phone) ? 0 : (int) $limits['phone']['day'], 86400],
+            ["{$holder}:month", (int) $limits['phone']['month'], self::MONTH_SECONDS],
             ["agents:consent:agent:{$agent->id}:hour", (int) $limits['agent']['hour'], 3600],
             ["agents:consent:agent:{$agent->id}:day", (int) $limits['agent']['day'], 86400],
-            ["agents:consent:place:{$place->id}", (int) $limits['place'], self::PLACE_SECONDS],
+            ["agents:consent:place:{$place->id}", (int) $limits['place'], self::MONTH_SECONDS],
         ]);
     }
 

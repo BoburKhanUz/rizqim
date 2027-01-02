@@ -19,7 +19,7 @@ class ConsentLimitsTest extends TestCase
     {
         parent::setUp();
         $this->freezeSecond();
-        config(['agents.limits.consent' => ['phone' => ['minute' => 1, 'hour' => 3, 'day' => 4], 'agent' => ['hour' => 50, 'day' => 60], 'place' => 70, 'tries' => ['agent' => 90, 'place' => 80], 'resend_seconds' => 20, 'denied_days' => 8]]);
+        config(['agents.limits.consent' => ['phone' => ['minute' => 1, 'hour' => 3, 'day' => 4, 'month' => 25], 'agent' => ['hour' => 50, 'day' => 60], 'place' => 70, 'tries' => ['agent' => 90, 'place' => 80], 'resend_seconds' => 20, 'denied_days' => 8]]);
         $this->setUpConsent();
     }
 
@@ -47,6 +47,20 @@ class ConsentLimitsTest extends TestCase
         $this->ask($theirs)->assertStatus(429);
         $this->assertCount(4, $this->texts->sent);
         $this->travel(1)->days();
+        $this->ask($theirs)->assertOk();
+    }
+
+    /** Agents in turn, each day within the day's limit, are still one phone ringing */
+    public function test_a_phone_has_a_month_too(): void
+    {
+        config(['agents.limits.consent.phone.month' => 3]);
+        foreach (range(1, 3) as $i) {
+            $this->ask($this->draft($this->makeAgent()))->assertOk();
+            $this->travel(2)->days();
+        }
+        $theirs = $this->draft($this->makeAgent());
+        $this->ask($theirs)->assertStatus(429)->assertJsonPath('data.retry_in', 24 * 86400);
+        $this->travel(25)->days();
         $this->ask($theirs)->assertOk();
     }
 

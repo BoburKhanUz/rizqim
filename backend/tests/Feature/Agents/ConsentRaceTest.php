@@ -38,7 +38,7 @@ class ConsentRaceTest extends TestCase
         parent::setUp();
         $this->setUpRaces(fn () => $this->setUpAgents());
         $this->phone = '+99893' . random_int(1_000_000, 9_999_999);
-        config(['agents.limits.consent' => ['phone' => ['minute' => 2, 'hour' => 3, 'day' => 3], 'agent' => ['hour' => 9, 'day' => 9], 'place' => 9, 'tries' => ['agent' => 9, 'place' => 9], 'resend_seconds' => 1, 'denied_days' => 2]]);
+        config(['agents.limits.consent' => ['phone' => ['minute' => 2, 'hour' => 3, 'day' => 3, 'month' => 9], 'agent' => ['hour' => 9, 'day' => 9], 'place' => 9, 'tries' => ['agent' => 9, 'place' => 9], 'resend_seconds' => 1, 'denied_days' => 2]]);
     }
 
     protected function tearDown(): void
