@@ -411,16 +411,21 @@ class _RizqimAgentApi implements RizqimAgentApi {
   }
 
   @override
-  Future<dynamic> agentDraftShowPhoto({
+  Stream<String> agentDraftShowPhoto({
     required String uuid,
     required String kind,
-  }) async {
+  }) async* {
     final _extra = <String, dynamic>{};
     final queryParameters = <String, dynamic>{};
     final _headers = <String, dynamic>{};
     const Map<String, dynamic>? _data = null;
-    final _options = _setStreamType<dynamic>(
-      Options(method: 'GET', headers: _headers, extra: _extra)
+    final _options = _setStreamType<String>(
+      Options(
+            method: 'GET',
+            headers: _headers,
+            extra: _extra,
+            responseType: ResponseType.stream,
+          )
           .compose(
             _dio.options,
             '/v1/agents/places/${uuid}/photo/${kind}',
@@ -429,9 +434,11 @@ class _RizqimAgentApi implements RizqimAgentApi {
           )
           .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
     );
-    final _result = await _dio.fetch(_options);
-    final _value = _result.data;
-    return _value;
+    final _result = _dio.fetch<ResponseBody>(_options);
+    final _value = _result.asStream().asyncExpand(
+      (response) => utf8.decoder.bind(response.data!.stream),
+    );
+    yield* _value;
   }
 
   @override

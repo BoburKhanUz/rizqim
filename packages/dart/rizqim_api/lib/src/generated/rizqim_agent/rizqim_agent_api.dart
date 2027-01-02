@@ -5,6 +5,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
@@ -157,7 +159,8 @@ abstract class RizqimAgentApi {
   ///
   /// `kind`: outside or stand.
   @GET('/v1/agents/places/{uuid}/photo/{kind}')
-  Future<dynamic> agentDraftShowPhoto({
+  @DioResponseType(ResponseType.stream)
+  Stream<String> agentDraftShowPhoto({
     @Path('uuid') required String uuid,
     @Path('kind') required String kind,
   });

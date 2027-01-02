@@ -23616,10 +23616,10 @@ export interface operations {
             /** @description The picture */
             200: {
                 headers: {
+                    "Cache-Control"?: "private, no-store";
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
                     "image/jpeg": string;
                 };
             };
@@ -23766,14 +23766,6 @@ export interface operations {
             };
         };
         responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": string;
-                };
-            };
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -42150,10 +42142,12 @@ export interface operations {
             /** @description The picture */
             200: {
                 headers: {
+                    "Content-Disposition"?: "inline";
+                    "X-Content-Type-Options"?: "nosniff";
+                    "Cache-Control"?: "private, no-store";
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
                     "image/jpeg": string;
                 };
             };
@@ -94465,7 +94459,14 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    message?: string;
+                    update_id?: string;
+                };
+            };
+        };
         responses: {
             200: {
                 headers: {
