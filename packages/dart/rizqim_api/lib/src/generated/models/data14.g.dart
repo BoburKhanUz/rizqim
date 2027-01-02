@@ -24,15 +24,16 @@ Data14 _$Data14FromJson(Map<String, dynamic> json) => Data14(
   returnedAt: json['returned_at'] as String?,
   returnReason: json['return_reason'] as String?,
   updatedAt: json['updated_at'] as String?,
+  contacted: json['contacted'] as bool,
   version: (json['version'] as num).toInt(),
   editable: json['editable'] as bool,
   ownerName: json['owner_name'] as String?,
   ownerPhone: json['owner_phone'] as String?,
   tin: json['tin'] as String?,
-  menu: (json['menu'] as List<dynamic>)
-      .map((e) => Menu10.fromJson(e as Map<String, dynamic>))
-      .toList(),
   createdAt: json['created_at'] as String?,
+  work: json['work'] == null
+      ? null
+      : Work10.fromJson(json['work'] as Map<String, dynamic>),
   photoAt: json['photo_at'] as String?,
   standPhotoAt: json['stand_photo_at'] as String?,
   consent: Consent9.fromJson(json['consent'] as Map<String, dynamic>),
@@ -45,14 +46,13 @@ Data14 _$Data14FromJson(Map<String, dynamic> json) => Data14(
   callPhone: json['call_phone'] as String?,
   posWanted: json['pos_wanted'] as bool,
   fromSite: json['from_site'] as bool,
-  contacted: json['contacted'] as bool,
   dueOn: json['due_on'] as String?,
   events: (json['events'] as List<dynamic>)
       .map((e) => Events9.fromJson(e as Map<String, dynamic>))
       .toList(),
-  work: json['work'] == null
-      ? null
-      : Work10.fromJson(json['work'] as Map<String, dynamic>),
+  menu: (json['menu'] as List<dynamic>)
+      .map((e) => Menu10.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data14ToJson(Data14 instance) => <String, dynamic>{
@@ -71,6 +71,7 @@ Map<String, dynamic> _$Data14ToJson(Data14 instance) => <String, dynamic>{
   'returned_at': instance.returnedAt,
   'return_reason': instance.returnReason,
   'updated_at': instance.updatedAt,
+  'contacted': instance.contacted,
   'version': instance.version,
   'editable': instance.editable,
   'owner_name': instance.ownerName,
@@ -86,7 +87,6 @@ Map<String, dynamic> _$Data14ToJson(Data14 instance) => <String, dynamic>{
   'call_phone': instance.callPhone,
   'pos_wanted': instance.posWanted,
   'from_site': instance.fromSite,
-  'contacted': instance.contacted,
   'due_on': instance.dueOn,
   'events': instance.events,
   'created_at': instance.createdAt,

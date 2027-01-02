@@ -24,12 +24,16 @@ enum AgentPlaceMissing {
   dishPrice('dish_price'),
   @JsonValue('dish_category')
   dishCategory('dish_category'),
+  @JsonValue('delivery')
+  delivery('delivery'),
   @JsonValue('hours')
   hours('hours'),
   @JsonValue('way')
   way('way'),
   @JsonValue('staff')
   staff('staff'),
+  @JsonValue('staff_phone')
+  staffPhone('staff_phone'),
 
   /// Default value for all unparsed values, allows backward compatibility when adding new values on the backend.
   $unknown(null);

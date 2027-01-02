@@ -34,13 +34,14 @@ class Data5 {
     required this.returnedAt,
     required this.returnReason,
     required this.updatedAt,
+    required this.contacted,
     required this.version,
     required this.editable,
     required this.ownerName,
     required this.ownerPhone,
     required this.tin,
-    required this.menu,
     required this.createdAt,
+    required this.work,
     required this.photoAt,
     required this.standPhotoAt,
     required this.consent,
@@ -49,10 +50,9 @@ class Data5 {
     required this.callPhone,
     required this.posWanted,
     required this.fromSite,
-    required this.contacted,
     required this.dueOn,
     required this.events,
-    required this.work,
+    required this.menu,
   });
 
   factory Data5.fromJson(Map<String, Object?> json) => _$Data5FromJson(json);
@@ -79,6 +79,7 @@ class Data5 {
   final String? returnReason;
   @JsonKey(name: 'updated_at')
   final String? updatedAt;
+  final bool contacted;
   final int version;
   final bool editable;
   @JsonKey(name: 'owner_name')
@@ -101,7 +102,6 @@ class Data5 {
   final bool posWanted;
   @JsonKey(name: 'from_site')
   final bool fromSite;
-  final bool contacted;
   @JsonKey(name: 'due_on')
   final String? dueOn;
   final List<Events2> events;

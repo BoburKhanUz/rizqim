@@ -24,6 +24,7 @@ Place _$PlaceFromJson(Map<String, dynamic> json) => Place(
   returnedAt: json['returned_at'] as String?,
   returnReason: json['return_reason'] as String?,
   updatedAt: json['updated_at'] as String?,
+  contacted: json['contacted'] as bool,
 );
 
 Map<String, dynamic> _$PlaceToJson(Place instance) => <String, dynamic>{
@@ -42,4 +43,5 @@ Map<String, dynamic> _$PlaceToJson(Place instance) => <String, dynamic>{
   'returned_at': instance.returnedAt,
   'return_reason': instance.returnReason,
   'updated_at': instance.updatedAt,
+  'contacted': instance.contacted,
 };

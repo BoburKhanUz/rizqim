@@ -73,6 +73,7 @@ export interface paths {
         /**
          * Places to check
          * @description `queue` check (default): sent by an agent, the oldest first. `unassigned`: not open yet, and the agent is blocked.
+         *     At most 200 places; `counts` are of all.
          */
         get: operations["admin.agents.places"];
         put?: never;
@@ -4670,8 +4671,9 @@ export interface paths {
          * @description `stage` (not `rejected`: use reject), `note` (optional), `due_on` (optional; default today + the stage's days).
          *     Forward needs the required checklist items of every stage passed (422 `checklist_incomplete` with `stage` and
          *     `missing`); `menu` and later need the store (422 `store_required`); `active` activates the store and needs a
-         *     step-up (403 `reauth_required`) and a `reason`. Backward is free (not from `active`, 422 `already_active`); a
-         *     rejected application reopens at `application` or `review` (422 `reopen_only`). Answers the card.
+         *     step-up (403 `reauth_required`) and a `reason`. Backward is free (not from `active`, 422 `already_active`, nor
+         *     with a field agent's place, 422 `use_return`: the office returns it in Agentlar); a rejected application reopens at
+         *     `application` or `review` (422 `reopen_only`). Answers the card.
          */
         post: operations["admin.stores.applications.stage_changed"];
         delete?: never;
@@ -4929,7 +4931,8 @@ export interface paths {
          * Activate a store
          * @description Back to `active` and visible, from suspended, pending, under review or rejected. 422 `finance_status` for
          *     payment_required / finance_hold (the debt rules decide), 422 `use_pipeline` while its application is still in the
-         *     pipeline (move it to `faol`), 409 `already_active`. Answers the card.
+         *     pipeline (move it to `faol`), 409 `already_active`. A store suspended before its agent opened it goes back to
+         *     `pending` and stays hidden. Answers the card.
          */
         post: operations["admin.stores.activated"];
         delete?: never;
@@ -19829,7 +19832,7 @@ export interface components {
          * @description What a place still needs before it can be sent to the office, in the order of the app's own steps.
          * @enum {string}
          */
-        AgentPlaceMissing: "point" | "address" | "district" | "photo" | "consent" | "dishes" | "dish_price" | "dish_category" | "hours" | "way" | "staff";
+        AgentPlaceMissing: "point" | "address" | "district" | "photo" | "consent" | "dishes" | "dish_price" | "dish_category" | "delivery" | "hours" | "way" | "staff" | "staff_phone";
         /**
          * AgentPlaceStep
          * @description How far a place an agent brings has got. Computed (App\Domain\Agents\Models\AgentPlace::step()), never stored.
@@ -19861,7 +19864,7 @@ export interface components {
          * @description Every refusal of the agents' app and of its part of the control centre: the word the clients read (`data.reason`), its HTTP status and the sentence people see. One place for all of them; thrown as App\Domain\Agents\AgentRefusal.
          * @enum {string}
          */
-        AgentReason: "not_found" | "not_agent" | "not_invited" | "invite_used" | "invite_expired" | "blocked" | "launch_invalid" | "name_short" | "version_changed" | "not_editable" | "place_exists" | "too_many_places" | "picture_unreadable" | "phone_connected" | "phone_reserved" | "already_agreed" | "phone_invalid" | "own_phone" | "too_many_codes" | "sms_unavailable" | "code_invalid" | "code_expired" | "incomplete" | "reservation_over" | "not_approved" | "test_running" | "no_dish" | "store_closed_now" | "checks_missing" | "already_open" | "sent" | "not_lead" | "agent_exists" | "already_joined" | "target_not_active" | "not_called" | "tin_invalid" | "not_in_review" | "duplicate" | "owner_phone_taken" | "owner_phone_employee" | "has_agent" | "application_closed";
+        AgentReason: "not_found" | "not_agent" | "not_invited" | "invite_used" | "invite_expired" | "blocked" | "launch_invalid" | "name_short" | "version_changed" | "not_editable" | "place_exists" | "too_many_places" | "picture_unreadable" | "phone_connected" | "phone_reserved" | "already_agreed" | "phone_invalid" | "own_phone" | "too_many_codes" | "sms_unavailable" | "code_invalid" | "code_expired" | "incomplete" | "reservation_over" | "not_approved" | "test_running" | "no_dish" | "store_closed_now" | "checks_missing" | "already_open" | "sent" | "not_lead" | "agent_exists" | "already_joined" | "target_not_active" | "not_called" | "tin_invalid" | "not_in_review" | "duplicate" | "owner_phone_taken" | "owner_phone_employee" | "agent_phone" | "has_agent" | "application_closed";
         /**
          * AgentSimilarBadge
          * @description What an agent is told about a restaurant like the one they type: no agent, phone or id.
@@ -23494,6 +23497,11 @@ export interface operations {
                                     via: string | null;
                                     words: string | null;
                                     phone_had_consent_before: boolean;
+                                    applicant: {
+                                        name: string;
+                                        phone: string;
+                                    } | null;
+                                    asked_name: string | null;
                                 };
                                 point: {
                                     ok: boolean;
@@ -23523,6 +23531,7 @@ export interface operations {
                                     name: string | null;
                                     phone: string | null;
                                     employee_elsewhere: boolean;
+                                    is_agent: boolean;
                                 };
                             };
                             events: {
@@ -23581,7 +23590,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description not_in_review, version_changed, duplicate (with the store), owner_phone_taken, owner_phone_employee */
+            /** @description not_in_review, version_changed, duplicate (with the store), owner_phone_taken, owner_phone_employee, agent_phone */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -23590,7 +23599,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description not_called, tin_invalid */
+            /** @description not_called, tin_invalid, incomplete */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -23810,7 +23819,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description agent_exists */
+            /** @description agent_exists; blocked: an agent who worked with this phone, to be unblocked instead */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -37250,7 +37259,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Not allowed (checklist_incomplete, store_required, already_active, reopen_only, use_reject) */
+            /** @description Not allowed (checklist_incomplete, store_required, already_active, reopen_only, use_reject, use_return) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -41041,6 +41050,7 @@ export interface operations {
                                 returned_at: string | null;
                                 return_reason: string | null;
                                 updated_at: string | null;
+                                contacted: boolean;
                             }[];
                             counts: {
                                 draft: number;
@@ -41101,6 +41111,7 @@ export interface operations {
                             returned_at: string | null;
                             return_reason: string | null;
                             updated_at: string | null;
+                            contacted: boolean;
                             version: number;
                             editable: boolean;
                             owner_name: string | null;
@@ -41157,7 +41168,6 @@ export interface operations {
                             call_phone: string | null;
                             pos_wanted: boolean;
                             from_site: boolean;
-                            contacted: boolean;
                             due_on: string | null;
                             events: {
                                 kind: components["schemas"]["AgentPlaceEventKind"];
@@ -41258,6 +41268,7 @@ export interface operations {
                             returned_at: string | null;
                             return_reason: string | null;
                             updated_at: string | null;
+                            contacted: boolean;
                             version: number;
                             editable: boolean;
                             owner_name: string | null;
@@ -41314,7 +41325,6 @@ export interface operations {
                             call_phone: string | null;
                             pos_wanted: boolean;
                             from_site: boolean;
-                            contacted: boolean;
                             due_on: string | null;
                             events: {
                                 kind: components["schemas"]["AgentPlaceEventKind"];
@@ -41456,6 +41466,7 @@ export interface operations {
                             returned_at: string | null;
                             return_reason: string | null;
                             updated_at: string | null;
+                            contacted: boolean;
                             version: number;
                             editable: boolean;
                             owner_name: string | null;
@@ -41512,7 +41523,6 @@ export interface operations {
                             call_phone: string | null;
                             pos_wanted: boolean;
                             from_site: boolean;
-                            contacted: boolean;
                             due_on: string | null;
                             events: {
                                 kind: components["schemas"]["AgentPlaceEventKind"];
@@ -41654,6 +41664,7 @@ export interface operations {
                             returned_at: string | null;
                             return_reason: string | null;
                             updated_at: string | null;
+                            contacted: boolean;
                             version: number;
                             editable: boolean;
                             owner_name: string | null;
@@ -41710,7 +41721,6 @@ export interface operations {
                             call_phone: string | null;
                             pos_wanted: boolean;
                             from_site: boolean;
-                            contacted: boolean;
                             due_on: string | null;
                             events: {
                                 kind: components["schemas"]["AgentPlaceEventKind"];
@@ -41778,6 +41788,7 @@ export interface operations {
                             returned_at: string | null;
                             return_reason: string | null;
                             updated_at: string | null;
+                            contacted: boolean;
                             version: number;
                             editable: boolean;
                             owner_name: string | null;
@@ -41834,7 +41845,6 @@ export interface operations {
                             call_phone: string | null;
                             pos_wanted: boolean;
                             from_site: boolean;
-                            contacted: boolean;
                             due_on: string | null;
                             events: {
                                 kind: components["schemas"]["AgentPlaceEventKind"];
@@ -41900,6 +41910,7 @@ export interface operations {
                             returned_at: string | null;
                             return_reason: string | null;
                             updated_at: string | null;
+                            contacted: boolean;
                             version: number;
                             editable: boolean;
                             owner_name: string | null;
@@ -41956,7 +41967,6 @@ export interface operations {
                             call_phone: string | null;
                             pos_wanted: boolean;
                             from_site: boolean;
-                            contacted: boolean;
                             due_on: string | null;
                             events: {
                                 kind: components["schemas"]["AgentPlaceEventKind"];
@@ -42038,6 +42048,7 @@ export interface operations {
                             returned_at: string | null;
                             return_reason: string | null;
                             updated_at: string | null;
+                            contacted: boolean;
                             version: number;
                             editable: boolean;
                             owner_name: string | null;
@@ -42094,7 +42105,6 @@ export interface operations {
                             call_phone: string | null;
                             pos_wanted: boolean;
                             from_site: boolean;
-                            contacted: boolean;
                             due_on: string | null;
                             events: {
                                 kind: components["schemas"]["AgentPlaceEventKind"];
@@ -42201,6 +42211,7 @@ export interface operations {
                             returned_at: string | null;
                             return_reason: string | null;
                             updated_at: string | null;
+                            contacted: boolean;
                             version: number;
                             editable: boolean;
                             owner_name: string | null;
@@ -42257,7 +42268,6 @@ export interface operations {
                             call_phone: string | null;
                             pos_wanted: boolean;
                             from_site: boolean;
-                            contacted: boolean;
                             due_on: string | null;
                             events: {
                                 kind: components["schemas"]["AgentPlaceEventKind"];
@@ -42313,6 +42323,7 @@ export interface operations {
                             returned_at: string | null;
                             return_reason: string | null;
                             updated_at: string | null;
+                            contacted: boolean;
                             version: number;
                             editable: boolean;
                             owner_name: string | null;
@@ -42369,7 +42380,6 @@ export interface operations {
                             call_phone: string | null;
                             pos_wanted: boolean;
                             from_site: boolean;
-                            contacted: boolean;
                             due_on: string | null;
                             events: {
                                 kind: components["schemas"]["AgentPlaceEventKind"];
@@ -42587,6 +42597,7 @@ export interface operations {
                                     returned_at: string | null;
                                     return_reason: string | null;
                                     updated_at: string | null;
+                                    contacted: boolean;
                                 };
                                 why: components["schemas"]["AgentTodayWhy"];
                                 due_on: string | null;
@@ -94459,14 +94470,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    message?: string;
-                    update_id?: string;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {

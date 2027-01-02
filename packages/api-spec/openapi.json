@@ -845,7 +845,7 @@
         "/v1/admin/agent-places": {
             "get": {
                 "operationId": "admin.agents.places",
-                "description": "`queue` check (default): sent by an agent, the oldest first. `unassigned`: not open yet, and the agent is blocked.",
+                "description": "`queue` check (default): sent by an agent, the oldest first. `unassigned`: not open yet, and the agent is blocked.\nAt most 200 places; `counts` are of all.",
                 "summary": "Places to check",
                 "tags": [
                     "Admin"
@@ -1335,6 +1335,30 @@
                                                                 },
                                                                 "phone_had_consent_before": {
                                                                     "type": "boolean"
+                                                                },
+                                                                "applicant": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "properties": {
+                                                                        "name": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "phone": {
+                                                                            "type": "string"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "name",
+                                                                        "phone"
+                                                                    ]
+                                                                },
+                                                                "asked_name": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -1342,7 +1366,9 @@
                                                                 "at",
                                                                 "via",
                                                                 "words",
-                                                                "phone_had_consent_before"
+                                                                "phone_had_consent_before",
+                                                                "applicant",
+                                                                "asked_name"
                                                             ]
                                                         },
                                                         "point": {
@@ -1477,6 +1503,9 @@
                                                                 },
                                                                 "employee_elsewhere": {
                                                                     "type": "boolean"
+                                                                },
+                                                                "is_agent": {
+                                                                    "type": "boolean"
                                                                 }
                                                             },
                                                             "required": [
@@ -1484,7 +1513,8 @@
                                                                 "self",
                                                                 "name",
                                                                 "phone",
-                                                                "employee_elsewhere"
+                                                                "employee_elsewhere",
+                                                                "is_agent"
                                                             ]
                                                         }
                                                     },
@@ -1705,7 +1735,7 @@
                         }
                     },
                     "422": {
-                        "description": "not_called, tin_invalid",
+                        "description": "not_called, tin_invalid, incomplete",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1718,7 +1748,7 @@
                         "$ref": "#/components/responses/AuthenticationException"
                     },
                     "409": {
-                        "description": "not_in_review, version_changed, duplicate (with the store), owner_phone_taken, owner_phone_employee",
+                        "description": "not_in_review, version_changed, duplicate (with the store), owner_phone_taken, owner_phone_employee, agent_phone",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2375,14 +2405,8 @@
                             }
                         }
                     },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "409": {
-                        "description": "agent_exists",
+                        "description": "agent_exists; blocked: an agent who worked with this phone, to be unblocked instead",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2390,6 +2414,12 @@
                                 }
                             }
                         }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
                     }
                 },
                 "security": [
@@ -45394,7 +45424,7 @@
         "/v1/admin/store-applications/{uuid}/stage": {
             "post": {
                 "operationId": "admin.stores.applications.stage_changed",
-                "description": "`stage` (not `rejected`: use reject), `note` (optional), `due_on` (optional; default today + the stage's days).\nForward needs the required checklist items of every stage passed (422 `checklist_incomplete` with `stage` and\n`missing`); `menu` and later need the store (422 `store_required`); `active` activates the store and needs a\nstep-up (403 `reauth_required`) and a `reason`. Backward is free (not from `active`, 422 `already_active`); a\nrejected application reopens at `application` or `review` (422 `reopen_only`). Answers the card.",
+                "description": "`stage` (not `rejected`: use reject), `note` (optional), `due_on` (optional; default today + the stage's days).\nForward needs the required checklist items of every stage passed (422 `checklist_incomplete` with `stage` and\n`missing`); `menu` and later need the store (422 `store_required`); `active` activates the store and needs a\nstep-up (403 `reauth_required`) and a `reason`. Backward is free (not from `active`, 422 `already_active`, nor\nwith a field agent's place, 422 `use_return`: the office returns it in Agentlar); a rejected application reopens at\n`application` or `review` (422 `reopen_only`). Answers the card.",
                 "summary": "Move to another stage",
                 "tags": [
                     "Admin"
@@ -45498,7 +45528,7 @@
                         }
                     },
                     "422": {
-                        "description": "Not allowed (checklist_incomplete, store_required, already_active, reopen_only, use_reject)",
+                        "description": "Not allowed (checklist_incomplete, store_required, already_active, reopen_only, use_reject, use_return)",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -47707,7 +47737,7 @@
         "/v1/admin/stores/{id}/activate": {
             "post": {
                 "operationId": "admin.stores.activated",
-                "description": "Back to `active` and visible, from suspended, pending, under review or rejected. 422 `finance_status` for\npayment_required / finance_hold (the debt rules decide), 422 `use_pipeline` while its application is still in the\npipeline (move it to `faol`), 409 `already_active`. Answers the card.",
+                "description": "Back to `active` and visible, from suspended, pending, under review or rejected. 422 `finance_status` for\npayment_required / finance_hold (the debt rules decide), 422 `use_pipeline` while its application is still in the\npipeline (move it to `faol`), 409 `already_active`. A store suspended before its agent opened it goes back to\n`pending` and stays hidden. Answers the card.",
                 "summary": "Activate a store",
                 "tags": [
                     "Admin"
@@ -56071,6 +56101,9 @@
                                                                     "string",
                                                                     "null"
                                                                 ]
+                                                            },
+                                                            "contacted": {
+                                                                "type": "boolean"
                                                             }
                                                         },
                                                         "required": [
@@ -56088,7 +56121,8 @@
                                                             "submitted_at",
                                                             "returned_at",
                                                             "return_reason",
-                                                            "updated_at"
+                                                            "updated_at",
+                                                            "contacted"
                                                         ]
                                                     }
                                                 },
@@ -56286,6 +56320,9 @@
                                                         "string",
                                                         "null"
                                                     ]
+                                                },
+                                                "contacted": {
+                                                    "type": "boolean"
                                                 },
                                                 "version": {
                                                     "type": "integer"
@@ -56571,9 +56608,6 @@
                                                 "from_site": {
                                                     "type": "boolean"
                                                 },
-                                                "contacted": {
-                                                    "type": "boolean"
-                                                },
                                                 "due_on": {
                                                     "type": [
                                                         "string",
@@ -56625,6 +56659,7 @@
                                                 "returned_at",
                                                 "return_reason",
                                                 "updated_at",
+                                                "contacted",
                                                 "version",
                                                 "editable",
                                                 "owner_name",
@@ -56640,7 +56675,6 @@
                                                 "call_phone",
                                                 "pos_wanted",
                                                 "from_site",
-                                                "contacted",
                                                 "due_on",
                                                 "events",
                                                 "created_at"
@@ -56984,6 +57018,9 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "contacted": {
+                                                    "type": "boolean"
+                                                },
                                                 "version": {
                                                     "type": "integer"
                                                 },
@@ -57268,9 +57305,6 @@
                                                 "from_site": {
                                                     "type": "boolean"
                                                 },
-                                                "contacted": {
-                                                    "type": "boolean"
-                                                },
                                                 "due_on": {
                                                     "type": [
                                                         "string",
@@ -57322,6 +57356,7 @@
                                                 "returned_at",
                                                 "return_reason",
                                                 "updated_at",
+                                                "contacted",
                                                 "version",
                                                 "editable",
                                                 "owner_name",
@@ -57337,7 +57372,6 @@
                                                 "call_phone",
                                                 "pos_wanted",
                                                 "from_site",
-                                                "contacted",
                                                 "due_on",
                                                 "events",
                                                 "created_at"
@@ -57700,6 +57734,9 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "contacted": {
+                                                    "type": "boolean"
+                                                },
                                                 "version": {
                                                     "type": "integer"
                                                 },
@@ -57984,9 +58021,6 @@
                                                 "from_site": {
                                                     "type": "boolean"
                                                 },
-                                                "contacted": {
-                                                    "type": "boolean"
-                                                },
                                                 "due_on": {
                                                     "type": [
                                                         "string",
@@ -58038,6 +58072,7 @@
                                                 "returned_at",
                                                 "return_reason",
                                                 "updated_at",
+                                                "contacted",
                                                 "version",
                                                 "editable",
                                                 "owner_name",
@@ -58053,7 +58088,6 @@
                                                 "call_phone",
                                                 "pos_wanted",
                                                 "from_site",
-                                                "contacted",
                                                 "due_on",
                                                 "events",
                                                 "created_at"
@@ -58334,6 +58368,9 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "contacted": {
+                                                    "type": "boolean"
+                                                },
                                                 "version": {
                                                     "type": "integer"
                                                 },
@@ -58618,9 +58655,6 @@
                                                 "from_site": {
                                                     "type": "boolean"
                                                 },
-                                                "contacted": {
-                                                    "type": "boolean"
-                                                },
                                                 "due_on": {
                                                     "type": [
                                                         "string",
@@ -58672,6 +58706,7 @@
                                                 "returned_at",
                                                 "return_reason",
                                                 "updated_at",
+                                                "contacted",
                                                 "version",
                                                 "editable",
                                                 "owner_name",
@@ -58687,7 +58722,6 @@
                                                 "call_phone",
                                                 "pos_wanted",
                                                 "from_site",
-                                                "contacted",
                                                 "due_on",
                                                 "events",
                                                 "created_at"
@@ -58858,6 +58892,9 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "contacted": {
+                                                    "type": "boolean"
+                                                },
                                                 "version": {
                                                     "type": "integer"
                                                 },
@@ -59142,9 +59179,6 @@
                                                 "from_site": {
                                                     "type": "boolean"
                                                 },
-                                                "contacted": {
-                                                    "type": "boolean"
-                                                },
                                                 "due_on": {
                                                     "type": [
                                                         "string",
@@ -59196,6 +59230,7 @@
                                                 "returned_at",
                                                 "return_reason",
                                                 "updated_at",
+                                                "contacted",
                                                 "version",
                                                 "editable",
                                                 "owner_name",
@@ -59211,7 +59246,6 @@
                                                 "call_phone",
                                                 "pos_wanted",
                                                 "from_site",
-                                                "contacted",
                                                 "due_on",
                                                 "events",
                                                 "created_at"
@@ -59373,6 +59407,9 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "contacted": {
+                                                    "type": "boolean"
+                                                },
                                                 "version": {
                                                     "type": "integer"
                                                 },
@@ -59657,9 +59694,6 @@
                                                 "from_site": {
                                                     "type": "boolean"
                                                 },
-                                                "contacted": {
-                                                    "type": "boolean"
-                                                },
                                                 "due_on": {
                                                     "type": [
                                                         "string",
@@ -59711,6 +59745,7 @@
                                                 "returned_at",
                                                 "return_reason",
                                                 "updated_at",
+                                                "contacted",
                                                 "version",
                                                 "editable",
                                                 "owner_name",
@@ -59726,7 +59761,6 @@
                                                 "call_phone",
                                                 "pos_wanted",
                                                 "from_site",
-                                                "contacted",
                                                 "due_on",
                                                 "events",
                                                 "created_at"
@@ -59912,6 +59946,9 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "contacted": {
+                                                    "type": "boolean"
+                                                },
                                                 "version": {
                                                     "type": "integer"
                                                 },
@@ -60196,9 +60233,6 @@
                                                 "from_site": {
                                                     "type": "boolean"
                                                 },
-                                                "contacted": {
-                                                    "type": "boolean"
-                                                },
                                                 "due_on": {
                                                     "type": [
                                                         "string",
@@ -60250,6 +60284,7 @@
                                                 "returned_at",
                                                 "return_reason",
                                                 "updated_at",
+                                                "contacted",
                                                 "version",
                                                 "editable",
                                                 "owner_name",
@@ -60265,7 +60300,6 @@
                                                 "call_phone",
                                                 "pos_wanted",
                                                 "from_site",
-                                                "contacted",
                                                 "due_on",
                                                 "events",
                                                 "created_at"
@@ -60499,6 +60533,9 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "contacted": {
+                                                    "type": "boolean"
+                                                },
                                                 "version": {
                                                     "type": "integer"
                                                 },
@@ -60783,9 +60820,6 @@
                                                 "from_site": {
                                                     "type": "boolean"
                                                 },
-                                                "contacted": {
-                                                    "type": "boolean"
-                                                },
                                                 "due_on": {
                                                     "type": [
                                                         "string",
@@ -60837,6 +60871,7 @@
                                                 "returned_at",
                                                 "return_reason",
                                                 "updated_at",
+                                                "contacted",
                                                 "version",
                                                 "editable",
                                                 "owner_name",
@@ -60852,7 +60887,6 @@
                                                 "call_phone",
                                                 "pos_wanted",
                                                 "from_site",
-                                                "contacted",
                                                 "due_on",
                                                 "events",
                                                 "created_at"
@@ -61001,6 +61035,9 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "contacted": {
+                                                    "type": "boolean"
+                                                },
                                                 "version": {
                                                     "type": "integer"
                                                 },
@@ -61285,9 +61322,6 @@
                                                 "from_site": {
                                                     "type": "boolean"
                                                 },
-                                                "contacted": {
-                                                    "type": "boolean"
-                                                },
                                                 "due_on": {
                                                     "type": [
                                                         "string",
@@ -61339,6 +61373,7 @@
                                                 "returned_at",
                                                 "return_reason",
                                                 "updated_at",
+                                                "contacted",
                                                 "version",
                                                 "editable",
                                                 "owner_name",
@@ -61354,7 +61389,6 @@
                                                 "call_phone",
                                                 "pos_wanted",
                                                 "from_site",
-                                                "contacted",
                                                 "due_on",
                                                 "events",
                                                 "created_at"
@@ -61874,6 +61908,9 @@
                                                                             "string",
                                                                             "null"
                                                                         ]
+                                                                    },
+                                                                    "contacted": {
+                                                                        "type": "boolean"
                                                                     }
                                                                 },
                                                                 "required": [
@@ -61891,7 +61928,8 @@
                                                                     "submitted_at",
                                                                     "returned_at",
                                                                     "return_reason",
-                                                                    "updated_at"
+                                                                    "updated_at",
+                                                                    "contacted"
                                                                 ]
                                                             },
                                                             "why": {
@@ -251817,23 +251855,6 @@
                 "tags": [
                     "Webhooks"
                 ],
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "message": {
-                                        "type": "string"
-                                    },
-                                    "update_id": {
-                                        "type": "string"
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
                 "responses": {
                     "200": {
                         "description": "",
@@ -252781,9 +252802,11 @@
                     "dishes",
                     "dish_price",
                     "dish_category",
+                    "delivery",
                     "hours",
                     "way",
-                    "staff"
+                    "staff",
+                    "staff_phone"
                 ],
                 "title": "AgentPlaceMissing"
             },
@@ -252856,6 +252879,7 @@
                     "duplicate",
                     "owner_phone_taken",
                     "owner_phone_employee",
+                    "agent_phone",
                     "has_agent",
                     "application_closed"
                 ],

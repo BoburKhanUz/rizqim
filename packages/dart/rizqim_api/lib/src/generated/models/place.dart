@@ -28,6 +28,7 @@ class Place {
     required this.returnedAt,
     required this.returnReason,
     required this.updatedAt,
+    required this.contacted,
   });
 
   factory Place.fromJson(Map<String, Object?> json) => _$PlaceFromJson(json);
@@ -54,6 +55,7 @@ class Place {
   final String? returnReason;
   @JsonKey(name: 'updated_at')
   final String? updatedAt;
+  final bool contacted;
 
   Map<String, Object?> toJson() => _$PlaceToJson(this);
 }
