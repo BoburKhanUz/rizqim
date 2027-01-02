@@ -8,6 +8,7 @@ use App\Domain\Agents\Enums\AgentPlaceStep;
 use App\Domain\Agents\Models\AgentPlace;
 use App\Domain\Agents\Review\AgentApplications;
 use App\Enums\StoreApplicationStage;
+use App\Models\StoreApplication;
 use App\Services\Admin\Today\PlatformStats;
 use App\Support\RedisAway\StandIn;
 use Illuminate\Database\Eloquent\Builder;
@@ -77,7 +78,8 @@ class PlaceSweep
 
     /**
      * The owner's phone and name, the staff's, where the agent stood and both pictures: gone some time after the last change of a
-     * place nobody agreed to, and after the release of any. Its name, its menu and its history stay.
+     * place nobody agreed to, and after the release of any. Its name, its menu and its history stay; so does whom to call about an
+     * application of the site that is still open.
      */
     public function forget(): int
     {
@@ -85,11 +87,12 @@ class PlaceSweep
         $released = now()->subDays((int) config('agents.retention.released_days'));
         $kept = fn (Builder $query) => $query->whereNotNull('owner_phone')->orWhereNotNull('owner_name')->orWhereNotNull('seen_at')->orWhereNotNull('photo_path')->orWhereNotNull('stand_photo_path')
             ->orWhereRaw("COALESCE(work->'staff'->>'name', work->'staff'->>'phone') IS NOT NULL");
-        $over = fn (Builder $query) => $query->where(fn (Builder $query) => $query->whereNull('consent_at')->whereNull('released_at')->where('updated_at', '<', $unagreed))
+        $lead = fn (Builder $application) => $application->where('source', '<>', StoreApplication::SOURCE_AGENT)->whereNotIn('stage', [StoreApplicationStage::ACTIVE, StoreApplicationStage::REJECTED]);
+        $over = fn (Builder $query) => $query->where(fn (Builder $query) => $query->whereNull('consent_at')->whereNull('released_at')->where('updated_at', '<', $unagreed)->whereDoesntHave('application', $lead))
             ->orWhere('released_at', '<', $released);
 
         return $this->each(fn () => AgentPlace::query()->where($kept)->where($over), function (AgentPlace $place) use ($unagreed, $released) {
-            $stillOver = $place->released_at !== null ? $place->released_at->lt($released) : $place->consent_at === null && $place->updated_at?->lt($unagreed);
+            $stillOver = $place->released_at !== null ? $place->released_at->lt($released) : $place->consent_at === null && $place->updated_at?->lt($unagreed) && !($place->fromSite() && $place->application->stage->isOpen());
             if (!$stillOver) {
                 return false;
             }

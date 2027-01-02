@@ -138,6 +138,23 @@ class AgentsSweepTest extends TestCase
         $this->artisan('agents:sweep --daily')->doesntExpectOutput('forgotten: 1')->assertSuccessful();
     }
 
+    /** Whom the agent is to call stays until the application is closed, however long that takes. */
+    public function test_an_open_application_of_the_site_keeps_its_phone(): void
+    {
+        $lead = $this->agreed(['consent_at' => null, 'owner_name' => 'Karim aka'], source: 'website');
+        $closed = $this->agreed(['consent_at' => null], StoreApplicationStage::ACTIVE, 'website');
+        $this->travel(5)->days();
+        $this->artisan('agents:sweep --daily')->expectsOutput('forgotten: 1')->assertSuccessful();
+        $this->assertSame(['Karim aka', null], [$lead->refresh()->owner_name, $closed->refresh()->owner_phone]);
+        $this->assertNotNull($lead->owner_phone);
+
+        // Let go of, it is forgotten as any other
+        $lead->update(['released_at' => now(), 'release_reason' => 'given_up']);
+        $this->travel(12)->days();
+        $this->artisan('agents:sweep --daily')->expectsOutput('forgotten: 1')->assertSuccessful();
+        $this->assertNull($lead->refresh()->owner_phone);
+    }
+
     public function test_it_is_on_the_schedule_and_does_nothing_switched_off(): void
     {
         $commands = collect(app(Schedule::class)->events())->filter(fn ($event) => str_contains((string) $event->command, 'agents:sweep'))->map(fn ($event) => $event->expression)->values()->all();
